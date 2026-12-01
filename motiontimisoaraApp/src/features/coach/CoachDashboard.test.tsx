@@ -205,7 +205,11 @@ test('a coach who finished onboarding sees the configured state', async () => {
   await waitFor(() => expect(stripe).toHaveAccessibleName('Plăți cu cardul, Configurat'))
 })
 
-test("a coach with Stripe sees this month's online payments in three figures", async () => {
+test("a coach with Stripe sees this month's online payments in three figures", async ({ onTestFinished }) => {
+  vi.setSystemTime(new Date(2026, 10, 26, 12))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
   mockedStripeStatus.mockResolvedValue({ hasProfile: true, onboardingComplete: true })
   renderDashboard()
   const card = await screen.findByTestId('card-payments-month')

@@ -59,6 +59,7 @@ export default function AnnouncementComposeForm({
   onCancel,
 }: Props) {
   const [files, setFiles] = useState<FisierPregatit[]>([])
+  const [preparing, setPreparing] = useState(false)
   const [resetari, setResetari] = useState(0)
   const {
     control,
@@ -96,6 +97,7 @@ export default function AnnouncementComposeForm({
     },
     onError: () => toast.error('Nu am putut publica anunțul.'),
   })
+  const canPublish = Boolean(clubId) && !create.isPending && !preparing
 
   return (
     <Card className="mb-6">
@@ -104,7 +106,14 @@ export default function AnnouncementComposeForm({
         <CardDescription>Ajunge la părinți în aplicație și ca notificare.</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit((v) => create.mutate(v))} noValidate className="space-y-4">
+        <form
+          onSubmit={(event) => {
+            if (canPublish) void handleSubmit((values) => create.mutate(values))(event)
+            else event.preventDefault()
+          }}
+          noValidate
+          className="space-y-4"
+        >
           <div className="space-y-1.5">
             <Label htmlFor="title">Titlu</Label>
             <Input
@@ -137,6 +146,8 @@ export default function AnnouncementComposeForm({
             <AnnouncementMediaPicker
               files={files}
               onChange={setFiles}
+              preparing={preparing}
+              onPreparingChange={setPreparing}
               disabled={create.isPending}
             />
           </fieldset>
@@ -194,7 +205,7 @@ export default function AnnouncementComposeForm({
                   Renunță
                 </Button>
               )}
-              <Button type="submit" disabled={create.isPending || !clubId}>
+              <Button type="submit" disabled={!canPublish}>
                 {create.isPending ? 'Se publică…' : 'Publică'}
               </Button>
             </div>

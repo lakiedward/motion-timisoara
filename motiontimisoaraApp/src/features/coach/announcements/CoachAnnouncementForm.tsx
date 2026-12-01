@@ -32,6 +32,7 @@ type Props = {
 
 export default function CoachAnnouncementForm({ courses, onPublished, onCancel }: Props) {
   const [files, setFiles] = useState<FisierPregatit[]>([])
+  const [preparing, setPreparing] = useState(false)
   const empty: Values = {
     courseId: courses.length === 1 ? courses[0].id : '',
     content: '',
@@ -63,6 +64,7 @@ export default function CoachAnnouncementForm({ courses, onPublished, onCancel }
     },
     onError: () => toast.error('Nu am putut publica anunțul.'),
   })
+  const canPublish = !create.isPending && !preparing
 
   return (
     <Card className="mb-6">
@@ -73,7 +75,14 @@ export default function CoachAnnouncementForm({ courses, onPublished, onCancel }
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit((v) => create.mutate(v))} noValidate className="space-y-4">
+        <form
+          onSubmit={(event) => {
+            if (canPublish) void handleSubmit((values) => create.mutate(values))(event)
+            else event.preventDefault()
+          }}
+          noValidate
+          className="space-y-4"
+        >
           <div className="space-y-1.5">
             <Label htmlFor="courseId">Cursul</Label>
             <FormSelectMenu
@@ -109,6 +118,8 @@ export default function CoachAnnouncementForm({ courses, onPublished, onCancel }
             <AnnouncementMediaPicker
               files={files}
               onChange={setFiles}
+              preparing={preparing}
+              onPreparingChange={setPreparing}
               disabled={create.isPending}
             />
           </fieldset>
@@ -122,7 +133,7 @@ export default function CoachAnnouncementForm({ courses, onPublished, onCancel }
               <Button type="button" variant="ghost" onClick={onCancel} disabled={create.isPending}>
                 Renunță
               </Button>
-              <Button type="submit" disabled={create.isPending}>
+              <Button type="submit" disabled={!canPublish}>
                 {create.isPending ? 'Se publică…' : 'Publică'}
               </Button>
             </div>

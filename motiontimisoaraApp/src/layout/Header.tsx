@@ -78,14 +78,17 @@ export function Header() {
           <Logo />
         </Link>
 
-        <nav className="ml-2 hidden flex-1 items-center gap-1 lg:flex">
+        <nav
+          className="ml-2 hidden flex-1 items-center gap-1 xl:flex"
+          aria-label="Navigare principală"
+        >
           {publicNavigation.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
                 cn(
-                  'hover:bg-accent hover:text-accent-foreground rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                  'hover:bg-accent hover:text-accent-foreground rounded-md px-2 py-2 text-sm font-medium whitespace-nowrap transition-colors 2xl:px-3',
                   isActive ? 'text-primary' : 'text-muted-foreground',
                 )
               }
@@ -97,15 +100,18 @@ export function Header() {
 
         <ThemeToggle className="ml-auto" />
 
-        <div className="hidden items-center gap-2 lg:flex">
+        <div className="hidden items-center gap-2 xl:flex">
           {user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="hover:bg-accent flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 transition-colors">
+                <button
+                  className="hover:bg-accent flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 transition-colors"
+                  aria-label={user.name}
+                >
                   <span className="bg-primary grid size-8 place-items-center rounded-full text-xs font-bold text-white">
                     {initials(user.name)}
                   </span>
-                  <span className="text-sm font-medium">{user.name.split(' ')[0]}</span>
+                  <span className="max-w-24 truncate text-sm font-medium">{user.name.split(' ')[0]}</span>
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
@@ -144,7 +150,7 @@ export function Header() {
 
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Meniu">
+            <Button variant="ghost" size="icon" className="xl:hidden" aria-label="Meniu">
               <Menu />
             </Button>
           </SheetTrigger>

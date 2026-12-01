@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -25,10 +25,9 @@ const schema = z.object({
 type Values = z.infer<typeof schema>
 
 export default function RegisterPage() {
-  const navigate = useNavigate()
   const { user, loading, refresh } = useAuth()
   const [serverError, setServerError] = useState<string | null>(null)
-  const [sent, setSent] = useState(false)
+  const [signupStatus, setSignupStatus] = useState<'onboarding' | 'confirm-email' | null>(null)
   const returnUrl = useReturnUrl()
 
   const {
@@ -49,14 +48,18 @@ export default function RegisterPage() {
     }
     const { data } = result
     if (data.session) {
+      setSignupStatus('onboarding')
       await refresh()
-      navigate(welcomeChildPath(returnUrl))
     } else {
-      setSent(true)
+      setSignupStatus('confirm-email')
     }
   }
 
-  if (!isSubmitting && !sent) {
+  if (!isSubmitting && signupStatus === 'onboarding') {
+    return <Navigate to={welcomeChildPath(returnUrl)} replace />
+  }
+
+  if (!isSubmitting && signupStatus === null) {
     if (user) return <Navigate to={returnUrl || roleHome(user.role)} replace />
     if (loading) {
       return (
@@ -67,7 +70,7 @@ export default function RegisterPage() {
     }
   }
 
-  if (sent) {
+  if (signupStatus === 'confirm-email') {
     return (
       <AuthLayout title="Verifică-ți emailul">
         <div className="space-y-4 text-sm">
