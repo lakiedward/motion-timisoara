@@ -28,8 +28,7 @@ Run these from `motiontimisoaraApp/`, unless the table says repository root:
 | Build and sync native projects | `npm run cap:sync` |
 | Build, sync and open Android Studio | `npm run android` |
 | Signed Play bundle (owner machine; see [release runbook](docs/releases/google-play-android.md)) | `npm run android:bundle` |
-| Root E2E dependencies | `npm ci` from repository root |
-| Root Playwright suite | `npm run test:e2e` from repository root |
+| Install repository tooling | `npm ci` from repository root |
 
 Use `npm run typecheck`, not bare `tsc --noEmit`: the root TypeScript configuration uses project references. Read lint warnings even when the exit code is zero. `check:rules` is not an installed script; never report it as passing.
 

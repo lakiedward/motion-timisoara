@@ -28,18 +28,16 @@ The interactive development preview is `http://127.0.0.1:3017` (`motion-react`).
 
 `npm test -- src/api/geocoding.test.ts` runs one actual test file. `npm test` runs the full Vitest suite; `npm test -- --maxWorkers=4` is an available bounded fallback for worker pressure, not a way to skip assertions. `npm run test:watch` is interactive. `npm run format` rewrites all matching app sources; restrict formatting to the task's files instead of creating unrelated changes.
 
-Root Playwright needs root `npm ci` as well as app dependencies. `npm run test:e2e` uses `playwright.config.ts`: it builds the app and serves an isolated preview at `http://127.0.0.1:3021`. `BASE_URL` selects an external/already-running target and disables the managed local server; start that target first. On PowerShell, set it with `$env:BASE_URL = 'http://127.0.0.1:3017'`, run the suite, then remove the temporary override. Browser binaries must be installed; CI installs Chromium. Read the actual config for local browser projects.
+Drive end-to-end flows in a browser against the local app. Use a disposable Supabase stack with synthetic accounts and records for flows that create, edit, or delete data. Keep product QA accounts read-mostly.
 
-`E2E_PLACEHOLDER_BACKEND` explicitly skips checks that require live Supabase when CI uses placeholder configuration. Skips are not live backend evidence. Root `npm run test:checkout-pricing`, `npm run test:live-location` and `npm run test:competition` run their separate Playwright configurations with simulations; read each fixture/config before interpreting its result. Pricing uses port 3022, dummy Supabase values and no live Stripe charges. Intercepted data proves rendering/contracts, not real enrollment, location sharing or payment.
-
-For enrollment/payment/attendance/live-location backend changes, choose the relevant Deno contract tests and isolated SQL runner from `.github/workflows/app-ci.yml`, `.github/workflows/playwright.yml` and `supabase/tests/`. Examples:
+For enrollment/payment/attendance/live-location backend changes, choose the relevant Deno contract tests and isolated SQL runner from `.github/workflows/app-ci.yml`, `.github/workflows/backend-contracts.yml` and `supabase/tests/`. Examples:
 
 - `npx --yes deno test --no-lock supabase/functions/enrollment-contract.test.ts`
 - `npx --yes deno test --no-lock supabase/functions/record-attendance-contract.test.ts`
 - `pwsh -NoProfile -File supabase/tests/run-camp-child-pricing.ps1`
 - `pwsh -NoProfile -File supabase/tests/run-transactional-attendance.ps1`
 
-SQL runners create/remove their own isolated Docker containers; they do not authorize product database writes. Match coverage to the changed contract and preserve real clocks except where a test deliberately freezes Date. Consult the current CI path filters: root documentation changes do not trigger the app/Playwright workflows.
+SQL runners create/remove their own isolated Docker containers; they do not authorize product database writes. Match coverage to the changed contract and preserve real clocks except where a test deliberately freezes Date. Consult the current CI path filters: root documentation changes do not trigger the App CI and Backend Contracts workflows.
 
 `npm run cap:sync` builds and updates native projects; inspect Git status immediately afterwards, including after interruption. `npm run android` also opens Android Studio. Do not run either just to validate documentation. CI contains Android and unsigned iOS simulator builds; passing them proves compilation/synthetic contracts, not a physical device's camera, keyboard, push, payments or background location. For native verification record runtime/device, tested SHA, app/build configuration and relevant screenshots/video/logs.
 
@@ -83,9 +81,9 @@ Reuse ready saved passwords for already-authorized login without asking the owne
 | COACH | `laki.antrenor@motiontimisoara.test` | `/coach` |
 | PARENT | `spec.parent.mt@gmail.com` | `/account` |
 
-These are existing product accounts chosen by the owner (the CLUB one is also a DPAPI audit account above). Each account has its own email and password, kept only in the session environment: `MT_TEST_<ROLE>_EMAIL` and `MT_TEST_<ROLE>_PASSWORD` for each of ADMIN, CLUB, COACH and PARENT, set in the project's cloud environment variables or in the PC's ignored `.env.local`. The table lists the fallback emails used when `MT_TEST_<ROLE>_EMAIL` is absent. The app also needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, and the cloud network policy must allow the product Supabase host.
+These are existing product accounts chosen by the owner (the CLUB one is also a DPAPI audit account above). Each account has its own email and password, kept only in the session environment: `MT_TEST_<ROLE>_EMAIL` and `MT_TEST_<ROLE>_PASSWORD` for each of ADMIN, CLUB, COACH and PARENT, set in the project's cloud environment variables or in the PC's ignored `.env.local`. The table lists the accounts authorized for this workflow. The app also needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, and the cloud network policy must allow the product Supabase host.
 
-From the repository root, after `npm ci`, start the app preview and run `node scripts/qa-login.mjs <admin|club|coach|parent>`. It fills the visible login form, waits for the role destination and saves the signed-in browser state to the ignored `.qa-auth/<role>.json`, which Playwright loads with `storageState`. `--check` reports which variables are present without printing values. The default origin is `http://127.0.0.1:3017`; live origins need `--allow-live` and only accept motionromania.ro, the `master` branch deploy and Netlify PR previews (`https://deploy-preview-<N>--motiontimisoara.netlify.app`, digits only). Previews use the production database, so the read-mostly rules below apply there too. `--provision` only signs the accounts up as PARENT; confirming them, raising roles and creating fixtures is a production write that needs its own approval. The same read-mostly rules apply: never sign out the shared accounts from the app, and do not use them for payments or messages.
+Start the local app preview, open `/login` in the browser, and use the enabled test account for the role under test. Confirm the signed-in role and its expected destination. Previews connected to the product Supabase are read-mostly. Use a disposable local stack for account creation, sign-out, payment confirmation, and flows that send messages.
 
 ## Publishing to production
 

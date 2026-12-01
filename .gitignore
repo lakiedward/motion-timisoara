@@ -91,18 +91,13 @@ TriathlonTeamMobile/ios/
 TriathlonTeamMobile/android/
 
 # =====================
-# Testing (Playwright)
+# Testing
 # =====================
 test-results/
-playwright-report/
-blob-report/
-playwright/.cache/
-playwright/.auth/
 .qa-auth/
 .test-access/
 motion-test-accounts.local.json
 motion-test-accounts.lock
-.playwright-mcp/
 .test-evidence/
 
 # =====================
