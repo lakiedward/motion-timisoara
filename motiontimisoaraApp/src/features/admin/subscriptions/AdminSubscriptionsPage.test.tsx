@@ -111,7 +111,11 @@ test('caută și filtrează după stare, tip și pachet', async () => {
   expect(screen.getByText('Club Delfinii')).toBeInTheDocument()
 })
 
-test('prelungește gratuit cu motiv, după confirmare', async () => {
+test('prelungește gratuit cu motiv, după confirmare', async ({ onTestFinished }) => {
+  vi.setSystemTime(new Date(2026, 10, 26, 12))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
   const user = userEvent.setup()
   vi.mocked(extendSubscription).mockResolvedValue({
     adjustmentId: 'a2',

@@ -5,7 +5,8 @@
   "description": "Repository tooling for Motion Timișoara. The app lives in motiontimisoaraApp/.",
   "license": "ISC",
   "scripts": {
-    "icons": "node scripts/generate-app-icons.mjs"
+    "icons": "node scripts/generate-app-icons.mjs",
+    "supabase:prepare-local": "node scripts/prepare-local-supabase.mjs"
   },
   "devDependencies": {
     "@resvg/resvg-js": "2.6.2",

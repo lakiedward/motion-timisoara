@@ -15,12 +15,19 @@ For authorized product backend work:
 | Link the intended product project | `npx supabase link --project-ref ehdzafadshbaaghzdzdo` |
 | Compare local/remote migration state | `npx supabase migration list` |
 | Inspect deployed functions | `npx supabase functions list` |
-| Start local services, with Docker | `npx supabase start` |
-| Serve local Edge Functions | `npx supabase functions serve <name>` |
+| Prepare a disposable Supabase project | `npm run supabase:prepare-local -- /path/to/new-workdir` |
+| Start the disposable project with Docker | `npx --yes supabase@2.122.1 start --workdir /path/to/new-workdir` |
+| Serve Edge Functions from the same project | `npx --yes supabase@2.122.1 functions serve --workdir /path/to/new-workdir` |
 
 Read `supabase/migrations/README.md` and current tracked files before adding a migration. Use the next available numeric prefix, preserving the existing filename convention. Do not edit applied migrations. Regenerate app database types through the connected Supabase type-generation tool or the verified Supabase CLI, without inventing an `npm run db:types` script. Keep the generated output complete; do not hand-edit generated declarations to satisfy a line limit.
 
 For a local backend, the client URL is `http://127.0.0.1:54321`. Running services requires Docker and a deliberate local environment; it is not necessary for Vitest. Do not run a database reset or apply/deploy changes simply to validate a documentation edit. Remote product writes require task authorization; tracker DDL has its separate explicit authorization boundary.
+
+Run the prepare command before bootstrapping from a clean checkout. It reconstructs the three CRLF function bodies verified by the historical migration guards and writes them only to the disposable copy. The local project uses the standard Supabase ports. Keep the workdir for `status` and `stop` as well.
+
+If the Edge runtime reaches dependency hosts through a TLS-inspecting proxy on Linux, set `MOTION_SUPABASE_CA_CERT` to the trusted PEM bundle before preparing. Codex Cloud supplies `CODEX_PROXY_CERT` automatically. The runtime adds those roots to its Mozilla store and continues to verify TLS. When a proxy is configured in the default Linux Docker context, the prepare command also creates a private `.docker` directory inside the workdir. Run `start` or `functions serve` with `DOCKER_CONFIG=/path/to/new-workdir/.docker` so Edge calls to the local Kong gateway bypass the proxy. With a custom Docker context, add `kong` to that context's proxy exclusions.
+
+In Codex Cloud, the Auth and Storage container health probes can send their localhost requests through the proxy and report HTTP 403. When the probe logs show this, add `--ignore-health-check` to the local start command and confirm that the relevant API requests succeed through the local gateway before testing the app.
 
 ## Application, browser and native verification
 

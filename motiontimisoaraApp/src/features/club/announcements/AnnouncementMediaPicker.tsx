@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Film, ImagePlus, X } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -19,6 +19,8 @@ import {
 type Props = {
   files: FisierPregatit[]
   onChange: (files: FisierPregatit[]) => void
+  preparing: boolean
+  onPreparingChange: (preparing: boolean) => void
   disabled?: boolean
 }
 
@@ -42,8 +44,14 @@ function videoMeta(f: FisierPregatit): string {
     .join(' · ')
 }
 
-export default function AnnouncementMediaPicker({ files, onChange, disabled = false }: Props) {
-  const [preparing, setPreparing] = useState(false)
+export default function AnnouncementMediaPicker({
+  files,
+  onChange,
+  preparing,
+  onPreparingChange,
+  disabled = false,
+}: Props) {
+  const active = useRef(false)
   const input = useRef<HTMLInputElement>(null)
   const urls = usePreviewUrls(files)
   const photoCount = files.filter((f) => f.fel === 'IMAGE').length
@@ -53,10 +61,13 @@ export default function AnnouncementMediaPicker({ files, onChange, disabled = fa
   const busy = disabled || preparing
   const deletionDate = formatDeletionDate(termenulFilmarii('VIDEO')!)
 
-  const addFiles = async (picked: File[]) => {
-    if (!picked.length) return
-    setPreparing(true)
+  const addFiles = async (pick: () => File[] | Promise<File[]>) => {
+    if (busy || active.current) return
+    active.current = true
+    onPreparingChange(true)
     try {
+      const picked = await pick()
+      if (!picked.length) return
       const { pregatite, refuzate } = await pregatesteFisiere(picked, {
         poze: photoCount,
         filme: videoCount,
@@ -64,25 +75,24 @@ export default function AnnouncementMediaPicker({ files, onChange, disabled = fa
       if (pregatite.length) onChange([...files, ...pregatite])
       for (const reason of refuzate) toast.error(reason)
     } finally {
-      setPreparing(false)
+      active.current = false
+      onPreparingChange(false)
     }
   }
 
-  const openNativeGallery = async () => {
-    setPreparing(true)
+  const pickFromGallery = async () => {
     try {
-      const picked = await alegeDinGalerie(MAX_POZE + MAX_FILME - files.length)
-      setPreparing(false)
-      await addFiles(picked)
+      return await alegeDinGalerie(MAX_POZE + MAX_FILME - files.length)
     } catch {
-      setPreparing(false)
       toast.error('Nu am putut deschide galeria.')
+      return []
     }
   }
 
-  const open = () => (galeriaSeDeschideNativ() ? void openNativeGallery() : input.current?.click())
-
-  const remove = (index: number) => onChange(files.filter((_, j) => j !== index))
+  const open = () => {
+    if (galeriaSeDeschideNativ()) void addFiles(pickFromGallery)
+    else input.current?.click()
+  }
 
   const preview = (f: FisierPregatit, i: number) =>
     f.fel === 'VIDEO' ? (
@@ -113,10 +123,11 @@ export default function AnnouncementMediaPicker({ files, onChange, disabled = fa
         accept="image/*,video/*"
         aria-label="Alege poze sau filmare"
         className="hidden"
+        disabled={busy}
         onChange={(e) => {
           const picked = Array.from(e.target.files ?? [])
           e.target.value = ''
-          void addFiles(picked)
+          if (picked.length) void addFiles(() => picked)
         }}
       />
       <p className="text-muted-foreground text-xs" aria-live="polite">
@@ -142,7 +153,8 @@ export default function AnnouncementMediaPicker({ files, onChange, disabled = fa
                   size="icon"
                   className="absolute top-0 right-0 rounded-full hover:bg-transparent dark:hover:bg-transparent"
                   aria-label={`Scoate ${f.numeOriginal}`}
-                  onClick={() => remove(i)}
+                  disabled={busy}
+                  onClick={() => onChange(files.filter((_, j) => j !== i))}
                 >
                   <span className="bg-background/90 text-foreground flex size-7 items-center justify-center rounded-full border">
                     <X className="size-4" />

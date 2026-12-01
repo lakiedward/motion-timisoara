@@ -168,7 +168,11 @@ test('eroarea de încărcare se poate reîncerca, iar perioada fără plăți ar
   expect(screen.getByRole('button', { name: /Export CSV/ })).toBeDisabled()
 })
 
-test('intervalul personalizat schimbă perioada cerută', async () => {
+test('intervalul personalizat schimbă perioada cerută', async ({ onTestFinished }) => {
+  vi.setSystemTime(new Date(2026, 10, 26, 12))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
   const user = userEvent.setup()
   vi.mocked(getAdminPayments).mockResolvedValue([])
   renderPage()

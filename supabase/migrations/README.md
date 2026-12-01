@@ -5,6 +5,8 @@ Applied in filename order. `00001`–`00014` were authored here first.
 on 2026-08-20; their SQL is byte-identical to `supabase_migrations.schema_migrations`
 on the remote (verified by md5).
 
+For a clean local replay, use the [disposable Supabase workdir](../../docs/agent-workflows.md#environment-and-supabase). The guards in `00132`, `00133` and `00138` check raw function text. They expect the production CRLF bodies originally applied from `00072` and `00073`.
+
 | File | Remote `version` | Remote `name` |
 |------|------------------|---------------|
 | `00015_course_spots_remaining.sql` | `20260807100932` | `course_spots_remaining` |

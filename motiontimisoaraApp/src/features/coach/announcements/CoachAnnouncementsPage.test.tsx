@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -6,7 +6,13 @@ import { vi } from 'vitest'
 
 import CoachAnnouncementsPage from './CoachAnnouncementsPage'
 import { getMyCourses, type CoachCourse } from '@/api/coach'
-import { getCoachAnnouncements, type CoachAnnouncement } from '@/api/coach-announcements'
+import {
+  createCourseAnnouncement,
+  getCoachAnnouncements,
+  type CoachAnnouncement,
+} from '@/api/coach-announcements'
+import { incarcaAtasamente } from '@/api/attachments'
+import { pregatesteFisiere } from '@/lib/media'
 import { selectMenuOptionLabels } from '@/test/select-menu'
 
 vi.mock('@/api/coach', () => ({ getMyCourses: vi.fn() }))
@@ -20,6 +26,10 @@ vi.mock('@/api/attachments', () => ({
   getAtasamente: vi.fn().mockResolvedValue({}),
   incarcaAtasamente: vi.fn(),
   stergeFisiereleAnuntului: vi.fn(),
+}))
+vi.mock('@/lib/media', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/media')>()),
+  pregatesteFisiere: vi.fn(),
 }))
 
 const courses = [
@@ -103,4 +113,43 @@ test('source pills filter and Arată încă pages by 15', async () => {
   await userEvent.click(screen.getByRole('button', { name: /De la club/ }))
   expect(screen.getByText('1 din 21')).toBeInTheDocument()
   expect(screen.getAllByRole('article')).toHaveLength(1)
+})
+
+test('the coach can publish only after the selected photo is ready', async () => {
+  vi.mocked(getMyCourses).mockResolvedValue([courses[0]])
+  vi.mocked(getCoachAnnouncements).mockResolvedValue([])
+  const announcement = row({ id: 'media-announcement' })
+  vi.mocked(createCourseAnnouncement).mockResolvedValueOnce(announcement)
+  let finish!: (result: Awaited<ReturnType<typeof pregatesteFisiere>>) => void
+  vi.mocked(pregatesteFisiere).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve
+    }),
+  )
+  const image = new File(['photo'], 'bazin.jpg', { type: 'image/jpeg' })
+  const attachment = {
+    fel: 'IMAGE' as const,
+    continut: image,
+    numeOriginal: image.name,
+    contentType: image.type,
+  }
+  const user = userEvent.setup()
+
+  renderPage()
+  await user.click(await screen.findByRole('button', { name: /Anunț nou/ }))
+  await user.type(screen.getByLabelText('Ce s-a întâmplat sau ce urmează'), announcement.content)
+  await user.upload(screen.getByLabelText('Alege poze sau filmare'), image)
+
+  expect(screen.getByText('Se pregătesc fișierele…')).toBeVisible()
+  const publish = screen.getByRole('button', { name: 'Publică' })
+  expect(publish).toBeDisabled()
+  fireEvent.submit(publish.closest('form')!)
+  expect(createCourseAnnouncement).not.toHaveBeenCalled()
+
+  finish({ pregatite: [attachment], refuzate: [] })
+  await waitFor(() => expect(publish).toBeEnabled())
+  await user.click(publish)
+  await waitFor(() =>
+    expect(incarcaAtasamente).toHaveBeenCalledWith(announcement.id, [attachment], 'coach'),
+  )
 })

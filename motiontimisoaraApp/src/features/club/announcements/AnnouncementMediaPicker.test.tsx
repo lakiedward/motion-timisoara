@@ -20,7 +20,15 @@ function file(name: string, type: string, size = 2048): File {
 
 function Harness() {
   const [files, setFiles] = useState<FisierPregatit[]>([])
-  return <AnnouncementMediaPicker files={files} onChange={setFiles} />
+  const [preparing, setPreparing] = useState(false)
+  return (
+    <AnnouncementMediaPicker
+      files={files}
+      onChange={setFiles}
+      preparing={preparing}
+      onPreparingChange={setPreparing}
+    />
+  )
 }
 
 beforeEach(() => {
