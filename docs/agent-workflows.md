@@ -28,7 +28,7 @@ The interactive development preview is `http://127.0.0.1:3017` (`motion-react`).
 
 `npm test -- src/api/geocoding.test.ts` runs one actual test file. `npm test` runs the full Vitest suite; `npm test -- --maxWorkers=4` is an available bounded fallback for worker pressure, not a way to skip assertions. `npm run test:watch` is interactive. `npm run format` rewrites all matching app sources; restrict formatting to the task's files instead of creating unrelated changes.
 
-Drive end-to-end flows in a browser against the local app. Use a disposable Supabase stack with synthetic accounts and records for flows that create, edit, or delete data. Keep product QA accounts read-mostly.
+Use the [end-to-end browser checks](#end-to-end-browser-checks) for user journeys.
 
 For enrollment/payment/attendance/live-location backend changes, choose the relevant Deno contract tests and isolated SQL runner from `.github/workflows/app-ci.yml`, `.github/workflows/backend-contracts.yml` and `supabase/tests/`. Examples:
 
@@ -40,6 +40,18 @@ For enrollment/payment/attendance/live-location backend changes, choose the rele
 SQL runners create/remove their own isolated Docker containers; they do not authorize product database writes. Match coverage to the changed contract and preserve real clocks except where a test deliberately freezes Date. Consult the current CI path filters: root documentation changes do not trigger the App CI and Backend Contracts workflows.
 
 `npm run cap:sync` builds and updates native projects; inspect Git status immediately afterwards, including after interruption. `npm run android` also opens Android Studio. Do not run either just to validate documentation. CI contains Android and unsigned iOS simulator builds; passing them proves compilation/synthetic contracts, not a physical device's camera, keyboard, push, payments or background location. For native verification record runtime/device, tested SHA, app/build configuration and relevant screenshots/video/logs.
+
+## End-to-end browser checks
+
+Start the local app on port 3017 and use the shared browser for user journeys. When the user wants to watch, open the application on the shared desktop and perform the steps in the visible window. Use product QA accounts for read-only checks and a disposable Supabase stack with synthetic data for mutations.
+
+- Public: follow navigation into a filtered catalog and an offer detail. Exercise the map, mobile menu, contact validation, and sign-up and recovery pages.
+- Parent: sign in, manage a child profile and QR code, enroll in an offer, then confirm the enrollment, payment status, attendance, and announcements on the parent account.
+- Coach and club: create and edit offers and locations, publish an announcement, confirm a cash payment, and verify attendance and location sharing from the parent account. Use the role's own browser session for each handoff.
+- Admin: verify user and club administration, catalog management, reports and settings. Confirm changes with a fresh read from the affected role.
+- Native: verify device features in Android or iOS, including permissions, camera, push, deep links, and background location where applicable.
+
+Record the app revision, environment, role, steps, expected result and observed result for each journey. Record any dependency, missing fixture or device that prevents a step from being verified. Use the test scope given by the user for external integrations.
 
 ## UI inventory and design
 

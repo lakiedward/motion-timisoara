@@ -58,6 +58,7 @@ Use `npm run typecheck`, not bare `tsc --noEmit`: the root TypeScript configurat
 - `src/index.css` is the current token source. Reuse semantic tokens, established Tailwind scales and `src/components/ui/` primitives; propose missing tokens instead of adding literal colors/arbitrary sizes or a second palette.
 - Preserve Radix overlays, Sonner, Lucide icons, both themes and visible keyboard focus. Use the established portal/`z-50` pattern; check clipping, WCAG AA contrast and loading/error-retry/empty states.
 - Verify affected UI in a real browser at 375×812 for native-target surfaces and 1440×900, 768×1024, 375×812 for web surfaces as applicable. Record URL, dimensions, steps, result, captures and console errors.
+- Run end-to-end user journeys in the shared browser when the user wants to watch. Open the local application on the shared desktop and keep it visible while exercising the flows in [Agent workflows](docs/agent-workflows.md#end-to-end-browser-checks).
 - Browser emulation proves responsive rendering only. Device capabilities require relevant native runtime/device evidence; report any unverified scenario explicitly.
 
 ## Team Tracker
