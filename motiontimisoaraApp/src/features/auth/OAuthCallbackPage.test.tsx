@@ -33,6 +33,7 @@ function renderCallback(returnUrl?: string) {
         <Route path="/auth/callback" element={<OAuthCallbackPage />} />
         <Route path="/register-coach" element={<p>invitație antrenor</p>} />
         <Route path="/account" element={<p>panou părinte</p>} />
+        <Route path="/coach" element={<p>panou antrenor</p>} />
         <Route path="/account/child/new" element={<p>ecranul copilului</p>} />
         <Route path="/cursuri/abc" element={<p>pagina cursului</p>} />
         <Route path="/register-coach-extra" element={<p>alt traseu</p>} />
@@ -74,6 +75,17 @@ test('a complete ordinary profile retains its normal destination', async () => {
   renderCallback('/cursuri/abc')
   expect(await screen.findByText('pagina cursului')).toBeInTheDocument()
   expect(refresh).not.toHaveBeenCalled()
+})
+
+test('a complete coach profile returns from the public landing page to its own dashboard', async () => {
+  vi.mocked(loadAppUser).mockResolvedValue({
+    ...parent,
+    role: 'COACH',
+    phone: '+40722123456',
+    needsProfileCompletion: false,
+  })
+  renderCallback('/')
+  expect(await screen.findByText('panou antrenor')).toBeInTheDocument()
 })
 
 test.each([null, { ...parent, id: 'different-user' }])(
