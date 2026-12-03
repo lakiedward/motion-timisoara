@@ -1,3 +1,23 @@
+ALTER TABLE public.coach_live_location_sessions
+    ADD COLUMN include_enrolled_parents BOOLEAN NOT NULL DEFAULT false,
+    ADD CONSTRAINT coach_live_location_course_audience_check
+        CHECK (occurrence_id IS NOT NULL OR NOT include_enrolled_parents);
+
+CREATE FUNCTION private.course_location_parent_can_view(
+    p_actor UUID, p_occurrence UUID, p_course UUID, p_include_enrolled_parents BOOLEAN
+)
+RETURNS BOOLEAN LANGUAGE sql STABLE SET search_path = '' AS $$
+    SELECT CASE WHEN p_include_enrolled_parents THEN EXISTS (
+        SELECT FROM public.children ch
+        JOIN public.enrollments e ON e.child_id = ch.id
+        WHERE ch.parent_id = p_actor AND e.kind = 'COURSE'
+            AND e.entity_id = p_course AND e.status = 'ACTIVE'
+    ) ELSE private.course_location_parent_eligible(p_actor, p_occurrence, p_course) END;
+$$;
+
+REVOKE ALL ON FUNCTION private.course_location_parent_can_view(UUID, UUID, UUID, BOOLEAN)
+    FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION private.location_session_available(p_session UUID)
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     SELECT EXISTS (
@@ -12,6 +32,27 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
             OR (s.camp_id IS NOT NULL AND private.is_camp_location_coach(s.coach_id, s.camp_id)
                 AND clock_timestamp() >= camp.period_start::TIMESTAMP AT TIME ZONE 'Europe/Bucharest'
                 AND clock_timestamp() < (camp.period_end + 1)::TIMESTAMP AT TIME ZONE 'Europe/Bucharest')
+        )
+    );
+$$;
+
+CREATE OR REPLACE FUNCTION private.location_session_audience(p_actor UUID, p_session UUID)
+RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+    SELECT EXISTS (
+        SELECT FROM public.coach_live_location_sessions s
+        JOIN public.profiles p ON p.id = p_actor AND p.enabled
+        LEFT JOIN public.course_occurrences o ON o.id = s.occurrence_id
+        LEFT JOIN public.courses c ON c.id = o.course_id
+        LEFT JOIN public.camps camp ON camp.id = s.camp_id
+        WHERE s.id = p_session AND (
+            (p.role = 'COACH' AND s.coach_id = p_actor)
+            OR (p.role = 'CLUB' AND EXISTS (SELECT FROM public.clubs cl
+                WHERE cl.id = coalesce(c.club_id, camp.club_id) AND cl.owner_user_id = p_actor))
+            OR (p.role = 'PARENT' AND (
+                (s.camp_id IS NOT NULL AND private.camp_location_parent_eligible(p_actor, s.camp_id))
+                OR (s.occurrence_id IS NOT NULL AND private.course_location_parent_can_view(
+                    p_actor, s.occurrence_id, c.id, s.include_enrolled_parents))
+            ))
         )
     );
 $$;
@@ -52,6 +93,7 @@ DECLARE
     v_accuracy DOUBLE PRECISION;
     v_captured TIMESTAMPTZ;
     v_eligible BOOLEAN;
+    v_include_enrolled_parents BOOLEAN;
     v_allowed_keys TEXT[];
 BEGIN
     IF p_actor_id IS NULL OR jsonb_typeof(p_payload) IS DISTINCT FROM 'object' THEN
@@ -62,7 +104,7 @@ BEGIN
         RETURN jsonb_build_object('success', false, 'code', 'INVALID_REQUEST');
     END IF;
     v_allowed_keys := CASE v_action
-        WHEN 'start' THEN ARRAY['action', 'occurrenceId', 'consent', 'requestId']
+        WHEN 'start' THEN ARRAY['action', 'occurrenceId', 'consent', 'requestId', 'includeEnrolledParents']
         WHEN 'status' THEN ARRAY['action', 'occurrenceId']
         WHEN 'update' THEN ARRAY['action', 'occurrenceId', 'sessionId', 'latitude', 'longitude', 'accuracy', 'capturedAt']
         WHEN 'consent' THEN ARRAY['action', 'occurrenceId', 'sessionId', 'consent', 'expectedVersion']
@@ -75,6 +117,8 @@ BEGIN
     END IF;
     IF EXISTS (SELECT FROM unnest(v_target_keys) k WHERE jsonb_typeof(p_payload->k) IS DISTINCT FROM 'string')
         OR EXISTS (SELECT FROM jsonb_object_keys(p_payload) AS k(key) WHERE NOT k.key = ANY(v_allowed_keys))
+        OR (p_payload ? 'includeEnrolledParents' AND (p_payload ? 'campId'
+            OR p_payload->'includeEnrolledParents' IS DISTINCT FROM 'true'::JSONB))
         OR (v_action = 'start' AND jsonb_typeof(p_payload->'requestId') IS DISTINCT FROM 'string')
         OR (v_action NOT IN ('start', 'status') AND jsonb_typeof(p_payload->'sessionId') IS DISTINCT FROM 'string')
         OR (v_action IN ('start', 'consent') AND jsonb_typeof(p_payload->'consent') IS DISTINCT FROM 'boolean') THEN
@@ -82,6 +126,7 @@ BEGIN
     END IF;
     v_occurrence := (p_payload->>'occurrenceId')::UUID;
     v_camp := (p_payload->>'campId')::UUID;
+    v_include_enrolled_parents := p_payload ? 'includeEnrolledParents';
     IF v_camp IS NOT NULL THEN v_coach := (p_payload->>'coachId')::UUID; END IF;
     v_session_id := (p_payload->>'sessionId')::UUID;
     v_request_id := (p_payload->>'requestId')::UUID;
@@ -183,8 +228,14 @@ BEGIN
         v_start_expiry := CASE WHEN v_camp IS NULL THEN v_deadline ELSE LEAST(v_deadline, v_now + v_max_camp_sharing) END;
         IF v_session.id IS NULL THEN
             INSERT INTO public.coach_live_location_sessions
-                (occurrence_id, camp_id, coach_id, consented_at, started_at, expires_at, created_at, updated_at)
-                VALUES (v_occurrence, v_camp, p_actor_id, v_now, v_now, v_start_expiry, v_now, v_now)
+                (occurrence_id, camp_id, coach_id, consented_at, started_at, expires_at, created_at, updated_at,
+                    include_enrolled_parents)
+                VALUES (v_occurrence, v_camp, p_actor_id, v_now, v_now, v_start_expiry, v_now, v_now,
+                    v_include_enrolled_parents)
+                RETURNING * INTO v_session;
+        ELSIF v_start.id IS NULL AND v_include_enrolled_parents AND NOT v_session.include_enrolled_parents THEN
+            UPDATE public.coach_live_location_sessions SET include_enrolled_parents = true,
+                consented_at = v_now, updated_at = v_now WHERE id = v_session.id
                 RETURNING * INTO v_session;
         END IF;
         INSERT INTO public.coach_live_location_starts (id, coach_id, occurrence_id, camp_id, session_id, expires_at, created_at)
@@ -252,7 +303,8 @@ BEGIN
         IF v_camp IS NOT NULL THEN
             v_eligible := private.camp_location_parent_eligible(p_actor_id, v_camp);
         ELSE
-            v_eligible := private.course_location_parent_eligible(p_actor_id, v_occurrence, v_course);
+            v_eligible := private.course_location_parent_can_view(
+                p_actor_id, v_occurrence, v_course, v_session.include_enrolled_parents);
         END IF;
         IF NOT v_eligible
             AND NOT (v_action = 'consent' AND p_payload->'consent' = 'false'::JSONB)

@@ -71,9 +71,8 @@ export function LocationViewer({
           )}
           {parent && !metadata.consentGranted && (
             <p className="text-sm">
-              {camp
-                ? 'Poți vedea locația antrenorului dacă propriul copil este înscris activ în tabără, cu sosirea confirmată și fără plecare înregistrată.'
-                : 'Poți vedea locația antrenorului doar pentru ședința la care copilul tău este înscris și prezent prin QR.'}{' '}
+              {camp &&
+                'Poți vedea locația antrenorului dacă propriul copil este înscris activ în tabără, cu sosirea confirmată și fără plecare înregistrată. '}
               <span className="text-muted-foreground">
                 Acordul este valabil pentru această partajare și poate fi retras oricând.
               </span>

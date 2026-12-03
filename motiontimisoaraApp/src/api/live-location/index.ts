@@ -37,8 +37,11 @@ export type LocationRequest =
 
 async function sendLocation(body: LocationRequest, accessToken: string): Promise<LocationResponse> {
   const { occurrenceId, ...action } = body
+  const target = locationTarget(occurrenceId)
   const result = (await sendLocationPayload(
-    { ...action, ...locationTarget(occurrenceId) },
+    body.action === 'start' && 'occurrenceId' in target
+      ? { ...action, ...target, includeEnrolledParents: true }
+      : { ...action, ...target },
     accessToken,
   )) as Partial<LocationResponse>
   if (

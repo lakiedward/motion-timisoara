@@ -9,7 +9,12 @@ export type LocationRequest =
   | { action: "participants"; campId: string }
   | { action: "arrive" | "depart"; campId: string; enrollmentId: string }
   | (LocationTarget & { action: "status" })
-  | (LocationTarget & { action: "start"; requestId: string; consent: true })
+  | (LocationTarget & {
+    action: "start";
+    requestId: string;
+    consent: true;
+    includeEnrolledParents?: true;
+  })
   | (SessionRequest & { action: "read" | "stop" })
   | (SessionRequest & {
     action: "consent";
@@ -94,14 +99,24 @@ export function parseLocationRequest(value: unknown): LocationRequest | null {
       : null;
   }
   if (input.action === "start") {
+    const enrolledAudience = Object.hasOwn(input, "includeEnrolledParents");
     return input.consent === true && typeof input.requestId === "string" &&
         uuid.test(input.requestId) &&
-        only("action", ...targetKeys, "requestId", "consent")
+        only(
+          "action",
+          ...targetKeys,
+          "requestId",
+          "consent",
+          "includeEnrolledParents",
+        ) &&
+        (!enrolledAudience ||
+          ("occurrenceId" in target && input.includeEnrolledParents === true))
       ? {
         action: "start",
         ...target,
         requestId: input.requestId,
         consent: true,
+        ...(enrolledAudience ? { includeEnrolledParents: true as const } : {}),
       }
       : null;
   }
@@ -176,8 +191,7 @@ const messages: Record<string, string> = {
   SESSION_NOT_FOUND: "Partajarea locației nu este activă.",
   SESSION_EXPIRED: "Partajarea locației s-a încheiat.",
   CONSENT_REQUIRED: "Confirmă acordul pentru partajarea locației.",
-  NOT_ELIGIBLE:
-    "Locația este disponibilă părinților copiilor înscriși și confirmați prezenți.",
+  NOT_ELIGIBLE: "Contul tău nu are acces la această partajare.",
   STALE_LOCATION: "Poziția este prea veche. Trimite o poziție nouă.",
   REQUEST_CONFLICT:
     "Acordul a fost modificat între timp. Reîncarcă starea curentă.",

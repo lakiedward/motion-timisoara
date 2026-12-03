@@ -22,7 +22,7 @@ export function formatClock(iso: string, seconds = false) {
 export function audienceText(camp: boolean) {
   return camp
     ? 'Clubul organizator și părinții cu un copil înscris activ, cu sosirea confirmată și fără plecare înregistrată, pot vedea locația ta după ce își dau acordul. Partajarea apare în Anunțuri și poate continua în fundal. Se oprește automat după 8 ore sau la încheierea taberei, dacă aceasta se termină mai devreme.'
-    : 'Clubul organizator și părinții care își dau acordul și au un copil înscris și pontat prezent la această ședință pot vedea locația ta. Partajarea continuă în fundal pe dispozitivele compatibile și se oprește cel târziu la 15 minute după încheierea ședinței.'
+    : 'Clubul organizator și părinții care își dau acordul și au un copil cu înscriere activă la curs pot vedea locația ta, indiferent de pontaj. Partajarea continuă în fundal pe dispozitivele compatibile și se oprește cel târziu la 15 minute după încheierea ședinței.'
 }
 
 export function windowText(camp: boolean) {

@@ -91,6 +91,25 @@ describe('location transport', () => {
     )
   })
 
+  it('includes the enrolled audience only in a course start request', async () => {
+    const start = { action: 'start' as const, requestId: 'request', consent: true as const }
+    await locationRequest({ ...start, occurrenceId: 'course-session' }, 'coach')
+    expect(mocks.invoke).toHaveBeenLastCalledWith(
+      'coach-live-location',
+      expect.objectContaining({
+        body: { ...start, occurrenceId: 'course-session', includeEnrolledParents: true },
+      }),
+    )
+    await locationRequest(
+      { ...start, occurrenceId: campLocationKey('camp-id', 'coach-id') },
+      'coach',
+    )
+    expect(mocks.invoke).toHaveBeenLastCalledWith(
+      'coach-live-location',
+      expect.objectContaining({ body: { ...start, campId: 'camp-id', coachId: 'coach-id' } }),
+    )
+  })
+
   it('preserves server rejection codes without treating an HTTP error as success', async () => {
     mocks.invoke.mockResolvedValue({
       data: null,
