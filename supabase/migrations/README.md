@@ -93,6 +93,19 @@ installed function bodies and authenticated execution grants were verified remot
 The existing Edge function returned HTTP 401 for an unauthenticated request; its
 source did not change. Course and camp access were exercised with isolated SQL data.
 
+`00157_early_course_live_location.sql` (PR #485) was applied as remote version
+`20261203093048` (`early_course_live_location`) on 2026-12-03 from merge `a90eaf0`.
+It opens the course sharing window 30 minutes early. The new session column
+`include_enrolled_parents` records coach consent to the broader course audience.
+Point reads require the parent's consent and an active course enrollment. The
+attendance rule still applies to shares started under the earlier contract.
+Production verification matched the four installed function bodies, RLS and the
+course-only constraint. The service-only access grants remain intact. Edge
+Function `coach-live-location` v16 is active with JWT verification. All five
+installed sources matched the merge, and a request without a token returned 401.
+Netlify published `a90eaf0` at 09:32 UTC. The public attendance page serves the
+updated bundle. Course and camp behavior were verified with isolated data.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
