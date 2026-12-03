@@ -20,6 +20,7 @@ on:
       - 'supabase/migrations/00098_shared_location_guard.sql'
       - 'supabase/tests/*shared-location-guard*'
       - 'supabase/migrations/00155_manual_attendance_live_location.sql'
+      - 'supabase/migrations/00157_early_course_live_location.sql'
       - 'supabase/tests/*live-location*'
       - 'supabase/migrations/00057_android_parent_push.sql'
       - 'supabase/functions/dispatch-push/**'

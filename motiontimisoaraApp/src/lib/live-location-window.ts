@@ -1,0 +1,2 @@
+export const COURSE_LOCATION_LEAD_MS = 30 * 60_000
+export const COURSE_LOCATION_GRACE_MS = 15 * 60_000
