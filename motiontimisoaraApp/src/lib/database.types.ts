@@ -1416,6 +1416,7 @@ export type Database = {
           created_at: string
           expires_at: string
           id: string
+          include_enrolled_parents: boolean
           occurrence_id: string | null
           started_at: string
           updated_at: string
@@ -1427,6 +1428,7 @@ export type Database = {
           created_at?: string
           expires_at: string
           id?: string
+          include_enrolled_parents?: boolean
           occurrence_id?: string | null
           started_at: string
           updated_at?: string
@@ -1438,6 +1440,7 @@ export type Database = {
           created_at?: string
           expires_at?: string
           id?: string
+          include_enrolled_parents?: boolean
           occurrence_id?: string | null
           started_at?: string
           updated_at?: string

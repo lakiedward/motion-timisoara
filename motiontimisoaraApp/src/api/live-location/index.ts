@@ -1,3 +1,4 @@
+import { COURSE_LOCATION_GRACE_MS, COURSE_LOCATION_LEAD_MS } from '@/lib/live-location-window'
 import { supabase } from '@/lib/supabase'
 import { LocationError, sendLocationPayload, locationAccessToken } from './transport'
 import { locationTarget } from './target'
@@ -36,8 +37,11 @@ export type LocationRequest =
 
 async function sendLocation(body: LocationRequest, accessToken: string): Promise<LocationResponse> {
   const { occurrenceId, ...action } = body
+  const target = locationTarget(occurrenceId)
   const result = (await sendLocationPayload(
-    { ...action, ...locationTarget(occurrenceId) },
+    body.action === 'start' && 'occurrenceId' in target
+      ? { ...action, ...target, includeEnrolledParents: true }
+      : { ...action, ...target },
     accessToken,
   )) as Partial<LocationResponse>
   if (
@@ -111,8 +115,8 @@ export async function getCurrentLocationOccurrences(
     .from('course_occurrences')
     .select('id,course_id,starts_at,ends_at')
     .in('course_id', [...new Set(courseIds)])
-    .lte('starts_at', new Date(now).toISOString())
-    .gte('ends_at', new Date(now - 15 * 60000).toISOString())
+    .lte('starts_at', new Date(now + COURSE_LOCATION_LEAD_MS).toISOString())
+    .gt('ends_at', new Date(now - COURSE_LOCATION_GRACE_MS).toISOString())
     .order('starts_at', { ascending: false })
   if (error) throw new Error('Nu am putut încărca ședințele curente.')
   return data ?? []

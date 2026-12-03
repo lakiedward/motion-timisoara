@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
+  from: vi.fn(),
   getSession: vi.fn(),
   invoke: vi.fn(),
   post: vi.fn(),
@@ -10,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/supabase', () => ({
   supabase: {
+    from: mocks.from,
     auth: { getSession: mocks.getSession },
     functions: { invoke: mocks.invoke },
     channel: mocks.channel,
@@ -18,7 +20,12 @@ vi.mock('@/lib/supabase', () => ({
 }))
 vi.mock('@/lib/platform', () => ({ isNative: mocks.native }))
 vi.mock('@capacitor/core', () => ({ CapacitorHttp: { post: mocks.post } }))
-import { locationRequest, prepareLocationStop, subscribeToLocation } from './index'
+import {
+  getCurrentLocationOccurrences,
+  locationRequest,
+  prepareLocationStop,
+  subscribeToLocation,
+} from './index'
 import { campLocationKey } from './target'
 
 const session = (id = 'coach', token = 'coach-token') => ({
@@ -27,6 +34,26 @@ const session = (id = 'coach', token = 'coach-token') => ({
 })
 const success = { success: true, sessionId: 'session', expiresAt: '2026-09-09T15:00:00Z' }
 const read = { action: 'read' as const, occurrenceId: 'occurrence', sessionId: 'session' }
+
+it('loads club occurrences for the full course sharing window', async () => {
+  const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-03T16:00:00Z'))
+  const query = {
+    select: vi.fn().mockReturnThis(),
+    in: vi.fn().mockReturnThis(),
+    lte: vi.fn().mockReturnThis(),
+    gt: vi.fn().mockReturnThis(),
+    order: vi.fn().mockResolvedValue({ data: [], error: null }),
+  }
+  mocks.from.mockReturnValue(query)
+
+  try {
+    await getCurrentLocationOccurrences(['course'])
+    expect(query.lte).toHaveBeenCalledWith('starts_at', '2026-12-03T16:30:00.000Z')
+    expect(query.gt).toHaveBeenCalledWith('ends_at', '2026-12-03T15:45:00.000Z')
+  } finally {
+    now.mockRestore()
+  }
+})
 
 describe('location transport', () => {
   beforeEach(() => {
@@ -61,6 +88,25 @@ describe('location transport', () => {
         body: { action: 'stop', campId: 'camp-id', coachId: 'coach-id', sessionId: 'session' },
         headers: { Authorization: 'Bearer coach-token' },
       }),
+    )
+  })
+
+  it('includes the enrolled audience only in a course start request', async () => {
+    const start = { action: 'start' as const, requestId: 'request', consent: true as const }
+    await locationRequest({ ...start, occurrenceId: 'course-session' }, 'coach')
+    expect(mocks.invoke).toHaveBeenLastCalledWith(
+      'coach-live-location',
+      expect.objectContaining({
+        body: { ...start, occurrenceId: 'course-session', includeEnrolledParents: true },
+      }),
+    )
+    await locationRequest(
+      { ...start, occurrenceId: campLocationKey('camp-id', 'coach-id') },
+      'coach',
+    )
+    expect(mocks.invoke).toHaveBeenLastCalledWith(
+      'coach-live-location',
+      expect.objectContaining({ body: { ...start, campId: 'camp-id', coachId: 'coach-id' } }),
     )
   })
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/lib/auth-context'
+import { COURSE_LOCATION_GRACE_MS, COURSE_LOCATION_LEAD_MS } from '@/lib/live-location-window'
 import { CoachShareCard } from './coach-share/CoachShareCard'
 import { useLiveLocationSharing } from './live-location-context'
 
@@ -28,8 +29,8 @@ export function CoachLocationPanel({
   const eligibleTime =
     !!startsAt &&
     !!endsAt &&
-    now >= Date.parse(startsAt) &&
-    now < Date.parse(endsAt) + (camp ? 0 : 15 * 60_000)
+    now >= Date.parse(startsAt) - (camp ? 0 : COURSE_LOCATION_LEAD_MS) &&
+    now < Date.parse(endsAt) + (camp ? 0 : COURSE_LOCATION_GRACE_MS)
   const run = async (action: () => Promise<void>) => {
     setActionError(null)
     try {

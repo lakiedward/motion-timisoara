@@ -96,6 +96,41 @@ Deno.test("caller identities, implicit starts and ambiguous bodies are rejected"
   }
 });
 
+Deno.test("only an explicit course start can select the enrolled parent audience", async () => {
+  const legacy = parseLocationRequest(start);
+  assert(legacy?.action === "start" && !("includeEnrolledParents" in legacy));
+  const scoped = { ...start, includeEnrolledParents: true };
+  const handler = locationHandler({
+    getActor: async () => ({ id: actorId }),
+    transact: async (_id, request) => {
+      assert(
+        request.action === "start" && request.includeEnrolledParents === true,
+      );
+      return { success: true, sessionId };
+    },
+  });
+  assert((await handler(post(scoped))).status === 200);
+  assert(
+    parseLocationRequest({ ...start, includeEnrolledParents: false }) === null,
+  );
+  assert(
+    parseLocationRequest({ ...start, includeEnrolledParents: "true" }) === null,
+  );
+  assert(
+    parseLocationRequest({ ...update, includeEnrolledParents: true }) === null,
+  );
+  assert(
+    parseLocationRequest({
+      action: "start",
+      campId: occurrenceId,
+      coachId: actorId,
+      requestId,
+      consent: true,
+      includeEnrolledParents: true,
+    }) === null,
+  );
+});
+
 Deno.test("coordinates are finite and bounded and capture time must carry timezone", () => {
   for (
     const patch of [

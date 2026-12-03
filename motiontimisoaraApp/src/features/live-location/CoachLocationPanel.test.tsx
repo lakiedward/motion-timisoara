@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
@@ -64,6 +64,34 @@ test('coach must explicitly consent and the checkbox does not carry to another o
   await openSheet()
   expect(screen.getByRole('checkbox')).not.toBeChecked()
   expect(screen.getByRole('button', { name: 'Pornește partajarea' })).toBeDisabled()
+})
+
+test('a course opens for sharing thirty minutes before the start without reloading', () => {
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(new Date('2026-12-03T15:29:59Z'))
+    render(panel({ startsAt: '2026-12-03T16:00:00Z', endsAt: '2026-12-03T17:00:00Z' }))
+    expect(screen.queryByRole('button', { name: 'Partajează locația' })).not.toBeInTheDocument()
+    expect(screen.getByText(/cu 30 de minute înainte/)).toBeInTheDocument()
+
+    act(() => vi.advanceTimersByTime(1_000))
+
+    expect(screen.getByRole('button', { name: 'Partajează locația' })).toBeEnabled()
+    expect(context.start).not.toHaveBeenCalled()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('a camp does not open for sharing before its start', () => {
+  render(
+    panel({
+      occurrenceId: 'camp:one:coach',
+      context: 'camp',
+      startsAt: new Date(Date.now() + 60_000).toISOString(),
+    }),
+  )
+  expect(screen.queryByRole('button', { name: 'Partajează locația' })).not.toBeInTheDocument()
 })
 
 test('without a selected session there is no consent or start control', () => {
