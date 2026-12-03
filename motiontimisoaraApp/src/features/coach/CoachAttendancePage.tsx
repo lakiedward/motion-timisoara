@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, QrCode } from 'lucide-react'
 
 import type { AdminSession } from '@/api/attendance/admin-sessions'
-import { getCoachSessions, SESSION_GROUP_LIMIT } from '@/api/coach'
+import { getCoachCourseSessions, getCoachSessions, SESSION_GROUP_LIMIT } from '@/api/coach'
 import { Button } from '@/components/ui/button'
 import { StatusView } from '@/components/ui/status-view'
 import {
@@ -47,21 +47,64 @@ const STATUS_OPTIONS: FilterOption<SessionStatus>[] = [
 const DEFAULT_FILTERS = { ...NO_SESSION_FILTERS, status: 'all' as SessionStatus }
 
 export default function CoachAttendancePage() {
-  const [filters, setFilters] = useState(DEFAULT_FILTERS)
   const [searchParams] = useSearchParams()
   const requestedId = searchParams.get('sesiune')
-  const [selectedId, setSelectedId] = useState<string | null>(requestedId)
-  const [markingOnPhone, setMarkingOnPhone] = useState(!!requestedId)
+  const requestedCourseId = requestedId ? null : searchParams.get('curs')
+  return (
+    <CourseAttendance
+      key={requestedId ?? `course:${requestedCourseId ?? ''}`}
+      requestedId={requestedId}
+      requestedCourseId={requestedCourseId}
+    />
+  )
+}
+
+function CourseAttendance({
+  requestedId,
+  requestedCourseId,
+}: {
+  requestedId: string | null
+  requestedCourseId: string | null
+}) {
+  const [filters, setFilters] = useState(DEFAULT_FILTERS)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [markingOnPhone, setMarkingOnPhone] = useState(!!(requestedId || requestedCourseId))
   const [showOlder, setShowOlder] = useState(false)
   const [kind, setKind] = useState<'courses' | 'activities'>('courses')
+  const selectedRowRef = useRef<HTMLLIElement>(null)
+  const didScroll = useRef(false)
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['coach-sessions'],
     queryFn: getCoachSessions,
     retry: false,
   })
-  const items = useMemo(() => toSessionList(data), [data])
-  const now = useAttendanceClock(items)
+  const baseItems = useMemo(() => toSessionList(data), [data])
+  const now = useAttendanceClock(baseItems)
+  const courseSessions = useQuery({
+    queryKey: ['coach-sessions', 'course', requestedCourseId],
+    queryFn: () => getCoachCourseSessions(requestedCourseId!),
+    enabled: !!requestedCourseId && !!data?.truncated,
+    retry: false,
+  })
+  const courseSession = useMemo(() => {
+    if (!requestedCourseId || courseSessions.isLoading) return null
+    const matches = courseSessions.data
+      ? toSessionList(courseSessions.data)
+      : baseItems.filter((session) => session.courseId === requestedCourseId)
+    const { upcoming, past } = splitByTime(matches, now)
+    return currentSession(matches, now) ?? upcoming[0] ?? past[0] ?? null
+  }, [baseItems, courseSessions.data, courseSessions.isLoading, now, requestedCourseId])
+  const items = useMemo(
+    () =>
+      courseSession && !baseItems.some((session) => session.id === courseSession.id)
+        ? [...baseItems, courseSession]
+        : baseItems,
+    [baseItems, courseSession],
+  )
+  const loading = isLoading || courseSessions.isLoading
+  const destinationId = requestedId ?? courseSession?.id
+  const desiredId = selectedId ?? destinationId
   const scanSession = useMemo(() => currentSession(items, now), [items, now])
 
   const { query, status } = filters
@@ -74,12 +117,40 @@ export default function CoachAttendancePage() {
   const visible = useMemo(() => filterSessions(items, filters, now), [items, filters, now])
   const { upcoming, past } = splitByTime(visible, now)
   const recent = recentPast(past)
-  const fold = !showOlder && !searching && status !== 'unmarked' && recent.length < past.length
+  const destinationIsOlder =
+    past.some((session) => session.id === desiredId) &&
+    !recent.some((session) => session.id === desiredId)
+  const fold =
+    !showOlder &&
+    !destinationIsOlder &&
+    !searching &&
+    status !== 'unmarked' &&
+    recent.length < past.length
   const shownPast = fold && (upcoming.length || recent.length) ? recent : past
   const olderCount = past.length - shownPast.length
   const listed = [...upcoming, ...shownPast]
 
-  const sel = listed.find((s) => s.id === selectedId) ?? nearestSession(listed, now)
+  const sel =
+    listed.find((s) => s.id === desiredId) ??
+    (requestedCourseId && !selectedId ? null : nearestSession(listed, now))
+  const selectedSessionId = sel?.id
+
+  useEffect(() => {
+    if (
+      didScroll.current ||
+      loading ||
+      !destinationId ||
+      selectedSessionId !== destinationId ||
+      !selectedRowRef.current
+    )
+      return
+    const frame = requestAnimationFrame(() => {
+      selectedRowRef.current?.scrollIntoView?.({ block: 'start', inline: 'nearest' })
+      didScroll.current = true
+      setSelectedId((previous) => previous ?? destinationId)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [destinationId, loading, selectedSessionId])
 
   const set = (patch: Partial<typeof filters>) => setFilters((f) => ({ ...f, ...patch }))
   const select = (s: AdminSession) => {
@@ -137,7 +208,7 @@ export default function CoachAttendancePage() {
     ) : (
       <div className="grid gap-6 md:grid-cols-[1fr_1.2fr]">
         <div className="min-w-0 space-y-3 lg:-mx-1.5 lg:max-h-[calc(100dvh-21rem)] lg:overflow-y-auto lg:px-1.5">
-          {markingOnPhone && (
+          {markingOnPhone && sel && (
             <Button
               type="button"
               variant="ghost"
@@ -157,7 +228,8 @@ export default function CoachAttendancePage() {
               items={list}
               query={query}
               selectedId={sel?.id ?? null}
-              hideOthers={markingOnPhone}
+              selectedRowRef={selectedRowRef}
+              hideOthers={markingOnPhone && !!sel}
               onSelect={select}
               renderInline={(s) =>
                 markingOnPhone ? (
@@ -174,7 +246,7 @@ export default function CoachAttendancePage() {
               variant="outline"
               className={cn(
                 'h-touch-target min-h-touch-target w-full',
-                markingOnPhone && 'hidden md:flex',
+                markingOnPhone && sel && 'hidden md:flex',
               )}
               onClick={() => setShowOlder(true)}
             >
@@ -247,8 +319,8 @@ export default function CoachAttendancePage() {
         startsAt={sel?.startsAt}
         endsAt={sel?.endsAt}
       />
-      {!sel && !isLoading && <AttendanceOfflineQueue />}
-      {isLoading ? (
+      {!sel && !loading && <AttendanceOfflineQueue />}
+      {loading ? (
         <ClubLocationListSkeleton />
       ) : isError && !items.length ? (
         <StatusView
@@ -269,6 +341,19 @@ export default function CoachAttendancePage() {
         />
       ) : (
         <>
+          {requestedCourseId &&
+            !courseSession &&
+            (courseSessions.isError ? (
+              <StatusView
+                state="error"
+                title="Nu am putut găsi ședințele acestui curs."
+                onRetry={() => courseSessions.refetch()}
+              />
+            ) : (
+              <p role="status" className="text-muted-foreground mb-4 text-sm">
+                Nicio ședință programată pentru acest curs.
+              </p>
+            ))}
           <CourseFilterBar
             status={status}
             sport={filters.sport}

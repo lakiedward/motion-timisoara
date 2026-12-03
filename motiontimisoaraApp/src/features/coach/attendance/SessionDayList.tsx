@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { MapPin, Users } from 'lucide-react'
 
 import type { AdminSession } from '@/api/attendance/admin-sessions'
@@ -14,6 +14,7 @@ export function SessionDayList({
   items,
   query,
   selectedId,
+  selectedRowRef,
   hideOthers,
   onSelect,
   renderInline,
@@ -23,6 +24,7 @@ export function SessionDayList({
   items: AdminSession[]
   query: string
   selectedId: string | null
+  selectedRowRef?: Ref<HTMLLIElement>
   hideOthers: boolean
   onSelect: (s: AdminSession) => void
   renderInline: (s: AdminSession) => ReactNode
@@ -61,7 +63,14 @@ export function SessionDayList({
               {day.items.map((s) => {
                 const active = s.id === selectedId
                 return (
-                  <li key={s.id} className={cn(hideOthers && !active && 'hidden md:block')}>
+                  <li
+                    key={s.id}
+                    ref={active ? selectedRowRef : undefined}
+                    className={cn(
+                      'scroll-mt-20 lg:scroll-mt-2',
+                      hideOthers && !active && 'hidden md:block',
+                    )}
+                  >
                     <button
                       type="button"
                       aria-current={active ? 'true' : undefined}

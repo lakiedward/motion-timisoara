@@ -343,23 +343,32 @@ async function selectAllPages<T>(
 }
 
 export async function getCoachSessions(): Promise<CoachSessionGroups> {
+  return loadCoachSessions()
+}
+
+export async function getCoachCourseSessions(courseId: string): Promise<CoachSessionGroups> {
+  return loadCoachSessions(courseId)
+}
+
+async function loadCoachSessions(courseId?: string): Promise<CoachSessionGroups> {
   const coachId = await uid()
   const now = Date.now()
   const nowIso = new Date(now).toISOString()
   const pastCutoff = now - PAST_VISIBLE_DAYS * 24 * 60 * 60 * 1000
-
-  const [upcomingRes, pastRes] = await Promise.all([
-    supabase
+  const occurrences = () => {
+    const query = supabase
       .from('course_occurrences')
       .select(SESSION_SELECT)
       .eq('course.coach_id', coachId)
+    return courseId ? query.eq('course_id', courseId) : query
+  }
+
+  const [upcomingRes, pastRes] = await Promise.all([
+    occurrences()
       .gte('starts_at', nowIso)
       .order('starts_at', { ascending: true })
       .limit(SESSION_GROUP_LIMIT + 1),
-    supabase
-      .from('course_occurrences')
-      .select(SESSION_SELECT)
-      .eq('course.coach_id', coachId)
+    occurrences()
       .lt('starts_at', nowIso)
       .order('starts_at', { ascending: false })
       .limit(SESSION_GROUP_LIMIT + 1),

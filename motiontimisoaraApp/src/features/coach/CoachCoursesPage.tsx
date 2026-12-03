@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ClipboardCheck } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
@@ -85,6 +86,18 @@ export default function CoachCoursesPage() {
                   priceLoading={packagesPending}
                   actions={
                     <>
+                      <Button
+                        asChild
+                        variant="outline"
+                        className="h-touch-target min-h-touch-target lg:h-9 lg:min-h-9"
+                      >
+                        <Link
+                          to={`/coach/attendance?curs=${encodeURIComponent(c.id)}`}
+                          aria-label={`Prezență ${c.name}`}
+                        >
+                          <ClipboardCheck aria-hidden="true" /> Prezență
+                        </Link>
+                      </Button>
                       <PanelEditAction to={`/coach/courses/${c.id}/edit`} name={c.name} />
                       <PanelToggleAction
                         active={c.active}
