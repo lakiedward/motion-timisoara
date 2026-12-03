@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -6,9 +6,15 @@ import { vi } from 'vitest'
 
 import CoachAttendancePage from './CoachAttendancePage'
 vi.mock('@/features/live-location/CoachLocationPanel', () => ({ CoachLocationPanel: () => null }))
-import { getCoachSessions, getSessionRoster, type CoachSession } from '@/api/coach'
+import {
+  getCoachCourseSessions,
+  getCoachSessions,
+  getSessionRoster,
+  type CoachSession,
+} from '@/api/coach'
 
 vi.mock('@/api/coach', () => ({
+  getCoachCourseSessions: vi.fn(),
   getCoachSessions: vi.fn(),
   getSessionRoster: vi.fn(),
   markAttendance: vi.fn(),
@@ -20,7 +26,7 @@ vi.mock('@/api/coach', () => ({
 const mockedGetCoachSessions = vi.mocked(getCoachSessions)
 const mockedGetSessionRoster = vi.mocked(getSessionRoster)
 
-function renderPage(initial?: ReturnType<typeof groups>) {
+function renderPage(initial?: ReturnType<typeof groups>, entry = '/coach/attendance') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   if (initial) {
     queryClient.setQueryDefaults(['coach-sessions'], { staleTime: Infinity })
@@ -28,7 +34,7 @@ function renderPage(initial?: ReturnType<typeof groups>) {
   }
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>
         <CoachAttendancePage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -63,6 +69,66 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+})
+
+test('a course link opens and scrolls to the matching catalog', async () => {
+  const startsAt = '2026-08-18T12:25:00.000Z'
+  const endsAt = '2026-08-18T13:15:00.000Z'
+  const requested = session({
+    id: 'requested',
+    course_id: 'c2',
+    starts_at: startsAt,
+    ends_at: endsAt,
+    course: { id: 'c2', name: 'Alergare', location: null, sport: null },
+  })
+  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView')
+  const scrollIntoView = vi.fn()
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: scrollIntoView,
+  })
+  try {
+    renderPage(
+      groups({ upcoming: [session({ id: 'other' }), requested] }),
+      '/coach/attendance?curs=c2',
+    )
+    const card = await screen.findByRole('button', { name: /Alergare/ })
+    expect(card).toHaveAttribute('aria-current', 'true')
+    expect(await within(card.closest('li')!).findByText(/Niciun copil înscris/)).toBeInTheDocument()
+    await waitFor(() =>
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', inline: 'nearest' }),
+    )
+    expect(scrollIntoView.mock.contexts[0]).toBe(card.closest('li'))
+  } finally {
+    if (original) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', original)
+    else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
+  }
+})
+
+test('a truncated list still reveals the most recent session of the selected course', async () => {
+  const target = session({
+    id: 'older',
+    course_id: 'c2',
+    starts_at: '2026-07-12T12:00:00Z',
+    ends_at: '2026-07-12T13:00:00Z',
+    course: { id: 'c2', name: 'Ciclism', location: null, sport: null },
+  })
+  vi.mocked(getCoachCourseSessions).mockResolvedValueOnce(groups({ past: [target] }))
+  renderPage(
+    groups({ upcoming: [session({ id: 'other' })], truncated: true }),
+    '/coach/attendance?curs=c2',
+  )
+  const card = await screen.findByRole('button', { name: /Ciclism/ })
+  expect(getCoachCourseSessions).toHaveBeenCalledWith('c2')
+  expect(card).toHaveAttribute('aria-current', 'true')
+})
+
+test('a course without sessions does not preselect a different course', async () => {
+  renderPage(groups({ upcoming: [session({ id: 'other' })] }), '/coach/attendance?curs=c2')
+  expect(await screen.findByText('Nicio ședință programată pentru acest curs.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Înot începători/ })).not.toHaveAttribute(
+    'aria-current',
+  )
 })
 
 // --- Criteriul 1: starea pontării pe card ---
@@ -336,7 +402,10 @@ test('Nepontate includes a session when attendance opens without refreshing', ()
 
   act(() => vi.advanceTimersByTime(60_000))
 
-  expect(screen.getByRole('button', { name: 'Nepontate 1' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: 'Nepontate 1' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   expect(screen.getByText('1 ședință')).toBeInTheDocument()
 })
 

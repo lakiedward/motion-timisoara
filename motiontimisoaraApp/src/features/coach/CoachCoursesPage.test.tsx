@@ -64,6 +64,22 @@ function course(overrides: Partial<CoachCourse>): CoachCourse {
   } as CoachCourse
 }
 
+test('each attendance action links to the course on its own card', async () => {
+  mockedGetMyCourses.mockResolvedValue([
+    course({ id: 'course-a', name: 'Înot' }),
+    course({ id: 'course-b', name: 'Alergare', active: false }),
+  ])
+  renderPage()
+  expect(await screen.findByRole('link', { name: 'Prezență Înot' })).toHaveAttribute(
+    'href',
+    '/coach/attendance?curs=course-a',
+  )
+  expect(screen.getByRole('link', { name: 'Prezență Alergare' })).toHaveAttribute(
+    'href',
+    '/coach/attendance?curs=course-b',
+  )
+})
+
 test('header keeps Cursurile mele and a full-width-on-phone Curs nou under it, like the other panel lists', async () => {
   mockedGetMyCourses.mockResolvedValue([])
   renderPage()

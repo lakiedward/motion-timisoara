@@ -61,7 +61,7 @@ export function CourseListRow({
             </Badge>
           )}
         </div>
-        <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <span className="inline-flex min-w-0 items-center gap-1 wrap-anywhere">
             <MapPin aria-hidden="true" className="size-4 shrink-0" />
             <Highlight text={c.location?.name ?? '—'} query={query} />
@@ -87,7 +87,7 @@ export function CourseListRow({
               / ședință
             </span>
           )}
-        </p>
+        </div>
         {showCoach && (
           <p className="text-muted-foreground mt-1 text-sm wrap-anywhere">
             Antrenor: <Highlight text={c.coach?.name?.trim() || '—'} query={query} />
@@ -95,7 +95,7 @@ export function CourseListRow({
         )}
         {note}
       </div>
-      <div className="flex shrink-0 gap-2">{actions}</div>
+      <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>
     </li>
   )
 }
