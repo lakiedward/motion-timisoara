@@ -5,13 +5,13 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 
 import { AuthLayout } from './AuthLayout'
-import { useReturnUrl, welcomeChildPath, withReturnUrl } from './return-url'
+import { loginDestination, useReturnUrl, welcomeChildPath, withReturnUrl } from './return-url'
 import { isCoachContinuation } from './coach/continuation'
 import { CircleAlert } from 'lucide-react'
 import { AuthFields } from './AuthFields'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
-import { completeProfile, loadAppUser, roleHome, type AppUser } from '@/api/auth'
+import { completeProfile, loadAppUser, type AppUser } from '@/api/auth'
 import { useAuth } from '@/lib/auth-context'
 
 type Phase = 'loading' | 'complete-profile' | 'error'
@@ -57,7 +57,7 @@ export default function OAuthCallbackPage() {
         reset({ name: u.name, phone: '' })
         setPhase('complete-profile')
       } else {
-        navigate(returnUrl || roleHome(u.role), { replace: true })
+        navigate(loginDestination(u.role, returnUrl), { replace: true })
       }
     }
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -93,7 +93,7 @@ export default function OAuthCallbackPage() {
     }
     await refresh()
     navigate(
-      pending.role === 'PARENT' ? welcomeChildPath(returnUrl) : returnUrl || roleHome(pending.role),
+      pending.role === 'PARENT' ? welcomeChildPath(returnUrl) : loginDestination(pending.role, returnUrl),
       { replace: true },
     )
   }

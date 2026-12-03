@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { CircleAlert } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -9,10 +9,10 @@ import { AuthLayout } from './AuthLayout'
 import { AuthFields } from './AuthFields'
 import { GoogleSignInButton } from './GoogleSignInButton'
 import { loginErrorMessage } from './login-error'
-import { useReturnUrl, withReturnUrl } from './return-url'
+import { loginDestination, useReturnUrl, withReturnUrl } from './return-url'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
-import { loadAppUser, roleHome, signInWithPassword } from '@/api/auth'
+import { signInWithPassword } from '@/api/auth'
 import { useAuth } from '@/lib/auth-context'
 
 const schema = z.object({
@@ -22,9 +22,9 @@ const schema = z.object({
 type Values = z.infer<typeof schema>
 
 export default function LoginPage() {
-  const navigate = useNavigate()
-  const { user, loading, refresh } = useAuth()
+  const { user, loading, profileError, refresh } = useAuth()
   const [serverError, setServerError] = useState<string | null>(null)
+  const [retryingProfile, setRetryingProfile] = useState(false)
   const returnUrl = useReturnUrl()
 
   const {
@@ -44,16 +44,10 @@ export default function LoginPage() {
       return
     }
     await refresh()
-    if (returnUrl) {
-      navigate(returnUrl)
-      return
-    }
-    const u = await loadAppUser()
-    navigate(u ? roleHome(u.role) : '/account')
   }
 
   if (!isSubmitting) {
-    if (user) return <Navigate to={returnUrl || roleHome(user.role)} replace />
+    if (user) return <Navigate to={loginDestination(user.role, returnUrl)} replace />
     if (loading) {
       return (
         <div role="status" aria-label="Se încarcă" className="grid min-h-dvh place-items-center">
@@ -62,6 +56,8 @@ export default function LoginPage() {
       )
     }
   }
+
+  const error = serverError ?? profileError
 
   return (
     <AuthLayout
@@ -86,14 +82,31 @@ export default function LoginPage() {
           <span className="bg-border h-px flex-1" /> sau <span className="bg-border h-px flex-1" />
         </div>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          {serverError && (
+          {error && (
             <p
               className="bg-destructive/10 text-destructive flex items-start gap-2 rounded-md px-3 py-2 text-sm"
               role="alert"
             >
               <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              {serverError}
+              {error}
             </p>
+          )}
+          {profileError && !serverError && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSubmitting || retryingProfile}
+              onClick={async () => {
+                setRetryingProfile(true)
+                try {
+                  await refresh()
+                } finally {
+                  setRetryingProfile(false)
+                }
+              }}
+            >
+              {retryingProfile ? 'Se verifică profilul…' : 'Reîncearcă'}
+            </Button>
           )}
           <AuthFields columns={2}>
             <Field
@@ -123,7 +136,7 @@ export default function LoginPage() {
               </div>
             </div>
           </AuthFields>
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
+          <Button type="submit" className="w-full" disabled={isSubmitting || retryingProfile}>
             {isSubmitting ? 'Se conectează…' : 'Autentificare'}
           </Button>
         </form>

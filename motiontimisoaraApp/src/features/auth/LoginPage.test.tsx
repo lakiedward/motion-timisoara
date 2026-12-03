@@ -32,6 +32,9 @@ function renderLogin(entry = '/login') {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/account" element={<div>contul părintelui</div>} />
         <Route path="/account/children" element={<div>copiii mei</div>} />
+        <Route path="/coach" element={<div>panoul antrenorului</div>} />
+        <Route path="/coach/attendance" element={<div>prezența la curs</div>} />
+        <Route path="/register-coach" element={<div>invitație antrenor</div>} />
       </Routes>
     </MemoryRouter>,
   )
@@ -140,6 +143,47 @@ test('a signed-in user with a returnUrl goes to that page', () => {
   renderLogin('/login?returnUrl=%2Faccount%2Fchildren')
 
   expect(screen.getByText('copiii mei')).toBeInTheDocument()
+})
+
+test.each(['/', '/cont', '/account', '/admin/users', '/login'])(
+  'a signed-in coach returns to their dashboard from %s',
+  (target) => {
+    mockedUseAuth.mockReturnValue({
+      ...signedOut(),
+      user: { id: 'u1', role: 'COACH' },
+    } as unknown as AuthState)
+    renderLogin(`/login?returnUrl=${encodeURIComponent(target)}`)
+
+    expect(screen.getByText('panoul antrenorului')).toBeInTheDocument()
+  },
+)
+
+test.each([
+  ['/coach/attendance?curs=8', 'prezența la curs'],
+  ['/register-coach?returnUrl=%2Fcursuri%2F8', 'invitație antrenor'],
+])('a signed-in coach can continue to %s', (target, screenText) => {
+  mockedUseAuth.mockReturnValue({
+    ...signedOut(),
+    user: { id: 'u1', role: 'COACH' },
+  } as unknown as AuthState)
+  renderLogin(`/login?returnUrl=${encodeURIComponent(target)}`)
+
+  expect(screen.getByText(screenText)).toBeInTheDocument()
+})
+
+test('a profile failure can be retried without entering the password again', async () => {
+  const refresh = vi.fn().mockResolvedValue(null)
+  mockedUseAuth.mockReturnValue({
+    ...signedOut(),
+    profileError: 'Nu am putut încărca profilul.',
+    refresh,
+  })
+  renderLogin()
+
+  expect(screen.getByRole('alert')).toHaveTextContent('Nu am putut încărca profilul.')
+  await userEvent.click(screen.getByRole('button', { name: 'Reîncearcă' }))
+  expect(refresh).toHaveBeenCalledOnce()
+  expect(mockedSignIn).not.toHaveBeenCalled()
 })
 
 test('while the session is still loading the form is not shown', () => {
