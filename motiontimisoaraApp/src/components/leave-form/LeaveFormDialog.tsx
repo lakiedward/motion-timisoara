@@ -14,6 +14,7 @@ export function LeaveFormDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Renunți la modificări?"
+      description="Ce ai schimbat și n-ai salvat se pierde."
       cancelLabel="Rămân"
       confirmLabel="Renunț"
       destructive

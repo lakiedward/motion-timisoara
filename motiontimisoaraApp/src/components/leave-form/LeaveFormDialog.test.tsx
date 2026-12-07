@@ -10,6 +10,7 @@ test('uses the shared confirm dialog with stay focused first and leave as the de
   render(<LeaveFormDialog open onOpenChange={onOpenChange} onLeave={onLeave} />)
   const dialog = screen.getByRole('alertdialog', { name: 'Renunți la modificări?' })
   expect(dialog).toHaveAttribute('data-slot', 'confirm-dialog')
+  expect(dialog).toHaveAccessibleDescription('Ce ai schimbat și n-ai salvat se pierde.')
   expect(dialog).toHaveClass('rounded-xl')
   expect(dialog).not.toHaveClass('shadow-lg')
   const ramn = screen.getByRole('button', { name: 'Rămân' })
