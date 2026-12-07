@@ -16,6 +16,7 @@ import {
   Sheet,
   SheetClose,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -159,6 +160,11 @@ export function Header() {
               <SheetTitle className="text-left">
                 <Logo />
               </SheetTitle>
+              <SheetDescription className="sr-only">
+                {user
+                  ? 'Navighează pe site, deschide contul tău sau deconectează-te.'
+                  : 'Navighează pe site, autentifică-te sau creează un cont.'}
+              </SheetDescription>
             </SheetHeader>
             {user && (
               <div className="bg-muted mx-4 flex items-center gap-3 rounded-2xl p-3">
