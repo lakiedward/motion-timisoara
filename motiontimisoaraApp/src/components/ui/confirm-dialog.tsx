@@ -43,6 +43,7 @@ function ConfirmDialog({
         <DialogPrimitive.Content
           role="alertdialog"
           data-slot="confirm-dialog"
+          {...(description ? {} : { 'aria-describedby': undefined })}
           onOpenAutoFocus={(event) => {
             event.preventDefault()
             returnFocusRef.current =
