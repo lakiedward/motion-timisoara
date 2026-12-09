@@ -84,6 +84,7 @@ import SignupChoicePage from '@/features/auth/SignupChoicePage'
 import ForgotPasswordPage from '@/features/auth/ForgotPasswordPage'
 import ResetPasswordPage from '@/features/auth/ResetPasswordPage'
 import OAuthCallbackPage from '@/features/auth/OAuthCallbackPage'
+import OAuthConsentPage from '@/features/oauth-consent/OAuthConsentPage'
 import CoachSignupPage from '@/features/auth/CoachSignupPage'
 import ClubSignupPage from '@/features/auth/ClubSignupPage'
 import AccountLayout from '@/features/account/AccountLayout'
@@ -484,6 +485,20 @@ export const router = createBrowserRouter([
       },
       { path: '/reset-password', element: <ResetPasswordPage />, handle: pageTitle('Parolă nouă') },
       { path: '/auth/callback', element: <OAuthCallbackPage />, handle: pageTitle('Te conectăm') },
+      ...(NATIVE_BUILD
+        ? []
+        : webOnly([
+            {
+              element: <RequireAuth />,
+              children: [
+                {
+                  path: '/oauth/consent',
+                  element: <OAuthConsentPage />,
+                  handle: pageTitle('Conectezi un asistent AI'),
+                },
+              ],
+            },
+          ])),
     ],
   },
 ])
