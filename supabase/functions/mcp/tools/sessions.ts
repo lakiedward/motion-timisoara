@@ -2,6 +2,7 @@ import { z } from "npm:zod@4.3.6";
 import type { ToolContext } from "../context.ts";
 import { defineTool } from "../lib/define.ts";
 import { fromDb, ToolError } from "../lib/errors.ts";
+import { civilDateInZone } from "../lib/occurrences.ts";
 import { id, requireClubIfClub } from "./shared.ts";
 
 const ATTENDANCE_MESSAGES: Record<string, string> = {
@@ -16,6 +17,15 @@ const ATTENDANCE_MESSAGES: Record<string, string> = {
 };
 
 const SESSION_LIMIT = 100;
+
+export type DatedPackage = { sessions: number; sessions_used: number; valid_from: string; valid_until: string };
+
+export function sessionsAvailable(remaining: number | null, packages: DatedPackage[] | null, sessionDate: string): number {
+  const dated = (packages ?? [])
+    .filter((p) => p.valid_from <= sessionDate && sessionDate <= p.valid_until)
+    .reduce((sum, p) => sum + (p.sessions - p.sessions_used), 0);
+  return Math.max(remaining ?? 0, 0) + dated;
+}
 
 function ageOn(birthDate: string | null, on: Date): number | null {
   if (!birthDate) return null;
@@ -104,15 +114,22 @@ export const sessionTools = [
       if (!occ) throw new ToolError("Ședința nu există sau nu ai acces la ea.", "NOT_FOUND");
       const session = occ as { id: string; course_id: string; starts_at: string };
       const [enrollments, attendance] = await Promise.all([
-        ctx.db.from("enrollments").select("remaining_sessions, child:children(id, name, birth_date)")
+        ctx.db.from("enrollments").select(
+          "remaining_sessions, child:children(id, name, birth_date), monthly_packages:enrollment_monthly_packages(sessions, sessions_used, valid_from, valid_until)",
+        )
           .eq("kind", "COURSE").eq("entity_id", session.course_id).eq("status", "ACTIVE"),
         ctx.db.from("attendance").select("child_id, status").eq("occurrence_id", occurrenceId),
       ]);
       if (enrollments.error) throw fromDb(enrollments.error);
       if (attendance.error) throw fromDb(attendance.error);
       const marks = new Map(((attendance.data ?? []) as { child_id: string; status: string }[]).map((a) => [a.child_id, a.status]));
-      type Row = { remaining_sessions: number | null; child: { id: string; name: string; birth_date: string | null } | null };
+      type Row = {
+        remaining_sessions: number | null;
+        child: { id: string; name: string; birth_date: string | null } | null;
+        monthly_packages: DatedPackage[] | null;
+      };
       const startsAt = new Date(session.starts_at);
+      const sessionDate = civilDateInZone(startsAt);
       return {
         occurrenceId,
         courseId: session.course_id,
@@ -121,7 +138,7 @@ export const sessionTools = [
           childId: r.child!.id,
           name: r.child!.name,
           age: ageOn(r.child!.birth_date, startsAt),
-          remainingSessions: r.remaining_sessions,
+          remainingSessions: sessionsAvailable(r.remaining_sessions, r.monthly_packages, sessionDate),
           status: marks.get(r.child!.id) ?? null,
         })).sort((a, b) => a.name.localeCompare(b.name, "ro")),
       };

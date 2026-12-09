@@ -1,10 +1,5 @@
 import { supabase } from '@/lib/supabase'
 
-// AI assistants (Claude, ChatGPT …) the signed-in user connected through the
-// OAuth consent page. Disconnecting revokes the grant: Supabase deletes the
-// assistant's sessions and refresh tokens, and the MCP function refuses its
-// next request because it checks the session on every call.
-
 export const ASSISTANTS_LOAD_ERROR = 'Nu am putut încărca asistenții conectați. Încearcă din nou.'
 export const ASSISTANT_DISCONNECT_ERROR = 'Nu am putut deconecta asistentul. Încearcă din nou.'
 

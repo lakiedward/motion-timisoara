@@ -1,4 +1,4 @@
-import { assert, assertEquals, assertMatch, assertThrows } from "https://deno.land/std@0.177.0/testing/asserts.ts";
+import { assert, assertEquals, assertMatch, assertRejects, assertThrows } from "https://deno.land/std@0.177.0/testing/asserts.ts";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.108.2";
 import { z } from "npm:zod@4.3.6";
 import {
@@ -11,7 +11,8 @@ import {
 } from "./context.ts";
 import { defineTool, runTool, type ToolDef } from "./lib/define.ts";
 import { fromDb, NOT_FOUND, ToolError } from "./lib/errors.ts";
-import { checkImageUrl, sniffImage } from "./lib/hero.ts";
+import { checkImageUrl, downloadImage, sniffImage } from "./lib/hero.ts";
+import { sessionsAvailable } from "./tools/sessions.ts";
 import { targetIdOf, WRITE_LIMIT } from "./lib/journal.ts";
 import { createHandler, protectedResourceMetadata } from "./server.ts";
 import { allTools } from "./tools/index.ts";
@@ -29,7 +30,6 @@ const COACH: Caller = {
 
 type Logged = Record<string, unknown>;
 
-// Minimal stand-in for the user's Supabase client: only the journal table is used here.
 function fakeDb(recentWrites: number, logged: Logged[]): SupabaseClient {
   const query = {
     select: () => query,
@@ -214,38 +214,38 @@ Deno.test("grant revoke checks the answer, retries temporary errors once and log
       if (next === "network") return Promise.reject(new TypeError("connection reset"));
       return Promise.resolve(new Response(null, { status: next }));
     }) as typeof fetch;
-    return { calls, send };
+    return { calls, target: { baseUrl: "https://db.test", anonKey: "anon", send } };
   };
   const logged: string[] = [];
   const original = console.error;
   console.error = (line: string) => logged.push(line);
   try {
     const ok = scripted(204);
-    assertEquals(await revokeOwnGrant("tok", "client a", ok.send), "revoked");
+    assertEquals(await revokeOwnGrant("tok", "client a", ok.target), "revoked");
     assertEquals(ok.calls.length, 1);
     assertEquals(ok.calls[0].method, "DELETE");
     assertEquals(ok.calls[0].auth, "Bearer tok");
-    assertMatch(ok.calls[0].url, /\/auth\/v1\/user\/oauth\/grants\?client_id=client%20a$/);
+    assertEquals(ok.calls[0].url, "https://db.test/auth/v1/user/oauth/grants?client_id=client%20a");
 
-    assertEquals(await revokeOwnGrant("tok", "c", scripted(404).send), "revoked");
+    assertEquals(await revokeOwnGrant("tok", "c", scripted(404).target), "revoked");
 
     const flaky = scripted(503, 204);
-    assertEquals(await revokeOwnGrant("tok", "c", flaky.send), "revoked");
+    assertEquals(await revokeOwnGrant("tok", "c", flaky.target), "revoked");
     assertEquals(flaky.calls.length, 2);
 
     const dropped = scripted("network", 204);
-    assertEquals(await revokeOwnGrant("tok", "c", dropped.send), "revoked");
+    assertEquals(await revokeOwnGrant("tok", "c", dropped.target), "revoked");
     assertEquals(logged.length, 0);
 
     const down = scripted(503, 503);
-    assertEquals(await revokeOwnGrant("tok", "c", down.send), "failed");
+    assertEquals(await revokeOwnGrant("tok", "c", down.target), "failed");
     assertEquals(down.calls.length, 2);
 
     const offline = scripted("network", "network");
-    assertEquals(await revokeOwnGrant("tok", "c", offline.send), "failed");
+    assertEquals(await revokeOwnGrant("tok", "c", offline.target), "failed");
 
     const refused = scripted(401);
-    assertEquals(await revokeOwnGrant("tok", "c", refused.send), "failed");
+    assertEquals(await revokeOwnGrant("tok", "c", refused.target), "failed");
     assertEquals(refused.calls.length, 1);
 
     assertEquals(logged.length, 3);
@@ -382,6 +382,51 @@ Deno.test("only JPEG, PNG and WebP bytes are accepted as images", () => {
   const webp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
   assertEquals(sniffImage(webp)?.ext, "webp");
   assertEquals(sniffImage(new TextEncoder().encode("<svg onload=alert(1)>")), null);
+});
+
+Deno.test("photo redirects are checked before each request, never followed blindly", async () => {
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  const site = (routes: Record<string, string | "image">) => {
+    const asked: string[] = [];
+    const fetcher = ((input: URL | string, init?: RequestInit) => {
+      const url = String(input);
+      asked.push(url);
+      assertEquals(init?.redirect, "manual");
+      const route = routes[url];
+      if (route === "image") return Promise.resolve(new Response(jpeg, { status: 200 }));
+      if (route) return Promise.resolve(new Response(null, { status: 302, headers: { location: route } }));
+      return Promise.resolve(new Response(null, { status: 404 }));
+    }) as typeof fetch;
+    return { asked, fetcher };
+  };
+
+  const ok = site({ "https://a.example/p.jpg": "/img/p.jpg", "https://a.example/img/p.jpg": "image" });
+  assertEquals((await downloadImage("https://a.example/p.jpg", ok.fetcher)).ext, "jpg");
+  assertEquals(ok.asked, ["https://a.example/p.jpg", "https://a.example/img/p.jpg"]);
+
+  for (const inside of ["http://127.0.0.1/admin", "https://localhost/x", "https://10.0.0.5/x", "http://a.example/x"]) {
+    const bad = site({ "https://a.example/p.jpg": inside });
+    await assertRejects(() => downloadImage("https://a.example/p.jpg", bad.fetcher), ToolError);
+    assertEquals(bad.asked, ["https://a.example/p.jpg"]);
+  }
+
+  const loop = site({ "https://a.example/1": "https://a.example/2", "https://a.example/2": "https://a.example/1" });
+  await assertRejects(() => downloadImage("https://a.example/1", loop.fetcher), ToolError, "prea multe");
+  assertEquals(loop.asked.length, 4);
+});
+
+Deno.test("roster counts open sessions plus dated packages valid on the session day", () => {
+  const pack = (valid_from: string, valid_until: string, sessions = 8, sessions_used = 3) => ({
+    sessions,
+    sessions_used,
+    valid_from,
+    valid_until,
+  });
+  assertEquals(sessionsAvailable(0, [pack("2026-12-01", "2026-12-31")], "2026-12-15"), 5);
+  assertEquals(sessionsAvailable(2, [pack("2026-12-01", "2026-12-31")], "2026-12-31"), 7);
+  assertEquals(sessionsAvailable(2, [pack("2026-11-01", "2026-11-30")], "2026-12-01"), 2);
+  assertEquals(sessionsAvailable(-1, [pack("2027-01-01", "2027-01-31")], "2026-12-15"), 0);
+  assertEquals(sessionsAvailable(null, null, "2026-12-15"), 0);
 });
 
 Deno.test("a single-price camp shows its price items like the site's edit form", () => {

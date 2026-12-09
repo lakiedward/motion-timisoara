@@ -45,23 +45,24 @@ function isTemporary(status: number): boolean {
   return status === 408 || status === 429 || status >= 500;
 }
 
-// Revokes the caller's own grant for this assistant with the caller's token,
-// the same call as "Deconectează" on the site. 2xx or 404 (already gone) count
-// as revoked. A network error, 408, 429 or 5xx is retried once. Any failure is
-// logged (client id and status only, never the token) and the 403 still stands;
-// the grant is tried again on the assistant's next call, since every call is refused.
+export type RevokeTarget = { baseUrl: string; anonKey: string; send: typeof fetch };
+
+function envRevokeTarget(): RevokeTarget {
+  return { baseUrl: Deno.env.get("SUPABASE_URL") ?? "", anonKey: Deno.env.get("SUPABASE_ANON_KEY") ?? "", send: fetch };
+}
+
 export async function revokeOwnGrant(
   token: string,
   clientId: string,
-  send: typeof fetch = fetch,
+  target: RevokeTarget = envRevokeTarget(),
 ): Promise<GrantRevoke> {
-  const url = `${Deno.env.get("SUPABASE_URL")}/auth/v1/user/oauth/grants?client_id=${encodeURIComponent(clientId)}`;
+  const url = `${target.baseUrl}/auth/v1/user/oauth/grants?client_id=${encodeURIComponent(clientId)}`;
   let last = "";
   for (let attempt = 1; attempt <= REVOKE_ATTEMPTS; attempt++) {
     try {
-      const response = await send(url, {
+      const response = await target.send(url, {
         method: "DELETE",
-        headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY") ?? "", Authorization: `Bearer ${token}` },
+        headers: { apikey: target.anonKey, Authorization: `Bearer ${token}` },
       });
       await response.body?.cancel();
       if (response.ok || response.status === 404) return "revoked";
@@ -89,9 +90,6 @@ export async function resolveCaller(
   if (!clientId) {
     return { status: 401, error: "invalid_token", description: TOKEN_REFUSED };
   }
-  // getClaims only checks the signature. getUser asks Auth whether the session
-  // still exists, so a revoked grant, a global sign-out, a password change or a
-  // ban stops the assistant at once instead of when the access token expires.
   const [{ data: userData, error: userError }, { data: rows, error }] = await Promise.all([
     db.auth.getUser(token),
     db.rpc("my_profile"),
@@ -106,9 +104,6 @@ export async function resolveCaller(
     return { status: 401, error: "invalid_token", description: TOKEN_REFUSED };
   }
   if (profile.role !== "COACH" && profile.role !== "CLUB") {
-    // The consent page never lets these roles approve, but Supabase's consent
-    // endpoint can still be called directly. Drop the grant so it does not stay
-    // on an account that has no "Asistenți conectați" screen to remove it.
     await dropGrant(token, clientId).catch(() => undefined);
     return { status: 403, error: "access_denied", description: ROLE_REFUSED };
   }

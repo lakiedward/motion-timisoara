@@ -4,6 +4,8 @@ import { defineTool } from "../lib/define.ts";
 import { fromDb, ToolError } from "../lib/errors.ts";
 import { id, LOCATION_TYPES, requireClubIfClub } from "./shared.ts";
 
+const LOCATION_IN_USE = "Locația este folosită de cursuri, activități sau tabere. O poți dezactiva.";
+
 const fields = {
   name: z.string().trim().min(2).max(120).describe("Numele locației."),
   type: z.enum(LOCATION_TYPES).describe("Tipul locației (ex. POOL = bazin, GYM = sală de sport, OTHER = alt tip)."),
@@ -116,9 +118,19 @@ export const locationTools = [
     kind: "destructive",
     roles: ["COACH", "CLUB"],
     run: async ({ id: locationId }, ctx) => {
+      const [camps, competitions] = await Promise.all(
+        ["camps", "competitions"].map((table) =>
+          ctx.db.from(table).select("id", { count: "exact", head: true }).eq("location_id", locationId)
+        ),
+      );
+      if (camps.error) throw fromDb(camps.error);
+      if (competitions.error) throw fromDb(competitions.error);
+      if ((camps.count ?? 0) + (competitions.count ?? 0) > 0) {
+        throw new ToolError(LOCATION_IN_USE, "HAS_HISTORY");
+      }
       const { data, error } = await ctx.db.from("locations").delete().eq("id", locationId).select("id").maybeSingle();
       if (error?.code === "23503") {
-        throw new ToolError("Locația este folosită de cursuri, activități sau tabere. O poți dezactiva.", "HAS_HISTORY");
+        throw new ToolError(LOCATION_IN_USE, "HAS_HISTORY");
       }
       if (error) throw fromDb(error);
       if (!data) throw new ToolError("Locația nu mai există sau nu ai permisiunea să o ștergi.", "NOT_FOUND");

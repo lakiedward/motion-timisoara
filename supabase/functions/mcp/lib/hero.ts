@@ -3,6 +3,8 @@ import { fromDb, ToolError } from "./errors.ts";
 
 export const HERO_MAX_BYTES = 8 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 10_000;
+const MAX_REDIRECTS = 3;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 export type HeroTarget = "courses" | "activities" | "camps";
 
@@ -51,19 +53,29 @@ export async function downloadImage(
   raw: string,
   fetcher: typeof fetch = fetch,
 ): Promise<{ bytes: Uint8Array; ext: string; type: string }> {
-  const url = checkImageUrl(raw);
-  let response: Response;
-  try {
-    response = await fetcher(url, {
-      redirect: "follow",
-      credentials: "omit",
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      headers: { Accept: "image/jpeg,image/png,image/webp" },
-    });
-  } catch {
-    throw new ToolError("Nu am putut descărca poza de la adresa dată.", "DOWNLOAD");
+  let url = checkImageUrl(raw);
+  const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+  let response: Response | null = null;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    try {
+      response = await fetcher(url, {
+        redirect: "manual",
+        credentials: "omit",
+        signal,
+        headers: { Accept: "image/jpeg,image/png,image/webp" },
+      });
+    } catch {
+      throw new ToolError("Nu am putut descărca poza de la adresa dată.", "DOWNLOAD");
+    }
+    const location = REDIRECT_STATUSES.has(response.status) ? response.headers.get("location") : null;
+    if (!location) break;
+    await response.body?.cancel();
+    if (hop === MAX_REDIRECTS) {
+      throw new ToolError("Adresa pozei redirecționează de prea multe ori.", "DOWNLOAD");
+    }
+    url = checkImageUrl(URL.canParse(location, url) ? new URL(location, url).href : location);
   }
-  if (response.url) checkImageUrl(response.url);
+  if (!response) throw new ToolError("Nu am putut descărca poza de la adresa dată.", "DOWNLOAD");
   if (!response.ok || !response.body) {
     throw new ToolError(`Adresa pozei a răspuns cu eroarea ${response.status}.`, "DOWNLOAD");
   }

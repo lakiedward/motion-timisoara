@@ -131,9 +131,6 @@ async function readCamp(ctx: ToolContext, campId: string) {
 export const SINGLE_PRICE_NOTE =
   "Tabăra are un preț unic (varianta veche, pricing_mode=single). Ca pe site, la save_camp trimite-l ca o categorie de vârstă cu aceleași componente, completând vârstele.";
 
-// Camps saved before by_age pricing keep one price split into camp_price_items.
-// The site's edit form reads them (getCategoriile) and saves the camp back as
-// by_age; get_camp shows them the same way so the assistant can do the same.
 export function singlePriceOf(
   camp: Record<string, unknown>,
   items: { name: string; amount: number; description: string | null }[],
