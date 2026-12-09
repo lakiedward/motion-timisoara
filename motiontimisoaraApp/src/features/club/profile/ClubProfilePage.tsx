@@ -9,6 +9,7 @@ import { toast } from 'sonner'
 import { getAdminClub, type ClubProfileRow } from '@/api/accounts/admin-accounts'
 import { getMyClub, updateClub } from '@/api/club'
 import { FormSection, RequiredFieldsNote, RequiredMark } from '@/components/FormSection'
+import ConnectedAssistantsSection from '@/components/connected-assistants/ConnectedAssistantsSection'
 import { BackLink } from '@/components/page-header/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -231,6 +232,11 @@ export default function ClubProfilePage({ portal = 'club' }: { portal?: 'club' |
           ) : null}
         </div>
       </form>
+      {isAdmin ? null : (
+        <div className="mt-6">
+          <ConnectedAssistantsSection />
+        </div>
+      )}
     </div>
   )
 }

@@ -20,6 +20,10 @@ vi.mock('@/api/club-images', () => ({
   setClubImage: mocks.setImage,
   clearClubImage: mocks.clearImage,
 }))
+vi.mock('@/api/oauth-grants', () => ({
+  listConnectedAssistants: vi.fn().mockResolvedValue([]),
+  disconnectAssistant: vi.fn(),
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const club = {
@@ -79,6 +83,7 @@ test('a failed load shows an error with retry instead of "Niciun club asociat."'
   expect(screen.queryByText('Niciun club asociat.')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Reîncearcă' }))
   expect(await screen.findByLabelText(/^Nume club/)).toHaveValue('Clubul Exemplu')
+  expect(screen.getByRole('region', { name: 'Asistenți conectați' })).toBeInTheDocument()
 })
 
 test('invalid website and email are rejected under their fields and nothing is saved', async () => {

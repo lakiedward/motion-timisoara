@@ -32,6 +32,11 @@ vi.mock('@/api/coach', () => ({
   updateMyCoachProfile: vi.fn(),
 }))
 
+vi.mock('@/api/oauth-grants', () => ({
+  listConnectedAssistants: vi.fn().mockResolvedValue([]),
+  disconnectAssistant: vi.fn(),
+}))
+
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
@@ -60,6 +65,7 @@ test('coach profile page shows the profile heading and name field', async () => 
   renderPage()
   expect(await screen.findByRole('heading', { name: 'Profil antrenor' })).toBeInTheDocument()
   await waitFor(() => expect(screen.getByLabelText('Nume')).toHaveValue('Audit Antrenor'))
+  expect(screen.getByRole('region', { name: 'Asistenți conectați' })).toBeInTheDocument()
 })
 
 test('a failed profile load offers a retry instead of saying the profile is missing', async () => {

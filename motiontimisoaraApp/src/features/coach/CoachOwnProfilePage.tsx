@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 
 import { getMyCoachProfile, updateMyCoachProfile } from '@/api/coach'
 import { useAuth } from '@/lib/auth-context'
+import ConnectedAssistantsSection from '@/components/connected-assistants/ConnectedAssistantsSection'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Field } from '@/components/ui/field'
@@ -105,6 +106,7 @@ export default function CoachOwnProfilePage() {
         </Button>
       </form>
       <CoachClubsSection />
+      <ConnectedAssistantsSection />
     </div>
   )
 }
