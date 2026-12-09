@@ -37,9 +37,25 @@ export function userClient(token: string): SupabaseClient {
   });
 }
 
+// Revokes the caller's own grant for this assistant with the caller's token,
+// the same call as "Deconectează" on the site. Best effort: the 403 stands either way.
+export async function revokeOwnGrant(token: string, clientId: string): Promise<void> {
+  try {
+    const url = `${Deno.env.get("SUPABASE_URL")}/auth/v1/user/oauth/grants?client_id=${encodeURIComponent(clientId)}`;
+    const response = await fetch(url, {
+      method: "DELETE",
+      headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, Authorization: `Bearer ${token}` },
+    });
+    await response.body?.cancel();
+  } catch {
+    // Ignored on purpose; the token is refused anyway.
+  }
+}
+
 export async function resolveCaller(
   db: SupabaseClient,
   token: string,
+  dropGrant: (token: string, clientId: string) => Promise<void> = revokeOwnGrant,
 ): Promise<Caller | AuthFailure> {
   const { data: claimsData, error: claimsError } = await db.auth.getClaims(token);
   const claims = claimsData?.claims as Record<string, unknown> | undefined;
@@ -66,7 +82,14 @@ export async function resolveCaller(
   if (error || !profile) {
     return { status: 401, error: "invalid_token", description: TOKEN_REFUSED };
   }
-  if (profile.enabled !== true || (profile.role !== "COACH" && profile.role !== "CLUB")) {
+  if (profile.role !== "COACH" && profile.role !== "CLUB") {
+    // The consent page never lets these roles approve, but Supabase's consent
+    // endpoint can still be called directly. Drop the grant so it does not stay
+    // on an account that has no "Asistenți conectați" screen to remove it.
+    await dropGrant(token, clientId);
+    return { status: 403, error: "access_denied", description: ROLE_REFUSED };
+  }
+  if (profile.enabled !== true) {
     return { status: 403, error: "access_denied", description: ROLE_REFUSED };
   }
   let clubId: string | null = null;

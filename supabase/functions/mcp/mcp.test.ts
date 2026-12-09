@@ -169,8 +169,26 @@ Deno.test("a revoked or signed-out session is refused even with a valid signatur
   assertEquals((app as AuthFailure).status, 401);
   const disabled = await resolveCaller(authDb({ sessionAlive: true, enabled: false }), "t");
   assertEquals((disabled as AuthFailure).status, 403);
-  const parent = await resolveCaller(authDb({ sessionAlive: true, role: "PARENT" }), "t");
+  const parent = await resolveCaller(authDb({ sessionAlive: true, role: "PARENT" }), "t", () => Promise.resolve());
   assertEquals((parent as AuthFailure).error, "access_denied");
+});
+
+Deno.test("a parent's grant is revoked when refused; coach and disabled grants stay", async () => {
+  const dropped: string[] = [];
+  const drop = (token: string, clientId: string) => {
+    dropped.push(`${token}:${clientId}`);
+    return Promise.resolve();
+  };
+  for (const role of ["PARENT", "ADMIN"]) {
+    const refused = await resolveCaller(authDb({ sessionAlive: true, role }), "t", drop);
+    assertEquals((refused as AuthFailure).status, 403);
+    assertEquals((refused as AuthFailure).description, ROLE_REFUSED);
+  }
+  assertEquals(dropped, ["t:client-test", "t:client-test"]);
+  await resolveCaller(authDb({ sessionAlive: true }), "t", drop);
+  await resolveCaller(authDb({ sessionAlive: true, enabled: false }), "t", drop);
+  await resolveCaller(authDb({ sessionAlive: false, role: "PARENT" }), "t", drop);
+  assertEquals(dropped.length, 2);
 });
 
 Deno.test("CORS preflight is answered without auth", async () => {

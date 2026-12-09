@@ -182,6 +182,7 @@ Same result as the site, step by step (`lib/regenerate.ts`). The function insert
   | Sign-out on one device only | still works | still works |
 
   The grant stays listed after a sign-out or password change, but its sessions are gone. `src/api/oauth-grants.ts` wraps `listGrants()` / `revokeGrant()` as `listConnectedAssistants()` / `disconnectAssistant()` for an „Asistenți conectați” list with a „Deconectează” button (UI by Ilinca).
+- **Grants on other roles (verified locally, 2026-12-09).** The consent page shows no „Permite accesul” for PARENT, ADMIN or no profile, and `approveOAuthRequest` checks the role again. But Supabase's consent endpoint (`POST /auth/v1/oauth/authorizations/{id}/consent`) has no role hook, so a parent who calls it directly with their own session gets a grant and a token. That token gets 403 on every call, and on that refusal the function revokes the grant with the caller's own token (`DELETE /auth/v1/user/oauth/grants?client_id=…`, the same call as „Deconectează”). So no grant stays on an account that has no „Asistenți conectați” screen. A disabled coach or club keeps its grant (403 only), because the account can be re-enabled.
 - **OAuth server is beta.** If Supabase changes it, only the consent page and discovery are affected; tools keep working with any valid user JWT.
 
 ## Live steps (need Laki's approval, through Mihai)
@@ -194,7 +195,7 @@ Same result as the site, step by step (`lib/regenerate.ts`). The function insert
 
 ## Test plan
 
-- Deno unit tests in `supabase/functions/mcp/mcp.test.ts` (CI workflow `app-ci`, with `deno check`): auth (missing token → 401 with `WWW-Authenticate`, invalid token → 401 `invalid_token`, PARENT/ADMIN/disabled → 403), metadata document, tools listed per role with hints, journal and rate limit, hidden internal errors, hero URL and image checks, error mapping, camp slugs and age categories.
+- Deno unit tests in `supabase/functions/mcp/mcp.test.ts` (CI workflow `app-ci`, with `deno check`): auth (missing token → 401 with `WWW-Authenticate`, invalid token → 401 `invalid_token`, PARENT/ADMIN/disabled → 403, and the PARENT/ADMIN grant is revoked on that refusal), metadata document, tools listed per role with hints, journal and rate limit, hidden internal errors, hero URL and image checks, error mapping, camp slugs and age categories.
 - Vitest: parity registry test; ported occurrences/recurrence parity test; `oauth-consent.ts` API test.
 - Local integration on the disposable stack (OAuth server on, dynamic registration on) with synthetic coach, club and parent accounts: a real MCP client (MCP Inspector) registers, signs in through `/oauth/consent`, lists tools; as coach and as club it creates and deletes a location and a course (with sessions generated), records attendance and a cash payment on synthetic data; the parent is refused. Evidence in the PR.
 - No live database or project settings are touched before the live steps are approved.
