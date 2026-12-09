@@ -154,6 +154,10 @@ jobs:
         run: deno test --no-lock supabase/functions/location-reverse/contract.test.ts
       - name: Type-check location reverse function
         run: deno check --no-lock supabase/functions/location-reverse/index.ts
+      - name: Verify MCP server for coaches and clubs
+        run: deno test --no-lock --node-modules-dir=none supabase/functions/mcp/mcp.test.ts
+      - name: Type-check MCP server function
+        run: deno check --no-lock --node-modules-dir=none supabase/functions/mcp/index.ts
       - name: Verify club registration and ANAF CUI contract
         run: deno test --no-lock supabase/functions/register-club-contract.test.ts
       - name: Type-check club registration function

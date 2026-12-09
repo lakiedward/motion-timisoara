@@ -42,6 +42,15 @@ enable_signup = true
 double_confirm_changes = true
 enable_confirmations = false
 
+# OAuth 2.1 server used by AI assistants (Claude, ChatGPT) to connect to the
+# MCP function. The consent screen is the app route /oauth/consent. Local only:
+# turning it on for the live project is a manual dashboard step, listed in
+# docs/superpowers/specs/2026-12-09-mcp-server-antrenori-cluburi.md.
+[auth.oauth_server]
+enabled = true
+authorization_url_path = "/oauth/consent"
+allow_dynamic_registration = true
+
 [edge_runtime]
 enabled = true
 policy = "oneshot"
@@ -56,6 +65,13 @@ inspector_port = 8083
 # their own authorization inside the handler (create-managed-coach reads the
 # Authorization header itself and requires role CLUB or ADMIN), while the two
 # webhooks authenticate by verifying Stripe's signature.
+#
+# mcp must answer 401 with a WWW-Authenticate challenge (and serve its OAuth
+# metadata) itself, so the gateway check is off; every request is still verified
+# in the handler with getClaims and must carry an OAuth client_id.
+[functions.mcp]
+verify_jwt = false
+
 [functions.register-coach]
 verify_jwt = false
 

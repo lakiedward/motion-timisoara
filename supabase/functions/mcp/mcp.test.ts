@@ -1,0 +1,268 @@
+import { assert, assertEquals, assertMatch, assertThrows } from "https://deno.land/std@0.177.0/testing/asserts.ts";
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2.108.2";
+import { z } from "npm:zod@4.3.6";
+import { type AuthFailure, type Caller, ROLE_REFUSED, type ToolContext } from "./context.ts";
+import { defineTool, runTool, type ToolDef } from "./lib/define.ts";
+import { fromDb, NOT_FOUND, ToolError } from "./lib/errors.ts";
+import { checkImageUrl, sniffImage } from "./lib/hero.ts";
+import { targetIdOf, WRITE_LIMIT } from "./lib/journal.ts";
+import { createHandler, protectedResourceMetadata } from "./server.ts";
+import { allTools } from "./tools/index.ts";
+import { overlappingAges, slugFromTitle } from "./tools/camps.ts";
+
+const RESOURCE = "http://127.0.0.1:54321/functions/v1/mcp";
+const COACH: Caller = {
+  userId: "11111111-1111-4111-8111-111111111111",
+  clientId: "client-test",
+  role: "COACH",
+  clubId: null,
+  name: "Antrenor Test",
+  email: "antrenor@example.test",
+};
+
+type Logged = Record<string, unknown>;
+
+// Minimal stand-in for the user's Supabase client: only the journal table is used here.
+function fakeDb(recentWrites: number, logged: Logged[]): SupabaseClient {
+  const query = {
+    select: () => query,
+    eq: () => query,
+    gte: () => Promise.resolve({ count: recentWrites, error: null }),
+    insert: (row: Logged) => {
+      logged.push(row);
+      return Promise.resolve({ error: null });
+    },
+  };
+  return { from: () => query } as unknown as SupabaseClient;
+}
+
+function context(role: Caller["role"], recentWrites = 0, logged: Logged[] = []): ToolContext {
+  return {
+    ...COACH,
+    role,
+    clubId: role === "CLUB" ? "22222222-2222-4222-8222-222222222222" : null,
+    db: fakeDb(recentWrites, logged),
+    siteUrl: "https://motionromania.ro",
+    now: () => new Date("2026-12-09T10:00:00Z"),
+    invoke: () => Promise.resolve({}),
+  };
+}
+
+function handler(resolve: (token: string) => Caller | AuthFailure, tools: ToolDef[] = allTools as ToolDef[]) {
+  return createHandler({
+    resourceUrl: RESOURCE,
+    authorizationServer: "http://127.0.0.1:54321/auth/v1",
+    siteUrl: "https://motionromania.ro",
+    tools,
+    clientFor: () => fakeDb(0, []),
+    resolve: (_db, token) => Promise.resolve(resolve(token)),
+  });
+}
+
+function rpc(body: unknown, token = "token"): Request {
+  return new Request(RESOURCE, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": "2025-06-18",
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+async function rpcResult(response: Response): Promise<Record<string, unknown>> {
+  const text = await response.text();
+  const data = text.trim().startsWith("{")
+    ? text
+    : text.split("\n").filter((line) => line.startsWith("data:")).map((line) => line.slice(5)).join("");
+  return JSON.parse(data);
+}
+
+const echo = defineTool({
+  name: "echo_write",
+  title: "Echo",
+  description: "test",
+  input: z.object({ id: z.string() }),
+  kind: "write",
+  roles: ["COACH"],
+  run: (args) => Promise.resolve({ id: args.id }),
+});
+
+Deno.test("metadata document points clients at the Supabase authorization server", async () => {
+  const response = await handler(() => COACH)(
+    new Request(`${RESOURCE}/.well-known/oauth-protected-resource`),
+  );
+  assertEquals(response.status, 200);
+  const body = await response.json();
+  assertEquals(body.resource, RESOURCE);
+  assertEquals(body.authorization_servers, ["http://127.0.0.1:54321/auth/v1"]);
+  assertEquals(body.resource_documentation, "https://motionromania.ro/ajutor/asistent-ai");
+  assertEquals(
+    protectedResourceMetadata({ resourceUrl: RESOURCE, authorizationServer: "a", siteUrl: "https://x.ro/", tools: [] })
+      .resource_documentation,
+    "https://x.ro/ajutor/asistent-ai",
+  );
+});
+
+Deno.test("a request without a token gets a 401 challenge without an error code", async () => {
+  const response = await handler(() => COACH)(new Request(RESOURCE, { method: "POST", body: "{}" }));
+  assertEquals(response.status, 401);
+  const challenge = response.headers.get("WWW-Authenticate") ?? "";
+  assertMatch(challenge, /resource_metadata="http:\/\/127\.0\.0\.1:54321\/functions\/v1\/mcp\/\.well-known/);
+  assert(!challenge.includes("error="));
+  await response.body?.cancel();
+});
+
+Deno.test("an invalid token gets 401 invalid_token", async () => {
+  const response = await handler(() => ({ status: 401, error: "invalid_token", description: "x" }))(
+    rpc({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  );
+  assertEquals(response.status, 401);
+  assertMatch(response.headers.get("WWW-Authenticate") ?? "", /error="invalid_token"/);
+  await response.body?.cancel();
+});
+
+Deno.test("a parent account is refused with 403 and a Romanian message", async () => {
+  const response = await handler(() => ({ status: 403, error: "access_denied", description: ROLE_REFUSED }))(
+    rpc({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  );
+  assertEquals(response.status, 403);
+  const body = await response.json();
+  assertEquals(body.error, "access_denied");
+  assertEquals(body.error_description, ROLE_REFUSED);
+  assert(!(response.headers.get("WWW-Authenticate") ?? "").includes("error="));
+});
+
+Deno.test("CORS preflight is answered without auth", async () => {
+  const response = await handler(() => COACH)(new Request(RESOURCE, { method: "OPTIONS" }));
+  assertEquals(response.status, 204);
+  assertMatch(response.headers.get("Access-Control-Allow-Headers") ?? "", /mcp-protocol-version/);
+});
+
+Deno.test("tools/list shows only the tools for the caller's role, with hints", async () => {
+  const listFor = async (caller: Caller) => {
+    const response = await handler(() => caller)(rpc({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }));
+    assertEquals(response.status, 200);
+    const result = (await rpcResult(response)).result as { tools: { name: string; annotations: Logged }[] };
+    return result.tools;
+  };
+  const coach = await listFor(COACH);
+  const club = await listFor({ ...COACH, role: "CLUB", clubId: "c" });
+  const coachNames = coach.map((tool) => tool.name);
+  const clubNames = club.map((tool) => tool.name);
+  assert(coachNames.includes("respond_camp_invitation"));
+  assert(!coachNames.includes("remove_club_coach"));
+  assert(clubNames.includes("remove_club_coach"));
+  assert(!clubNames.includes("respond_camp_invitation"));
+  const deleteCourse = coach.find((tool) => tool.name === "delete_course");
+  assertEquals(deleteCourse?.annotations.destructiveHint, true);
+  const listCourses = coach.find((tool) => tool.name === "list_courses");
+  assertEquals(listCourses?.annotations.readOnlyHint, true);
+});
+
+Deno.test("every tool has a snake_case name, a role and a description", () => {
+  const names = new Set<string>();
+  for (const tool of allTools as ToolDef[]) {
+    assertMatch(tool.name, /^[a-z][a-z0-9_]{2,63}$/);
+    assert(!names.has(tool.name), `duplicate tool ${tool.name}`);
+    names.add(tool.name);
+    assert(tool.roles.length > 0, tool.name);
+    assert(tool.description.length >= 20, tool.name);
+    if (tool.name.startsWith("delete_") || tool.name.startsWith("remove_")) {
+      assertEquals(tool.kind, "destructive", tool.name);
+    }
+  }
+});
+
+Deno.test("a write is journaled and the target id is recorded", async () => {
+  const logged: Logged[] = [];
+  const id = "33333333-3333-4333-8333-333333333333";
+  const result = await runTool(echo as ToolDef, { id }, context("COACH", 0, logged));
+  assertEquals(result.isError, undefined);
+  assertEquals(logged.length, 1);
+  assertEquals(logged[0].tool, "echo_write");
+  assertEquals(logged[0].target_id, id);
+  assertEquals(logged[0].ok, true);
+});
+
+Deno.test("writes stop at the rate limit and the refusal is not journaled", async () => {
+  const logged: Logged[] = [];
+  const result = await runTool(echo as ToolDef, { id: "x" }, context("COACH", WRITE_LIMIT, logged));
+  assertEquals(result.isError, true);
+  assertEquals(JSON.parse(result.content[0].text).code, "RATE_LIMITED");
+  assertEquals(logged.length, 0);
+});
+
+Deno.test("a tool for another role is refused", async () => {
+  const result = await runTool(echo as ToolDef, { id: "x" }, context("CLUB"));
+  assertEquals(result.isError, true);
+  assertEquals(JSON.parse(result.content[0].text).code, "ROLE");
+});
+
+Deno.test("unexpected errors are hidden behind a generic Romanian message", async () => {
+  const logged: Logged[] = [];
+  const failing = { ...echo, run: () => Promise.reject(new Error("secret internals")) } as ToolDef;
+  const result = await runTool(failing, { id: "x" }, context("COACH", 0, logged));
+  const body = JSON.parse(result.content[0].text);
+  assertEquals(body.code, "INTERNAL");
+  assert(!body.error.includes("secret"));
+  assertEquals(logged[0].ok, false);
+});
+
+Deno.test("targetIdOf only accepts UUIDs", () => {
+  const id = "44444444-4444-4444-8444-444444444444";
+  assertEquals(targetIdOf({ courseId: id }, null), id);
+  assertEquals(targetIdOf({ id: "not-a-uuid" }, null), null);
+  assertEquals(targetIdOf({}, { id }), id);
+});
+
+Deno.test("database errors become Romanian messages", () => {
+  assertEquals(fromDb({ code: "PGRST116" }).message, NOT_FOUND);
+  assertEquals(fromDb({ code: "23503" }).code, "HAS_HISTORY");
+  assertEquals(fromDb({ code: "23505" }).code, "DUPLICATE");
+  const pending = fromDb({
+    code: "42501",
+    message: "Clubul așteaptă aprobarea unui administrator.",
+    hint: "club_pending_approval",
+  });
+  assertEquals(pending.message, "Clubul așteaptă aprobarea unui administrator.");
+  assertEquals(pending.code, "CLUB_PENDING_APPROVAL");
+  const english = fromDb({ code: "42501", message: "permission denied for table courses" });
+  assertEquals(english.message, NOT_FOUND);
+  assert(fromDb({ code: "P0001", message: "COACH_LIMIT_REACHED" }) instanceof ToolError);
+});
+
+Deno.test("hero URLs must be public https addresses", () => {
+  assertEquals(checkImageUrl("https://images.example.com/a.jpg").hostname, "images.example.com");
+  for (const bad of [
+    "http://images.example.com/a.jpg",
+    "https://127.0.0.1/a.jpg",
+    "https://[::1]/a.jpg",
+    "https://localhost/a.jpg",
+    "https://intranet/a.jpg",
+    "https://printer.local/a.jpg",
+    "https://user:pass@images.example.com/a.jpg",
+    "not a url",
+  ]) {
+    assertThrows(() => checkImageUrl(bad), ToolError, undefined, bad);
+  }
+});
+
+Deno.test("only JPEG, PNG and WebP bytes are accepted as images", () => {
+  assertEquals(sniffImage(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]))?.ext, "jpg");
+  assertEquals(
+    sniffImage(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]))?.ext,
+    "png",
+  );
+  const webp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
+  assertEquals(sniffImage(webp)?.ext, "webp");
+  assertEquals(sniffImage(new TextEncoder().encode("<svg onload=alert(1)>")), null);
+});
+
+Deno.test("camp slugs and age categories", () => {
+  assertEquals(slugFromTitle("Tabără de vară Șoimii 2027!"), "tabara-de-vara-soimii-2027");
+  assertEquals(overlappingAges([{ ageFrom: 6, ageTo: 9 }, { ageFrom: 10, ageTo: 14 }]), false);
+  assertEquals(overlappingAges([{ ageFrom: 6, ageTo: 10 }, { ageFrom: 10, ageTo: 14 }]), true);
+});

@@ -8,12 +8,12 @@ A coach or a club connects an AI assistant (Claude, ChatGPT or any MCP client) t
 
 ## Decisions
 
-1. **One Edge Function, `supabase/functions/mcp`**, Streamable HTTP, served at `https://<ref>.supabase.co/functions/v1/mcp`. It uses the official MCP TypeScript SDK v2 (`npm:@modelcontextprotocol/server@2.5.0`, `createMcpHandler`). The SDK serves the 2026-07-28 protocol and falls back to stateless serving for 2025-era clients, so Claude, ChatGPT and MCP Inspector all work. `mcp-lite` was considered: smaller, but a third-party framework with fewer clients tested against it. The function is stateless; sampling and server-initiated messages are not used.
+1. **One Edge Function, `supabase/functions/mcp`**, Streamable HTTP, served at `https://<ref>.supabase.co/functions/v1/mcp`. It uses the official MCP TypeScript SDK v2 (`npm:@modelcontextprotocol/server@2.4.0`, `createMcpHandler`). The SDK serves the 2026-07-28 protocol and falls back to stateless serving for 2025-era clients, so Claude, ChatGPT and MCP Inspector all work. `mcp-lite` was considered: smaller, but a third-party framework with fewer clients tested against it. The function is stateless; sampling and server-initiated messages are not used.
 2. **Auth is Supabase Auth's OAuth 2.1 server** (beta, all plans). The user signs in with their Motion account on our consent page, approves the assistant, and the assistant receives an ordinary Supabase access token (JWT, `role: authenticated`, plus a `client_id` claim) and a refresh token. PKCE is mandatory; dynamic client registration lets any MCP client register itself.
 3. **Every tool runs as the caller.** The function builds a Supabase client with the caller's bearer token and the anon key. It never uses the service role. Existing RLS, triggers (subscription limits, shared-location guard, FK restrictions) and Edge Functions decide what is allowed. Where the site goes through an Edge Function or RPC (`record-attendance`, `mark-cash-paid`, `bnr-rate`, `save_camp_offer`, `save_course_packages`, `save_camp_template`, `set_club_head_coach`, `raspunde_invitatie_tabara`, `get_cash_payments` …), the tool calls the same one with the same token. No authorization logic is added next to RLS.
 4. **Only COACH and CLUB.** Each request reads the live profile through `my_profile()` with the caller's token: disabled or deleted accounts, PARENT and ADMIN get one clear Romanian refusal and no tools. The consent page shows the same refusal before approval, but the server is the enforcement point.
 5. **Parity with the site.** Tool behavior mirrors the `src/api` functions used by coach and club screens. Logic that lives only in the browser is ported once and covered by a parity test (see "Ported logic").
-6. **Money in integer bani**, Romanian error texts, English tool names in `snake_case`.
+6. **Money in integer bani**, Romanian error texts, English tool names in `snake_case`. Database errors go through `lib/errors.ts` `fromDb`: Romanian messages raised by our triggers and RPCs (club pending approval, shared location, subscription limits) pass through unchanged; raw Postgres texts become a short Romanian message with a stable `code`.
 
 ## What works today (verified 2026-12-09)
 
@@ -36,15 +36,15 @@ assistant ──POST /functions/v1/mcp (Bearer JWT)──► mcp function
 ```
 
 - `verify_jwt = false` for `mcp` in `config.toml`: the gateway would otherwise reject the unauthenticated discovery request. The function verifies every other request itself.
-- `GET /functions/v1/mcp/.well-known/oauth-protected-resource` (and `/mcp/oauth-protected-resource`) returns `{ resource, authorization_servers: ["<SUPABASE_URL>/auth/v1"], bearer_methods_supported: ["header"], resource_name: "Motion România" }`. Every 401 carries `WWW-Authenticate: Bearer resource_metadata="<that URL>"`.
+- `GET /functions/v1/mcp/.well-known/oauth-protected-resource` (and `/mcp/oauth-protected-resource`) returns `{ resource, authorization_servers: ["<SUPABASE_URL>/auth/v1"], bearer_methods_supported: ["header"], resource_name: "Motion România", resource_documentation: "<site>/ajutor/asistent-ai" }`. Every 401 carries `WWW-Authenticate: Bearer resource_metadata="<that URL>"`, with `error="invalid_token"` only when a token was sent. A valid token of a PARENT, ADMIN or disabled account gets 403 `access_denied` with the Romanian refusal.
 - Tokens without a `client_id` claim (a normal app session) are refused: the MCP is only for connected assistants, and the action log stays meaningful.
-- Files: `mcp/index.ts` (HTTP, auth, CORS), `mcp/context.ts` (caller, role, club), `mcp/tools/*.ts` grouped by area, `mcp/lib/*.ts` (errors, hero upload, occurrences port, rate limit), `mcp/parity.json` (registry).
+- Files: `mcp/index.ts` (entry), `mcp/server.ts` (HTTP, auth, CORS, metadata), `mcp/context.ts` (caller, role, club), `mcp/tools/*.ts` grouped by area, `mcp/lib/*.ts` (errors, hero upload, occurrences port, rate limit), `mcp/parity.json` (registry).
 
 ## Consent page (UI for Ilinca)
 
 - Route `/oauth/consent` in the app (web build; the native app never opens it). Supabase setting `authorization_url_path = "/oauth/consent"`.
 - Signed out: go to `/login` and return to `/oauth/consent?authorization_id=…` after sign-in.
-- Data: typed functions in `src/api/oauth-consent.ts` (written by Bianca): `getOAuthRequest(id)` returns either `{ kind: 'consent', clientName, clientUri, redirectHost, email, role }` or `{ kind: 'redirect', url }`; `approveOAuthRequest(id)` and `denyOAuthRequest(id)` return the redirect URL.
+- Data: typed functions in `src/api/oauth-consent.ts` (written by Bianca): `getOAuthRequest(id)` returns either `{ kind: 'consent', authorizationId, clientName, clientHost, redirectHost, email, role, allowed }` or `{ kind: 'redirect', url }`; `approveOAuthRequest(id)` (re-checks the role) and `denyOAuthRequest(id)` return the redirect URL. Errors are `OAuthConsentError` with a Romanian message and `invalid` for expired or unknown requests.
 - Screen: assistant name and website host, the signed-in email, one sentence of what it can do („poate vedea și modifica tot ce ține de contul tău de antrenor/club: cursuri, tabere, locații, anunțuri, prezență”), buttons „Permite accesul” and „Refuz”.
 - PARENT/ADMIN: show „Asistenții AI se pot conecta doar la conturi de antrenor sau club.” and only „Înapoi” (which denies).
 - States: loading, invalid or expired request (with link to the home page), error with retry. Compact at 375×812.
@@ -136,14 +136,14 @@ Legend: R read, W write, D destructive or irreversible (`destructiveHint: true`,
 | Area | Why | Instead |
 |---|---|---|
 | Refunds, any Stripe money movement | Real money; admin-only today | — |
-| Stripe Connect onboarding | Stripe-hosted identity flow | `get_my_account` returns the state and the link `/coach/plati` or `/club/plati` |
+| Stripe Connect onboarding | Stripe-hosted identity flow | `get_my_account` returns the state and the link `/coach/stripe` or `/club/stripe` |
 | Buy or change a subscription, billing portal | Sold only on the web; Stripe Checkout | Link `/coach/abonament` or `/club/abonament` |
 | Account deletion, admin tools, parent tools | Out of scope by role | — |
-| `create_managed_coach` | The function returns a temporary password; it would pass through the AI provider's logs | Link `/club/antrenori` |
+| `create_managed_coach` | The function returns a temporary password; it would pass through the AI provider's logs | Link `/club/coaches` |
 | Galleries, announcement attachments, rules files, club logo/hero, coach photo | File uploads; the assistant has no file handle. Only the required hero comes in v1, from a URL | Link to the edit page |
 | Competitions (routes, GPX, categories, podium, invitations, cash) | Not in the brief; GPX and route photos are file flows | v2 candidate, listed as excluded in the registry |
 
-Hero photos: the site requires one before saving a course, activity or camp, so v1 needs the simplest upload. The tool takes an `https` URL, fetches it with a 10 s timeout and no credentials, refuses hosts that are IP literals or `localhost`, accepts at most 8 MB, checks JPEG/PNG/WebP magic bytes and stores it under the same path pattern the site uses. The site resizes in the browser; the server cannot without an image library, so the size cap replaces resizing.
+Hero photos: the site requires one before saving a course, activity or camp, so v1 needs the simplest upload. The tool takes an `https` URL, fetches it with a 10 s timeout and no credentials, refuses hosts that are IP literals or `localhost`, accepts at most 8 MB, checks JPEG/PNG/WebP magic bytes and stores it under the same path pattern the site uses. The site resizes in the browser; the server cannot without an image library, so the size cap replaces resizing. Deleting an offer leaves its hero file in storage, exactly like the site: the storage policy checks the offer row, which is already gone, so cleanup stays with the existing media purge.
 
 ## Ported logic
 
@@ -151,7 +151,7 @@ Hero photos: the site requires one before saving a course, activity or camp, so 
 
 ## Parity registry and keeping the MCP current
 
-- `supabase/functions/mcp/parity.json` maps every exported function of the coach/club API files to either `{ "tool": "<name>" }` or `{ "excluded": "<reason>" }`. Files covered: `coach.ts`, `club.ts`, `club-team.ts`, `camps-admin.ts`, `camp-coaches.ts`, `course-packages.ts`, `coach-announcements.ts`, `course-occurrences.ts`, `offer-deletion.ts`, `photo-gallery.ts`, `attachments.ts`, plus `camp-enrolled.ts`, `camp-photos.ts`, `offer-hero.ts`, `attendance/*`, `payments/cash-payments.ts`, `payments/card-payments-month.ts`.
+- `supabase/functions/mcp/parity.json` maps every exported function (`"<file>#<export>"`) of the coach/club API files listed in its `files` array to either `{ "tools": ["<name>", …] }` or `{ "excluded": "<reason>" }`. `toolsWithoutSiteFunction` lists the few tools with no site function, each with a reason (today only `delete_location`). The files cover the coach and club screens: courses, activities, camps and camp team, locations, packages, announcements, occurrences, offer deletion, photos and attachments, attendance, cash and card payments, club team, sports, BNR rate and competitions (excluded in v1).
 - `motiontimisoaraApp/src/api/mcp-parity.test.ts` (runs in `npm test`) fails when an exported function in those files has no entry, an entry names a function that no longer exists, a mapped tool is not registered in `mcp/tools`, or a registered tool appears in no entry. Exports are read with the TypeScript compiler API already in devDependencies, not with regexes, so re-exports and `export const` count.
 - `AGENTS.md` gets one rule, and the review checklist one item: a new coach or club capability updates `parity.json` and the MCP in the same PR (new tool or a justified exclusion).
 - Limit: the test sees new exported functions, not new behavior inside an existing function. Review covers that.
@@ -175,7 +175,7 @@ Hero photos: the site requires one before saving a course, activity or camp, so 
 
 ## Test plan
 
-- Deno unit tests: auth (missing token → 401 with `WWW-Authenticate`, token without `client_id` → 401, PARENT/ADMIN/disabled → refusal), metadata document, hero URL validation, rate limit, error mapping (23503, 42501, P0001 guards, `COACH_LIMIT_REACHED`).
+- Deno unit tests in `supabase/functions/mcp/mcp.test.ts` (CI workflow `app-ci`, with `deno check`): auth (missing token → 401 with `WWW-Authenticate`, invalid token → 401 `invalid_token`, PARENT/ADMIN/disabled → 403), metadata document, tools listed per role with hints, journal and rate limit, hidden internal errors, hero URL and image checks, error mapping, camp slugs and age categories.
 - Vitest: parity registry test; ported occurrences/recurrence parity test; `oauth-consent.ts` API test.
 - Local integration on the disposable stack (OAuth server on, dynamic registration on) with synthetic coach, club and parent accounts: a real MCP client (MCP Inspector) registers, signs in through `/oauth/consent`, lists tools; as coach and as club it creates and deletes a location and a course (with sessions generated), records attendance and a cash payment on synthetic data; the parent is refused. Evidence in the PR.
 - No live database or project settings are touched before the live steps are approved.
@@ -185,7 +185,7 @@ Hero photos: the site requires one before saving a course, activity or camp, so 
 1. Find the `src/api` function the site uses for the new capability. If none exists yet, the site feature comes first.
 2. Add the tool in the matching `supabase/functions/mcp/tools/<area>.ts` with `defineTool`: English `snake_case` name, Romanian description, zod input, annotations (`readOnlyHint` for reads, `destructiveHint` for deletes, deactivations and irreversible actions). Call the same table, RPC or Edge Function as the site with `ctx.db`; never the service role.
 3. Add the mapping in `parity.json`, or an `excluded` entry with the reason.
-4. Add a Deno test in `supabase/functions/mcp/tools.test.ts` for the happy path and the refusal; run `npm test -- src/api/mcp-parity.test.ts` and the Deno tests.
+4. Add a Deno test in `supabase/functions/mcp/mcp.test.ts` for the happy path and the refusal; run `npm test -- src/api/mcp-parity.test.ts` and the Deno tests.
 5. Write the change in this spec's tool table.
 
 ## Open questions

@@ -106,6 +106,14 @@ installed sources matched the merge, and a request without a token returned 401.
 Netlify published `a90eaf0` at 09:32 UTC. The public attendance page serves the
 updated bundle. Course and camp behavior were verified with isolated data.
 
+`00158_mcp_action_log.sql` (branch `feat/mcp-server`) is NOT applied remotely yet.
+It adds `public.mcp_action_log`, the journal of changes made by AI assistants
+through the `mcp` Edge Function: user, OAuth client, tool, target id, outcome.
+Users insert and read only their own rows (ADMIN reads all); there is no update
+or delete. The function also counts these rows for its limit of 60 changes per
+10 minutes. Applying it is a live step that needs the owner's approval; see
+`docs/superpowers/specs/2026-12-09-mcp-server-antrenori-cluburi.md`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

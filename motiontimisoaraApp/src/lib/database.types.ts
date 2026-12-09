@@ -2775,6 +2775,39 @@ enrollment_monthly_packages: {
           },
         ]
       }
+      mcp_action_log: {
+        Row: {
+          client_id: string
+          created_at: string
+          error_code: string | null
+          id: string
+          ok: boolean
+          target_id: string | null
+          tool: string
+          user_id: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          error_code?: string | null
+          id?: string
+          ok: boolean
+          target_id?: string | null
+          tool: string
+          user_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          error_code?: string | null
+          id?: string
+          ok?: boolean
+          target_id?: string | null
+          tool?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       monthly_payments: {
         Row: {
           amount: number

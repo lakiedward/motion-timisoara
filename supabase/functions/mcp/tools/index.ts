@@ -1,0 +1,26 @@
+import type { ToolDef } from "../lib/define.ts";
+import { accountTools } from "./account.ts";
+import { activityTools } from "./activities.ts";
+import { announcementTools } from "./announcements.ts";
+import { campTeamTools } from "./camp-team.ts";
+import { campTools } from "./camps.ts";
+import { clubTeamTools, profileTools } from "./club.ts";
+import { courseTools } from "./courses.ts";
+import { locationTools } from "./locations.ts";
+import { mediaTools, paymentTools } from "./payments.ts";
+import { sessionTools } from "./sessions.ts";
+
+export const allTools = [
+  ...accountTools,
+  ...locationTools,
+  ...courseTools,
+  ...activityTools,
+  ...campTools,
+  ...campTeamTools,
+  ...mediaTools,
+  ...announcementTools,
+  ...profileTools,
+  ...clubTeamTools,
+  ...sessionTools,
+  ...paymentTools,
+] as unknown as ToolDef[];
