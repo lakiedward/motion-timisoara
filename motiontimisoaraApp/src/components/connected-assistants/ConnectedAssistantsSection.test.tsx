@@ -13,6 +13,10 @@ vi.mock('@/api/oauth-grants', async (original) => ({
   disconnectAssistant: vi.fn(),
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+const auth = vi.hoisted(() => ({ userId: 'coach-1' }))
+vi.mock('@/lib/auth-context', () => ({
+  useAuth: () => ({ user: { id: auth.userId, name: 'Antrenor', role: 'COACH' } }),
+}))
 
 const claude = {
   clientId: 'c1',
@@ -22,9 +26,10 @@ const claude = {
 }
 const script = { clientId: 'c2', name: 'Script MCP', host: null, connectedAt: '2026-12-09T10:00:00Z' }
 
-function renderSection() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
+function renderSection(
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } }),
+) {
+  return render(
     <QueryClientProvider client={queryClient}>
       <ConnectedAssistantsSection />
     </QueryClientProvider>,
@@ -32,6 +37,7 @@ function renderSection() {
 }
 
 beforeEach(() => {
+  auth.userId = 'coach-1'
   vi.mocked(listConnectedAssistants).mockReset()
   vi.mocked(disconnectAssistant).mockReset()
   vi.mocked(toast.success).mockReset()
@@ -47,6 +53,21 @@ test('lists each assistant with its website and connection date', async () => {
   expect(rows[0]).toHaveTextContent('conectat din 09.12.2026')
   expect(within(rows[1]).getByText('claude.ai')).toBeInTheDocument()
   expect(rows[1]).toHaveTextContent('conectat din 01.12.2026')
+})
+
+test('another account signed in on the same app never sees the previous list', async () => {
+  vi.mocked(listConnectedAssistants).mockResolvedValueOnce([claude]).mockResolvedValue([])
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
+  })
+  const first = renderSection(queryClient)
+  expect(await screen.findByText('Claude')).toBeInTheDocument()
+  first.unmount()
+  auth.userId = 'club-1'
+  renderSection(queryClient)
+  expect(screen.queryByText('Claude')).not.toBeInTheDocument()
+  expect(await screen.findByText('Niciun asistent conectat')).toBeInTheDocument()
+  expect(listConnectedAssistants).toHaveBeenCalledTimes(2)
 })
 
 test('disconnecting asks first, revokes the grant and refreshes the list', async () => {

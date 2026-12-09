@@ -12,23 +12,25 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { StatusView } from '@/components/ui/status-view'
+import { useAuth } from '@/lib/auth-context'
 import { formatShortDate } from '@/lib/panel-date'
-
-const CONNECTED_ASSISTANTS_KEY = ['connected-assistants'] as const
 
 export default function ConnectedAssistantsSection() {
   const qc = useQueryClient()
+  const { user } = useAuth()
+  const queryKey = ['connected-assistants', user?.id ?? null] as const
   const [pending, setPending] = useState<ConnectedAssistant | null>(null)
   const assistants = useQuery({
-    queryKey: CONNECTED_ASSISTANTS_KEY,
+    queryKey,
     queryFn: listConnectedAssistants,
+    enabled: !!user,
   })
   const disconnect = useMutation({
     mutationFn: (assistant: ConnectedAssistant) => disconnectAssistant(assistant.clientId),
     onSuccess: async (_, assistant) => {
       setPending(null)
       toast.success(`${assistant.name} nu mai are acces la contul tău.`)
-      await qc.invalidateQueries({ queryKey: CONNECTED_ASSISTANTS_KEY })
+      await qc.invalidateQueries({ queryKey })
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : ASSISTANT_DISCONNECT_ERROR)

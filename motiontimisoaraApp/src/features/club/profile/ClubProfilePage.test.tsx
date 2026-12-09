@@ -24,6 +24,9 @@ vi.mock('@/api/oauth-grants', () => ({
   listConnectedAssistants: vi.fn().mockResolvedValue([]),
   disconnectAssistant: vi.fn(),
 }))
+vi.mock('@/lib/auth-context', () => ({
+  useAuth: () => ({ user: { id: 'club-owner-1', name: 'Club', role: 'CLUB' } }),
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const club = {
