@@ -20,11 +20,11 @@ export type OAuthConsentRequest =
   | { kind: 'redirect'; url: string }
 
 export class OAuthConsentError extends Error {
-  constructor(
-    message: string,
-    readonly invalid: boolean,
-  ) {
+  readonly invalid: boolean
+
+  constructor(message: string, invalid: boolean) {
     super(message)
+    this.invalid = invalid
   }
 }
 
