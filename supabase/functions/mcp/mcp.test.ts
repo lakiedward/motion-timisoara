@@ -8,7 +8,7 @@ import { checkImageUrl, sniffImage } from "./lib/hero.ts";
 import { targetIdOf, WRITE_LIMIT } from "./lib/journal.ts";
 import { createHandler, protectedResourceMetadata } from "./server.ts";
 import { allTools } from "./tools/index.ts";
-import { overlappingAges, slugFromTitle } from "./tools/camps.ts";
+import { overlappingAges, singlePriceOf, slugFromTitle } from "./tools/camps.ts";
 
 const RESOURCE = "http://127.0.0.1:54321/functions/v1/mcp";
 const COACH: Caller = {
@@ -297,6 +297,19 @@ Deno.test("only JPEG, PNG and WebP bytes are accepted as images", () => {
   const webp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
   assertEquals(sniffImage(webp)?.ext, "webp");
   assertEquals(sniffImage(new TextEncoder().encode("<svg onload=alert(1)>")), null);
+});
+
+Deno.test("a single-price camp shows its price items like the site's edit form", () => {
+  assertEquals(singlePriceOf({ pricing_mode: "by_age", price: 0 }, []), null);
+  const legacy = singlePriceOf({ pricing_mode: "single", price: 90000 }, [
+    { name: "Cazare", amount: 60000, description: null },
+    { name: "Masă", amount: 30000, description: "3 mese" },
+  ]);
+  assertEquals(legacy?.total, 90000);
+  assertEquals(legacy?.components.map((c) => c.name), ["Cazare", "Masă"]);
+  assertEquals(singlePriceOf({ pricing_mode: "single", price: 50000 }, [])?.components, [
+    { name: "Participare", amount: 50000, description: null },
+  ]);
 });
 
 Deno.test("camp slugs and age categories", () => {

@@ -386,7 +386,9 @@
       ]
     },
     "camps-admin.ts#getCategoriile": {
-      "excluded": "Legacy single-price items; the site saves only by_age prices since To-Do #159."
+      "tools": [
+        "get_camp"
+      ]
     },
     "camps-admin.ts#stergeTabara": {
       "tools": [

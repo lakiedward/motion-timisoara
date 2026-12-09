@@ -61,7 +61,7 @@ Legend: R read, W write, D destructive or irreversible (`destructiveHint: true`,
 | `get_bnr_rate` | Today's EUR rate in millionths | EF `bnr-rate` | R | C K |
 
 ### Locations
-| `list_locations` | Own locations (club: club's and shared) | `getMyLocations` / `getClubLocations` | R | C K |
+| `list_locations` | `scope=mine`: own locations (club: the club's). `scope=selectable`: every active location the course, activity or camp form offers (RLS decides, same as the site) | `getMyLocations` / `getClubLocations`, `getSelectableLocations` / `getClubSelectableLocations` | R | C K |
 |---|---|---|---|---|
 | `create_location` | New location | `createLocation` / `createClubLocation` | W | C K |
 | `update_location` | Change a location | `updateLocation` / `updateClubLocation` (shared-location guard applies) | W | C K |
@@ -89,8 +89,8 @@ Legend: R read, W write, D destructive or irreversible (`destructiveHint: true`,
 ### Camps
 | `list_camps` | Own camps and camps the coach was invited to | `getTaberelemele`, `getInvitatiileMele` | R | C K |
 |---|---|---|---|---|
-| `get_camp` | Camp with age categories, adult price, coaches | `getTabaraDeEditat`, `getPreturilePeVarsta`, `getPretulAdult`, `getAntrenoriiTaberei` | R | C K |
-| `save_camp` | Create (hero photo URL required) or update; `by_age` categories with named components, optional adult price, BNR rate for EUR | RPC `save_camp_offer` (+ hero upload) | W | C K |
+| `get_camp` | Camp with age categories, adult price, coaches; for an older single-price camp (`pricing_mode=single`) also `singlePrice` with its `camp_price_items` components | `getTabaraDeEditat`, `getCategoriile`, `getPreturilePeVarsta`, `getPretulAdult`, `getAntrenoriiTaberei` | R | C K |
+| `save_camp` | Create (hero photo URL required) or update; `by_age` categories with named components, adult price, BNR rate for EUR. Like the site's form (`ofertaDinDraft` always sends `by_age`), a single-price camp is saved back as one age category with the same components; the RPC then removes its old price items (verified locally) | RPC `save_camp_offer` (+ hero upload) | W | C K |
 | `delete_camp` | Delete | `deleteOffer('camps')` | D | C K |
 | `list_camp_templates`, `save_camp_template`, `delete_camp_template` | Owner templates | `camp_templates`, RPC `save_camp_template` | R / W / D | C K |
 | `search_coaches` | Find coaches to invite | `cautaAntrenori` | R | C K |
