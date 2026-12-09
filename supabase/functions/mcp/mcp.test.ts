@@ -1,7 +1,7 @@
 import { assert, assertEquals, assertMatch, assertThrows } from "https://deno.land/std@0.177.0/testing/asserts.ts";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.108.2";
 import { z } from "npm:zod@4.3.6";
-import { type AuthFailure, type Caller, ROLE_REFUSED, type ToolContext } from "./context.ts";
+import { type AuthFailure, type Caller, resolveCaller, ROLE_REFUSED, type ToolContext } from "./context.ts";
 import { defineTool, runTool, type ToolDef } from "./lib/define.ts";
 import { fromDb, NOT_FOUND, ToolError } from "./lib/errors.ts";
 import { checkImageUrl, sniffImage } from "./lib/hero.ts";
@@ -133,6 +133,44 @@ Deno.test("a parent account is refused with 403 and a Romanian message", async (
   assertEquals(body.error, "access_denied");
   assertEquals(body.error_description, ROLE_REFUSED);
   assert(!(response.headers.get("WWW-Authenticate") ?? "").includes("error="));
+});
+
+function authDb(options: { sessionAlive: boolean; role?: string; enabled?: boolean; clientId?: string }) {
+  const sub = COACH.userId;
+  return {
+    auth: {
+      getClaims: () =>
+        Promise.resolve({ data: { claims: { sub, client_id: options.clientId ?? "client-test" } }, error: null }),
+      getUser: () =>
+        Promise.resolve(
+          options.sessionAlive
+            ? { data: { user: { id: sub } }, error: null }
+            : { data: { user: null }, error: { message: "session_not_found" } },
+        ),
+    },
+    rpc: (name: string) =>
+      Promise.resolve(
+        name === "my_profile"
+          ? {
+            data: [{ id: sub, role: options.role ?? "COACH", enabled: options.enabled ?? true, name: "A", email: "a@b.c" }],
+            error: null,
+          }
+          : { data: [], error: null },
+      ),
+  } as unknown as SupabaseClient;
+}
+
+Deno.test("a revoked or signed-out session is refused even with a valid signature", async () => {
+  const live = await resolveCaller(authDb({ sessionAlive: true }), "t");
+  assertEquals("status" in live, false);
+  const revoked = await resolveCaller(authDb({ sessionAlive: false }), "t");
+  assertEquals((revoked as AuthFailure).status, 401);
+  const app = await resolveCaller(authDb({ sessionAlive: true, clientId: "" }), "t");
+  assertEquals((app as AuthFailure).status, 401);
+  const disabled = await resolveCaller(authDb({ sessionAlive: true, enabled: false }), "t");
+  assertEquals((disabled as AuthFailure).status, 403);
+  const parent = await resolveCaller(authDb({ sessionAlive: true, role: "PARENT" }), "t");
+  assertEquals((parent as AuthFailure).error, "access_denied");
 });
 
 Deno.test("CORS preflight is answered without auth", async () => {

@@ -162,7 +162,18 @@ Hero photos: the site requires one before saving a course, activity or camp, so 
 - **Children's data.** Rosters return child id, name, age and enrollment/attendance state only; no medical notes, allergies, emergency contacts or parent phone numbers in v1 (the site shows them to the organizer, but they would pass through the AI provider).
 - **Runaway loops.** A per-user write limit of 60 writes per 10 minutes, counted in the action log. Excess returns a Romanian error with the wait time.
 - **Action log.** New table `mcp_action_log` (user, OAuth client id, tool, target id, outcome, time). RLS: the user inserts and reads only their own rows, no update or delete. Migration `00158_mcp_action_log.sql`. Reads are not logged.
-- **Token reach.** The token is a normal user session: anything the assistant can do, the user could already do through the public API with their own session. Revocation: the user revokes the grant (Supabase `revokeGrant`); a „Asistenți conectați” page is a follow-up, not v1.
+- **Token reach.** The token is a normal user session: anything the assistant can do, the user could already do through the public API with their own session. Revocation is below.
+- **Revocation (verified locally, 2026-12-09).** Access tokens live 1 hour (`jwt_expiry` 3600), and refresh tokens rotate. `getClaims` only checks the signature, so the function also calls `auth.getUser(token)` on every request. Auth answers `session_not_found` once the session is gone, so access stops at the next call instead of at expiry:
+
+  | Event | MCP call | Refresh |
+  |---|---|---|
+  | Grant revoked (`revokeGrant`) | 401 | `refresh_token_not_found` |
+  | Global sign-out | 401 | `refresh_token_not_found` |
+  | Password change | 401 | `refresh_token_not_found` |
+  | Admin disables the account (`admin-set-user-enabled`: ban + `enabled=false`) | 401 | `user_banned` |
+  | Sign-out on one device only | still works | still works |
+
+  The grant stays listed after a sign-out or password change, but its sessions are gone. `src/api/oauth-grants.ts` wraps `listGrants()` / `revokeGrant()` as `listConnectedAssistants()` / `disconnectAssistant()` for an „Asistenți conectați” list with a „Deconectează” button (UI by Ilinca).
 - **OAuth server is beta.** If Supabase changes it, only the consent page and discovery are affected; tools keep working with any valid user JWT.
 
 ## Live steps (need Laki's approval, through Mihai)

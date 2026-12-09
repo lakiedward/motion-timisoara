@@ -50,7 +50,16 @@ export async function resolveCaller(
   if (!clientId) {
     return { status: 401, error: "invalid_token", description: TOKEN_REFUSED };
   }
-  const { data: rows, error } = await db.rpc("my_profile");
+  // getClaims only checks the signature. getUser asks Auth whether the session
+  // still exists, so a revoked grant, a global sign-out, a password change or a
+  // ban stops the assistant at once instead of when the access token expires.
+  const [{ data: userData, error: userError }, { data: rows, error }] = await Promise.all([
+    db.auth.getUser(token),
+    db.rpc("my_profile"),
+  ]);
+  if (userError || userData?.user?.id !== claims.sub) {
+    return { status: 401, error: "invalid_token", description: TOKEN_REFUSED };
+  }
   const profile = (Array.isArray(rows) ? rows[0] : rows) as
     | { id: string; role: string; enabled: boolean; name: string; email: string }
     | undefined;
