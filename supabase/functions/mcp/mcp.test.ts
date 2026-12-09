@@ -13,6 +13,7 @@ import { defineTool, runTool, type ToolDef } from "./lib/define.ts";
 import { fromDb, NOT_FOUND, ToolError } from "./lib/errors.ts";
 import { checkImageUrl, downloadImage, sniffImage } from "./lib/hero.ts";
 import { sessionsAvailable } from "./tools/sessions.ts";
+import { LOCATION_IN_USE, locationTools } from "./tools/locations.ts";
 import { targetIdOf, WRITE_LIMIT } from "./lib/journal.ts";
 import { createHandler, protectedResourceMetadata } from "./server.ts";
 import { allTools } from "./tools/index.ts";
@@ -446,4 +447,25 @@ Deno.test("camp slugs and age categories", () => {
   assertEquals(slugFromTitle("Tabără de vară Șoimii 2027!"), "tabara-de-vara-soimii-2027");
   assertEquals(overlappingAges([{ ageFrom: 6, ageTo: 9 }, { ageFrom: 10, ageTo: 14 }]), false);
   assertEquals(overlappingAges([{ ageFrom: 6, ageTo: 10 }, { ageFrom: 10, ageTo: 14 }]), true);
+});
+
+Deno.test("delete_location deletes through the atomic database check and maps its answers", async () => {
+  const tool = locationTools.find((t) => t.name === "delete_location")!;
+  const locationId = crypto.randomUUID();
+  const run = (answer: { data: unknown; error: unknown }) => {
+    const calls: unknown[] = [];
+    const db = { rpc: (name: string, args: unknown) => {
+      calls.push([name, args]);
+      return Promise.resolve(answer);
+    } };
+    return { calls, result: tool.run({ id: locationId } as never, { db } as unknown as ToolContext) };
+  };
+  const ok = run({ data: locationId, error: null });
+  assertEquals(await ok.result, { id: locationId, deleted: true });
+  assertEquals(ok.calls, [["delete_unused_location", { p_location_id: locationId }]]);
+  const used = run({ data: null, error: { code: "23503", message: "x", hint: "location_in_use" } });
+  const refused = await assertRejects(() => used.result, ToolError, LOCATION_IN_USE);
+  assertEquals((refused as ToolError).code, "HAS_HISTORY");
+  assertMatch(LOCATION_IN_USE, /competiții/);
+  await assertRejects(() => run({ data: null, error: null }).result, ToolError, "nu mai există");
 });

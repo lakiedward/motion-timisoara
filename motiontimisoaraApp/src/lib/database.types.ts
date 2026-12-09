@@ -3889,6 +3889,7 @@ enrollment_monthly_packages: {
       course_spots_remaining: { Args: { p_course_id: string }; Returns: number }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
       delete_my_account: { Args: never; Returns: Json }
+      delete_unused_location: { Args: { p_location_id: string }; Returns: string }
       enrollment_camp_adult_offer: {
         Args: { p_camp_id: string }
         Returns: Json

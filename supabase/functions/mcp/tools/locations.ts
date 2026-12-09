@@ -4,7 +4,7 @@ import { defineTool } from "../lib/define.ts";
 import { fromDb, ToolError } from "../lib/errors.ts";
 import { id, LOCATION_TYPES, requireClubIfClub } from "./shared.ts";
 
-const LOCATION_IN_USE = "Locația este folosită de cursuri, activități sau tabere. O poți dezactiva.";
+export const LOCATION_IN_USE = "Locația este folosită de cursuri, activități, tabere sau competiții. O poți dezactiva.";
 
 const fields = {
   name: z.string().trim().min(2).max(120).describe("Numele locației."),
@@ -113,22 +113,12 @@ export const locationTools = [
     name: "delete_location",
     title: "Șterge o locație",
     description:
-      "Șterge definitiv o locație nefolosită. Dacă are cursuri, activități sau tabere legate, refuză; atunci dezactiveaz-o.",
+      "Șterge definitiv o locație nefolosită. Dacă are cursuri, activități, tabere sau competiții legate, refuză; atunci dezactiveaz-o.",
     input: z.object({ id: id("locației") }),
     kind: "destructive",
     roles: ["COACH", "CLUB"],
     run: async ({ id: locationId }, ctx) => {
-      const [camps, competitions] = await Promise.all(
-        ["camps", "competitions"].map((table) =>
-          ctx.db.from(table).select("id", { count: "exact", head: true }).eq("location_id", locationId)
-        ),
-      );
-      if (camps.error) throw fromDb(camps.error);
-      if (competitions.error) throw fromDb(competitions.error);
-      if ((camps.count ?? 0) + (competitions.count ?? 0) > 0) {
-        throw new ToolError(LOCATION_IN_USE, "HAS_HISTORY");
-      }
-      const { data, error } = await ctx.db.from("locations").delete().eq("id", locationId).select("id").maybeSingle();
+      const { data, error } = await ctx.db.rpc("delete_unused_location", { p_location_id: locationId });
       if (error?.code === "23503") {
         throw new ToolError(LOCATION_IN_USE, "HAS_HISTORY");
       }
