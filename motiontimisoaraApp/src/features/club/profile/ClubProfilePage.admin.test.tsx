@@ -72,6 +72,7 @@ test('the admin edits the club from the URL, not their own club', async () => {
   expect(mocks.getMyClub).not.toHaveBeenCalled()
   expect(screen.queryByRole('region', { name: 'Asistenți conectați' })).toBeNull()
   expect(mocks.listConnectedAssistants).not.toHaveBeenCalled()
+  expect(screen.queryByRole('link', { name: 'Asistenți AI conectați' })).toBeNull()
   expect(screen.getByRole('heading', { name: 'Editează Clubul Altcuiva' })).toBeVisible()
   expect(screen.getByRole('link', { name: /Înapoi la cluburi/ })).toHaveAttribute(
     'href',

@@ -66,6 +66,10 @@ test('coach profile page shows the profile heading and name field', async () => 
   expect(await screen.findByRole('heading', { name: 'Profil antrenor' })).toBeInTheDocument()
   await waitFor(() => expect(screen.getByLabelText('Nume')).toHaveValue('Audit Antrenor'))
   expect(screen.getByRole('region', { name: 'Asistenți conectați' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Asistenți AI conectați' })).toHaveAttribute(
+    'href',
+    '#asistenti-conectati',
+  )
 })
 
 test('a failed profile load offers a retry instead of saying the profile is missing', async () => {

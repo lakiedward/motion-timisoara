@@ -9,6 +9,7 @@ import { toast } from 'sonner'
 import { getAdminClub, type ClubProfileRow } from '@/api/accounts/admin-accounts'
 import { getMyClub, updateClub } from '@/api/club'
 import { FormSection, RequiredFieldsNote, RequiredMark } from '@/components/FormSection'
+import ConnectedAssistantsLink from '@/components/connected-assistants/ConnectedAssistantsLink'
 import ConnectedAssistantsSection from '@/components/connected-assistants/ConnectedAssistantsSection'
 import { BackLink } from '@/components/page-header/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -161,12 +162,15 @@ export default function ClubProfilePage({ portal = 'club' }: { portal?: 'club' |
           </h1>
           <RequiredFieldsNote />
         </div>
-        <Link
-          to={`/cluburi/${club.id}`}
-          className="text-primary inline-flex min-h-touch-target items-center gap-2 text-sm font-semibold"
-        >
-          <ExternalLink className="size-4" /> Vezi pagina publică
-        </Link>
+        <div className="flex flex-wrap gap-x-4">
+          <Link
+            to={`/cluburi/${club.id}`}
+            className="text-primary inline-flex min-h-touch-target items-center gap-2 text-sm font-semibold"
+          >
+            <ExternalLink className="size-4" /> Vezi pagina publică
+          </Link>
+          {isAdmin ? null : <ConnectedAssistantsLink />}
+        </div>
       </div>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
         <FormSection title="Date publice">

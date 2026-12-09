@@ -14,6 +14,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { StatusView } from '@/components/ui/status-view'
 import { useAuth } from '@/lib/auth-context'
 import { formatShortDate } from '@/lib/panel-date'
+import { CONNECTED_ASSISTANTS_ID } from './section-id'
 
 export default function ConnectedAssistantsSection() {
   const qc = useQueryClient()
@@ -38,7 +39,13 @@ export default function ConnectedAssistantsSection() {
   })
 
   return (
-    <Card role="region" aria-labelledby="connected-assistants-heading" className="gap-3 py-4">
+    <Card
+      id={CONNECTED_ASSISTANTS_ID}
+      tabIndex={-1}
+      role="region"
+      aria-labelledby="connected-assistants-heading"
+      className="scroll-mt-20 gap-3 py-4 focus-visible:outline-2 focus-visible:outline-ring"
+    >
       <CardContent className="space-y-3 px-4">
         <div className="space-y-1">
           <h2

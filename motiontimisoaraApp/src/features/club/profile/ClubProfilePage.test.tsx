@@ -87,6 +87,7 @@ test('a failed load shows an error with retry instead of "Niciun club asociat."'
   fireEvent.click(screen.getByRole('button', { name: 'Reîncearcă' }))
   expect(await screen.findByLabelText(/^Nume club/)).toHaveValue('Clubul Exemplu')
   expect(screen.getByRole('region', { name: 'Asistenți conectați' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Asistenți AI conectați' })).toBeVisible()
 })
 
 test('invalid website and email are rejected under their fields and nothing is saved', async () => {
