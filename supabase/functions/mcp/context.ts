@@ -37,25 +37,48 @@ export function userClient(token: string): SupabaseClient {
   });
 }
 
+export type GrantRevoke = "revoked" | "failed";
+
+const REVOKE_ATTEMPTS = 2;
+
+function isTemporary(status: number): boolean {
+  return status === 408 || status === 429 || status >= 500;
+}
+
 // Revokes the caller's own grant for this assistant with the caller's token,
-// the same call as "Deconectează" on the site. Best effort: the 403 stands either way.
-export async function revokeOwnGrant(token: string, clientId: string): Promise<void> {
-  try {
-    const url = `${Deno.env.get("SUPABASE_URL")}/auth/v1/user/oauth/grants?client_id=${encodeURIComponent(clientId)}`;
-    const response = await fetch(url, {
-      method: "DELETE",
-      headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, Authorization: `Bearer ${token}` },
-    });
-    await response.body?.cancel();
-  } catch {
-    // Ignored on purpose; the token is refused anyway.
+// the same call as "Deconectează" on the site. 2xx or 404 (already gone) count
+// as revoked. A network error, 408, 429 or 5xx is retried once. Any failure is
+// logged (client id and status only, never the token) and the 403 still stands;
+// the grant is tried again on the assistant's next call, since every call is refused.
+export async function revokeOwnGrant(
+  token: string,
+  clientId: string,
+  send: typeof fetch = fetch,
+): Promise<GrantRevoke> {
+  const url = `${Deno.env.get("SUPABASE_URL")}/auth/v1/user/oauth/grants?client_id=${encodeURIComponent(clientId)}`;
+  let last = "";
+  for (let attempt = 1; attempt <= REVOKE_ATTEMPTS; attempt++) {
+    try {
+      const response = await send(url, {
+        method: "DELETE",
+        headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY") ?? "", Authorization: `Bearer ${token}` },
+      });
+      await response.body?.cancel();
+      if (response.ok || response.status === 404) return "revoked";
+      last = `http_${response.status}`;
+      if (!isTemporary(response.status)) break;
+    } catch (error) {
+      last = error instanceof Error ? error.name : "network_error";
+    }
   }
+  console.error(JSON.stringify({ event: "mcp_grant_revoke_failed", clientId, reason: last }));
+  return "failed";
 }
 
 export async function resolveCaller(
   db: SupabaseClient,
   token: string,
-  dropGrant: (token: string, clientId: string) => Promise<void> = revokeOwnGrant,
+  dropGrant: (token: string, clientId: string) => Promise<unknown> = revokeOwnGrant,
 ): Promise<Caller | AuthFailure> {
   const { data: claimsData, error: claimsError } = await db.auth.getClaims(token);
   const claims = claimsData?.claims as Record<string, unknown> | undefined;
@@ -86,7 +109,7 @@ export async function resolveCaller(
     // The consent page never lets these roles approve, but Supabase's consent
     // endpoint can still be called directly. Drop the grant so it does not stay
     // on an account that has no "Asistenți conectați" screen to remove it.
-    await dropGrant(token, clientId);
+    await dropGrant(token, clientId).catch(() => undefined);
     return { status: 403, error: "access_denied", description: ROLE_REFUSED };
   }
   if (profile.enabled !== true) {

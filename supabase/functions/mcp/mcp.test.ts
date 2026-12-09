@@ -1,7 +1,14 @@
 import { assert, assertEquals, assertMatch, assertThrows } from "https://deno.land/std@0.177.0/testing/asserts.ts";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.108.2";
 import { z } from "npm:zod@4.3.6";
-import { type AuthFailure, type Caller, resolveCaller, ROLE_REFUSED, type ToolContext } from "./context.ts";
+import {
+  type AuthFailure,
+  type Caller,
+  resolveCaller,
+  revokeOwnGrant,
+  ROLE_REFUSED,
+  type ToolContext,
+} from "./context.ts";
 import { defineTool, runTool, type ToolDef } from "./lib/define.ts";
 import { fromDb, NOT_FOUND, ToolError } from "./lib/errors.ts";
 import { checkImageUrl, sniffImage } from "./lib/hero.ts";
@@ -189,6 +196,66 @@ Deno.test("a parent's grant is revoked when refused; coach and disabled grants s
   await resolveCaller(authDb({ sessionAlive: true, enabled: false }), "t", drop);
   await resolveCaller(authDb({ sessionAlive: false, role: "PARENT" }), "t", drop);
   assertEquals(dropped.length, 2);
+  const failing = await resolveCaller(
+    authDb({ sessionAlive: true, role: "PARENT" }),
+    "t",
+    () => Promise.reject(new Error("boom")),
+  );
+  assertEquals((failing as AuthFailure).status, 403);
+});
+
+Deno.test("grant revoke checks the answer, retries temporary errors once and logs failures", async () => {
+  const scripted = (...answers: (number | "network")[]) => {
+    const calls: { url: string; method?: string; auth?: string }[] = [];
+    const send = ((url: string, init?: RequestInit) => {
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      calls.push({ url, method: init?.method, auth: headers.Authorization });
+      const next = answers.shift() ?? 500;
+      if (next === "network") return Promise.reject(new TypeError("connection reset"));
+      return Promise.resolve(new Response(null, { status: next }));
+    }) as typeof fetch;
+    return { calls, send };
+  };
+  const logged: string[] = [];
+  const original = console.error;
+  console.error = (line: string) => logged.push(line);
+  try {
+    const ok = scripted(204);
+    assertEquals(await revokeOwnGrant("tok", "client a", ok.send), "revoked");
+    assertEquals(ok.calls.length, 1);
+    assertEquals(ok.calls[0].method, "DELETE");
+    assertEquals(ok.calls[0].auth, "Bearer tok");
+    assertMatch(ok.calls[0].url, /\/auth\/v1\/user\/oauth\/grants\?client_id=client%20a$/);
+
+    assertEquals(await revokeOwnGrant("tok", "c", scripted(404).send), "revoked");
+
+    const flaky = scripted(503, 204);
+    assertEquals(await revokeOwnGrant("tok", "c", flaky.send), "revoked");
+    assertEquals(flaky.calls.length, 2);
+
+    const dropped = scripted("network", 204);
+    assertEquals(await revokeOwnGrant("tok", "c", dropped.send), "revoked");
+    assertEquals(logged.length, 0);
+
+    const down = scripted(503, 503);
+    assertEquals(await revokeOwnGrant("tok", "c", down.send), "failed");
+    assertEquals(down.calls.length, 2);
+
+    const offline = scripted("network", "network");
+    assertEquals(await revokeOwnGrant("tok", "c", offline.send), "failed");
+
+    const refused = scripted(401);
+    assertEquals(await revokeOwnGrant("tok", "c", refused.send), "failed");
+    assertEquals(refused.calls.length, 1);
+
+    assertEquals(logged.length, 3);
+    assertMatch(logged[0], /"event":"mcp_grant_revoke_failed".*"reason":"http_503"/);
+    assertMatch(logged[1], /"reason":"TypeError"/);
+    assertMatch(logged[2], /"reason":"http_401"/);
+    assert(logged.every((line) => !line.includes("tok")));
+  } finally {
+    console.error = original;
+  }
 });
 
 Deno.test("CORS preflight is answered without auth", async () => {
