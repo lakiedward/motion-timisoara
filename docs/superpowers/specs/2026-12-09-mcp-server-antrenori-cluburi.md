@@ -142,12 +142,20 @@ Legend: R read, W write, D destructive or irreversible (`destructiveHint: true`,
 | `create_managed_coach` | The function returns a temporary password; it would pass through the AI provider's logs | Link `/club/coaches` |
 | Galleries, announcement attachments, rules files, club logo/hero, coach photo | File uploads; the assistant has no file handle. Only the required hero comes in v1, from a URL | Link to the edit page |
 | Competitions (routes, GPX, categories, podium, invitations, cash) | Not in the brief; GPX and route photos are file flows | v2 candidate, listed as excluded in the registry |
+| Live location (`live-location/*`) | Comes from the phone's GPS during a session (Mihai, 2026-12-09) | — |
+| Ratings (`ratings.ts`) | Given by parents; coaches and clubs only read the public summary | Website |
+| Joining a club with a code, coach sign-up invitation (`coach-registration/*`) | Changes who controls the coach's offers / happens before the account exists | Website |
+| Stripe Connect, subscriptions (`stripe-connect.ts`, `subscriptions/billing.ts`) | Stripe money and identity flows | Links from `get_my_account` |
+
+Covered areas from Matei's inventory (`inventar-antrenor-club.md`, 109 functions): activity attendance (`get_activity_roster`, `record_activity_attendance`), entrance code (`get_entrance_code`, `rotate_entrance_code`), offer hero (`set_offer_hero_photo`), camp enrollments (`list_camp_enrollments`, minimal fields) and cash payments (`list_cash_payments`, plus `confirm_cash_payment` with `destructiveHint`, so the client asks before confirming). Coach photo, club images, camp photos and the camp rules file are file uploads and stay on the website; each export has its reason in `parity.json`. The registry covers 40 API files, and the test fails on any new export.
 
 Hero photos: the site requires one before saving a course, activity or camp, so v1 needs the simplest upload. The tool takes an `https` URL, fetches it with a 10 s timeout and no credentials, refuses hosts that are IP literals or `localhost`, accepts at most 8 MB, checks JPEG/PNG/WebP magic bytes and stores it under the same path pattern the site uses. The site resizes in the browser; the server cannot without an image library, so the size cap replaces resizing. Deleting an offer leaves its hero file in storage, exactly like the site: the storage policy checks the offer row, which is already gone, so cleanup stays with the existing media purge.
 
 ## Ported logic
 
 `regenerateCourseOccurrences` and the slot generator run in the browser today and the database does not regenerate sessions. They are ported to `mcp/lib/occurrences.ts`. A Vitest test imports both versions and compares the slots for the same rules and clocks (including DST changes), so they cannot drift silently. The recurrence JSON, locked-field rule, package limits and slug rule are ported the same way, with the same test.
+
+Same result as the site, step by step (`lib/regenerate.ts`). The function inserts the missing future slots, then deletes the future slots that are no longer in the program and have no attendance, with the same queries and in the same order as the site. Like the site it is not one transaction. A failure in the middle leaves the same partial state the site would leave, and running the update again completes it, because both steps are idempotent. `create_course` adds one safety the site does not have: the course is inserted inactive and activated only after sessions, hero and packages succeed, otherwise it is deleted. A transactional RPC (`regenerate_course_occurrences`) would be cleaner for both the site and the MCP. It needs a migration, a live step, and a change to the site, so it is proposed as a follow-up and not part of v1.
 
 ## Parity registry and keeping the MCP current
 
