@@ -11,6 +11,11 @@ const mocks = vi.hoisted(() => ({
   updateClub: vi.fn(),
   setImage: vi.fn(),
   clearImage: vi.fn(),
+  listConnectedAssistants: vi.fn(),
+}))
+vi.mock('@/api/oauth-grants', () => ({
+  listConnectedAssistants: mocks.listConnectedAssistants,
+  disconnectAssistant: vi.fn(),
 }))
 vi.mock('@/api/accounts/admin-accounts', () => ({ getAdminClub: mocks.getAdminClub }))
 vi.mock('@/api/club', async (original) => ({
@@ -65,6 +70,9 @@ test('the admin edits the club from the URL, not their own club', async () => {
   expect(await screen.findByLabelText(/^Nume club/)).toHaveValue('Clubul Altcuiva')
   expect(mocks.getAdminClub).toHaveBeenCalledWith('club-9')
   expect(mocks.getMyClub).not.toHaveBeenCalled()
+  expect(screen.queryByRole('region', { name: 'Asistenți conectați' })).toBeNull()
+  expect(mocks.listConnectedAssistants).not.toHaveBeenCalled()
+  expect(screen.queryByRole('link', { name: 'Asistenți AI conectați' })).toBeNull()
   expect(screen.getByRole('heading', { name: 'Editează Clubul Altcuiva' })).toBeVisible()
   expect(screen.getByRole('link', { name: /Înapoi la cluburi/ })).toHaveAttribute(
     'href',

@@ -81,6 +81,7 @@ Use `npm run typecheck`, not bare `tsc --noEmit`: the root TypeScript configurat
 - Secrets and service-role credentials never belong in client code, tracked files, chat, command output or logs. Do not commit environment files, cookies, keystores, provisioning profiles, local credentials or large binaries.
 - Read the audit-access procedure below before loading test credentials. Reuse saved credentials only for authorized destinations/scenarios; verify live profile role. Never recover compromised passwords from Git.
 - Audit accounts are read-mostly. Creating/removing test fixtures, resetting passwords, changing roles, real payments or messages need their corresponding explicit task authorization. Existing session authorization remains valid; do not ask again for the same approved action.
+- AI assistants reach coach and club accounts through the MCP Edge Function `supabase/functions/mcp`. A PR that adds or changes a coach/club capability in `src/api` updates `supabase/functions/mcp/parity.json` and the MCP tool in the same PR (or records a justified exclusion); `src/api/mcp-parity.test.ts` enforces the registry. How to add a tool: `docs/superpowers/specs/2026-12-09-mcp-server-antrenori-cluburi.md`.
 - Preserve dirty worktrees. Never stash/reset/clean/rebase or commit unrelated work to make them clean; destructive history rewrites need separate explicit authorization.
 
 ## Git, review and definition of done

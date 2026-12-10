@@ -1,0 +1,963 @@
+{
+  "about": "Coach and club parity registry for the MCP server. Every exported function of the files below needs an entry: tools (the MCP tools that cover it) or excluded (why not). motiontimisoaraApp/src/api/mcp-parity.test.ts enforces it. See docs/superpowers/specs/2026-12-09-mcp-server-antrenori-cluburi.md.",
+  "files": [
+    "coach.ts",
+    "club.ts",
+    "club-team.ts",
+    "camps-admin.ts",
+    "camp-coaches.ts",
+    "course-packages.ts",
+    "coach-announcements.ts",
+    "course-occurrences.ts",
+    "offer-deletion.ts",
+    "photo-gallery.ts",
+    "attachments.ts",
+    "camp-enrolled.ts",
+    "camp-photos.ts",
+    "offer-hero.ts",
+    "camp-rules-file.ts",
+    "club-images.ts",
+    "coach-profile/coach-photo.ts",
+    "attendance/index.ts",
+    "attendance/activity-attendance.ts",
+    "attendance/entrance.ts",
+    "attendance/admin-sessions.ts",
+    "payments/cash-payments.ts",
+    "payments/card-payments-month.ts",
+    "competition/competition-cash.ts",
+    "competition/competition-coaches.ts",
+    "competition/competition-hero.ts",
+    "competition/competition-list.ts",
+    "competition/competition-offers.ts",
+    "competition/competition-podium.ts",
+    "competition/competition-route-photos.ts",
+    "competition/competitions.ts",
+    "ratings.ts",
+    "coach-registration/index.ts",
+    "coach-registration/club-membership.ts",
+    "stripe-connect.ts",
+    "subscriptions/billing.ts",
+    "live-location/discovery.ts",
+    "live-location/index.ts",
+    "live-location/target.ts",
+    "live-location/transport.ts"
+  ],
+  "toolsWithoutSiteFunction": {
+    "delete_location": "The site only deactivates locations. RLS policy locations_delete, the FK restrictions and the shared-location guard already allow deleting an unused own location."
+  },
+  "entries": {
+    "coach.ts#getMyCourses": {
+      "tools": [
+        "list_courses"
+      ]
+    },
+    "coach.ts#getCourseById": {
+      "tools": [
+        "get_course"
+      ]
+    },
+    "coach.ts#cursulAreInscrieri": {
+      "tools": [
+        "get_course",
+        "update_course"
+      ]
+    },
+    "coach.ts#activitateaAreInscrieri": {
+      "tools": [
+        "get_activity",
+        "update_activity"
+      ]
+    },
+    "coach.ts#createCourse": {
+      "tools": [
+        "create_course"
+      ]
+    },
+    "coach.ts#updateCourse": {
+      "tools": [
+        "update_course"
+      ]
+    },
+    "coach.ts#setCourseActive": {
+      "tools": [
+        "set_course_active"
+      ]
+    },
+    "coach.ts#getSelectableLocations": {
+      "tools": [
+        "list_locations"
+      ]
+    },
+    "coach.ts#getMyActivities": {
+      "tools": [
+        "list_activities"
+      ]
+    },
+    "coach.ts#getActivityById": {
+      "tools": [
+        "get_activity"
+      ]
+    },
+    "coach.ts#createActivity": {
+      "tools": [
+        "create_activity"
+      ]
+    },
+    "coach.ts#updateActivity": {
+      "tools": [
+        "update_activity"
+      ]
+    },
+    "coach.ts#setActivityActive": {
+      "tools": [
+        "set_activity_active"
+      ]
+    },
+    "coach.ts#getMyLocations": {
+      "tools": [
+        "list_locations"
+      ]
+    },
+    "coach.ts#getCurrentCoachId": {
+      "tools": [
+        "get_my_account"
+      ]
+    },
+    "coach.ts#getLocationById": {
+      "tools": [
+        "list_locations"
+      ]
+    },
+    "coach.ts#createLocation": {
+      "tools": [
+        "create_location"
+      ]
+    },
+    "coach.ts#updateLocation": {
+      "tools": [
+        "update_location"
+      ]
+    },
+    "coach.ts#setLocationActive": {
+      "tools": [
+        "set_location_active"
+      ]
+    },
+    "coach.ts#getCoachSessions": {
+      "tools": [
+        "list_sessions"
+      ]
+    },
+    "coach.ts#getCoachCourseSessions": {
+      "tools": [
+        "list_sessions"
+      ]
+    },
+    "coach.ts#getSessionRoster": {
+      "tools": [
+        "get_session_roster"
+      ]
+    },
+    "coach.ts#markAttendance": {
+      "tools": [
+        "record_attendance"
+      ]
+    },
+    "coach.ts#markManyPresent": {
+      "tools": [
+        "record_attendance"
+      ]
+    },
+    "coach.ts#getMyCoachProfile": {
+      "tools": [
+        "get_my_account"
+      ]
+    },
+    "coach.ts#updateMyCoachProfile": {
+      "tools": [
+        "update_coach_profile"
+      ]
+    },
+    "coach.ts#getMyCoachStripeStatus": {
+      "tools": [
+        "get_my_account"
+      ]
+    },
+    "club.ts#getMyClub": {
+      "tools": [
+        "get_my_account"
+      ]
+    },
+    "club.ts#updateClub": {
+      "tools": [
+        "update_club_profile"
+      ]
+    },
+    "club.ts#getClubCoaches": {
+      "tools": [
+        "list_club_coaches"
+      ]
+    },
+    "club.ts#createManagedCoach": {
+      "excluded": "Returns a temporary password that would pass through the AI provider. list_club_coaches links to /club/coaches."
+    },
+    "club.ts#removeClubCoach": {
+      "tools": [
+        "remove_club_coach"
+      ]
+    },
+    "club.ts#getClubCodes": {
+      "tools": [
+        "list_club_invitation_codes"
+      ]
+    },
+    "club.ts#generateClubCode": {
+      "tools": [
+        "create_club_invitation_code"
+      ]
+    },
+    "club.ts#deleteClubCode": {
+      "tools": [
+        "delete_club_invitation_code"
+      ]
+    },
+    "club.ts#getClubAudiences": {
+      "tools": [
+        "list_courses",
+        "list_activities",
+        "list_camps"
+      ]
+    },
+    "club.ts#getClubAnnouncements": {
+      "tools": [
+        "list_club_announcements"
+      ]
+    },
+    "club.ts#createClubAnnouncement": {
+      "tools": [
+        "create_club_announcement"
+      ]
+    },
+    "club.ts#setAnnouncementActive": {
+      "tools": [
+        "set_club_announcement_active"
+      ]
+    },
+    "club.ts#updateClubAnnouncement": {
+      "tools": [
+        "update_club_announcement"
+      ]
+    },
+    "club.ts#deleteClubAnnouncement": {
+      "tools": [
+        "delete_club_announcement"
+      ]
+    },
+    "club.ts#getClubLocations": {
+      "tools": [
+        "list_locations"
+      ]
+    },
+    "club.ts#getClubSelectableLocations": {
+      "tools": [
+        "list_locations"
+      ]
+    },
+    "club.ts#getClubLocationById": {
+      "tools": [
+        "list_locations"
+      ]
+    },
+    "club.ts#createClubLocation": {
+      "tools": [
+        "create_location"
+      ]
+    },
+    "club.ts#updateClubLocation": {
+      "tools": [
+        "update_location"
+      ]
+    },
+    "club.ts#setClubLocationActive": {
+      "tools": [
+        "set_location_active"
+      ]
+    },
+    "club.ts#getClubCourses": {
+      "tools": [
+        "list_courses"
+      ]
+    },
+    "club.ts#getClubCourseById": {
+      "tools": [
+        "get_course"
+      ]
+    },
+    "club.ts#getClubRosterForSelect": {
+      "tools": [
+        "list_club_coaches"
+      ]
+    },
+    "club.ts#createClubCourse": {
+      "tools": [
+        "create_course"
+      ]
+    },
+    "club.ts#updateClubCourse": {
+      "tools": [
+        "update_course"
+      ]
+    },
+    "club.ts#setClubCourseActive": {
+      "tools": [
+        "set_course_active"
+      ]
+    },
+    "club.ts#getClubActivityEnrollmentCounts": {
+      "tools": [
+        "get_activity"
+      ]
+    },
+    "club.ts#getClubActivities": {
+      "tools": [
+        "list_activities"
+      ]
+    },
+    "club.ts#createClubActivity": {
+      "tools": [
+        "create_activity"
+      ]
+    },
+    "club.ts#updateClubActivity": {
+      "tools": [
+        "update_activity"
+      ]
+    },
+    "club.ts#setClubActivityActive": {
+      "tools": [
+        "set_activity_active"
+      ]
+    },
+    "club.ts#getClubActivityById": {
+      "tools": [
+        "get_activity"
+      ]
+    },
+    "club-team.ts#sortClubTeam": {
+      "excluded": "Pure display helper without data access."
+    },
+    "club-team.ts#getPublicClubTeam": {
+      "excluded": "Public club page, not an organizer action."
+    },
+    "club-team.ts#getClubHeadCoachId": {
+      "tools": [
+        "list_club_coaches"
+      ]
+    },
+    "club-team.ts#setClubHeadCoach": {
+      "tools": [
+        "set_club_head_coach"
+      ]
+    },
+    "club-team.ts#coachClubs": {
+      "excluded": "Pure display helper without data access."
+    },
+    "camps-admin.ts#saveCampOffer": {
+      "tools": [
+        "save_camp"
+      ]
+    },
+    "camps-admin.ts#getTaberelemele": {
+      "tools": [
+        "list_camps"
+      ]
+    },
+    "camps-admin.ts#getToateTaberele": {
+      "excluded": "Admin only."
+    },
+    "camps-admin.ts#getTaberelePeId": {
+      "tools": [
+        "list_camps"
+      ]
+    },
+    "camps-admin.ts#getTabaraDeEditat": {
+      "tools": [
+        "get_camp"
+      ]
+    },
+    "camps-admin.ts#getCategoriile": {
+      "tools": [
+        "get_camp"
+      ]
+    },
+    "camps-admin.ts#stergeTabara": {
+      "tools": [
+        "delete_camp"
+      ]
+    },
+    "camps-admin.ts#getPreturilePeVarsta": {
+      "tools": [
+        "get_camp"
+      ]
+    },
+    "camps-admin.ts#getPretulAdult": {
+      "tools": [
+        "get_camp"
+      ]
+    },
+    "camps-admin.ts#intervaleSuprapuse": {
+      "tools": [
+        "save_camp",
+        "save_camp_template"
+      ]
+    },
+    "camps-admin.ts#sumaCategoriilor": {
+      "tools": [
+        "save_camp"
+      ]
+    },
+    "camps-admin.ts#listeazaSabloaneTabara": {
+      "tools": [
+        "list_camp_templates"
+      ]
+    },
+    "camps-admin.ts#salveazaSablonTabara": {
+      "tools": [
+        "save_camp_template"
+      ]
+    },
+    "camps-admin.ts#stergeSablonTabara": {
+      "tools": [
+        "delete_camp_template"
+      ]
+    },
+    "camps-admin.ts#slugDinTitlu": {
+      "tools": [
+        "save_camp"
+      ]
+    },
+    "camp-coaches.ts#getAntrenoriiTaberei": {
+      "tools": [
+        "get_camp"
+      ]
+    },
+    "camp-coaches.ts#cautaAntrenori": {
+      "tools": [
+        "search_coaches"
+      ]
+    },
+    "camp-coaches.ts#invitaAntrenor": {
+      "tools": [
+        "invite_camp_coach"
+      ]
+    },
+    "camp-coaches.ts#retrageInvitatia": {
+      "tools": [
+        "remove_camp_coach"
+      ]
+    },
+    "camp-coaches.ts#getInvitatiileMele": {
+      "tools": [
+        "list_camps"
+      ]
+    },
+    "camp-coaches.ts#raspundeInvitatie": {
+      "tools": [
+        "respond_camp_invitation"
+      ]
+    },
+    "course-packages.ts#getCoursePackages": {
+      "tools": [
+        "get_course"
+      ]
+    },
+    "course-packages.ts#getCoursePackagesByCourse": {
+      "excluded": "Public catalog helper; get_course returns the packages of one course."
+    },
+    "course-packages.ts#saveCoursePackages": {
+      "tools": [
+        "set_course_packages",
+        "create_course"
+      ]
+    },
+    "coach-announcements.ts#getCoachAnnouncements": {
+      "tools": [
+        "list_course_announcements"
+      ]
+    },
+    "coach-announcements.ts#createCourseAnnouncement": {
+      "tools": [
+        "create_course_announcement"
+      ]
+    },
+    "coach-announcements.ts#setCourseAnnouncementPinned": {
+      "tools": [
+        "set_course_announcement_pinned"
+      ]
+    },
+    "coach-announcements.ts#deleteCourseAnnouncement": {
+      "tools": [
+        "delete_course_announcement"
+      ]
+    },
+    "course-occurrences.ts#regenerateCourseOccurrences": {
+      "tools": [
+        "create_course",
+        "update_course"
+      ]
+    },
+    "offer-deletion.ts#deleteOffer": {
+      "tools": [
+        "delete_course",
+        "delete_activity",
+        "delete_camp"
+      ]
+    },
+    "photo-gallery.ts#galerieCurs": {
+      "excluded": "Galleries are file uploads; v1 keeps them on the website."
+    },
+    "photo-gallery.ts#galerieTabara": {
+      "excluded": "Galleries are file uploads; v1 keeps them on the website."
+    },
+    "photo-gallery.ts#galerieActivitate": {
+      "excluded": "Galleries are file uploads; v1 keeps them on the website."
+    },
+    "photo-gallery.ts#galleryQueryKey": {
+      "excluded": "Query-cache helper."
+    },
+    "photo-gallery.ts#urlPozaGalerie": {
+      "excluded": "Public URL helper."
+    },
+    "photo-gallery.ts#galeriePublica": {
+      "excluded": "Public offer page."
+    },
+    "photo-gallery.ts#getPozeGalerie": {
+      "excluded": "Galleries are file uploads; v1 keeps them on the website."
+    },
+    "photo-gallery.ts#adaugaPozeGalerie": {
+      "excluded": "Galleries are file uploads; v1 keeps them on the website."
+    },
+    "photo-gallery.ts#schimbaDescrierePoza": {
+      "excluded": "Galleries are file uploads; v1 keeps them on the website."
+    },
+    "photo-gallery.ts#stergePozaGalerie": {
+      "excluded": "Galleries are file uploads; v1 keeps them on the website."
+    },
+    "photo-gallery.ts#mutaPozaGalerie": {
+      "excluded": "Galleries are file uploads; v1 keeps them on the website."
+    },
+    "attachments.ts#incarcaAtasamente": {
+      "excluded": "Announcement attachments are file uploads; v1 keeps them on the website."
+    },
+    "attachments.ts#getAtasamente": {
+      "excluded": "Announcement attachments are file uploads; v1 keeps them on the website."
+    },
+    "attachments.ts#stergeFisiereleAnuntului": {
+      "tools": [
+        "delete_course_announcement",
+        "delete_club_announcement"
+      ]
+    },
+    "attachments.ts#stergeAtasament": {
+      "excluded": "Announcement attachments are file uploads; v1 keeps them on the website."
+    },
+    "camp-enrolled.ts#getInscrisiiTaberei": {
+      "tools": [
+        "list_camp_enrollments"
+      ]
+    },
+    "camp-enrolled.ts#varstaLa": {
+      "tools": [
+        "get_session_roster"
+      ]
+    },
+    "camp-photos.ts#urlPublic": {
+      "excluded": "Public URL helper."
+    },
+    "camp-photos.ts#schimbaPozaHero": {
+      "tools": [
+        "save_camp",
+        "set_offer_hero_photo"
+      ]
+    },
+    "camp-photos.ts#stergePozaHero": {
+      "excluded": "The hero photo is required; it can be replaced, not removed."
+    },
+    "offer-hero.ts#schimbaPozaOferta": {
+      "tools": [
+        "create_course",
+        "create_activity",
+        "set_offer_hero_photo"
+      ]
+    },
+    "offer-hero.ts#renuntaLaOfertaFaraHero": {
+      "tools": [
+        "create_course",
+        "create_activity"
+      ]
+    },
+    "camp-rules-file.ts#urlRegulamentFisier": {
+      "excluded": "Rules files are file uploads; v1 keeps them on the website. Rules text is in save_camp."
+    },
+    "camp-rules-file.ts#rulesFileAfisabil": {
+      "excluded": "Rules files are file uploads; v1 keeps them on the website."
+    },
+    "camp-rules-file.ts#campRulesFileAfisabil": {
+      "excluded": "Rules files are file uploads; v1 keeps them on the website."
+    },
+    "camp-rules-file.ts#incarcaFisierRegulament": {
+      "excluded": "Rules files are file uploads; v1 keeps them on the website."
+    },
+    "camp-rules-file.ts#stergeFisierRegulament": {
+      "excluded": "Rules files are file uploads; v1 keeps them on the website."
+    },
+    "camp-rules-file.ts#incarcaRegulamentFisier": {
+      "excluded": "Rules files are file uploads; v1 keeps them on the website."
+    },
+    "camp-rules-file.ts#stergeRegulamentFisier": {
+      "excluded": "Rules files are file uploads; v1 keeps them on the website."
+    },
+    "camp-rules-file.ts#incarcaRegulamentCurs": {
+      "excluded": "Rules files are file uploads; v1 keeps them on the website."
+    },
+    "camp-rules-file.ts#stergeRegulamentCurs": {
+      "excluded": "Rules files are file uploads; v1 keeps them on the website."
+    },
+    "camp-rules-file.ts#incarcaRegulamentActivitate": {
+      "excluded": "Rules files are file uploads; v1 keeps them on the website."
+    },
+    "camp-rules-file.ts#stergeRegulamentActivitate": {
+      "excluded": "Rules files are file uploads; v1 keeps them on the website."
+    },
+    "club-images.ts#setClubImage": {
+      "excluded": "Club logo and hero are file uploads; v1 keeps them on the website."
+    },
+    "club-images.ts#clearClubImage": {
+      "excluded": "Club logo and hero are file uploads; v1 keeps them on the website."
+    },
+    "coach-profile/coach-photo.ts#getMyCoachPhotoPath": {
+      "excluded": "Coach photo is a file upload; v1 keeps it on the website."
+    },
+    "coach-profile/coach-photo.ts#setMyCoachPhoto": {
+      "excluded": "Coach photo is a file upload; v1 keeps it on the website."
+    },
+    "coach-profile/coach-photo.ts#clearMyCoachPhoto": {
+      "excluded": "Coach photo is a file upload; v1 keeps it on the website."
+    },
+    "attendance/index.ts#recordAttendance": {
+      "tools": [
+        "record_attendance"
+      ]
+    },
+    "attendance/index.ts#markAttendance": {
+      "tools": [
+        "record_attendance"
+      ]
+    },
+    "attendance/index.ts#markManyPresent": {
+      "tools": [
+        "record_attendance"
+      ]
+    },
+    "attendance/activity-attendance.ts#getActivityRoster": {
+      "tools": [
+        "get_activity_roster"
+      ]
+    },
+    "attendance/activity-attendance.ts#getManagedActivityRoster": {
+      "tools": [
+        "get_activity_roster"
+      ]
+    },
+    "attendance/activity-attendance.ts#getActivityMarkedCounts": {
+      "tools": [
+        "get_activity_roster"
+      ]
+    },
+    "attendance/activity-attendance.ts#markActivityAttendance": {
+      "tools": [
+        "record_activity_attendance"
+      ]
+    },
+    "attendance/activity-attendance.ts#getMyChildrenActivityAttendance": {
+      "excluded": "Parent only."
+    },
+    "attendance/entrance.ts#getCoachEntranceCode": {
+      "tools": [
+        "get_entrance_code"
+      ]
+    },
+    "attendance/entrance.ts#rotateCoachEntranceCode": {
+      "tools": [
+        "rotate_entrance_code"
+      ]
+    },
+    "attendance/entrance.ts#getEntranceCheckinOptions": {
+      "excluded": "Parent only."
+    },
+    "attendance/entrance.ts#entranceCheckin": {
+      "excluded": "Parent only."
+    },
+    "attendance/admin-sessions.ts#getAdminSessions": {
+      "excluded": "Admin only."
+    },
+    "attendance/admin-sessions.ts#getClubSessions": {
+      "tools": [
+        "list_sessions"
+      ]
+    },
+    "payments/cash-payments.ts#getCashPayments": {
+      "tools": [
+        "list_cash_payments"
+      ]
+    },
+    "payments/cash-payments.ts#confirmCashPayment": {
+      "tools": [
+        "confirm_cash_payment"
+      ]
+    },
+    "payments/card-payments-month.ts#getCardPaymentsMonth": {
+      "tools": [
+        "get_card_payments_month"
+      ]
+    },
+    "competition/competition-cash.ts#getCompetitionCashPayments": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-cash.ts#confirmCompetitionCashPayment": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-coaches.ts#getCompetitionCoaches": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-coaches.ts#getPublicCompetitionCoaches": {
+      "excluded": "Public competition page."
+    },
+    "competition/competition-coaches.ts#searchCompetitionCoaches": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-coaches.ts#inviteCompetitionCoach": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-coaches.ts#removeCompetitionCoach": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-coaches.ts#getMyCompetitionInvitations": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-coaches.ts#respondToCompetitionInvitation": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-hero.ts#schimbaPozaConcurs": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-hero.ts#scoatePozaConcurs": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-list.ts#toCompetitionListItem": {
+      "excluded": "Pure display helper without data access."
+    },
+    "competition/competition-list.ts#getCompetitionList": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-offers.ts#competitionOfferErrorMessage": {
+      "excluded": "Pure display helper without data access."
+    },
+    "competition/competition-offers.ts#validateCompetitionCategory": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-offers.ts#competitionRouteGpxUrl": {
+      "excluded": "Public URL helper."
+    },
+    "competition/competition-offers.ts#competitionRouteGpxDownloadUrl": {
+      "excluded": "Public URL helper."
+    },
+    "competition/competition-offers.ts#listCompetitionOffers": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-offers.ts#getCompetitionRoutes": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-offers.ts#getCompetitionCategories": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-offers.ts#createCompetitionRoute": {
+      "excluded": "Competitions are planned for MCP v2; routes need GPX file uploads."
+    },
+    "competition/competition-offers.ts#updateCompetitionRoute": {
+      "excluded": "Competitions are planned for MCP v2; routes need GPX file uploads."
+    },
+    "competition/competition-offers.ts#deleteCompetitionRoute": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-offers.ts#createCompetitionCategory": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-offers.ts#updateCompetitionCategory": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-offers.ts#deleteCompetitionCategory": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-podium.ts#getCompetitionPodiumManagement": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-podium.ts#getCompetitionPodiumCandidates": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-podium.ts#getPublishedCompetitionPodium": {
+      "excluded": "Public competition page."
+    },
+    "competition/competition-podium.ts#saveCompetitionPodiumPlace": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-podium.ts#publishCompetitionPodiumCategory": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competition-route-photos.ts#competitionRoutePhotoUrl": {
+      "excluded": "Public URL helper."
+    },
+    "competition/competition-route-photos.ts#listCompetitionRoutePhotos": {
+      "excluded": "Competitions are planned for MCP v2; route photos are file uploads."
+    },
+    "competition/competition-route-photos.ts#addCompetitionRoutePhotos": {
+      "excluded": "Competitions are planned for MCP v2; route photos are file uploads."
+    },
+    "competition/competition-route-photos.ts#deleteCompetitionRoutePhoto": {
+      "excluded": "Competitions are planned for MCP v2; route photos are file uploads."
+    },
+    "competition/competition-route-photos.ts#moveCompetitionRoutePhoto": {
+      "excluded": "Competitions are planned for MCP v2; route photos are file uploads."
+    },
+    "competition/competitions.ts#coloaneProprietar": {
+      "excluded": "Pure helper without data access."
+    },
+    "competition/competitions.ts#slugConcurs": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competitions.ts#organizatorDinLegaturi": {
+      "excluded": "Pure display helper without data access."
+    },
+    "competition/competitions.ts#urlHeroConcurs": {
+      "excluded": "Public URL helper."
+    },
+    "competition/competitions.ts#getConcursuriPublice": {
+      "excluded": "Public competition list."
+    },
+    "competition/competitions.ts#getConcursPublic": {
+      "excluded": "Public competition page."
+    },
+    "competition/competitions.ts#getConcurs": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competitions.ts#createConcurs": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competitions.ts#updateConcurs": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "competition/competitions.ts#stergeConcurs": {
+      "excluded": "Competitions are planned for MCP v2."
+    },
+    "sports.ts#fetchSports": {
+      "tools": [
+        "list_sports"
+      ]
+    },
+    "bnr-rate.ts#getCursBnr": {
+      "tools": [
+        "get_bnr_rate",
+        "create_course",
+        "create_activity",
+        "save_camp"
+      ]
+    },
+    "ratings.ts#getCourseRatingSummary": {
+      "excluded": "Ratings are given by parents; coaches and clubs only read the public summary on the website. Not in v1."
+    },
+    "ratings.ts#getMyCourseRating": {
+      "excluded": "Ratings are given by parents; coaches and clubs only read the public summary on the website. Not in v1."
+    },
+    "ratings.ts#submitCourseRating": {
+      "excluded": "Ratings are given by parents; coaches and clubs only read the public summary on the website. Not in v1."
+    },
+    "ratings.ts#getCoachRatingSummary": {
+      "excluded": "Ratings are given by parents; coaches and clubs only read the public summary on the website. Not in v1."
+    },
+    "ratings.ts#getMyCoachRating": {
+      "excluded": "Ratings are given by parents; coaches and clubs only read the public summary on the website. Not in v1."
+    },
+    "ratings.ts#submitCoachRating": {
+      "excluded": "Ratings are given by parents; coaches and clubs only read the public summary on the website. Not in v1."
+    },
+    "coach-registration/index.ts#coachInvitationErrorMessage": {
+      "excluded": "UI helper that maps sign-up invitation errors to text; no capability of its own."
+    },
+    "coach-registration/index.ts#redeemCoachInvitation": {
+      "excluded": "Used during coach sign-up, before the account exists; an assistant connects only to an existing account."
+    },
+    "coach-registration/club-membership.ts#getMyCoachClubs": {
+      "excluded": "The coach's clubs come with get_my_account context on the website; joining or leaving clubs stays on the site in v1."
+    },
+    "coach-registration/club-membership.ts#joinClubByInvitation": {
+      "excluded": "Joining a club with an invitation code changes who controls the coach's offers; v1 keeps it on the website, where the coach sees the club first."
+    },
+    "stripe-connect.ts#isStripeUnavailable": {
+      "excluded": "UI helper for Stripe errors; Stripe flows are outside v1."
+    },
+    "stripe-connect.ts#refreshStripeStatus": {
+      "excluded": "Stripe Connect is outside v1; get_my_account returns the stored state and the /coach/stripe or /club/stripe link."
+    },
+    "stripe-connect.ts#getStripeDashboardLink": {
+      "excluded": "Stripe Connect is outside v1 (money movement and payouts stay on Stripe and the website)."
+    },
+    "stripe-connect.ts#startStripeOnboarding": {
+      "excluded": "Stripe-hosted identity flow; outside v1 by decision. get_my_account gives the link."
+    },
+    "subscriptions/billing.ts#startSubscriptionCheckout": {
+      "excluded": "Subscriptions are sold only on the web through Stripe Checkout; outside v1 by decision."
+    },
+    "subscriptions/billing.ts#openBillingPortal": {
+      "excluded": "Stripe billing portal; outside v1 by decision."
+    },
+    "subscriptions/billing.ts#changeSubscriptionPlan": {
+      "excluded": "Subscription changes move money through Stripe; outside v1 by decision."
+    },
+    "live-location/discovery.ts#getActiveLocationSessions": {
+      "excluded": "Live location comes from the phone's GPS during a session; an AI assistant has no device position. Excluded by decision (Mihai, 2026-12-09)."
+    },
+    "live-location/discovery.ts#getCampParticipants": {
+      "excluded": "Live location comes from the phone's GPS during a session; an AI assistant has no device position. Excluded by decision (Mihai, 2026-12-09)."
+    },
+    "live-location/discovery.ts#recordCampParticipation": {
+      "excluded": "Live location comes from the phone's GPS during a session; an AI assistant has no device position. Excluded by decision (Mihai, 2026-12-09)."
+    },
+    "live-location/index.ts#locationRequest": {
+      "excluded": "Live location comes from the phone's GPS during a session; an AI assistant has no device position. Excluded by decision (Mihai, 2026-12-09)."
+    },
+    "live-location/index.ts#prepareLocationStop": {
+      "excluded": "Live location comes from the phone's GPS during a session; an AI assistant has no device position. Excluded by decision (Mihai, 2026-12-09)."
+    },
+    "live-location/index.ts#getCurrentLocationOccurrences": {
+      "excluded": "Live location comes from the phone's GPS during a session; an AI assistant has no device position. Excluded by decision (Mihai, 2026-12-09)."
+    },
+    "live-location/index.ts#subscribeToLocation": {
+      "excluded": "Live location comes from the phone's GPS during a session; an AI assistant has no device position. Excluded by decision (Mihai, 2026-12-09)."
+    },
+    "live-location/target.ts#campLocationKey": {
+      "excluded": "Live location comes from the phone's GPS during a session; an AI assistant has no device position. Excluded by decision (Mihai, 2026-12-09)."
+    },
+    "live-location/target.ts#locationTarget": {
+      "excluded": "Live location comes from the phone's GPS during a session; an AI assistant has no device position. Excluded by decision (Mihai, 2026-12-09)."
+    },
+    "live-location/transport.ts#locationAccessToken": {
+      "excluded": "Live location comes from the phone's GPS during a session; an AI assistant has no device position. Excluded by decision (Mihai, 2026-12-09)."
+    },
+    "live-location/transport.ts#sendLocationPayload": {
+      "excluded": "Live location comes from the phone's GPS during a session; an AI assistant has no device position. Excluded by decision (Mihai, 2026-12-09)."
+    },
+    "live-location/index.ts#LocationError": {
+      "excluded": "Error class of the live-location flow; live location is excluded (phone GPS, Mihai 2026-12-09)."
+    }
+  }
+}

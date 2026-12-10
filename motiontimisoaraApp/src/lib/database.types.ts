@@ -2775,6 +2775,39 @@ enrollment_monthly_packages: {
           },
         ]
       }
+      mcp_action_log: {
+        Row: {
+          client_id: string
+          created_at: string
+          error_code: string | null
+          id: string
+          ok: boolean
+          target_id: string | null
+          tool: string
+          user_id: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          error_code?: string | null
+          id?: string
+          ok: boolean
+          target_id?: string | null
+          tool: string
+          user_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          error_code?: string | null
+          id?: string
+          ok?: boolean
+          target_id?: string | null
+          tool?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       monthly_payments: {
         Row: {
           amount: number
@@ -3856,6 +3889,7 @@ enrollment_monthly_packages: {
       course_spots_remaining: { Args: { p_course_id: string }; Returns: number }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
       delete_my_account: { Args: never; Returns: Json }
+      delete_unused_location: { Args: { p_location_id: string }; Returns: string }
       enrollment_camp_adult_offer: {
         Args: { p_camp_id: string }
         Returns: Json
