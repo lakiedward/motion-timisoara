@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleCheck } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CircleAlert, CircleCheck } from 'lucide-react'
 
 import { signOut, type Role } from '@/api/auth'
 import { galleryQueryKey } from '@/api/photo-gallery'
@@ -16,9 +16,11 @@ import { GalleryPhotosEditor } from '@/features/photo-gallery/GalleryPhotosEdito
 import { Button } from '@/components/ui/button'
 import { StatusView } from '@/components/ui/status-view'
 import { useAuth } from '@/lib/auth-context'
+import { cn } from '@/lib/utils'
 import { PLACE_INFO, editPath, galleryTarget } from './places'
 import { SinglePhotoUpload } from './SinglePhotoUpload'
 import type { SinglePlace } from './upload'
+import { useLinkExpiry } from './use-link-expiry'
 
 const TITLE = 'Încarci poze'
 const LINK_CLASS = 'text-primary min-h-touch-target inline-flex items-center font-semibold'
@@ -46,18 +48,44 @@ const BLOCKED: Record<Blocked, { title: string; text: string }> = {
   },
 }
 
+function Note({ tone, children }: { tone: 'success' | 'error'; children: ReactNode }) {
+  const Icon = tone === 'success' ? CircleCheck : CircleAlert
+  return (
+    <p
+      role={tone === 'success' ? 'status' : 'alert'}
+      className={cn(
+        'flex items-start gap-2 rounded-md px-3 py-2 text-sm font-medium',
+        tone === 'success'
+          ? 'bg-success/14 text-success-ink'
+          : 'bg-destructive/10 text-destructive',
+      )}
+    >
+      <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <span>{children}</span>
+    </p>
+  )
+}
+
 function BlockedView({ link, role, email }: { link: PhotoUploadLink; role: Role; email: string }) {
   const status = link.status as Blocked
   const navigate = useNavigate()
   const location = useLocation()
   const [leaving, setLeaving] = useState(false)
+  const [signOutFailed, setSignOutFailed] = useState(false)
   const copy = BLOCKED[status]
   const target = editPath(role, link.place, link.targetId, status !== 'target_missing')
 
   const switchAccount = async () => {
     setLeaving(true)
-    await signOut()
-    navigate(`/login?returnUrl=${encodeURIComponent(location.pathname)}`, { replace: true })
+    setSignOutFailed(false)
+    try {
+      const result = await signOut()
+      if (result?.error) throw result.error
+      navigate(`/login?returnUrl=${encodeURIComponent(location.pathname)}`, { replace: true })
+    } catch {
+      setSignOutFailed(true)
+      setLeaving(false)
+    }
   }
 
   return (
@@ -68,8 +96,9 @@ function BlockedView({ link, role, email }: { link: PhotoUploadLink; role: Role;
           <p className="text-muted-foreground text-sm">
             Conectat ca <span className="text-foreground font-medium break-all">{email}</span>
           </p>
+          {signOutFailed && <Note tone="error">Nu te-am putut deconecta. Încearcă din nou.</Note>}
           <Button type="button" disabled={leaving} onClick={() => void switchAccount()}>
-            Schimbă contul
+            {leaving ? 'Te deconectăm…' : 'Schimbă contul'}
           </Button>
         </>
       )}
@@ -88,10 +117,12 @@ function Picker({
   place,
   targetId,
   onUploaded,
+  stillValid,
 }: {
   place: PhotoPlace
   targetId: string
   onUploaded: () => void
+  stillValid: () => boolean
 }) {
   const qc = useQueryClient()
   const gallery = galleryTarget(place, targetId)
@@ -106,6 +137,7 @@ function Picker({
           onAdded={onUploaded}
           actionsFirst
           previewCount={4}
+          canAdd={stillValid}
         />
       </div>
     )
@@ -116,6 +148,7 @@ function Picker({
       targetId={targetId}
       label={PLACE_INFO[place].label}
       onUploaded={onUploaded}
+      canUpload={stillValid}
     />
   )
 }
@@ -124,17 +157,35 @@ function ReadyView({ link, role }: { link: PhotoUploadLink; role: Role }) {
   const place = link.place as PhotoPlace
   const targetId = link.targetId as string
   const info = PLACE_INFO[place]
-  const [done, setDone] = useState(false)
-  const marked = useRef(false)
+  const { expired, stillValid } = useLinkExpiry(link.expiresAt)
+  const mark = useMutation({ mutationFn: () => markPhotoUploadLinkUsed(link.id) })
+  const uploaded = !mark.isIdle
 
   const onUploaded = () => {
-    setDone(true)
-    if (marked.current) return
-    marked.current = true
-    markPhotoUploadLinkUsed(link.id).catch(() => {
-      marked.current = false
-    })
+    if (mark.isSuccess || mark.isPending) return
+    mark.mutate()
   }
+
+  if (expired && !uploaded) {
+    return <BlockedView link={{ ...link, status: 'expired' }} role={role} email="" />
+  }
+
+  const progress = mark.isSuccess ? (
+    <Note tone="success">Gata. Întoarce-te în conversația cu asistentul.</Note>
+  ) : mark.isError ? (
+    <div className="flex flex-col gap-2">
+      <Note tone="error">
+        Poza e salvată, dar nu am putut închide linkul. Verifică internetul și încearcă din nou.
+      </Note>
+      <Button type="button" variant="outline" onClick={() => mark.mutate()}>
+        Reîncearcă
+      </Button>
+    </div>
+  ) : mark.isPending ? (
+    <p role="status" className="text-muted-foreground text-sm">
+      Se închide linkul…
+    </p>
+  ) : null
 
   return (
     <div className="flex flex-col gap-4">
@@ -154,17 +205,15 @@ function ReadyView({ link, role }: { link: PhotoUploadLink; role: Role }) {
         )}
       </section>
 
-      {done && (
-        <p
-          role="status"
-          className="bg-success/14 text-success-ink flex items-start gap-2 rounded-md px-3 py-2 text-sm font-medium"
-        >
-          <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          Gata. Întoarce-te în conversația cu asistentul.
-        </p>
-      )}
+      {progress}
 
-      <Picker place={place} targetId={targetId} onUploaded={onUploaded} />
+      {expired ? (
+        <p className="text-muted-foreground text-sm">
+          Linkul a expirat. Pentru alte poze, cere asistentului un link nou.
+        </p>
+      ) : (
+        <Picker place={place} targetId={targetId} onUploaded={onUploaded} stillValid={stillValid} />
+      )}
 
       <Link to={editPath(role, place, targetId)} className={LINK_CLASS}>
         Deschide pagina de editare
@@ -181,6 +230,7 @@ export default function PhotoUploadPage() {
     queryFn: () => getPhotoUploadLink(linkId),
     enabled: !!user,
     staleTime: Infinity,
+    gcTime: 0,
     refetchOnWindowFocus: false,
   })
 

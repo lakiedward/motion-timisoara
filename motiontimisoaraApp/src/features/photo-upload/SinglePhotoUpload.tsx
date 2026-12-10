@@ -10,11 +10,13 @@ export function SinglePhotoUpload({
   targetId,
   label,
   onUploaded,
+  canUpload,
 }: {
   place: SinglePlace
   targetId: string
   label: string
   onUploaded: () => void
+  canUpload: () => boolean
 }) {
   const qc = useQueryClient()
   const [attempt, setAttempt] = useState(0)
@@ -35,7 +37,9 @@ export function SinglePhotoUpload({
       inputLabel={label}
       busy={upload.isPending}
       error={upload.error ? motivUrcareEsuata(upload.error) : null}
-      onFile={(file) => upload.mutate(file)}
+      onFile={(file) => {
+        if (canUpload()) upload.mutate(file)
+      }}
     />
   )
 }

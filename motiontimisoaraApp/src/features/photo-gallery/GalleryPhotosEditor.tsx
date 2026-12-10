@@ -31,6 +31,7 @@ export function GalleryPhotosEditor({
   onAdded,
   actionsFirst = false,
   previewCount,
+  canAdd = () => true,
 }: {
   tinta: GalerieTinta
   placeholder: string
@@ -39,6 +40,7 @@ export function GalleryPhotosEditor({
   onAdded?: (count: number) => void
   actionsFirst?: boolean
   previewCount?: number
+  canAdd?: () => boolean
 }) {
   const consentId = useId()
   const listId = useId()
@@ -76,7 +78,7 @@ export function GalleryPhotosEditor({
   })
 
   const adauga = async (fisiere: File[]) => {
-    if (!fisiere.length) return
+    if (!fisiere.length || !canAdd()) return
     setSeLucreaza(true)
     try {
       const { adaugate, refuzate } = await adaugaPozeGalerie(tinta, fisiere, poze.length)
@@ -218,7 +220,8 @@ export function GalleryPhotosEditor({
           className="h-touch-target"
           disabled={!acord || plina || ocupat}
           onClick={() =>
-            galeriaSeDeschideNativ() ? void dinGalerieNativa() : input.current?.click()
+            canAdd() &&
+            (galeriaSeDeschideNativ() ? void dinGalerieNativa() : input.current?.click())
           }
         >
           <ImagePlus className="size-4" aria-hidden="true" />

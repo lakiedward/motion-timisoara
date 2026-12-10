@@ -21,6 +21,7 @@ import {
 
 const LINK_ID = '11111111-2222-4333-8444-555555555555'
 const COURSE_ID = '6067a42b-a042-4aba-8701-17b5b34fc86f'
+const FUTURE = '2099-01-01T10:00:00.000Z'
 
 type TestUser = { id: string; email: string; role: 'COACH' | 'CLUB'; name: string }
 const auth = vi.hoisted(() => ({ user: null as TestUser | null }))
@@ -67,7 +68,7 @@ function link(overrides: Partial<PhotoUploadLink> = {}): PhotoUploadLink {
     place: 'course_gallery',
     targetId: COURSE_ID,
     targetName: 'Înot pentru începători',
-    expiresAt: '2026-12-10T12:30:00.000Z',
+    expiresAt: FUTURE,
     usedAt: null,
     ...overrides,
   }
@@ -109,6 +110,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
 })
@@ -141,7 +143,7 @@ test('gallery link: shows the target, adds photos and marks the link used once',
   await user.upload(input, [photo('a.jpg'), photo('b.jpg')])
 
   expect(
-    await screen.findByText('Gata. Întoarce-te în conversația cu asistentul.'),
+    (await screen.findByText('Gata. Întoarce-te în conversația cu asistentul.')).closest('p'),
   ).toHaveAttribute('role', 'status')
   expect(vi.mocked(adaugaPozeGalerie).mock.calls[0][0]).toMatchObject({
     tabel: 'course_photos',
@@ -344,4 +346,126 @@ test('a full gallery keeps the add button first and shows four photos until aske
   expect(screen.getAllByRole('img')).toHaveLength(6)
   expect(screen.queryByRole('button', { name: /Vezi toate/ })).not.toBeInTheDocument()
   await waitFor(() => expect(screen.getByLabelText('Descrierea pozei 5')).toHaveFocus())
+})
+
+const SOON = new Date(Date.now() + 60_000).toISOString()
+
+function afterExpiry() {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(new Date(SOON).getTime() + 1000))
+}
+
+test('a link that expires while open refuses the next upload and says why', async () => {
+  getLink.mockResolvedValue(link({ place: 'course_hero', expiresAt: SOON }))
+  const user = userEvent.setup()
+  renderPage()
+
+  const input = await screen.findByLabelText('Poza principală a cursului')
+  afterExpiry()
+  await user.upload(input, photo())
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Linkul a expirat')
+  expect(schimbaPozaOferta).not.toHaveBeenCalled()
+  expect(markUsed).not.toHaveBeenCalled()
+})
+
+test('an expired gallery link blocks the add button before the file picker opens', async () => {
+  getLink.mockResolvedValue(link({ expiresAt: SOON }))
+  const user = userEvent.setup()
+  renderPage()
+
+  await user.click(await screen.findByRole('checkbox'))
+  afterExpiry()
+  await user.click(screen.getByRole('button', { name: 'Adaugă poze' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Linkul a expirat')
+  expect(adaugaPozeGalerie).not.toHaveBeenCalled()
+})
+
+test('after an upload, expiry keeps the success and removes the picker', async () => {
+  getLink.mockResolvedValue(link({ place: 'course_hero', expiresAt: SOON }))
+  vi.mocked(schimbaPozaOferta).mockResolvedValue('path')
+  const user = userEvent.setup()
+  renderPage()
+
+  await user.upload(await screen.findByLabelText('Poza principală a cursului'), photo())
+  await screen.findByText('Gata. Întoarce-te în conversația cu asistentul.')
+  afterExpiry()
+  window.dispatchEvent(new Event('focus'))
+
+  expect(
+    await screen.findByText('Linkul a expirat. Pentru alte poze, cere asistentului un link nou.'),
+  ).toBeInTheDocument()
+  expect(screen.getByText('Gata. Întoarce-te în conversația cu asistentul.')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Poza principală a cursului')).not.toBeInTheDocument()
+})
+
+test('success shows only after the link is closed, and closing can be retried alone', async () => {
+  getLink.mockResolvedValue(link({ place: 'course_hero' }))
+  vi.mocked(schimbaPozaOferta).mockResolvedValue('path')
+  markUsed.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(true)
+  const user = userEvent.setup()
+  renderPage()
+
+  await user.upload(await screen.findByLabelText('Poza principală a cursului'), photo())
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Poza e salvată, dar nu am putut închide linkul.',
+  )
+  expect(screen.queryByText(/Gata\./)).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Reîncearcă' }))
+
+  expect(
+    await screen.findByText('Gata. Întoarce-te în conversația cu asistentul.'),
+  ).toBeInTheDocument()
+  expect(markUsed).toHaveBeenCalledTimes(2)
+  expect(schimbaPozaOferta).toHaveBeenCalledTimes(1)
+})
+
+test('a failed sign-out is shown and the switch can be tried again', async () => {
+  getLink.mockResolvedValue(
+    link({ status: 'not_found', place: null, targetId: null, targetName: null, expiresAt: null }),
+  )
+  vi.mocked(signOut).mockResolvedValue({ error: new Error('offline') } as Awaited<
+    ReturnType<typeof signOut>
+  >)
+  const user = userEvent.setup()
+  renderPage()
+
+  await user.click(await screen.findByRole('button', { name: 'Schimbă contul' }))
+
+  expect(
+    (await screen.findByText('Nu te-am putut deconecta. Încearcă din nou.')).closest('p'),
+  ).toHaveAttribute('role', 'alert')
+  expect(screen.getByRole('button', { name: 'Schimbă contul' })).toBeEnabled()
+  expect(screen.queryByText(/^la \/login/)).not.toBeInTheDocument()
+})
+
+test('coming back to the page reads the link again instead of reusing the old answer', async () => {
+  getLink.mockResolvedValueOnce(link({ place: 'course_hero' }))
+  getLink.mockResolvedValueOnce(link({ place: 'course_hero', status: 'used', targetName: null }))
+  vi.mocked(schimbaPozaOferta).mockResolvedValue('path')
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const tree = () => (
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[`/incarca-poze/${LINK_ID}`]}>
+        <Routes>
+          <Route path="/incarca-poze/:linkId" element={<PhotoUploadPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+  const user = userEvent.setup()
+  const first = render(tree())
+  await user.upload(await screen.findByLabelText('Poza principală a cursului'), photo())
+  await screen.findByText('Gata. Întoarce-te în conversația cu asistentul.')
+  first.unmount()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+
+  render(tree())
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Linkul a fost deja folosit')
+  expect(screen.queryByLabelText('Poza principală a cursului')).not.toBeInTheDocument()
+  expect(getLink).toHaveBeenCalledTimes(2)
 })
