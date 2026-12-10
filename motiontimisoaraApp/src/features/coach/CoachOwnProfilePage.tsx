@@ -7,6 +7,8 @@ import { toast } from 'sonner'
 
 import { getMyCoachProfile, updateMyCoachProfile } from '@/api/coach'
 import { useAuth } from '@/lib/auth-context'
+import ConnectedAssistantsLink from '@/components/connected-assistants/ConnectedAssistantsLink'
+import ConnectedAssistantsSection from '@/components/connected-assistants/ConnectedAssistantsSection'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Field } from '@/components/ui/field'
@@ -87,7 +89,10 @@ export default function CoachOwnProfilePage() {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <h1 className="font-display text-2xl font-bold text-foreground">Profil antrenor</h1>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <h1 className="font-display text-2xl font-bold text-foreground">Profil antrenor</h1>
+        <ConnectedAssistantsLink />
+      </div>
       <CoachPhotoField name={data.name} />
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
         <Card>
@@ -105,6 +110,7 @@ export default function CoachOwnProfilePage() {
         </Button>
       </form>
       <CoachClubsSection />
+      <ConnectedAssistantsSection />
     </div>
   )
 }
