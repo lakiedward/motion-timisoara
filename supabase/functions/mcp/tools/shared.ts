@@ -52,6 +52,11 @@ export function checkAges(from: number | null | undefined, to: number | null | u
   }
 }
 
+export function checkUpdatedAges(next: Record<string, unknown>, current: Record<string, unknown>) {
+  const value = (column: string) => (column in next ? next[column] : current[column]) as number | null;
+  checkAges(value("age_from"), value("age_to"));
+}
+
 export async function hasOpenEnrollments(
   ctx: ToolContext,
   kind: "COURSE" | "ACTIVITY",

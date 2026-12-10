@@ -14,6 +14,7 @@ import { fromDb, NOT_FOUND, ToolError } from "./lib/errors.ts";
 import { checkImageUrl, downloadImage, sniffImage } from "./lib/hero.ts";
 import { sessionsAvailable } from "./tools/sessions.ts";
 import { LOCATION_IN_USE, locationTools } from "./tools/locations.ts";
+import { checkUpdatedAges } from "./tools/shared.ts";
 import { targetIdOf, WRITE_LIMIT } from "./lib/journal.ts";
 import { createHandler, protectedResourceMetadata } from "./server.ts";
 import { allTools } from "./tools/index.ts";
@@ -468,4 +469,13 @@ Deno.test("delete_location deletes through the atomic database check and maps it
   assertEquals((refused as ToolError).code, "HAS_HISTORY");
   assertMatch(LOCATION_IN_USE, /competiții/);
   await assertRejects(() => run({ data: null, error: null }).result, ToolError, "nu mai există");
+});
+
+Deno.test("removing an age limit on update checks the cleared value, not the old one", () => {
+  const current = { age_from: 8, age_to: 12 };
+  checkUpdatedAges({ age_from: 15, age_to: null }, current);
+  checkUpdatedAges({ age_to: null }, current);
+  checkUpdatedAges({ age_from: null, age_to: 5 }, current);
+  assertThrows(() => checkUpdatedAges({ age_from: 15 }, current), ToolError, "Vârsta minimă");
+  assertThrows(() => checkUpdatedAges({ age_to: 5 }, current), ToolError, "Vârsta minimă");
 });

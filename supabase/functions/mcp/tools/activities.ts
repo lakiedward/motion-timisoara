@@ -6,6 +6,7 @@ import { setHeroFromUrl } from "../lib/hero.ts";
 import { isEndAfterStart, normalizeTime } from "../lib/occurrences.ts";
 import {
   checkAges,
+  checkUpdatedAges,
   currency,
   deleteOffer,
   eurRate,
@@ -153,7 +154,7 @@ export const activityTools = [
         if (ctx.role !== "CLUB") throw new ToolError("Doar clubul schimbă antrenorul unei activități.", "INVALID");
         next.coach_id = args.coachId;
       }
-      checkAges((next.age_from ?? current.age_from) as number | null, (next.age_to ?? current.age_to) as number | null);
+      checkUpdatedAges(next, current);
       checkTimes(next.start_time ?? current.start_time, next.end_time ?? current.end_time);
       if (next.currency !== undefined || args.eurRonRateMicros !== undefined) {
         next.eur_ron_rate_micros = await resolveRate(

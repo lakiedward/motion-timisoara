@@ -7,6 +7,7 @@ import { programToRule, ruleToProgram } from "../lib/occurrences.ts";
 import { regenerateCourseOccurrences } from "../lib/regenerate.ts";
 import {
   checkAges,
+  checkUpdatedAges,
   currency,
   deleteOffer,
   eurRate,
@@ -224,10 +225,7 @@ export const courseTools = [
         next.coach_id = args.coachId;
       }
       if (args.schedule) next.recurrence_rule = programToRule(args.schedule);
-      checkAges(
-        (next.age_from ?? current.age_from) as number | null,
-        (next.age_to ?? current.age_to) as number | null,
-      );
+      checkUpdatedAges(next, current);
       if (next.price_per_session !== undefined) next.price = next.price_per_session;
       const cur = (next.currency ?? current.currency) as "RON" | "EUR";
       if (next.currency !== undefined || args.eurRonRateMicros !== undefined) {
