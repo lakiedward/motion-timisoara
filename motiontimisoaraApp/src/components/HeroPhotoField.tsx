@@ -6,6 +6,8 @@ import { esteImagine } from '@/lib/media'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { FormSection } from '@/components/FormSection'
+import { fieldFocusWithinClassName } from '@/components/ui/field-styles'
+import { cn } from '@/lib/utils'
 
 export function HeroPhotoField({
   savedUrl,
@@ -13,12 +15,16 @@ export function HeroPhotoField({
   onFile,
   hint = 'Obligatorie. Se vede în banda de deasupra titlului, pe pagina publică. Galeria rămâne separată.',
   framed = true,
+  inputLabel = 'Poza din capul paginii',
+  busy = false,
 }: {
   savedUrl: string | null
   error: string | null
   onFile: (file: File) => void
   hint?: string
   framed?: boolean
+  inputLabel?: string
+  busy?: boolean
 }) {
   const [preview, setPreview] = useState<string | null>(null)
 
@@ -61,18 +67,26 @@ export function HeroPhotoField({
             type="button"
             variant="outline"
             className="h-touch-target min-h-touch-target"
+            disabled={busy}
             onClick={() => void dinGalerie()}
           >
-            {afisat ? 'Schimbă poza' : 'Alege din galerie'}
+            {busy ? 'Se încarcă…' : afisat ? 'Schimbă poza' : 'Alege din galerie'}
           </Button>
         ) : (
-          <Label className="border-input inline-flex h-touch-target min-h-touch-target cursor-pointer items-center rounded-md border px-4 text-sm font-medium">
-            {afisat ? 'Schimbă poza' : 'Alege o poză'}
+          <Label
+            className={cn(
+              'border-input inline-flex h-touch-target min-h-touch-target cursor-pointer items-center rounded-md border px-4 text-sm font-medium',
+              fieldFocusWithinClassName,
+              busy && 'pointer-events-none opacity-50',
+            )}
+          >
+            {busy ? 'Se încarcă…' : afisat ? 'Schimbă poza' : 'Alege o poză'}
             <input
-              aria-label="Poza din capul paginii"
+              aria-label={inputLabel}
               type="file"
               accept="image/*"
               className="sr-only"
+              disabled={busy}
               onChange={(e) => {
                 primeste(e.target.files?.[0] ?? null)
                 e.target.value = ''
