@@ -3115,6 +3115,56 @@ enrollment_monthly_packages: {
           },
         ]
       }
+      photo_upload_links: {
+        Row: {
+          client_id: string | null
+          content_type: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          kind: string
+          place: string
+          storage_path: string | null
+          target_id: string
+          used_at: string | null
+          user_id: string
+        }
+        Insert: {
+          client_id?: string | null
+          content_type?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          kind?: string
+          place: string
+          storage_path?: string | null
+          target_id: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Update: {
+          client_id?: string | null
+          content_type?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          kind?: string
+          place?: string
+          storage_path?: string | null
+          target_id?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "photo_upload_links_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -3773,6 +3823,10 @@ enrollment_monthly_packages: {
       }
       bucharest_date: { Args: { p_at: string }; Returns: string }
       camp_enrolled_child_ids: { Args: never; Returns: string[] }
+      can_manage_photo_place: {
+        Args: { p_place: string; p_target_id: string }
+        Returns: boolean
+      }
       camp_rules_file_content_type_permis: {
         Args: { p_type: string }
         Returns: boolean

@@ -116,6 +116,17 @@ used by the MCP tool `delete_location`: it locks the location and refuses it whi
 a camp or competition still uses it. Applying them is a live step that needs the
 owner's approval; see `docs/superpowers/specs/2026-12-09-mcp-server-antrenori-cluburi.md`.
 
+`00160_photo_upload_links.sql` (branch `feat/mcp-photos`) is NOT applied remotely yet.
+It does three things. First, `activity_photos` gallery paths may end in `.jpg`, `.png`
+or `.webp`. Second, a trigger caps every course, camp and activity gallery at 12 photos
+in the database (SQLSTATE 23514, HINT `gallery_full`); the parent row is locked, so
+parallel inserts cannot pass the count. Third, it adds `public.photo_upload_links`,
+short-lived links for one exact photo place, used by the MCP tool
+`create_photo_upload_link` and the page `/incarca-poze/:linkId`. Owners read, use
+(`used_at`, once, before `expires_at`) and delete only their own links. Inserts may set
+only `place`, `target_id` and `client_id`, and must pass `can_manage_photo_place`.
+Applying it is a live step; see `docs/superpowers/specs/2026-12-10-mcp-poze.md`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
