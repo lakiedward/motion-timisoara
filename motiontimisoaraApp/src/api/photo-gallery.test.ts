@@ -10,6 +10,8 @@ import {
   mutaPozaGalerie,
   stergePozaGalerie,
 } from './photo-gallery'
+import { MESAJ_NU_E_POZA, asiguraPoza } from '@/lib/image-signature'
+import { imageFile } from '@/test/image-files'
 
 let jurnal: string[] = []
 let raspunsuri: Record<string, { data: unknown; error: unknown }> = {}
@@ -66,10 +68,13 @@ vi.mock('@/lib/supabase', () => ({
 
 vi.mock('@/lib/media', async (orig) => ({
   ...(await orig<typeof import('@/lib/media')>()),
-  micsoreazaPoza: async (f: File) => f,
+  micsoreazaPoza: async (f: File) => {
+    await asiguraPoza(f)
+    return f
+  },
 }))
 
-const poza = (nume: string) => new File(['x'], nume, { type: 'image/jpeg' })
+const poza = (nume: string) => imageFile(nume)
 
 beforeEach(() => {
   jurnal = []
@@ -99,6 +104,17 @@ test('o poză care nu e imagine e refuzată pe nume, nu în tăcere', async () =
   )
   expect(rezultat.adaugate).toBe(0)
   expect(rezultat.refuzate[0]).toContain('doc.pdf')
+})
+
+test('un text redenumit .jpg e refuzat cu motiv clar și nu urcă nimic', async () => {
+  const rezultat = await adaugaPozeGalerie(
+    galerieTabara('c1'),
+    [new File(['nu sunt o poza'], 'notite.jpg', { type: 'image/jpeg' })],
+    0,
+  )
+  expect(rezultat.adaugate).toBe(0)
+  expect(rezultat.refuzate).toEqual([`notite.jpg: ${MESAJ_NU_E_POZA}`])
+  expect(jurnal.some((r) => r.startsWith('storage.upload'))).toBe(false)
 })
 
 test('galeria nu trece de limită, iar ce nu încape spune de ce', async () => {

@@ -6,14 +6,17 @@ import {
   MAX_POZE,
   marime,
   mb,
+  micsoreazaPoza,
   pregatesteFisiere,
   RETENTIE_FILM_ZILE,
   termenulFilmarii,
 } from './media'
+import { contentFor, imageFile } from '@/test/image-files'
+import { MESAJ_NU_E_POZA } from './image-signature'
 
 /** Un fișier de mărimea cerută, fără să ținem octeții în memorie. */
 function fisier(nume: string, tip: string, octeti: number): File {
-  const f = new File(['x'], nume, { type: tip })
+  const f = new File([contentFor(tip)], nume, { type: tip })
   Object.defineProperty(f, 'size', { value: octeti })
   return f
 }
@@ -99,20 +102,18 @@ test('o durată necitibilă nu blochează filmarea', async () => {
 test('o filmare prea lungă e refuzată cu durata ei', async () => {
   const original = HTMLMediaElement.prototype as unknown as { load?: unknown }
   void original
-  const spion = vi
-    .spyOn(document, 'createElement')
-    .mockImplementation(((tag: string) => {
-      const el = document.createElementNS('http://www.w3.org/1999/xhtml', tag) as HTMLElement
-      if (tag === 'video') {
-        Object.defineProperty(el, 'duration', { value: MAX_FILM_SECUNDE + 35, writable: true })
-        Object.defineProperty(el, 'src', {
-          set() {
-            setTimeout(() => (el as HTMLVideoElement).onloadedmetadata?.(new Event('l')), 0)
-          },
-        })
-      }
-      return el
-    }) as typeof document.createElement)
+  const spion = vi.spyOn(document, 'createElement').mockImplementation(((tag: string) => {
+    const el = document.createElementNS('http://www.w3.org/1999/xhtml', tag) as HTMLElement
+    if (tag === 'video') {
+      Object.defineProperty(el, 'duration', { value: MAX_FILM_SECUNDE + 35, writable: true })
+      Object.defineProperty(el, 'src', {
+        set() {
+          setTimeout(() => (el as HTMLVideoElement).onloadedmetadata?.(new Event('l')), 0)
+        },
+      })
+    }
+    return el
+  }) as typeof document.createElement)
 
   const { pregatite, refuzate } = await pregatesteFisiere([
     fisier('prea-lung.mp4', 'video/mp4', 5 * MB),
@@ -137,14 +138,18 @@ test('o poză SVG sau HEIC pe care browserul n-o poate converti e refuzată', as
 })
 
 test('filmările de pe iPhone (MOV) și WebM trec, alte formate video sunt refuzate', async () => {
-  const { pregatite: mov } = await pregatesteFisiere([fisier('IMG_2.mov', 'video/quicktime', 10 * MB)])
+  const { pregatite: mov } = await pregatesteFisiere([
+    fisier('IMG_2.mov', 'video/quicktime', 10 * MB),
+  ])
   expect(mov).toHaveLength(1)
   expect(mov[0].contentType).toBe('video/quicktime')
 
   const { pregatite: webm } = await pregatesteFisiere([fisier('clip.webm', 'video/webm', 10 * MB)])
   expect(webm).toHaveLength(1)
 
-  const { pregatite, refuzate } = await pregatesteFisiere([fisier('vechi.avi', 'video/x-msvideo', 10 * MB)])
+  const { pregatite, refuzate } = await pregatesteFisiere([
+    fisier('vechi.avi', 'video/x-msvideo', 10 * MB),
+  ])
   expect(pregatite).toEqual([])
   expect(refuzate[0]).toContain('vechi.avi')
   expect(refuzate[0]).toContain('MP4, MOV sau WebM')
@@ -166,4 +171,23 @@ test('filmarea primește termen, poza nu', () => {
   const zile = (new Date(termen!).getTime() - acum.getTime()) / (1000 * 60 * 60 * 24)
   expect(Math.round(zile)).toBe(RETENTIE_FILM_ZILE)
   expect(termenulFilmarii('IMAGE', acum)).toBeNull()
+})
+
+test('un text redenumit .jpg nu se mai urcă așa cum e: micșorarea îl refuză', async () => {
+  const text = new File(['nu sunt o poza'], 'notite.jpg', { type: 'image/jpeg' })
+  await expect(micsoreazaPoza(text)).rejects.toThrow(MESAJ_NU_E_POZA)
+})
+
+test('o poză reală pe care browserul n-o poate desena se urcă tot ca înainte', async () => {
+  const poza = imageFile('poza.jpg')
+  await expect(micsoreazaPoza(poza)).resolves.toBe(poza)
+})
+
+test('la anunț, un text redenumit .jpg e refuzat pe nume, cu motivul clar', async () => {
+  const { pregatite, refuzate } = await pregatesteFisiere([
+    new File(['nu sunt o poza'], 'notite.jpg', { type: 'image/jpeg' }),
+    fisier('bun.jpg', 'image/jpeg', 2 * MB),
+  ])
+  expect(pregatite.map((p) => p.numeOriginal)).toEqual(['bun.jpg'])
+  expect(refuzate).toEqual([`„notite.jpg" — ${MESAJ_NU_E_POZA}`])
 })

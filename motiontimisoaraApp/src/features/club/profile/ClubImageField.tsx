@@ -5,6 +5,7 @@ import { publicUrl } from '@/api/public'
 import { clearClubImage, setClubImage, type ClubImageKind } from '@/api/club-images'
 import { alegeDinGalerie, galeriaSeDeschideNativ } from '@/lib/galerie'
 import { esteImagine } from '@/lib/media'
+import { mesajEroarePoza } from '@/lib/image-signature'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -140,7 +141,10 @@ export default function ClubImageField({
       {(upload.isError || clear.isError) && (
         <p role="alert" className="text-destructive text-sm">
           {upload.isError
-            ? `Nu am putut salva ${copy.title.toLowerCase()}. Încearcă din nou.`
+            ? mesajEroarePoza(
+                upload.error,
+                `Nu am putut salva ${copy.title.toLowerCase()}. Încearcă din nou.`,
+              )
             : `Nu am putut scoate ${copy.title.toLowerCase()}. Încearcă din nou.`}
         </p>
       )}

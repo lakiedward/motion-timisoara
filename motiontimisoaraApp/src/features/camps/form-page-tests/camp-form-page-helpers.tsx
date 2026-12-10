@@ -20,6 +20,7 @@ import { getCursBnr } from '@/api/bnr-rate'
 import { getClubSelectableLocations } from '@/api/club'
 import { getSelectableLocations } from '@/api/coach'
 import { setPickerValue } from '@/test/pickers'
+import { imageFile } from '@/test/image-files'
 
 export const TABARA = {
   id: 'tabara-1',
@@ -81,7 +82,7 @@ export async function completeazaDetalii(user: ReturnType<typeof userEvent.setup
   setPickerValue(screen.getByLabelText(/^Începe/), '2027-07-10')
   setPickerValue(screen.getByLabelText(/^Se termină/), '2027-07-17')
   fireEvent.change(screen.getByLabelText('Poza din capul paginii', { selector: 'input' }), {
-    target: { files: [new File(['poza'], 'hero.jpg', { type: 'image/jpeg' })] },
+    target: { files: [imageFile('hero.jpg')] },
   })
 }
 

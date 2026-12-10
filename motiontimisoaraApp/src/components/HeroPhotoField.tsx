@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 
 import { alegeDinGalerie, galeriaSeDeschideNativ } from '@/lib/galerie'
 import { esteImagine } from '@/lib/media'
+import { MESAJ_NU_E_POZA, estePozaValida } from '@/lib/image-signature'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { FormSection } from '@/components/FormSection'
@@ -30,10 +31,14 @@ export function HeroPhotoField({
 
   const afisat = preview ?? savedUrl
 
-  const primeste = (ales: File | null) => {
+  const primeste = async (ales: File | null) => {
     if (!ales) return
     if (!esteImagine(ales)) {
       toast.error('Poza trebuie să fie o imagine.')
+      return
+    }
+    if (!(await estePozaValida(ales))) {
+      toast.error(MESAJ_NU_E_POZA)
       return
     }
     setPreview((veche) => {
@@ -46,7 +51,7 @@ export function HeroPhotoField({
   const dinGalerie = async () => {
     try {
       const alese = await alegeDinGalerie(1)
-      primeste(alese.find(esteImagine) ?? null)
+      await primeste(alese.find(esteImagine) ?? null)
     } catch {
       toast.error('Nu am putut deschide galeria.')
     }
@@ -74,7 +79,7 @@ export function HeroPhotoField({
               accept="image/*"
               className="sr-only"
               onChange={(e) => {
-                primeste(e.target.files?.[0] ?? null)
+                void primeste(e.target.files?.[0] ?? null)
                 e.target.value = ''
               }}
             />
