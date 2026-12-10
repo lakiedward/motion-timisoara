@@ -47,8 +47,11 @@ const TIPURI_VERIFICATE = new Set([
   'image/gif',
 ])
 
-export async function estePozaValida(continut: Blob): Promise<boolean> {
-  if (!TIPURI_VERIFICATE.has(continut.type.toLowerCase())) return true
+export async function estePozaValida(
+  continut: Blob,
+  tip: string = continut.type,
+): Promise<boolean> {
+  if (!TIPURI_VERIFICATE.has(tip.toLowerCase())) return true
   return (await formatPoza(continut)) !== null
 }
 
