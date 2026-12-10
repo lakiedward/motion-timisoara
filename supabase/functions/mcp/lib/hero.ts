@@ -8,7 +8,7 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 export type HeroTarget = "courses" | "activities" | "camps";
 
-const BUCKETS: Record<HeroTarget, string> = {
+export const BUCKETS: Record<HeroTarget, string> = {
   courses: "course-photos",
   activities: "activity-photos",
   camps: "camp-photos",
@@ -52,7 +52,7 @@ export function checkImageUrl(raw: string): URL {
 export async function downloadImage(
   raw: string,
   fetcher: typeof fetch = fetch,
-): Promise<{ bytes: Uint8Array; ext: string; type: string }> {
+): Promise<DownloadedImage> {
   let url = checkImageUrl(raw);
   const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
   let response: Response | null = null;
@@ -105,37 +105,80 @@ export async function downloadImage(
   return { bytes, ...kind };
 }
 
-export async function setHeroFromUrl(
+export type DownloadedImage = { bytes: Uint8Array; ext: string; type: string };
+
+export type ImageColumn = { table: string; column: string; id: string; bucket: string; folder: string };
+
+export async function uploadImage(
+  ctx: ToolContext,
+  bucket: string,
+  folder: string,
+  image: DownloadedImage,
+): Promise<string> {
+  const path = `${folder}/${crypto.randomUUID()}.${image.ext}`;
+  const { error } = await ctx.db.storage
+    .from(bucket)
+    .upload(path, image.bytes, { contentType: image.type, upsert: false });
+  if (error) throw new ToolError("Nu am putut încărca poza.", "UPLOAD");
+  return path;
+}
+
+export async function removeImage(ctx: ToolContext, bucket: string, path: string | null | undefined): Promise<void> {
+  if (path) await ctx.db.storage.from(bucket).remove([path]);
+}
+
+export async function readImagePath(ctx: ToolContext, slot: ImageColumn): Promise<string | null> {
+  const { data, error } = await ctx.db.from(slot.table).select(slot.column).eq("id", slot.id).single();
+  if (error) throw fromDb(error);
+  return (data as unknown as Record<string, string | null> | null)?.[slot.column] ?? null;
+}
+
+export async function setColumnImage(
+  ctx: ToolContext,
+  slot: ImageColumn,
+  imageUrl: string,
+  fetcher: typeof fetch = fetch,
+): Promise<string> {
+  const image = await downloadImage(imageUrl, fetcher);
+  const before = await readImagePath(ctx, slot);
+  const path = await uploadImage(ctx, slot.bucket, slot.folder, image);
+  const { error } = await ctx.db
+    .from(slot.table)
+    .update({ [slot.column]: path })
+    .eq("id", slot.id)
+    .select("id")
+    .single();
+  if (error) {
+    await removeImage(ctx, slot.bucket, path);
+    throw fromDb(error);
+  }
+  if (before !== path) await removeImage(ctx, slot.bucket, before);
+  return path;
+}
+
+export async function clearColumnImage(ctx: ToolContext, slot: ImageColumn): Promise<string | null> {
+  const before = await readImagePath(ctx, slot);
+  const { error } = await ctx.db
+    .from(slot.table)
+    .update({ [slot.column]: null })
+    .eq("id", slot.id)
+    .select("id")
+    .single();
+  if (error) throw fromDb(error);
+  await removeImage(ctx, slot.bucket, before);
+  return before;
+}
+
+export function heroSlot(table: HeroTarget, id: string): ImageColumn {
+  return { table, column: "hero_photo_storage_path", id, bucket: BUCKETS[table], folder: `${id}/hero` };
+}
+
+export function setHeroFromUrl(
   ctx: ToolContext,
   table: HeroTarget,
   id: string,
   imageUrl: string,
   fetcher: typeof fetch = fetch,
 ): Promise<string> {
-  const image = await downloadImage(imageUrl, fetcher);
-  const { data: before, error: readError } = await ctx.db
-    .from(table)
-    .select("hero_photo_storage_path")
-    .eq("id", id)
-    .single();
-  if (readError) throw fromDb(readError);
-  const bucket = BUCKETS[table];
-  const path = `${id}/hero/${crypto.randomUUID()}.${image.ext}`;
-  const { error: uploadError } = await ctx.db.storage
-    .from(bucket)
-    .upload(path, image.bytes, { contentType: image.type, upsert: false });
-  if (uploadError) throw new ToolError("Nu am putut încărca poza.", "UPLOAD");
-  const { error } = await ctx.db
-    .from(table)
-    .update({ hero_photo_storage_path: path })
-    .eq("id", id)
-    .select("id")
-    .single();
-  if (error) {
-    await ctx.db.storage.from(bucket).remove([path]);
-    throw fromDb(error);
-  }
-  const old = (before as { hero_photo_storage_path: string | null } | null)?.hero_photo_storage_path;
-  if (old && old !== path) await ctx.db.storage.from(bucket).remove([old]);
-  return path;
+  return setColumnImage(ctx, heroSlot(table, id), imageUrl, fetcher);
 }

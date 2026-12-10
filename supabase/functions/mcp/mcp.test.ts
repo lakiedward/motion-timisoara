@@ -14,6 +14,7 @@ import { fromDb, NOT_FOUND, ToolError } from "./lib/errors.ts";
 import { checkImageUrl, downloadImage, sniffImage } from "./lib/hero.ts";
 import { sessionsAvailable } from "./tools/sessions.ts";
 import { LOCATION_IN_USE, locationTools } from "./tools/locations.ts";
+import { CAPTION_MAX, cleanCaption, GALLERY_MAX, photoTools, placeTarget, reorder } from "./tools/photos.ts";
 import { checkUpdatedAges } from "./tools/shared.ts";
 import { targetIdOf, WRITE_LIMIT } from "./lib/journal.ts";
 import { createHandler, protectedResourceMetadata } from "./server.ts";
@@ -478,4 +479,99 @@ Deno.test("removing an age limit on update checks the cleared value, not the old
   checkUpdatedAges({ age_from: null, age_to: 5 }, current);
   assertThrows(() => checkUpdatedAges({ age_from: 15 }, current), ToolError, "Vârsta minimă");
   assertThrows(() => checkUpdatedAges({ age_to: 5 }, current), ToolError, "Vârsta minimă");
+});
+
+function chain(result: unknown, calls: unknown[][] = []): unknown {
+  const builder: unknown = new Proxy({}, {
+    get: (_target, prop) => {
+      if (prop === "then") return (resolve: (value: unknown) => void) => resolve(result);
+      return (...args: unknown[]) => {
+        calls.push([prop, ...args]);
+        return builder;
+      };
+    },
+  });
+  return builder;
+}
+
+const photoTool = (name: string) => photoTools.find((t) => t.name === name)! as unknown as ToolDef;
+const COURSE_ID = "22222222-2222-4222-8222-222222222222";
+
+Deno.test("photo places resolve to the caller's club, own profile or the given offer", () => {
+  const club = { role: "CLUB" as const, clubId: "33333333-3333-4333-8333-333333333333", userId: COACH.userId };
+  assertEquals(placeTarget(club, "club_logo"), club.clubId);
+  assertEquals(placeTarget(COACH, "profile_photo"), COACH.userId);
+  assertEquals(placeTarget(COACH, "camp_gallery", COURSE_ID), COURSE_ID);
+  assertThrows(() => placeTarget(COACH, "club_hero"), ToolError, "club");
+  assertThrows(() => placeTarget(club, "profile_photo"), ToolError, "antrenor");
+  assertThrows(() => placeTarget(COACH, "course_gallery"), ToolError, "id-ul");
+});
+
+Deno.test("gallery order and captions follow the site rules", () => {
+  const rows = ["a", "b", "c", "d"].map((id) => ({ id }));
+  assertEquals(reorder(rows, "c", 1).map((r) => r.id), ["c", "a", "b", "d"]);
+  assertEquals(reorder(rows, "a", 9).map((r) => r.id), ["b", "c", "d", "a"]);
+  assertEquals(reorder(rows, "b", 2).map((r) => r.id), ["a", "b", "c", "d"]);
+  assertThrows(() => reorder(rows, "x", 1), ToolError);
+  assertEquals(cleanCaption("  Încălzirea  "), "Încălzirea");
+  assertEquals(cleanCaption("   "), null);
+  assertThrows(() => cleanCaption("x".repeat(CAPTION_MAX + 1)), ToolError, "60");
+  assertEquals(GALLERY_MAX, 12);
+});
+
+Deno.test("gallery uploads need the parents' consent confirmed", () => {
+  const input = photoTool("add_gallery_photo_from_url").input;
+  const base = { kind: "camp", id: COURSE_ID, imageUrl: "https://example.com/a.jpg" };
+  assert(input.safeParse({ ...base, consentConfirmed: true }).success);
+  assert(!input.safeParse({ ...base, consentConfirmed: false }).success);
+  assert(!input.safeParse(base).success);
+});
+
+Deno.test("a full gallery is refused before anything is downloaded", async () => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({ id: `p${i}`, storage_path: `x/${i}.jpg`, display_order: i, caption: null }));
+  const db = {
+    rpc: () => Promise.resolve({ data: true, error: null }),
+    from: () => chain({ data: rows, error: null }),
+    storage: { from: () => ({ upload: () => Promise.reject(new Error("must not upload")) }) },
+  };
+  const ctx = { ...COACH, db, now: () => new Date() } as unknown as ToolContext;
+  const run = photoTool("add_gallery_photo_from_url").run({
+    kind: "course",
+    id: COURSE_ID,
+    imageUrl: "https://example.com/a.jpg",
+    consentConfirmed: true,
+  } as never, ctx);
+  const error = await assertRejects(() => run, ToolError, "12 poze");
+  assertEquals((error as ToolError).code, "GALLERY_FULL");
+});
+
+Deno.test("an upload link is created for the exact place and refused by RLS for others", async () => {
+  const tool = photoTool("create_photo_upload_link");
+  const make = (insert: { data: unknown; error: unknown }) => {
+    const calls: unknown[][] = [];
+    let n = 0;
+    const db = { from: () => chain(n++ === 0 ? { data: null, error: null } : insert, calls) };
+    const ctx = { ...COACH, db, siteUrl: "https://motion.test/", now: () => new Date("2026-12-10T10:00:00Z") } as unknown as ToolContext;
+    return { calls, ctx };
+  };
+  const ok = make({ data: { id: "44444444-4444-4444-8444-444444444444", expires_at: "2026-12-10T10:30:00Z" }, error: null });
+  const result = await tool.run({ place: "camp_gallery", id: COURSE_ID } as never, ok.ctx) as Logged;
+  assertEquals(result.url, "https://motion.test/incarca-poze/44444444-4444-4444-8444-444444444444");
+  assertEquals(result.id, COURSE_ID);
+  assert(ok.calls.some((c) => c[0] === "lt" && c[1] === "expires_at"));
+  const inserted = ok.calls.find((c) => c[0] === "insert")![1];
+  assertEquals(inserted, { place: "camp_gallery", target_id: COURSE_ID, client_id: COACH.clientId });
+  const refused = make({ data: null, error: { code: "42501", message: "new row violates row-level security policy" } });
+  const error = await assertRejects(() => tool.run({ place: "camp_gallery", id: COURSE_ID } as never, refused.ctx), ToolError);
+  assertEquals((error as ToolError).code, "NOT_FOUND");
+});
+
+Deno.test("photo tools are limited to the right roles", () => {
+  const roles = (name: string) => photoTool(name).roles;
+  assertEquals(roles("set_club_image_from_url"), ["CLUB"]);
+  assertEquals(roles("clear_club_image"), ["CLUB"]);
+  assertEquals(roles("set_profile_photo_from_url"), ["COACH"]);
+  assertEquals(roles("clear_profile_photo"), ["COACH"]);
+  assertEquals(photoTool("delete_gallery_photo").kind, "destructive");
+  assertEquals(photoTool("list_photos").kind, "read");
 });
