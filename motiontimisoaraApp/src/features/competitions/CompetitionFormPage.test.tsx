@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 import { toast } from 'sonner'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -10,7 +10,7 @@ import { createConcurs, getConcurs, stergeConcurs } from '@/api/competition/comp
 import { deleteOffer } from '@/api/offer-deletion'
 import { schimbaPozaConcurs } from '@/api/competition/competition-hero'
 import { setPickerValue } from '@/test/pickers'
-import { imageFile } from '@/test/image-files'
+import { puneHeroValid } from '@/test/hero-photo'
 
 const owner = { role: 'CLUB' as const, clubId: 'club-1', coachUserId: null }
 
@@ -127,9 +127,7 @@ test('un concurs nou se salvează cu proprietarul clubului', async () => {
   setPickerValue(screen.getByLabelText(/^Ultima zi de înscriere/), '2026-09-30')
   setPickerValue(screen.getByLabelText(/^Ora închiderii înscrierilor/), '23:59')
   await user.type(screen.getByLabelText(/^Locația concursului/), 'Timișoara')
-  fireEvent.change(screen.getByLabelText('Poza din capul paginii'), {
-    target: { files: [imageFile('hero.jpg')] },
-  })
+  await puneHeroValid()
   await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() =>
     expect(createConcurs).toHaveBeenCalledWith(
@@ -181,9 +179,7 @@ test('eșecul încărcării pozei șterge concursul abia creat și explică de c
   setPickerValue(screen.getByLabelText(/^Ultima zi de înscriere/), '2026-09-30')
   setPickerValue(screen.getByLabelText(/^Ora închiderii înscrierilor/), '23:59')
   await user.type(screen.getByLabelText(/^Locația concursului/), 'Timișoara')
-  fireEvent.change(screen.getByLabelText('Poza din capul paginii'), {
-    target: { files: [imageFile('hero.jpg')] },
-  })
+  await puneHeroValid()
   await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() => expect(stergeConcurs).toHaveBeenCalledWith('k1'))
   expect(toast.error).toHaveBeenCalledWith('Fără poza din capul paginii concursul nu se salvează.')

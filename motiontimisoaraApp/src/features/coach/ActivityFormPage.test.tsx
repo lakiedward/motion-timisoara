@@ -16,7 +16,7 @@ import { fetchSports } from '@/api/sports'
 import { getCursBnr } from '@/api/bnr-rate'
 import { pickSelectMenuValue } from '@/test/select-menu'
 import { setPickerValue } from '@/test/pickers'
-import { imageFile } from '@/test/image-files'
+import { puneHeroValid } from '@/test/hero-photo'
 
 vi.mock('@/api/coach', () => ({
   activitateaAreInscrieri: vi.fn().mockResolvedValue(false),
@@ -80,9 +80,7 @@ test('EUR citește cursul BNR și îl îngheață pe activitate', async () => {
   expect(screen.queryByLabelText('Cursul tău: 1 EUR în lei')).not.toBeInTheDocument()
   await user.type(screen.getByLabelText(/^Preț \(EUR\)/), '15')
   await user.type(screen.getByLabelText(/^Descriere/), 'Ieșire pe lac.')
-  fireEvent.change(screen.getByLabelText('Poza din capul paginii'), {
-    target: { files: [imageFile('hero.jpg')] },
-  })
+  await puneHeroValid()
   await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() => expect(mockedCreate).toHaveBeenCalled())
   expect(mockedCreate.mock.calls[0][0]).toMatchObject({
@@ -128,9 +126,7 @@ async function completeaza(user: ReturnType<typeof userEvent.setup>, descriere =
   setPickerValue(screen.getByLabelText(/^Ora final/), '11:00')
   await user.type(screen.getByLabelText(/^Preț \(lei\)/), '20')
   if (descriere) await user.type(screen.getByLabelText(/^Descriere/), descriere)
-  fireEvent.change(screen.getByLabelText('Poza din capul paginii'), {
-    target: { files: [imageFile('hero.jpg')] },
-  })
+  await puneHeroValid()
 }
 
 test('frazele de fus și de capacitate stau pe formular, iar poza folosește fraza comună', async () => {
