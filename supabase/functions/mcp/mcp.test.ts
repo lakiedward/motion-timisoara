@@ -811,7 +811,8 @@ Deno.test("a connection that opens after the deadline is closed and the request 
   const sent: Uint8Array[] = [];
   let closed = 0;
   let handshakes = 0;
-  const fakeConn = () => ({
+  const fakeConn = (handshakeMs = 0) => ({
+    handshake: () => new Promise<void>((resolve) => setTimeout(resolve, handshakeMs)),
     write: (p: Uint8Array) => {
       sent.push(p);
       return Promise.resolve(p.length);
@@ -848,6 +849,28 @@ Deno.test("a connection that opens after the deadline is closed and the request 
       ToolError,
       "prea mult",
     );
+    assertEquals(sent.length, 0);
+    assert(closed >= 1);
+
+    // Remus' case: startTls returns at once, the TLS handshake itself ends
+    // after the deadline. Not one byte of the HTTP request may be written.
+    closed = 0;
+    let handshakeDone = false;
+    stub("connect", () => Promise.resolve(fakeConn()));
+    stub("startTls", () => {
+      const conn = fakeConn(60);
+      const handshake = conn.handshake;
+      conn.handshake = () => handshake().then(() => {
+        handshakeDone = true;
+      });
+      return Promise.resolve(conn);
+    });
+    await assertRejects(
+      () => pinnedTransport(new URL("https://a.example/p.jpg"), "93.184.216.34", AbortSignal.timeout(10)),
+      ToolError,
+      "prea mult",
+    );
+    assert(handshakeDone);
     assertEquals(sent.length, 0);
     assert(closed >= 1);
   } finally {

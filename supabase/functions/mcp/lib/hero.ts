@@ -294,7 +294,12 @@ export const pinnedTransport: Transport = async (url, address, signal) => {
     const tcp = await Deno.connect({ hostname: address, port: url.port ? Number(url.port) : 443 });
     conn = tcp;
     if (signal.aborted) throw new ToolError(TIMED_OUT, "DOWNLOAD");
-    conn = await Deno.startTls(tcp, { hostname: url.hostname });
+    const tls = await Deno.startTls(tcp, { hostname: url.hostname });
+    conn = tls;
+    // startTls only wraps the socket; the handshake would otherwise run on
+    // the first write. It is completed here, so the deadline is checked
+    // right before the request is written, never after it.
+    await tls.handshake();
     if (signal.aborted) throw new ToolError(TIMED_OUT, "DOWNLOAD");
     const request = [
       `GET ${url.pathname || "/"}${url.search} HTTP/1.1`,
