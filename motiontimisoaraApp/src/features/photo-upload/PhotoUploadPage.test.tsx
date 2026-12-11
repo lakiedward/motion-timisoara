@@ -8,14 +8,12 @@ import { toast } from 'sonner'
 import PhotoUploadPage from './PhotoUploadPage'
 import { RequireAuth } from '@/routes/guards'
 import { signOut } from '@/api/auth'
-import { schimbaPozaHero } from '@/api/camp-photos'
-import { setClubImage } from '@/api/club-images'
-import { setMyCoachPhoto } from '@/api/coach-profile/coach-photo'
-import { schimbaPozaOferta } from '@/api/offer-hero'
 import { adaugaPozeGalerie, getPozeGalerie } from '@/api/photo-gallery'
 import {
+  SavePhotoError,
   getPhotoUploadLink,
   markPhotoUploadLinkUsed,
+  savePhotoToUploadLink,
   type PhotoUploadLink,
 } from '@/api/photo-upload-links'
 
@@ -38,26 +36,19 @@ vi.mock('@/api/photo-upload-links', async (original) => ({
   ...(await original<typeof import('@/api/photo-upload-links')>()),
   getPhotoUploadLink: vi.fn(),
   markPhotoUploadLinkUsed: vi.fn(),
+  savePhotoToUploadLink: vi.fn(),
 }))
 vi.mock('@/api/photo-gallery', async (original) => ({
   ...(await original<typeof import('@/api/photo-gallery')>()),
   getPozeGalerie: vi.fn(),
   adaugaPozeGalerie: vi.fn(),
 }))
-vi.mock('@/api/offer-hero', () => ({ schimbaPozaOferta: vi.fn() }))
-vi.mock('@/api/camp-photos', async (original) => ({
-  ...(await original<typeof import('@/api/camp-photos')>()),
-  schimbaPozaHero: vi.fn(),
-}))
-vi.mock('@/api/club-images', () => ({ setClubImage: vi.fn(), clearClubImage: vi.fn() }))
-vi.mock('@/api/coach-profile/coach-photo', () => ({
-  setMyCoachPhoto: vi.fn(),
-  clearMyCoachPhoto: vi.fn(),
-  getMyCoachPhotoPath: vi.fn(),
-}))
 
 const getLink = vi.mocked(getPhotoUploadLink)
 const markUsed = vi.mocked(markPhotoUploadLinkUsed)
+const save = vi.mocked(savePhotoToUploadLink)
+const SINGLE_SAVED = { path: 'p.jpg', photoId: null, linkUsed: true }
+const GALLERY_SAVED = { path: 'g.jpg', photoId: 'photo-1', linkUsed: false }
 
 const COACH: TestUser = { id: 'coach-1', email: 'antrenor@example.com', role: 'COACH', name: 'Ana' }
 
@@ -126,7 +117,7 @@ test('a signed-out visitor goes to login and comes back to the same link', () =>
 
 test('gallery link: shows the target, adds photos and marks the link used once', async () => {
   getLink.mockResolvedValue(link())
-  vi.mocked(adaugaPozeGalerie).mockResolvedValue({ adaugate: 2, refuzate: [] })
+  save.mockResolvedValue(GALLERY_SAVED)
   const user = userEvent.setup()
   renderPage()
 
@@ -139,29 +130,32 @@ test('gallery link: shows the target, adds photos and marks the link used once',
   )
 
   const input = document.querySelector('input[type="file"]') as HTMLInputElement
+  const a = photo('a.jpg')
+  const b = photo('b.jpg')
   await user.click(screen.getByRole('checkbox'))
-  await user.upload(input, [photo('a.jpg'), photo('b.jpg')])
+  await user.upload(input, [a, b])
 
   expect(
     (await screen.findByText('Gata. Întoarce-te în conversația cu asistentul.')).closest('p'),
   ).toHaveAttribute('role', 'status')
-  expect(vi.mocked(adaugaPozeGalerie).mock.calls[0][0]).toMatchObject({
-    tabel: 'course_photos',
-    id: COURSE_ID,
-  })
+  const target = { id: LINK_ID, place: 'course_gallery', targetId: COURSE_ID }
+  expect(save).toHaveBeenNthCalledWith(1, target, a, { consent: true })
+  expect(save).toHaveBeenNthCalledWith(2, target, b, { consent: true })
+  expect(adaugaPozeGalerie).not.toHaveBeenCalled()
+  expect(toast.success).toHaveBeenCalledWith('2 poze adăugate.')
   expect(markUsed).toHaveBeenCalledTimes(1)
   expect(markUsed).toHaveBeenCalledWith(LINK_ID)
 
-  await user.upload(input, [photo('c.jpg')])
-  await waitFor(() => expect(adaugaPozeGalerie).toHaveBeenCalledTimes(2))
+  expect(screen.queryByRole('button', { name: 'Adaugă poze' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   expect(markUsed).toHaveBeenCalledTimes(1)
 })
 
 test('gallery link: a rejected upload does not mark the link used', async () => {
   getLink.mockResolvedValue(link({ place: 'camp_gallery' }))
-  vi.mocked(adaugaPozeGalerie).mockResolvedValue({
-    adaugate: 0,
-    refuzate: ['mare.jpg: Poza e prea mare și nu am putut-o micșora. Alege altă poză.'],
+  save.mockRejectedValue({
+    statusCode: '413',
+    message: 'The object exceeded the maximum allowed size',
   })
   const user = userEvent.setup()
   renderPage()
@@ -182,9 +176,9 @@ test('gallery link: a rejected upload does not mark the link used', async () => 
   expect(screen.queryByText(/Gata\./)).not.toBeInTheDocument()
 })
 
-test('course hero link: uploads through the site function and marks the link used', async () => {
+test('course hero link: one save consumes the link, no separate close', async () => {
   getLink.mockResolvedValue(link({ place: 'course_hero' }))
-  vi.mocked(schimbaPozaOferta).mockResolvedValue('path')
+  save.mockResolvedValue(SINGLE_SAVED)
   const user = userEvent.setup()
   renderPage()
 
@@ -194,13 +188,18 @@ test('course hero link: uploads through the site function and marks the link use
   expect(
     await screen.findByText('Gata. Întoarce-te în conversația cu asistentul.'),
   ).toBeInTheDocument()
-  expect(schimbaPozaOferta).toHaveBeenCalledWith('courses', 'course-photos', COURSE_ID, file)
-  expect(markUsed).toHaveBeenCalledWith(LINK_ID)
+  expect(save).toHaveBeenCalledWith(
+    { id: LINK_ID, place: 'course_hero', targetId: COURSE_ID },
+    file,
+  )
+  expect(markUsed).not.toHaveBeenCalled()
+  expect(screen.queryByLabelText('Poza principală a cursului')).not.toBeInTheDocument()
+  expect(document.querySelector('img[src="blob:x"]')).toBeInTheDocument()
 })
 
 test('a file that is too large shows why and keeps the link unused', async () => {
   getLink.mockResolvedValue(link({ place: 'activity_hero' }))
-  vi.mocked(schimbaPozaOferta).mockRejectedValue({
+  save.mockRejectedValue({
     statusCode: '413',
     message: 'The object exceeded the maximum allowed size',
   })
@@ -226,7 +225,7 @@ test('a file that is not an image is refused before upload', async () => {
   )
 
   expect(toast.error).toHaveBeenCalledWith('Poza trebuie să fie o imagine.')
-  expect(schimbaPozaHero).not.toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
   expect(markUsed).not.toHaveBeenCalled()
 })
 
@@ -235,7 +234,7 @@ test('club logo link uploads to the club and links to the club profile', async (
   getLink.mockResolvedValue(
     link({ place: 'club_logo', targetId: 'club-1', targetName: 'CS Delfinul' }),
   )
-  vi.mocked(setClubImage).mockResolvedValue('path')
+  save.mockResolvedValue(SINGLE_SAVED)
   const user = userEvent.setup()
   renderPage()
 
@@ -243,16 +242,16 @@ test('club logo link uploads to the club and links to the club profile', async (
   await user.upload(await screen.findByLabelText('Logoul clubului'), file)
 
   await screen.findByText('Gata. Întoarce-te în conversația cu asistentul.')
-  expect(setClubImage).toHaveBeenCalledWith('club-1', 'logo', file)
+  expect(save).toHaveBeenCalledWith({ id: LINK_ID, place: 'club_logo', targetId: 'club-1' }, file)
   expect(screen.getByRole('link', { name: 'Deschide pagina de editare' })).toHaveAttribute(
     'href',
     '/club/profile',
   )
 })
 
-test('profile photo link names the place and uses the coach photo function', async () => {
+test('profile photo link names the place and saves through the link', async () => {
   getLink.mockResolvedValue(link({ place: 'profile_photo', targetId: 'coach-1', targetName: null }))
-  vi.mocked(setMyCoachPhoto).mockResolvedValue('path')
+  save.mockResolvedValue(SINGLE_SAVED)
   const user = userEvent.setup()
   renderPage()
 
@@ -260,7 +259,10 @@ test('profile photo link names the place and uses the coach photo function', asy
   const file = photo()
   await user.upload(screen.getByLabelText('Poza ta de profil', { selector: 'input' }), file)
   await screen.findByText('Gata. Întoarce-te în conversația cu asistentul.')
-  expect(setMyCoachPhoto).toHaveBeenCalledWith(file)
+  expect(save).toHaveBeenCalledWith(
+    { id: LINK_ID, place: 'profile_photo', targetId: 'coach-1' },
+    file,
+  )
 })
 
 test.each([
@@ -365,7 +367,7 @@ test('a link that expires while open refuses the next upload and says why', asyn
   await user.upload(input, photo())
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Linkul a expirat')
-  expect(schimbaPozaOferta).not.toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
   expect(markUsed).not.toHaveBeenCalled()
 })
 
@@ -379,12 +381,12 @@ test('an expired gallery link blocks the add button before the file picker opens
   await user.click(screen.getByRole('button', { name: 'Adaugă poze' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Linkul a expirat')
-  expect(adaugaPozeGalerie).not.toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
 })
 
 test('after an upload, expiry keeps the success and removes the picker', async () => {
   getLink.mockResolvedValue(link({ place: 'course_hero', expiresAt: SOON }))
-  vi.mocked(schimbaPozaOferta).mockResolvedValue('path')
+  save.mockResolvedValue(SINGLE_SAVED)
   const user = userEvent.setup()
   renderPage()
 
@@ -400,14 +402,15 @@ test('after an upload, expiry keeps the success and removes the picker', async (
   expect(screen.queryByLabelText('Poza principală a cursului')).not.toBeInTheDocument()
 })
 
-test('success shows only after the link is closed, and closing can be retried alone', async () => {
-  getLink.mockResolvedValue(link({ place: 'course_hero' }))
-  vi.mocked(schimbaPozaOferta).mockResolvedValue('path')
+test('gallery: success shows only after the link is closed, and closing can be retried alone', async () => {
+  getLink.mockResolvedValue(link())
+  save.mockResolvedValue(GALLERY_SAVED)
   markUsed.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(true)
   const user = userEvent.setup()
   renderPage()
 
-  await user.upload(await screen.findByLabelText('Poza principală a cursului'), photo())
+  await user.click(await screen.findByRole('checkbox'))
+  await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, photo())
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Poza e salvată, dar nu am putut închide linkul.',
@@ -420,7 +423,113 @@ test('success shows only after the link is closed, and closing can be retried al
     await screen.findByText('Gata. Întoarce-te în conversația cu asistentul.'),
   ).toBeInTheDocument()
   expect(markUsed).toHaveBeenCalledTimes(2)
-  expect(schimbaPozaOferta).toHaveBeenCalledTimes(1)
+  expect(save).toHaveBeenCalledTimes(1)
+})
+
+test.each([
+  ['link_used', 'Linkul a fost deja folosit'],
+  ['link_expired', 'Linkul a expirat'],
+] as const)('hero: the database answer %s switches the page to that state', async (code, title) => {
+  getLink.mockResolvedValue(link({ place: 'course_hero' }))
+  save.mockRejectedValue(new SavePhotoError('Mesaj din baza de date', code))
+  const user = userEvent.setup()
+  renderPage()
+
+  await user.upload(await screen.findByLabelText('Poza principală a cursului'), photo())
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(title)
+  expect(screen.queryByLabelText('Poza principală a cursului')).not.toBeInTheDocument()
+  expect(markUsed).not.toHaveBeenCalled()
+})
+
+test('hero: a save error shows its Romanian message and the field stays usable', async () => {
+  getLink.mockResolvedValue(link({ place: 'club_hero', targetId: 'club-1' }))
+  save.mockRejectedValue(
+    new SavePhotoError('Poza nu a putut fi salvată. Încearcă din nou.', 'failed'),
+  )
+  const user = userEvent.setup()
+  renderPage()
+
+  await user.upload(await screen.findByLabelText('Coperta clubului'), photo())
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Poza nu a putut fi salvată. Încearcă din nou.',
+  )
+  expect(screen.getByLabelText('Coperta clubului')).toBeInTheDocument()
+  expect(markUsed).not.toHaveBeenCalled()
+})
+
+test('gallery: a link closed mid-batch stops the batch and shows why', async () => {
+  getLink.mockResolvedValue(link())
+  save
+    .mockResolvedValueOnce(GALLERY_SAVED)
+    .mockRejectedValueOnce(new SavePhotoError('Linkul a fost deja folosit.', 'link_used'))
+  const user = userEvent.setup()
+  renderPage()
+
+  await user.click(await screen.findByRole('checkbox'))
+  await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, [
+    photo('a.jpg'),
+    photo('b.jpg'),
+    photo('c.jpg'),
+  ])
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Linkul a fost deja folosit')
+  expect(save).toHaveBeenCalledTimes(2)
+  expect(markUsed).not.toHaveBeenCalled()
+})
+
+test('gallery: photos past 12 are refused once, without uploading them', async () => {
+  getLink.mockResolvedValue(link())
+  vi.mocked(getPozeGalerie).mockResolvedValue(
+    Array.from({ length: 11 }, (_, i) => ({
+      id: `p${i}`,
+      storage_path: `${COURSE_ID}/gallery/p${i}.jpg`,
+      display_order: i,
+      caption: null,
+      url: `https://example.test/p${i}.jpg`,
+    })),
+  )
+  save.mockResolvedValue(GALLERY_SAVED)
+  const user = userEvent.setup()
+  renderPage()
+
+  await user.click(await screen.findByRole('checkbox'))
+  await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, [
+    photo('a.jpg'),
+    photo('b.jpg'),
+    photo('c.jpg'),
+  ])
+
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(
+      'Galeria are deja 12 poze. Șterge una ca să adaugi alta.',
+    ),
+  )
+  expect(toast.error).toHaveBeenCalledTimes(1)
+  expect(save).toHaveBeenCalledTimes(1)
+  expect(markUsed).toHaveBeenCalledTimes(1)
+})
+
+test('gallery: gallery_full from the database is shown once and stops the batch', async () => {
+  getLink.mockResolvedValue(link())
+  save.mockRejectedValue(new SavePhotoError('Galeria e plină.', 'gallery_full'))
+  const user = userEvent.setup()
+  renderPage()
+
+  await user.click(await screen.findByRole('checkbox'))
+  await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, [
+    photo('a.jpg'),
+    photo('b.jpg'),
+  ])
+
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(
+      'Galeria are deja 12 poze. Șterge una ca să adaugi alta.',
+    ),
+  )
+  expect(save).toHaveBeenCalledTimes(1)
+  expect(markUsed).not.toHaveBeenCalled()
 })
 
 test('a failed sign-out is shown and the switch can be tried again', async () => {
@@ -445,7 +554,7 @@ test('a failed sign-out is shown and the switch can be tried again', async () =>
 test('coming back to the page reads the link again instead of reusing the old answer', async () => {
   getLink.mockResolvedValueOnce(link({ place: 'course_hero' }))
   getLink.mockResolvedValueOnce(link({ place: 'course_hero', status: 'used', targetName: null }))
-  vi.mocked(schimbaPozaOferta).mockResolvedValue('path')
+  save.mockResolvedValue(SINGLE_SAVED)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const tree = () => (
     <QueryClientProvider client={client}>

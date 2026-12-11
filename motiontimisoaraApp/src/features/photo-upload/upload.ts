@@ -1,33 +1,59 @@
-import { schimbaPozaHero } from '@/api/camp-photos'
-import { setClubImage } from '@/api/club-images'
-import { setMyCoachPhoto } from '@/api/coach-profile/coach-photo'
-import { schimbaPozaOferta } from '@/api/offer-hero'
-import type { PhotoPlace } from '@/api/photo-upload-links'
+import { MAX_POZE_GALERIE } from '@/api/photo-gallery'
+import { SavePhotoError, savePhotoToUploadLink, type PhotoPlace } from '@/api/photo-upload-links'
+import { motivUrcareEsuata } from '@/lib/upload-error'
 
 export type SinglePlace = Exclude<
   PhotoPlace,
   'course_gallery' | 'activity_gallery' | 'camp_gallery'
 >
 
-export function uploadSinglePhoto(
-  place: SinglePlace,
-  targetId: string,
-  file: File,
-): Promise<string> {
-  switch (place) {
-    case 'course_hero':
-      return schimbaPozaOferta('courses', 'course-photos', targetId, file)
-    case 'activity_hero':
-      return schimbaPozaOferta('activities', 'activity-photos', targetId, file)
-    case 'camp_hero':
-      return schimbaPozaHero(targetId, file)
-    case 'club_logo':
-      return setClubImage(targetId, 'logo', file)
-    case 'club_hero':
-      return setClubImage(targetId, 'hero', file)
-    case 'profile_photo':
-      return setMyCoachPhoto(file)
+export type UploadTarget = { id: string; place: PhotoPlace; targetId: string }
+
+export type LinkClosed = 'used' | 'expired'
+
+const GALERIE_PLINA = 'Galeria are deja 12 poze. Șterge una ca să adaugi alta.'
+
+export function linkClosedBy(error: unknown): LinkClosed | null {
+  if (!(error instanceof SavePhotoError)) return null
+  if (error.code === 'link_used') return 'used'
+  if (error.code === 'link_expired') return 'expired'
+  return null
+}
+
+export function uploadErrorText(error: unknown): string {
+  return error instanceof SavePhotoError ? error.message : motivUrcareEsuata(error)
+}
+
+export async function addGalleryPhotos(
+  link: UploadTarget,
+  files: File[],
+  existing: number,
+  onClosed: (reason: LinkClosed) => void,
+): Promise<{ adaugate: number; refuzate: string[] }> {
+  let adaugate = 0
+  const refuzate: string[] = []
+  for (const file of files) {
+    if (existing + adaugate >= MAX_POZE_GALERIE) {
+      refuzate.push(GALERIE_PLINA)
+      break
+    }
+    try {
+      await savePhotoToUploadLink(link, file, { consent: true })
+      adaugate += 1
+    } catch (error) {
+      const closed = linkClosedBy(error)
+      if (closed) {
+        onClosed(closed)
+        break
+      }
+      if (error instanceof SavePhotoError && error.code === 'gallery_full') {
+        refuzate.push(GALERIE_PLINA)
+        break
+      }
+      refuzate.push(`${file.name}: ${uploadErrorText(error)}`)
+    }
   }
+  return { adaugate, refuzate }
 }
 
 export const QUERIES_AFTER_UPLOAD: Record<SinglePlace, readonly (readonly unknown[])[]> = {

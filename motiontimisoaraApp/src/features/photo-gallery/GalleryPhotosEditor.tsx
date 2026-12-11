@@ -32,6 +32,8 @@ export function GalleryPhotosEditor({
   actionsFirst = false,
   previewCount,
   canAdd = () => true,
+  addingClosed = false,
+  adaugaPoze = (fisiere, existente) => adaugaPozeGalerie(tinta, fisiere, existente),
 }: {
   tinta: GalerieTinta
   placeholder: string
@@ -41,6 +43,11 @@ export function GalleryPhotosEditor({
   actionsFirst?: boolean
   previewCount?: number
   canAdd?: () => boolean
+  addingClosed?: boolean
+  adaugaPoze?: (
+    fisiere: File[],
+    existente: number,
+  ) => Promise<{ adaugate: number; refuzate: string[] }>
 }) {
   const consentId = useId()
   const listId = useId()
@@ -81,7 +88,7 @@ export function GalleryPhotosEditor({
     if (!fisiere.length || !canAdd()) return
     setSeLucreaza(true)
     try {
-      const { adaugate, refuzate } = await adaugaPozeGalerie(tinta, fisiere, poze.length)
+      const { adaugate, refuzate } = await adaugaPoze(fisiere, poze.length)
       if (adaugate) toast.success(`${plural(adaugate, 'poză adăugată', 'poze adăugate')}.`)
       for (const motiv of refuzate) toast.error(motiv)
       onChanged()
@@ -238,7 +245,7 @@ export function GalleryPhotosEditor({
     <>
       {actionsFirst ? (
         <>
-          {actiuni}
+          {!addingClosed && actiuni}
           {lista}
           {vezi}
         </>
@@ -246,7 +253,7 @@ export function GalleryPhotosEditor({
         <>
           {lista}
           {vezi}
-          {actiuni}
+          {!addingClosed && actiuni}
         </>
       )}
       <input

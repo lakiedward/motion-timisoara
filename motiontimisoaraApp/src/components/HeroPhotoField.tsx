@@ -17,6 +17,7 @@ export function HeroPhotoField({
   framed = true,
   inputLabel = 'Poza din capul paginii',
   busy = false,
+  locked = false,
 }: {
   savedUrl: string | null
   error: string | null
@@ -25,6 +26,7 @@ export function HeroPhotoField({
   framed?: boolean
   inputLabel?: string
   busy?: boolean
+  locked?: boolean
 }) {
   const [preview, setPreview] = useState<string | null>(null)
 
@@ -61,40 +63,42 @@ export function HeroPhotoField({
   const continut = (
     <>
       {afisat && <img src={afisat} alt="" className="mt-3 h-40 w-full rounded-xl object-cover" />}
-      <div className="mt-3">
-        {galeriaSeDeschideNativ() ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="h-touch-target min-h-touch-target"
-            disabled={busy}
-            onClick={() => void dinGalerie()}
-          >
-            {busy ? 'Se încarcă…' : afisat ? 'Schimbă poza' : 'Alege din galerie'}
-          </Button>
-        ) : (
-          <Label
-            className={cn(
-              'border-input inline-flex h-touch-target min-h-touch-target cursor-pointer items-center rounded-md border px-4 text-sm font-medium',
-              fieldFocusWithinClassName,
-              busy && 'pointer-events-none opacity-50',
-            )}
-          >
-            {busy ? 'Se încarcă…' : afisat ? 'Schimbă poza' : 'Alege o poză'}
-            <input
-              aria-label={inputLabel}
-              type="file"
-              accept="image/*"
-              className="sr-only"
+      {!locked && (
+        <div className="mt-3">
+          {galeriaSeDeschideNativ() ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-touch-target min-h-touch-target"
               disabled={busy}
-              onChange={(e) => {
-                primeste(e.target.files?.[0] ?? null)
-                e.target.value = ''
-              }}
-            />
-          </Label>
-        )}
-      </div>
+              onClick={() => void dinGalerie()}
+            >
+              {busy ? 'Se încarcă…' : afisat ? 'Schimbă poza' : 'Alege din galerie'}
+            </Button>
+          ) : (
+            <Label
+              className={cn(
+                'border-input inline-flex h-touch-target min-h-touch-target cursor-pointer items-center rounded-md border px-4 text-sm font-medium',
+                fieldFocusWithinClassName,
+                busy && 'pointer-events-none opacity-50',
+              )}
+            >
+              {busy ? 'Se încarcă…' : afisat ? 'Schimbă poza' : 'Alege o poză'}
+              <input
+                aria-label={inputLabel}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                disabled={busy}
+                onChange={(e) => {
+                  primeste(e.target.files?.[0] ?? null)
+                  e.target.value = ''
+                }}
+              />
+            </Label>
+          )}
+        </div>
+      )}
       {error && (
         <p className="text-destructive mt-2 text-sm" role="alert">
           {error}

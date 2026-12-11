@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, CircleCheck } from 'lucide-react'
@@ -19,7 +19,7 @@ import { useAuth } from '@/lib/auth-context'
 import { cn } from '@/lib/utils'
 import { PLACE_INFO, editPath, galleryTarget } from './places'
 import { SinglePhotoUpload } from './SinglePhotoUpload'
-import type { SinglePlace } from './upload'
+import { addGalleryPhotos, type LinkClosed, type SinglePlace, type UploadTarget } from './upload'
 import { useLinkExpiry } from './use-link-expiry'
 
 const TITLE = 'Încarci poze'
@@ -114,18 +114,23 @@ function BlockedView({ link, role, email }: { link: PhotoUploadLink; role: Role;
 }
 
 function Picker({
-  place,
-  targetId,
+  target,
   onUploaded,
+  onSaved,
+  onClosed,
   stillValid,
+  done,
 }: {
-  place: PhotoPlace
-  targetId: string
+  target: UploadTarget
   onUploaded: () => void
+  onSaved: (linkUsed: boolean) => void
+  onClosed: (reason: LinkClosed) => void
   stillValid: () => boolean
+  done: boolean
 }) {
   const qc = useQueryClient()
-  const gallery = galleryTarget(place, targetId)
+  const { place } = target
+  const gallery = galleryTarget(place, target.targetId)
   if (gallery) {
     return (
       <div className="flex flex-col gap-3">
@@ -138,16 +143,18 @@ function Picker({
           actionsFirst
           previewCount={4}
           canAdd={stillValid}
+          addingClosed={done}
+          adaugaPoze={(files, existing) => addGalleryPhotos(target, files, existing, onClosed)}
         />
       </div>
     )
   }
   return (
     <SinglePhotoUpload
-      place={place as SinglePlace}
-      targetId={targetId}
+      link={{ ...target, place: place as SinglePlace }}
       label={PLACE_INFO[place].label}
-      onUploaded={onUploaded}
+      onSaved={onSaved}
+      onClosed={onClosed}
       canUpload={stillValid}
     />
   )
@@ -159,33 +166,51 @@ function ReadyView({ link, role }: { link: PhotoUploadLink; role: Role }) {
   const info = PLACE_INFO[place]
   const { expired, stillValid } = useLinkExpiry(link.expiresAt)
   const mark = useMutation({ mutationFn: () => markPhotoUploadLinkUsed(link.id) })
-  const uploaded = !mark.isIdle
+  const [saved, setSaved] = useState(false)
+  const [closed, setClosed] = useState<LinkClosed | null>(null)
+  const closedNow = useRef(false)
+  const uploaded = saved || !mark.isIdle
 
   const onUploaded = () => {
-    if (mark.isSuccess || mark.isPending) return
+    if (closedNow.current || saved || mark.isSuccess || mark.isPending) return
     mark.mutate()
+  }
+
+  const onSaved = (linkUsed: boolean) => {
+    if (linkUsed) setSaved(true)
+    else onUploaded()
+  }
+
+  const onClosed = (reason: LinkClosed) => {
+    closedNow.current = true
+    setClosed(reason)
+  }
+
+  if (closed) {
+    return <BlockedView link={{ ...link, status: closed }} role={role} email="" />
   }
 
   if (expired && !uploaded) {
     return <BlockedView link={{ ...link, status: 'expired' }} role={role} email="" />
   }
 
-  const progress = mark.isSuccess ? (
-    <Note tone="success">Gata. Întoarce-te în conversația cu asistentul.</Note>
-  ) : mark.isError ? (
-    <div className="flex flex-col gap-2">
-      <Note tone="error">
-        Poza e salvată, dar nu am putut închide linkul. Verifică internetul și încearcă din nou.
-      </Note>
-      <Button type="button" variant="outline" onClick={() => mark.mutate()}>
-        Reîncearcă
-      </Button>
-    </div>
-  ) : mark.isPending ? (
-    <p role="status" className="text-muted-foreground text-sm">
-      Se închide linkul…
-    </p>
-  ) : null
+  const progress =
+    saved || mark.isSuccess ? (
+      <Note tone="success">Gata. Întoarce-te în conversația cu asistentul.</Note>
+    ) : mark.isError ? (
+      <div className="flex flex-col gap-2">
+        <Note tone="error">
+          Poza e salvată, dar nu am putut închide linkul. Verifică internetul și încearcă din nou.
+        </Note>
+        <Button type="button" variant="outline" onClick={() => mark.mutate()}>
+          Reîncearcă
+        </Button>
+      </div>
+    ) : mark.isPending ? (
+      <p role="status" className="text-muted-foreground text-sm">
+        Se închide linkul…
+      </p>
+    ) : null
 
   return (
     <div className="flex flex-col gap-4">
@@ -212,7 +237,14 @@ function ReadyView({ link, role }: { link: PhotoUploadLink; role: Role }) {
           Linkul a expirat. Pentru alte poze, cere asistentului un link nou.
         </p>
       ) : (
-        <Picker place={place} targetId={targetId} onUploaded={onUploaded} stillValid={stillValid} />
+        <Picker
+          target={{ id: link.id, place, targetId }}
+          onUploaded={onUploaded}
+          onSaved={onSaved}
+          onClosed={onClosed}
+          stillValid={stillValid}
+          done={uploaded}
+        />
       )}
 
       <Link to={editPath(role, place, targetId)} className={LINK_CLASS}>

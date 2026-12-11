@@ -1,32 +1,44 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
+import { savePhotoToUploadLink } from '@/api/photo-upload-links'
 import { HeroPhotoField } from '@/components/HeroPhotoField'
-import { motivUrcareEsuata } from '@/lib/upload-error'
-import { QUERIES_AFTER_UPLOAD, uploadSinglePhoto, type SinglePlace } from './upload'
+import {
+  QUERIES_AFTER_UPLOAD,
+  linkClosedBy,
+  uploadErrorText,
+  type LinkClosed,
+  type SinglePlace,
+  type UploadTarget,
+} from './upload'
 
 export function SinglePhotoUpload({
-  place,
-  targetId,
+  link,
   label,
-  onUploaded,
+  onSaved,
+  onClosed,
   canUpload,
 }: {
-  place: SinglePlace
-  targetId: string
+  link: UploadTarget & { place: SinglePlace }
   label: string
-  onUploaded: () => void
+  onSaved: (linkUsed: boolean) => void
+  onClosed: (reason: LinkClosed) => void
   canUpload: () => boolean
 }) {
   const qc = useQueryClient()
   const [attempt, setAttempt] = useState(0)
   const upload = useMutation({
-    mutationFn: (file: File) => uploadSinglePhoto(place, targetId, file),
-    onSuccess: () => {
-      for (const queryKey of QUERIES_AFTER_UPLOAD[place]) void qc.invalidateQueries({ queryKey })
-      onUploaded()
+    mutationFn: (file: File) => savePhotoToUploadLink(link, file),
+    onSuccess: (saved) => {
+      for (const queryKey of QUERIES_AFTER_UPLOAD[link.place])
+        void qc.invalidateQueries({ queryKey })
+      onSaved(saved.linkUsed)
     },
-    onError: () => setAttempt((n) => n + 1),
+    onError: (error) => {
+      const closed = linkClosedBy(error)
+      if (closed) onClosed(closed)
+      else setAttempt((n) => n + 1)
+    },
   })
 
   return (
@@ -36,7 +48,8 @@ export function SinglePhotoUpload({
       savedUrl={null}
       inputLabel={label}
       busy={upload.isPending}
-      error={upload.error ? motivUrcareEsuata(upload.error) : null}
+      locked={upload.isSuccess}
+      error={upload.error ? uploadErrorText(upload.error) : null}
       onFile={(file) => {
         if (canUpload()) upload.mutate(file)
       }}
