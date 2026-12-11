@@ -257,6 +257,21 @@ test('a file that is too large shows why and keeps the link unused', async () =>
   expect(markUsed).not.toHaveBeenCalled()
 })
 
+test.each([
+  ['too_large', 'Poza e prea mare și nu am putut-o micșora. Alege altă poză.'],
+  ['bad_type', 'Formatul pozei nu e acceptat. Alege o poză JPG, PNG sau WebP.'],
+] as const)('hero: Storage refusal %s shows its own reason', async (code, message) => {
+  getLink.mockResolvedValue(link({ place: 'course_hero' }))
+  save.mockRejectedValue(new SavePhotoError(message, code))
+  const user = userEvent.setup()
+  renderPage()
+
+  await user.upload(await screen.findByLabelText('Poza principală a cursului'), photo())
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(message)
+  expect(markUsed).not.toHaveBeenCalled()
+})
+
 test('a file that is not an image is refused before upload', async () => {
   getLink.mockResolvedValue(link({ place: 'camp_hero' }))
   const user = userEvent.setup({ applyAccept: false })
