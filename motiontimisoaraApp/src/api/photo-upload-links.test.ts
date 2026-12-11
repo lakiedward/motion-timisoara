@@ -1,10 +1,11 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 
-import { SavePhotoError, savePhotoToUploadLink } from './photo-upload-links'
+import { OLD_FILE_LEFT, SavePhotoError, savePhotoToUploadLink } from './photo-upload-links'
 
 const state = vi.hoisted(() => ({
   uploaded: [] as Array<{ bucket: string; path: string }>,
   removed: [] as Array<{ bucket: string; paths: string[] }>,
+  removeFails: false,
   rpc: [] as Array<{ name: string; args: Record<string, unknown> }>,
   rpcResult: { data: null, error: null } as { data: unknown; error: unknown },
 }))
@@ -24,7 +25,7 @@ vi.mock('@/lib/supabase', () => ({
         },
         remove: async (paths: string[]) => {
           state.removed.push({ bucket, paths })
-          return { data: paths, error: null }
+          return state.removeFails ? { data: [], error: { message: 'down' } } : { data: paths, error: null }
         },
       }),
     },
@@ -43,6 +44,7 @@ beforeEach(() => {
   state.uploaded = []
   state.removed = []
   state.rpc = []
+  state.removeFails = false
   state.rpcResult = { data: null, error: null }
 })
 
@@ -113,4 +115,13 @@ test('a file that is not an image is refused before anything is uploaded', async
     savePhotoToUploadLink({ id: LINK, place: 'course_hero', targetId: TARGET }, text),
   ).rejects.toMatchObject({ code: 'not_image' })
   expect(state.uploaded).toEqual([])
+})
+
+test('an old file left in Storage is reported, not hidden', async () => {
+  state.removeFails = true
+  state.rpcResult = { data: { photoId: null, oldPath: `${TARGET}/logo/old.jpg`, used: true }, error: null }
+  const saved = await savePhotoToUploadLink({ id: LINK, place: 'club_logo', targetId: TARGET }, photo)
+  expect(saved.linkUsed).toBe(true)
+  expect(saved.warning).toBe(OLD_FILE_LEFT)
+  expect(state.removed).toHaveLength(2)
 })

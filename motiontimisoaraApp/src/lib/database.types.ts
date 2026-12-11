@@ -3755,6 +3755,16 @@ enrollment_monthly_packages: {
         Args: { p_activity_id: string }
         Returns: number
       }
+      add_gallery_photo: {
+        Args: {
+          p_caption?: string
+          p_consent?: boolean
+          p_kind: string
+          p_offer_id: string
+          p_storage_path: string
+        }
+        Returns: Json
+      }
       admin_clubs: {
         Args: never
         Returns: {

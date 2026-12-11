@@ -219,15 +219,16 @@ export const photoTools = [
       const image = await downloadImage(url);
       const g = GALLERY[kind];
       const path = await uploadImage(ctx, g.bucket, `${offerId}/gallery`, image);
-      const row: Record<string, unknown> = {
-        [g.parent]: offerId,
-        storage_path: path,
-        display_order: rows.reduce((max, r) => Math.max(max, r.display_order + 1), 0),
-        caption: text,
-        consent_confirmed_at: ctx.now().toISOString(),
-      };
-      if (kind === "course") row.content_type = image.type;
-      const { data, error } = await ctx.db.from(g.table).insert(row).select("id").single();
+      // Position, consent stamp and the 12-photo cap are decided in the
+      // database after a lock on the gallery, so parallel adds never share
+      // a position.
+      const { data, error } = await ctx.db.rpc("add_gallery_photo", {
+        p_kind: kind,
+        p_offer_id: offerId,
+        p_storage_path: path,
+        p_caption: text,
+        p_consent: true,
+      });
       if (error) {
         await dropIfUnused(ctx, g.bucket, path, async () => {
           const { count, error: e } = await ctx.db.from(g.table).select("id", { count: "exact", head: true })
@@ -237,10 +238,11 @@ export const photoTools = [
         });
         throw fromDb(error, "Nu am putut adăuga poza în galerie.");
       }
+      const added = data as { photoId: string; position: number };
       return {
         id: offerId,
-        photoId: (data as { id: string }).id,
-        position: rows.length + 1,
+        photoId: added.photoId,
+        position: added.position,
         url: publicUrl(ctx, g.bucket, path),
       };
     },

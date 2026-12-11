@@ -126,8 +126,10 @@ short-lived links for one exact photo place, used by the MCP tool
 (`used_at`, once, before `expires_at`) and delete only their own links. Inserts may set
 only `place` and `target_id` and must pass `can_manage_photo_place`; `client_id` comes
 from the caller's token. RPC `save_photo_upload` saves a photo through a link and checks
-the link in the same transaction; RPC `move_gallery_photo` reorders a gallery in one
-transaction. Both are SECURITY INVOKER, so the table policies stay the gate.
+the link in the same transaction; RPC `add_gallery_photo` adds one gallery photo with its
+position computed under a lock on that gallery; RPC `move_gallery_photo` reorders a
+gallery in one transaction. All three are SECURITY INVOKER, so the table policies stay
+the gate.
 Applying it is a live step; see `docs/superpowers/specs/2026-12-10-mcp-poze.md`.
 
 **Next migration number = highest existing + 1.** Check with

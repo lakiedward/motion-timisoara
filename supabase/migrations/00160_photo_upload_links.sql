@@ -209,7 +209,86 @@ $$;
 REVOKE ALL ON FUNCTION public.move_gallery_photo(TEXT, UUID, INTEGER) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.move_gallery_photo(TEXT, UUID, INTEGER) TO authenticated;
 
--- 5. Saving a photo through an upload link, in one transaction with the link
+-- 5. Adding one gallery photo. The position is computed after a lock on
+--    that gallery (transaction advisory lock, so no UPDATE right on the
+--    offer is needed), so two parallel adds get different positions. Used
+--    by the MCP tool add_gallery_photo_from_url and by save_photo_upload.
+--    SECURITY INVOKER: the gallery table policies decide; the function
+--    checks the path, that the file exists, consent and the 12-photo cap
+--    (trigger above).
+CREATE FUNCTION public.add_gallery_photo(
+    p_kind TEXT,
+    p_offer_id UUID,
+    p_storage_path TEXT,
+    p_caption TEXT DEFAULT NULL,
+    p_consent BOOLEAN DEFAULT FALSE
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_table TEXT := CASE p_kind WHEN 'course' THEN 'course_photos' WHEN 'activity' THEN 'activity_photos'
+                                WHEN 'camp' THEN 'camp_photos' END;
+    v_parent_col TEXT := p_kind || '_id';
+    v_bucket TEXT := p_kind || '-photos';
+    v_caption TEXT := nullif(btrim(p_caption), '');
+    v_photo UUID;
+    v_position INTEGER;
+BEGIN
+    IF v_table IS NULL THEN
+        RAISE EXCEPTION 'Tipul de galerie nu este cunoscut.' USING ERRCODE = '22023', HINT = 'invalid';
+    END IF;
+    IF NOT coalesce(p_consent, FALSE) THEN
+        RAISE EXCEPTION 'Confirmă că părinții copiilor din poze și-au dat acordul.'
+            USING ERRCODE = 'P0001', HINT = 'consent_required';
+    END IF;
+    IF NOT public.can_manage_photo_place(p_kind || '_gallery', p_offer_id) THEN
+        RAISE EXCEPTION 'Nu am găsit oferta sau nu ai acces la ea.' USING ERRCODE = '42501', HINT = 'not_found';
+    END IF;
+    IF p_storage_path IS NULL OR p_storage_path !~ (
+        '^' || p_offer_id::text
+        || '/gallery/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$'
+    ) THEN
+        RAISE EXCEPTION 'Calea pozei nu se potrivește cu galeria.' USING ERRCODE = '22023', HINT = 'bad_path';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM storage.objects WHERE bucket_id = v_bucket AND name = p_storage_path) THEN
+        RAISE EXCEPTION 'Poza nu a ajuns în stocare. Încearcă din nou.' USING ERRCODE = 'P0001', HINT = 'upload_missing';
+    END IF;
+    IF char_length(v_caption) > 60 THEN
+        RAISE EXCEPTION 'Descrierea are cel mult 60 de caractere.' USING ERRCODE = '22023', HINT = 'invalid';
+    END IF;
+
+    PERFORM pg_advisory_xact_lock(hashtextextended(v_table || ':' || p_offer_id::text, 0));
+
+    IF v_table = 'course_photos' THEN
+        INSERT INTO public.course_photos
+            (course_id, storage_path, display_order, caption, consent_confirmed_at, content_type)
+        SELECT p_offer_id, p_storage_path, coalesce(max(display_order) + 1, 0), v_caption, now(),
+               CASE substring(p_storage_path FROM '\.([a-z]+)$')
+                   WHEN 'png' THEN 'image/png' WHEN 'webp' THEN 'image/webp' ELSE 'image/jpeg' END
+        FROM public.course_photos WHERE course_id = p_offer_id
+        RETURNING id INTO v_photo;
+    ELSE
+        EXECUTE format(
+            'INSERT INTO public.%I (%I, storage_path, display_order, caption, consent_confirmed_at) '
+            'SELECT $1, $2, coalesce(max(display_order) + 1, 0), $3, now() FROM public.%I WHERE %I = $1 '
+            'RETURNING id',
+            v_table, v_parent_col, v_table, v_parent_col
+        ) INTO v_photo USING p_offer_id, p_storage_path, v_caption;
+    END IF;
+
+    EXECUTE format('SELECT count(*) FROM public.%I WHERE %I = $1', v_table, v_parent_col)
+        INTO v_position USING p_offer_id;
+    RETURN jsonb_build_object('photoId', v_photo, 'position', v_position);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.add_gallery_photo(TEXT, UUID, TEXT, TEXT, BOOLEAN) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.add_gallery_photo(TEXT, UUID, TEXT, TEXT, BOOLEAN) TO authenticated;
+
+-- 6. Saving a photo through an upload link, in one transaction with the link
 --    check: the photo is saved only while the link is the caller's, unused
 --    and not expired, and for a single place (hero, logo, profile) the link
 --    is consumed in the same transaction. The file is uploaded first by the
@@ -239,7 +318,6 @@ DECLARE
     v_folder TEXT;
     v_table TEXT;
     v_column TEXT;
-    v_type TEXT;
     v_old TEXT;
     v_photo UUID;
     v_count INTEGER;
@@ -279,29 +357,11 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM storage.objects WHERE bucket_id = v_bucket AND name = p_storage_path) THEN
         RAISE EXCEPTION 'Poza nu a ajuns în stocare. Încearcă din nou.' USING ERRCODE = 'P0001', HINT = 'upload_missing';
     END IF;
-    v_type := CASE substring(p_storage_path FROM '\.([a-z]+)$')
-        WHEN 'png' THEN 'image/png' WHEN 'webp' THEN 'image/webp' ELSE 'image/jpeg' END;
 
     IF v_gallery THEN
-        IF NOT coalesce(p_consent, FALSE) THEN
-            RAISE EXCEPTION 'Confirmă că părinții copiilor din poze și-au dat acordul.'
-                USING ERRCODE = 'P0001', HINT = 'consent_required';
-        END IF;
-        v_table := split_part(v_link.place, '_', 1) || '_photos';
-        v_column := split_part(v_link.place, '_', 1) || '_id';
-        IF v_table = 'course_photos' THEN
-            INSERT INTO public.course_photos (course_id, storage_path, display_order, consent_confirmed_at, content_type)
-            SELECT v_link.target_id, p_storage_path, coalesce(max(display_order) + 1, 0), now(), v_type
-            FROM public.course_photos WHERE course_id = v_link.target_id
-            RETURNING id INTO v_photo;
-        ELSE
-            EXECUTE format(
-                'INSERT INTO public.%I (%I, storage_path, display_order, consent_confirmed_at) '
-                'SELECT $1, $2, coalesce(max(display_order) + 1, 0), now() FROM public.%I WHERE %I = $1 '
-                'RETURNING id',
-                v_table, v_column, v_table, v_column
-            ) INTO v_photo USING v_link.target_id, p_storage_path;
-        END IF;
+        v_photo := (public.add_gallery_photo(
+            split_part(v_link.place, '_', 1), v_link.target_id, p_storage_path, NULL, p_consent
+        ) ->> 'photoId')::UUID;
     ELSIF v_link.place = 'profile_photo' THEN
         UPDATE public.coach_profiles n SET photo_storage_path = p_storage_path
         FROM (SELECT id, photo_storage_path AS old FROM public.coach_profiles WHERE user_id = v_uid FOR UPDATE) o

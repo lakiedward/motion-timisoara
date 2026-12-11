@@ -63,8 +63,8 @@ export const mediaTools = [
     roles: ["COACH", "CLUB"],
     run: async ({ kind, id: offerId, imageUrl }, ctx) => {
       const table = ({ course: "courses", activity: "activities", camp: "camps" } as const)[kind];
-      const path = await setHeroFromUrl(ctx, table, offerId, imageUrl);
-      return { id: offerId, heroPhotoStoragePath: path };
+      const { path, warning } = await setHeroFromUrl(ctx, table, offerId, imageUrl);
+      return { id: offerId, heroPhotoStoragePath: path, ...(warning ? { warning } : {}) };
     },
   }),
 ];

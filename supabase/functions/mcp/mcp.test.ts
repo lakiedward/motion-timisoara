@@ -16,7 +16,9 @@ import {
   directDriveUrl,
   downloadImage,
   isPrivateAddress,
+  readHttpResponse,
   type Resolver,
+  type Transport,
   sniffImage,
   writeColumnImage,
 } from "./lib/hero.ts";
@@ -399,21 +401,24 @@ Deno.test("photo redirects are checked before each request, never followed blind
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]);
   const site = (routes: Record<string, string | "image">) => {
     const asked: string[] = [];
-    const fetcher = ((input: URL | string, init?: RequestInit) => {
+    const addresses: string[] = [];
+    const fetcher: Transport = (input, address) => {
       const url = String(input);
       asked.push(url);
-      assertEquals(init?.redirect, "manual");
+      addresses.push(address);
       const route = routes[url];
       if (route === "image") return Promise.resolve(new Response(jpeg, { status: 200 }));
       if (route) return Promise.resolve(new Response(null, { status: 302, headers: { location: route } }));
       return Promise.resolve(new Response(null, { status: 404 }));
-    }) as typeof fetch;
-    return { asked, fetcher };
+    };
+    return { asked, addresses, fetcher };
   };
 
   const ok = site({ "https://a.example/p.jpg": "/img/p.jpg", "https://a.example/img/p.jpg": "image" });
   assertEquals((await downloadImage("https://a.example/p.jpg", ok.fetcher, publicDns)).ext, "jpg");
   assertEquals(ok.asked, ["https://a.example/p.jpg", "https://a.example/img/p.jpg"]);
+  // The connection goes to the address that was checked, never to a new lookup.
+  assertEquals(ok.addresses, ["93.184.216.34", "93.184.216.34"]);
 
   for (const inside of ["http://127.0.0.1/admin", "https://localhost/x", "https://10.0.0.5/x", "http://a.example/x"]) {
     const bad = site({ "https://a.example/p.jpg": inside });
@@ -464,18 +469,22 @@ Deno.test("public Google Drive links of one file all download the same way", asy
     "https://docs.google.com/uc?id=1AbCdEfGhIjKlMn&export=view",
   ]) assertEquals(directDriveUrl(new URL(raw)).href, direct);
   assertThrows(() => directDriveUrl(new URL("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMn")), ToolError, "dosar");
+  for (const raw of [
+    "https://drive.google.com/file/d/1AbCdEfGhIjKlMn/view?usp=sharing&resourcekey=0-AbC_d",
+    "https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMn&resourcekey=0-AbC_d",
+  ]) assertEquals(directDriveUrl(new URL(raw)).href, `${direct}&resourcekey=0-AbC_d`);
   assertEquals(directDriveUrl(new URL("https://a.example/x.jpg")).href, "https://a.example/x.jpg");
 
-  const page = ((url: URL | string) => {
+  const page: Transport = (url) => {
     assertEquals(String(url), direct);
     return Promise.resolve(new Response("<html>Sign in</html>", { status: 200, headers: { "content-type": "text/html" } }));
-  }) as typeof fetch;
+  };
   await assertRejects(
     () => downloadImage("https://drive.google.com/file/d/1AbCdEfGhIjKlMn/view", page, publicDns),
     ToolError,
     "Oricine are linkul",
   );
-  const html = (() => Promise.resolve(new Response("<html></html>", { headers: { "content-type": "text/html" } }))) as typeof fetch;
+  const html: Transport = () => Promise.resolve(new Response("<html></html>", { headers: { "content-type": "text/html" } }));
   await assertRejects(() => downloadImage("https://a.example/p", html, publicDns), ToolError, "pagină web");
 });
 
@@ -486,7 +495,7 @@ Deno.test("a download cut off midway is a clear error, not a crash", async () =>
       controller.error(new TypeError("connection reset"));
     },
   });
-  const cut = (() => Promise.resolve(new Response(body))) as typeof fetch;
+  const cut: Transport = () => Promise.resolve(new Response(body));
   const error = await assertRejects(() => downloadImage("https://a.example/p.jpg", cut, publicDns), ToolError, "întrerupt");
   assertEquals((error as ToolError).code, "DOWNLOAD");
 });
@@ -723,4 +732,42 @@ Deno.test("a replaced image keeps its new file when the write may have gone thro
   const image = { bytes: new Uint8Array([0xff, 0xd8, 0xff]), ext: "jpg", type: "image/jpeg" };
   await assertRejects(() => writeColumnImage(ctx, slot, image), ToolError);
   assertEquals(removed, []);
+});
+
+const STREAM = (text: string | Uint8Array) => {
+  const bytes = typeof text === "string" ? new TextEncoder().encode(text) : text;
+  let sent = false;
+  return {
+    read: (p: Uint8Array) => {
+      if (sent) return Promise.resolve(null);
+      sent = true;
+      p.set(bytes.subarray(0, p.length));
+      return Promise.resolve(Math.min(bytes.length, p.length));
+    },
+  };
+};
+
+Deno.test("the pinned connection reads plain, chunked, redirect and oversized answers", async () => {
+  const plain = await readHttpResponse(STREAM("HTTP/1.1 200 OK\r\nContent-Length: 3\r\nContent-Type: image/jpeg\r\n\r\nabcEXTRA"));
+  assertEquals(plain.status, 200);
+  assertEquals(new TextDecoder().decode(await plain.arrayBuffer()), "abc");
+  const chunked = await readHttpResponse(STREAM("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nab\r\n3;x=1\r\ncde\r\n0\r\n\r\n"));
+  assertEquals(new TextDecoder().decode(await chunked.arrayBuffer()), "abcde");
+  const moved = await readHttpResponse(STREAM("HTTP/1.1 302 Found\r\nLocation: /img.jpg\r\n\r\n"));
+  assertEquals([moved.status, moved.headers.get("location")], [302, "/img.jpg"]);
+  await assertRejects(() => readHttpResponse(STREAM("HTTP/1.1 200 OK\r\nContent-Length: 99999999\r\n\r\n")), ToolError, "8 MB");
+  await assertRejects(() => readHttpResponse(STREAM("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nabc")), ToolError, "întrerupt");
+  await assertRejects(() => readHttpResponse(STREAM("SSH-2.0-OpenSSH\r\n\r\n")), ToolError, "nu îl pot citi");
+  const broken = { read: () => Promise.reject(new Error("reset")) };
+  await assertRejects(() => readHttpResponse(broken), ToolError, "întrerupt");
+});
+
+Deno.test("the 10 second limit covers the DNS lookup too", async () => {
+  const hanging: Resolver = () => new Promise(() => {});
+  const never: Transport = () => Promise.reject(new Error("must not connect"));
+  const started = Date.now();
+  await assertRejects(() => downloadImage("https://slow.example/p.jpg", never, hanging, 50), ToolError, "prea mult");
+  assert(Date.now() - started < 2000);
+  const slowServer: Transport = () => new Promise(() => {});
+  await assertRejects(() => downloadImage("https://a.example/p.jpg", slowServer, publicDns, 50), ToolError, "prea mult");
 });

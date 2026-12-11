@@ -129,7 +129,16 @@ export class SavePhotoError extends Error {
   }
 }
 
-export type SavedPhoto = { path: string; photoId: string | null; linkUsed: boolean }
+export type SavedPhoto = {
+  path: string
+  photoId: string | null
+  linkUsed: boolean
+  /** Set when the replaced file could not be removed and is still reachable at its address. */
+  warning?: string
+}
+
+export const OLD_FILE_LEFT =
+  'Poza nouă e salvată, dar cea veche nu s-a putut șterge din stocare și a rămas accesibilă la adresa ei.'
 
 /**
  * Uploads one photo for an upload link and saves it in the same database
@@ -142,9 +151,22 @@ export type SavedPhoto = { path: string; photoId: string | null; linkUsed: boole
  *   `finish: true` with the last one, or call `markPhotoUploadLinkUsed` on
  *   "Gata". `consent` must be true (the parents' consent checkbox).
  *
- * The replaced file (old hero, logo, profile photo) is removed afterwards.
+ * The replaced file (old hero, logo, profile photo) is removed afterwards;
+ * when Storage does not confirm that, the result carries `warning`.
  * Errors are `SavePhotoError` with a Romanian message and a stable code.
  */
+async function removeConfirmed(bucket: string, path: string): Promise<boolean> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const { data, error } = await supabase.storage.from(bucket).remove([path])
+      if (!error && (data ?? []).length > 0) return true
+    } catch {
+      // retried once
+    }
+  }
+  return false
+}
+
 export async function savePhotoToUploadLink(
   link: { id: string; place: PhotoPlace; targetId: string },
   file: File,
@@ -178,8 +200,9 @@ export async function savePhotoToUploadLink(
     )
   }
   const result = (data ?? {}) as { photoId?: string | null; oldPath?: string | null; used?: boolean }
-  if (result.oldPath) await supabase.storage.from(bucket).remove([result.oldPath])
-  return { path, photoId: result.photoId ?? null, linkUsed: result.used === true }
+  const saved: SavedPhoto = { path, photoId: result.photoId ?? null, linkUsed: result.used === true }
+  if (result.oldPath && !(await removeConfirmed(bucket, result.oldPath))) saved.warning = OLD_FILE_LEFT
+  return saved
 }
 
 export async function markPhotoUploadLinkUsed(linkId: string): Promise<boolean> {
