@@ -6,6 +6,8 @@ import {
   BUCKETS,
   clearColumnImage,
   downloadImage,
+  dropIfUnused,
+  FILE_LEFT,
   type ImageColumn,
   removeImage,
   setColumnImage,
@@ -137,18 +139,35 @@ async function coachPhotoPath(ctx: ToolContext): Promise<string | null> {
   return (data as { photo_storage_path: string | null } | null)?.photo_storage_path ?? null;
 }
 
-async function saveCoachPhotoPath(ctx: ToolContext, path: string | null): Promise<void> {
-  const { data, error } = await ctx.db
-    .from("coach_profiles")
-    .update({ photo_storage_path: path })
-    .eq("user_id", ctx.userId)
+const CHANGED = "Poza a fost schimbată între timp din altă parte. Încearcă din nou.";
+
+/** Writes the coach photo only if it is still `before` (no lost parallel change). */
+async function saveCoachPhotoPath(ctx: ToolContext, before: string | null, path: string | null): Promise<void> {
+  const query = ctx.db.from("coach_profiles").update({ photo_storage_path: path }).eq("user_id", ctx.userId);
+  const { data, error } = await (before === null ? query.is("photo_storage_path", null) : query.eq("photo_storage_path", before))
     .select("id");
   if (error) throw fromDb(error);
   if ((data ?? []).length) return;
+  const { count, error: countError } = await ctx.db
+    .from("coach_profiles")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", ctx.userId);
+  if (countError) throw fromDb(countError);
+  if (count) throw new ToolError(CHANGED, "CONFLICT");
   const { error: insertError } = await ctx.db
     .from("coach_profiles")
     .insert({ user_id: ctx.userId, photo_storage_path: path });
   if (insertError) throw fromDb(insertError);
+}
+
+/** True when the file is no longer in Storage (removed now or already missing). */
+async function fileGone(ctx: ToolContext, bucket: string, path: string): Promise<boolean> {
+  if (await removeImage(ctx, bucket, path)) return true;
+  const cut = path.lastIndexOf("/");
+  const { data, error } = await ctx.db.storage
+    .from(bucket)
+    .list(path.slice(0, cut), { search: path.slice(cut + 1), limit: 1 });
+  return !error && !(data ?? []).some((f: { name: string }) => f.name === path.slice(cut + 1));
 }
 
 export const photoTools = [
@@ -156,7 +175,7 @@ export const photoTools = [
     name: "list_photos",
     title: "Pozele unei oferte",
     description:
-      "Poza principală și galeria unui curs, unei activități sau taberei, în ordinea de afișare, cu id-urile pozelor pentru ștergere, mutare și descriere.",
+      "Poza principală și galeria unui curs, unei activități sau taberei, în ordinea de afișare, cu id-urile pozelor pentru ștergere, mutare și descriere. Nu arată sigla sau poza clubului și nici poza de profil a antrenorului.",
     input: z.object({ kind: offer, id: id("ofertei") }),
     kind: "read",
     roles: ["COACH", "CLUB"],
@@ -210,7 +229,12 @@ export const photoTools = [
       if (kind === "course") row.content_type = image.type;
       const { data, error } = await ctx.db.from(g.table).insert(row).select("id").single();
       if (error) {
-        await removeImage(ctx, g.bucket, path);
+        await dropIfUnused(ctx, g.bucket, path, async () => {
+          const { count, error: e } = await ctx.db.from(g.table).select("id", { count: "exact", head: true })
+            .eq("storage_path", path);
+          if (e) throw e;
+          return !!count;
+        });
         throw fromDb(error, "Nu am putut adăuga poza în galerie.");
       }
       return {
@@ -224,17 +248,32 @@ export const photoTools = [
   defineTool({
     name: "delete_gallery_photo",
     title: "Șterge o poză din galerie",
-    description: "Scoate o poză din galeria unui curs, unei activități sau taberei și șterge fișierul.",
+    description:
+      "Scoate o poză din galeria unui curs, unei activități sau taberei și șterge fișierul. Întâi se șterge fișierul: dacă stocarea nu confirmă, poza rămâne neschimbată și se poate încerca din nou.",
     input: z.object({ kind: offer, photoId: id("pozei") }),
     kind: "destructive",
     roles: ["COACH", "CLUB"],
     run: async ({ kind, photoId }, ctx) => {
       const parent = await parentOf(ctx, kind, photoId);
       const g = GALLERY[kind];
-      const { data, error } = await ctx.db.from(g.table).delete().eq("id", photoId).select("storage_path").maybeSingle();
-      if (error) throw fromDb(error);
-      if (!data) throw new ToolError(NOT_FOUND, "NOT_FOUND");
-      await removeImage(ctx, g.bucket, (data as { storage_path: string }).storage_path);
+      const { data: row, error: readError } = await ctx.db.from(g.table).select("storage_path").eq("id", photoId)
+        .maybeSingle();
+      if (readError) throw fromDb(readError);
+      if (!row) throw new ToolError(NOT_FOUND, "NOT_FOUND");
+      // File first: a photo whose consent is withdrawn must not stay public
+      // after the gallery row is gone. If Storage does not confirm, nothing
+      // changed and the call can be repeated; if the row delete then fails,
+      // repeating it finds the file already gone and finishes the job.
+      if (!(await fileGone(ctx, g.bucket, (row as { storage_path: string }).storage_path))) {
+        throw new ToolError("Nu am putut șterge fișierul pozei din stocare. Poza a rămas în galerie; încearcă din nou.", "STORAGE");
+      }
+      const { data, error } = await ctx.db.from(g.table).delete().eq("id", photoId).select("id");
+      if (error || !(data ?? []).length) {
+        throw new ToolError(
+          "Fișierul pozei a fost șters, dar rândul din galerie nu. Repetă ștergerea ca să termini.",
+          "STORAGE",
+        );
+      }
       return { id: parent, photoId, deleted: true };
     },
   }),
@@ -250,17 +289,14 @@ export const photoTools = [
     kind: "write",
     roles: ["COACH", "CLUB"],
     run: async ({ kind, photoId, position }, ctx) => {
-      const parent = await parentOf(ctx, kind, photoId);
-      const rows = await readGallery(ctx, kind, parent);
-      const ordered = reorder(rows, photoId, position);
-      const g = GALLERY[kind];
-      for (const [index, row] of ordered.entries()) {
-        if (row.display_order === index) continue;
-        const { error } = await ctx.db.from(g.table).update({ display_order: index }).eq("id", row.id).select("id").single();
-        if (error) throw fromDb(error, "Nu am putut schimba ordinea pozelor.");
-        row.display_order = index;
-      }
-      return { id: parent, gallery: galleryView(ctx, kind, ordered) };
+      const { data, error } = await ctx.db.rpc("move_gallery_photo", {
+        p_kind: kind,
+        p_photo_id: photoId,
+        p_position: position,
+      });
+      if (error) throw fromDb(error, "Nu am putut schimba ordinea pozelor.");
+      const parent = data as string;
+      return { id: parent, gallery: galleryView(ctx, kind, await readGallery(ctx, kind, parent)) };
     },
   }),
   defineTool({
@@ -289,8 +325,8 @@ export const photoTools = [
     openWorld: true,
     run: async ({ kind, imageUrl: url }, ctx) => {
       const clubId = placeTarget(ctx, kind === "logo" ? "club_logo" : "club_hero");
-      const path = await setColumnImage(ctx, clubSlot(clubId, kind), url);
-      return { id: clubId, kind, url: publicUrl(ctx, CLUB_BUCKET, path) };
+      const { path, oldFileRemoved } = await setColumnImage(ctx, clubSlot(clubId, kind), url);
+      return { id: clubId, kind, url: publicUrl(ctx, CLUB_BUCKET, path), ...(oldFileRemoved ? {} : { warning: FILE_LEFT }) };
     },
   }),
   defineTool({
@@ -302,8 +338,8 @@ export const photoTools = [
     roles: ["CLUB"],
     run: async ({ kind }, ctx) => {
       const clubId = placeTarget(ctx, kind === "logo" ? "club_logo" : "club_hero");
-      const removed = await clearColumnImage(ctx, clubSlot(clubId, kind));
-      return { id: clubId, kind, removed: !!removed };
+      const { removed, fileRemoved } = await clearColumnImage(ctx, clubSlot(clubId, kind));
+      return { id: clubId, kind, removed: !!removed, ...(fileRemoved ? {} : { warning: FILE_LEFT }) };
     },
   }),
   defineTool({
@@ -320,13 +356,13 @@ export const photoTools = [
       const before = await coachPhotoPath(ctx);
       const path = await uploadImage(ctx, COACH_BUCKET, ctx.userId, image);
       try {
-        await saveCoachPhotoPath(ctx, path);
+        await saveCoachPhotoPath(ctx, before, path);
       } catch (error) {
-        await removeImage(ctx, COACH_BUCKET, path);
+        await dropIfUnused(ctx, COACH_BUCKET, path, async () => (await coachPhotoPath(ctx)) === path);
         throw error;
       }
-      if (before !== path) await removeImage(ctx, COACH_BUCKET, before);
-      return { id: ctx.userId, url: publicUrl(ctx, COACH_BUCKET, path) };
+      const oldFileRemoved = await removeImage(ctx, COACH_BUCKET, before);
+      return { id: ctx.userId, url: publicUrl(ctx, COACH_BUCKET, path), ...(oldFileRemoved ? {} : { warning: FILE_LEFT }) };
     },
   }),
   defineTool({
@@ -339,16 +375,16 @@ export const photoTools = [
     run: async (_args, ctx) => {
       const before = await coachPhotoPath(ctx);
       if (!before) return { id: ctx.userId, removed: false };
-      await saveCoachPhotoPath(ctx, null);
-      await removeImage(ctx, COACH_BUCKET, before);
-      return { id: ctx.userId, removed: true };
+      await saveCoachPhotoPath(ctx, before, null);
+      const fileRemoved = await removeImage(ctx, COACH_BUCKET, before);
+      return { id: ctx.userId, removed: true, ...(fileRemoved ? {} : { warning: FILE_LEFT }) };
     },
   }),
   defineTool({
     name: "create_photo_upload_link",
     title: "Link pentru încărcat poze de pe telefon",
     description:
-      "Creează un link Motion pentru un singur loc de poze (de exemplu galeria unei tabere). Dă-i utilizatorului linkul: îl deschide pe telefon, conectat cu același cont Motion, și alege pozele. Linkul e valabil 30 de minute și se folosește o dată. Apoi verifică rezultatul cu list_photos. Locuri: course_hero, course_gallery, activity_hero, activity_gallery, camp_hero, camp_gallery (cu id-ul ofertei), club_logo, club_hero (cont de club), profile_photo (cont de antrenor).",
+      "Creează un link Motion pentru un singur loc de poze (de exemplu galeria unei tabere). Dă-i utilizatorului linkul: îl deschide pe telefon, conectat cu același cont Motion, și alege pozele. Linkul e valabil 30 de minute și se folosește o dată. Pentru course_*, activity_* și camp_* poți verifica apoi rezultatul cu list_photos; pentru club_logo, club_hero și profile_photo nu există o unealtă de verificare, deci întreabă utilizatorul dacă pagina i-a arătat „Gata”. Locuri: course_hero, course_gallery, activity_hero, activity_gallery, camp_hero, camp_gallery (cu id-ul ofertei), club_logo, club_hero (cont de club), profile_photo (cont de antrenor).",
     input: z.object({
       place: z.enum(PHOTO_PLACES),
       id: id("cursului, activității sau taberei").optional().describe("Obligatoriu pentru course_*, activity_* și camp_*."),
@@ -360,7 +396,7 @@ export const photoTools = [
       await ctx.db.from("photo_upload_links").delete().lt("expires_at", ctx.now().toISOString());
       const { data, error } = await ctx.db
         .from("photo_upload_links")
-        .insert({ place, target_id: targetId, client_id: ctx.clientId.slice(0, 200) })
+        .insert({ place, target_id: targetId })
         .select("id, expires_at")
         .single();
       if (error?.code === "42501") throw new ToolError(NOT_FOUND, "NOT_FOUND");

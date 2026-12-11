@@ -104,7 +104,9 @@ CREATE TABLE public.photo_upload_links (
     place TEXT NOT NULL,
     target_id UUID NOT NULL,
     kind TEXT NOT NULL DEFAULT 'page',
-    client_id TEXT,
+    -- Set by the database from the caller's token (an MCP OAuth token carries
+    -- client_id; a site session does not), never by the caller.
+    client_id TEXT DEFAULT left(auth.jwt() ->> 'client_id', 200),
     storage_path TEXT,
     content_type TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -126,7 +128,7 @@ CREATE INDEX photo_upload_links_user_idx ON public.photo_upload_links (user_id, 
 ALTER TABLE public.photo_upload_links ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.photo_upload_links FROM PUBLIC, anon, authenticated;
 GRANT SELECT, DELETE ON public.photo_upload_links TO authenticated;
-GRANT INSERT (place, target_id, client_id) ON public.photo_upload_links TO authenticated;
+GRANT INSERT (place, target_id) ON public.photo_upload_links TO authenticated;
 GRANT UPDATE (used_at) ON public.photo_upload_links TO authenticated;
 
 CREATE POLICY photo_upload_links_select ON public.photo_upload_links
@@ -148,3 +150,195 @@ CREATE POLICY photo_upload_links_use ON public.photo_upload_links
 CREATE POLICY photo_upload_links_delete ON public.photo_upload_links
     FOR DELETE TO authenticated
     USING (user_id = (SELECT auth.uid()));
+
+-- 4. Gallery reorder in one transaction: the whole gallery is renumbered
+--    0..n-1 or nothing changes. SECURITY INVOKER: the table policies decide,
+--    the function only keeps the order consistent.
+CREATE FUNCTION public.move_gallery_photo(p_kind TEXT, p_photo_id UUID, p_position INTEGER)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_table TEXT := CASE p_kind WHEN 'course' THEN 'course_photos' WHEN 'activity' THEN 'activity_photos'
+                                WHEN 'camp' THEN 'camp_photos' END;
+    v_parent_col TEXT := CASE p_kind WHEN 'course' THEN 'course_id' WHEN 'activity' THEN 'activity_id'
+                                     WHEN 'camp' THEN 'camp_id' END;
+    v_parent UUID;
+    v_ids UUID[];
+    v_at INTEGER;
+    v_count INTEGER;
+BEGIN
+    IF v_table IS NULL THEN
+        RAISE EXCEPTION 'Tipul de galerie nu este cunoscut.' USING ERRCODE = '22023', HINT = 'invalid';
+    END IF;
+
+    EXECUTE format('SELECT %I FROM public.%I WHERE id = $1', v_parent_col, v_table)
+        INTO v_parent USING p_photo_id;
+    IF v_parent IS NULL OR NOT public.can_manage_photo_place(p_kind || '_gallery', v_parent) THEN
+        RAISE EXCEPTION 'Nu am găsit poza sau nu ai acces la ea.' USING ERRCODE = '42501', HINT = 'not_found';
+    END IF;
+
+    EXECUTE format(
+        'SELECT array_agg(id ORDER BY display_order, id) FROM '
+        '(SELECT id, display_order FROM public.%I WHERE %I = $1 FOR UPDATE) s',
+        v_table, v_parent_col
+    ) INTO v_ids USING v_parent;
+    IF v_ids IS NULL OR NOT (p_photo_id = ANY (v_ids)) THEN
+        RAISE EXCEPTION 'Nu am găsit poza sau nu ai acces la ea.' USING ERRCODE = '42501', HINT = 'not_found';
+    END IF;
+
+    v_ids := array_remove(v_ids, p_photo_id);
+    v_at := least(greatest(coalesce(p_position, 1), 1), coalesce(array_length(v_ids, 1), 0) + 1);
+    v_ids := v_ids[1:v_at - 1] || p_photo_id || v_ids[v_at:];
+
+    EXECUTE format(
+        'UPDATE public.%I t SET display_order = o.ord - 1 '
+        'FROM unnest($1::uuid[]) WITH ORDINALITY AS o(id, ord) WHERE t.id = o.id',
+        v_table
+    ) USING v_ids;
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    IF v_count <> array_length(v_ids, 1) THEN
+        RAISE EXCEPTION 'Nu am putut schimba ordinea pozelor.' USING ERRCODE = '42501', HINT = 'not_found';
+    END IF;
+    RETURN v_parent;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.move_gallery_photo(TEXT, UUID, INTEGER) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.move_gallery_photo(TEXT, UUID, INTEGER) TO authenticated;
+
+-- 5. Saving a photo through an upload link, in one transaction with the link
+--    check: the photo is saved only while the link is the caller's, unused
+--    and not expired, and for a single place (hero, logo, profile) the link
+--    is consumed in the same transaction. The file is uploaded first by the
+--    page with the normal Storage policies; this function checks that the
+--    path belongs to the link's place and that the file exists, then writes
+--    the column or gallery row with the caller's own table policies
+--    (SECURITY INVOKER). It returns the replaced path, which the page then
+--    removes from Storage. A gallery keeps the link open (p_finish false)
+--    until the user taps "Gata"; that last step is the used_at update.
+CREATE FUNCTION public.save_photo_upload(
+    p_link_id UUID,
+    p_storage_path TEXT,
+    p_consent BOOLEAN DEFAULT FALSE,
+    p_finish BOOLEAN DEFAULT TRUE
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_uid UUID := (SELECT auth.uid());
+    v_link public.photo_upload_links;
+    v_gallery BOOLEAN;
+    v_finish BOOLEAN;
+    v_bucket TEXT;
+    v_folder TEXT;
+    v_table TEXT;
+    v_column TEXT;
+    v_type TEXT;
+    v_old TEXT;
+    v_photo UUID;
+    v_count INTEGER;
+BEGIN
+    SELECT * INTO v_link FROM public.photo_upload_links WHERE id = p_link_id AND user_id = v_uid;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Linkul nu există sau e pentru alt cont.' USING ERRCODE = '42501', HINT = 'link_not_found';
+    END IF;
+    IF v_link.used_at IS NOT NULL THEN
+        RAISE EXCEPTION 'Linkul a fost deja folosit.' USING ERRCODE = 'P0001', HINT = 'link_used';
+    END IF;
+    IF v_link.expires_at <= now() THEN
+        RAISE EXCEPTION 'Linkul a expirat. Cere asistentului unul nou.' USING ERRCODE = 'P0001', HINT = 'link_expired';
+    END IF;
+    -- The update policy (own, unused, not expired) is checked again under the lock.
+    PERFORM 1 FROM public.photo_upload_links WHERE id = p_link_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Linkul a fost deja folosit.' USING ERRCODE = 'P0001', HINT = 'link_used';
+    END IF;
+
+    v_gallery := v_link.place LIKE '%\_gallery';
+    v_finish := coalesce(p_finish, TRUE) OR NOT v_gallery;
+    v_bucket := CASE split_part(v_link.place, '_', 1)
+        WHEN 'course' THEN 'course-photos' WHEN 'activity' THEN 'activity-photos'
+        WHEN 'camp' THEN 'camp-photos' WHEN 'club' THEN 'club-assets' ELSE 'coach-photos' END;
+    v_folder := CASE
+        WHEN v_gallery THEN '/gallery'
+        WHEN v_link.place = 'club_logo' THEN '/logo'
+        WHEN v_link.place = 'profile_photo' THEN ''
+        ELSE '/hero' END;
+    IF p_storage_path IS NULL OR p_storage_path !~ (
+        '^' || v_link.target_id::text || v_folder
+        || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$'
+    ) THEN
+        RAISE EXCEPTION 'Calea pozei nu se potrivește cu linkul.' USING ERRCODE = '22023', HINT = 'bad_path';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM storage.objects WHERE bucket_id = v_bucket AND name = p_storage_path) THEN
+        RAISE EXCEPTION 'Poza nu a ajuns în stocare. Încearcă din nou.' USING ERRCODE = 'P0001', HINT = 'upload_missing';
+    END IF;
+    v_type := CASE substring(p_storage_path FROM '\.([a-z]+)$')
+        WHEN 'png' THEN 'image/png' WHEN 'webp' THEN 'image/webp' ELSE 'image/jpeg' END;
+
+    IF v_gallery THEN
+        IF NOT coalesce(p_consent, FALSE) THEN
+            RAISE EXCEPTION 'Confirmă că părinții copiilor din poze și-au dat acordul.'
+                USING ERRCODE = 'P0001', HINT = 'consent_required';
+        END IF;
+        v_table := split_part(v_link.place, '_', 1) || '_photos';
+        v_column := split_part(v_link.place, '_', 1) || '_id';
+        IF v_table = 'course_photos' THEN
+            INSERT INTO public.course_photos (course_id, storage_path, display_order, consent_confirmed_at, content_type)
+            SELECT v_link.target_id, p_storage_path, coalesce(max(display_order) + 1, 0), now(), v_type
+            FROM public.course_photos WHERE course_id = v_link.target_id
+            RETURNING id INTO v_photo;
+        ELSE
+            EXECUTE format(
+                'INSERT INTO public.%I (%I, storage_path, display_order, consent_confirmed_at) '
+                'SELECT $1, $2, coalesce(max(display_order) + 1, 0), now() FROM public.%I WHERE %I = $1 '
+                'RETURNING id',
+                v_table, v_column, v_table, v_column
+            ) INTO v_photo USING v_link.target_id, p_storage_path;
+        END IF;
+    ELSIF v_link.place = 'profile_photo' THEN
+        UPDATE public.coach_profiles n SET photo_storage_path = p_storage_path
+        FROM (SELECT id, photo_storage_path AS old FROM public.coach_profiles WHERE user_id = v_uid FOR UPDATE) o
+        WHERE n.id = o.id
+        RETURNING o.old INTO v_old;
+        GET DIAGNOSTICS v_count = ROW_COUNT;
+        IF v_count = 0 THEN
+            INSERT INTO public.coach_profiles (user_id, photo_storage_path) VALUES (v_uid, p_storage_path);
+        END IF;
+    ELSE
+        v_table := CASE split_part(v_link.place, '_', 1)
+            WHEN 'course' THEN 'courses' WHEN 'activity' THEN 'activities'
+            WHEN 'camp' THEN 'camps' ELSE 'clubs' END;
+        v_column := CASE WHEN v_link.place = 'club_logo' THEN 'logo_storage_path' ELSE 'hero_photo_storage_path' END;
+        EXECUTE format(
+            'UPDATE public.%I n SET %I = $2 '
+            'FROM (SELECT id, %I AS old FROM public.%I WHERE id = $1 FOR UPDATE) o '
+            'WHERE n.id = o.id RETURNING o.old',
+            v_table, v_column, v_column, v_table
+        ) INTO v_old USING v_link.target_id, p_storage_path;
+        GET DIAGNOSTICS v_count = ROW_COUNT;
+        IF v_count = 0 THEN
+            RAISE EXCEPTION 'Nu am găsit locul pozei sau nu ai acces la el.' USING ERRCODE = '42501', HINT = 'target_missing';
+        END IF;
+    END IF;
+
+    IF v_finish THEN
+        UPDATE public.photo_upload_links SET used_at = now() WHERE id = p_link_id;
+    END IF;
+
+    RETURN jsonb_build_object(
+        'photoId', v_photo,
+        'oldPath', nullif(v_old, p_storage_path),
+        'used', v_finish
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.save_photo_upload(UUID, TEXT, BOOLEAN, BOOLEAN) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.save_photo_upload(UUID, TEXT, BOOLEAN, BOOLEAN) TO authenticated;

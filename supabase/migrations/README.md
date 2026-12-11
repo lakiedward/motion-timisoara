@@ -124,7 +124,10 @@ parallel inserts cannot pass the count. Third, it adds `public.photo_upload_link
 short-lived links for one exact photo place, used by the MCP tool
 `create_photo_upload_link` and the page `/incarca-poze/:linkId`. Owners read, use
 (`used_at`, once, before `expires_at`) and delete only their own links. Inserts may set
-only `place`, `target_id` and `client_id`, and must pass `can_manage_photo_place`.
+only `place` and `target_id` and must pass `can_manage_photo_place`; `client_id` comes
+from the caller's token. RPC `save_photo_upload` saves a photo through a link and checks
+the link in the same transaction; RPC `move_gallery_photo` reorders a gallery in one
+transaction. Both are SECURITY INVOKER, so the table policies stay the gate.
 Applying it is a live step; see `docs/superpowers/specs/2026-12-10-mcp-poze.md`.
 
 **Next migration number = highest existing + 1.** Check with

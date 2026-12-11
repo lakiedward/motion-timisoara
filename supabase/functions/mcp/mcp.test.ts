@@ -11,7 +11,15 @@ import {
 } from "./context.ts";
 import { defineTool, runTool, type ToolDef } from "./lib/define.ts";
 import { fromDb, NOT_FOUND, ToolError } from "./lib/errors.ts";
-import { checkImageUrl, downloadImage, sniffImage } from "./lib/hero.ts";
+import {
+  checkImageUrl,
+  directDriveUrl,
+  downloadImage,
+  isPrivateAddress,
+  type Resolver,
+  sniffImage,
+  writeColumnImage,
+} from "./lib/hero.ts";
 import { sessionsAvailable } from "./tools/sessions.ts";
 import { LOCATION_IN_USE, locationTools } from "./tools/locations.ts";
 import { CAPTION_MAX, cleanCaption, GALLERY_MAX, photoTools, placeTarget, reorder } from "./tools/photos.ts";
@@ -404,18 +412,83 @@ Deno.test("photo redirects are checked before each request, never followed blind
   };
 
   const ok = site({ "https://a.example/p.jpg": "/img/p.jpg", "https://a.example/img/p.jpg": "image" });
-  assertEquals((await downloadImage("https://a.example/p.jpg", ok.fetcher)).ext, "jpg");
+  assertEquals((await downloadImage("https://a.example/p.jpg", ok.fetcher, publicDns)).ext, "jpg");
   assertEquals(ok.asked, ["https://a.example/p.jpg", "https://a.example/img/p.jpg"]);
 
   for (const inside of ["http://127.0.0.1/admin", "https://localhost/x", "https://10.0.0.5/x", "http://a.example/x"]) {
     const bad = site({ "https://a.example/p.jpg": inside });
-    await assertRejects(() => downloadImage("https://a.example/p.jpg", bad.fetcher), ToolError);
+    await assertRejects(() => downloadImage("https://a.example/p.jpg", bad.fetcher, publicDns), ToolError);
     assertEquals(bad.asked, ["https://a.example/p.jpg"]);
   }
 
   const loop = site({ "https://a.example/1": "https://a.example/2", "https://a.example/2": "https://a.example/1" });
-  await assertRejects(() => downloadImage("https://a.example/1", loop.fetcher), ToolError, "prea multe");
+  await assertRejects(() => downloadImage("https://a.example/1", loop.fetcher, publicDns), ToolError, "prea multe");
   assertEquals(loop.asked.length, 4);
+
+  // A public name that resolves to an inside address is refused before any
+  // request, on the first address and on every redirect target.
+  const dns: Resolver = (host) =>
+    Promise.resolve(host === "evil.example" ? ["93.184.216.34", "169.254.169.254"] : host === "v6.example" ? ["::ffff:10.0.0.1"] : ["93.184.216.34"]);
+  const first = site({});
+  await assertRejects(() => downloadImage("https://evil.example/p.jpg", first.fetcher, dns), ToolError, "publică");
+  assertEquals(first.asked, []);
+  for (const target of ["https://evil.example/p.jpg", "https://v6.example/p.jpg"]) {
+    const hop = site({ "https://a.example/p.jpg": target });
+    await assertRejects(() => downloadImage("https://a.example/p.jpg", hop.fetcher, dns), ToolError, "publică");
+    assertEquals(hop.asked, ["https://a.example/p.jpg"]);
+  }
+  const nowhere = site({});
+  await assertRejects(() => downloadImage("https://gone.example/p.jpg", nowhere.fetcher, () => Promise.resolve([])), ToolError, "serverul");
+  assertEquals(nowhere.asked, []);
+});
+
+const publicDns: Resolver = () => Promise.resolve(["93.184.216.34"]);
+
+Deno.test("only public unicast addresses count as public", () => {
+  for (const ip of [
+    "127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254", "100.64.0.1",
+    "0.0.0.0", "224.0.0.1", "::1", "::", "fe80::1", "fd00::1", "fc12::5", "::ffff:127.0.0.1", "::ffff:a00:1",
+    "64:ff9b::a00:1", "2002:a00:1::1", "2001:db8::1", "not-an-ip",
+  ]) assert(isPrivateAddress(ip), ip);
+  for (const ip of ["93.184.216.34", "8.8.8.8", "172.32.0.1", "2606:4700::1111", "::ffff:8.8.8.8", "2a00:1450:4001::1"]) {
+    assert(!isPrivateAddress(ip), ip);
+  }
+});
+
+Deno.test("public Google Drive links of one file all download the same way", async () => {
+  const direct = "https://drive.usercontent.google.com/download?id=1AbCdEfGhIjKlMn&export=download";
+  for (const raw of [
+    "https://drive.google.com/file/d/1AbCdEfGhIjKlMn/view?usp=sharing",
+    "https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMn",
+    "https://drive.google.com/open?id=1AbCdEfGhIjKlMn",
+    "https://docs.google.com/uc?id=1AbCdEfGhIjKlMn&export=view",
+  ]) assertEquals(directDriveUrl(new URL(raw)).href, direct);
+  assertThrows(() => directDriveUrl(new URL("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMn")), ToolError, "dosar");
+  assertEquals(directDriveUrl(new URL("https://a.example/x.jpg")).href, "https://a.example/x.jpg");
+
+  const page = ((url: URL | string) => {
+    assertEquals(String(url), direct);
+    return Promise.resolve(new Response("<html>Sign in</html>", { status: 200, headers: { "content-type": "text/html" } }));
+  }) as typeof fetch;
+  await assertRejects(
+    () => downloadImage("https://drive.google.com/file/d/1AbCdEfGhIjKlMn/view", page, publicDns),
+    ToolError,
+    "Oricine are linkul",
+  );
+  const html = (() => Promise.resolve(new Response("<html></html>", { headers: { "content-type": "text/html" } }))) as typeof fetch;
+  await assertRejects(() => downloadImage("https://a.example/p", html, publicDns), ToolError, "pagină web");
+});
+
+Deno.test("a download cut off midway is a clear error, not a crash", async () => {
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(new Uint8Array([0xff, 0xd8, 0xff]));
+      controller.error(new TypeError("connection reset"));
+    },
+  });
+  const cut = (() => Promise.resolve(new Response(body))) as typeof fetch;
+  const error = await assertRejects(() => downloadImage("https://a.example/p.jpg", cut, publicDns), ToolError, "întrerupt");
+  assertEquals((error as ToolError).code, "DOWNLOAD");
 });
 
 Deno.test("roster counts open sessions plus dated packages valid on the session day", () => {
@@ -560,7 +633,8 @@ Deno.test("an upload link is created for the exact place and refused by RLS for 
   assertEquals(result.id, COURSE_ID);
   assert(ok.calls.some((c) => c[0] === "lt" && c[1] === "expires_at"));
   const inserted = ok.calls.find((c) => c[0] === "insert")![1];
-  assertEquals(inserted, { place: "camp_gallery", target_id: COURSE_ID, client_id: COACH.clientId });
+  // client_id is filled by the database from the token, never sent by the caller.
+  assertEquals(inserted, { place: "camp_gallery", target_id: COURSE_ID });
   const refused = make({ data: null, error: { code: "42501", message: "new row violates row-level security policy" } });
   const error = await assertRejects(() => tool.run({ place: "camp_gallery", id: COURSE_ID } as never, refused.ctx), ToolError);
   assertEquals((error as ToolError).code, "NOT_FOUND");
@@ -574,4 +648,79 @@ Deno.test("photo tools are limited to the right roles", () => {
   assertEquals(roles("clear_profile_photo"), ["COACH"]);
   assertEquals(photoTool("delete_gallery_photo").kind, "destructive");
   assertEquals(photoTool("list_photos").kind, "read");
+});
+
+Deno.test("moving a gallery photo is one database call, never row by row", async () => {
+  const calls: unknown[][] = [];
+  const rpcCalls: unknown[][] = [];
+  const db = {
+    rpc: (name: string, args: unknown) => {
+      rpcCalls.push([name, args]);
+      return Promise.resolve({ data: COURSE_ID, error: null });
+    },
+    from: () => chain({ data: [], error: null }, calls),
+    storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: "u" } }) }) },
+  };
+  const ctx = { ...COACH, db, now: () => new Date() } as unknown as ToolContext;
+  const photoId = "55555555-5555-4555-8555-555555555555";
+  const result = await photoTool("move_gallery_photo").run({ kind: "course", photoId, position: 2 } as never, ctx) as Logged;
+  assertEquals(rpcCalls, [["move_gallery_photo", { p_kind: "course", p_photo_id: photoId, p_position: 2 }]]);
+  assert(!calls.some((c) => c[0] === "update"));
+  assertEquals(result.id, COURSE_ID);
+});
+
+Deno.test("a gallery photo stays when its file cannot be removed", async () => {
+  const calls: unknown[][] = [];
+  const db = {
+    rpc: () => Promise.resolve({ data: true, error: null }),
+    from: () => chain({ data: { course_id: COURSE_ID, storage_path: `${COURSE_ID}/gallery/a.jpg` }, error: null }, calls),
+    storage: {
+      from: () => ({
+        remove: () => Promise.resolve({ data: [], error: { message: "down" } }),
+        list: () => Promise.resolve({ data: [{ name: "a.jpg" }], error: null }),
+      }),
+    },
+  };
+  const ctx = { ...COACH, db, now: () => new Date() } as unknown as ToolContext;
+  const photoId = "55555555-5555-4555-8555-555555555555";
+  const error = await assertRejects(
+    () => photoTool("delete_gallery_photo").run({ kind: "course", photoId } as never, ctx),
+    ToolError,
+    "a rămas în galerie",
+  );
+  assertEquals((error as ToolError).code, "STORAGE");
+  assert(!calls.some((c) => c[0] === "delete"));
+});
+
+Deno.test("a replaced image keeps its new file when the write may have gone through", async () => {
+  const removed: string[] = [];
+  let reads = 0;
+  const slot = { table: "clubs", column: "logo_storage_path", id: COURSE_ID, bucket: "club-assets", folder: `${COURSE_ID}/logo` };
+  let uploaded = "";
+  const db = {
+    from: () =>
+      chain(
+        reads++ === 0
+          ? { data: { logo_storage_path: "old.jpg" }, error: null }
+          : reads === 2
+          ? { data: null, error: { code: "57014", message: "timeout" } }
+          : { data: { logo_storage_path: uploaded }, error: null },
+      ),
+    storage: {
+      from: () => ({
+        upload: (path: string) => {
+          uploaded = path;
+          return Promise.resolve({ error: null });
+        },
+        remove: (paths: string[]) => {
+          removed.push(...paths);
+          return Promise.resolve({ data: paths, error: null });
+        },
+      }),
+    },
+  };
+  const ctx = { ...COACH, db } as unknown as ToolContext;
+  const image = { bytes: new Uint8Array([0xff, 0xd8, 0xff]), ext: "jpg", type: "image/jpeg" };
+  await assertRejects(() => writeColumnImage(ctx, slot, image), ToolError);
+  assertEquals(removed, []);
 });

@@ -562,7 +562,10 @@
       "excluded": "Read by the upload page /incarca-poze/:linkId; the assistant checks the result with list_photos."
     },
     "photo-upload-links.ts#markPhotoUploadLinkUsed": {
-      "excluded": "Called by the upload page after the first successful upload."
+      "excluded": "Called by the upload page when the user taps Gata on a gallery link."
+    },
+    "photo-upload-links.ts#savePhotoToUploadLink": {
+      "excluded": "Used by the upload page /incarca-poze/:linkId; the assistant adds photos from a URL with add_gallery_photo_from_url and the set_*_from_url tools."
     },
     "photo-upload-links.ts#createPhotoUploadLink": {
       "tools": [

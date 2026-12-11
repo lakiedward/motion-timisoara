@@ -4157,6 +4157,10 @@ enrollment_monthly_packages: {
         Args: { p_as_of: string; p_expected_user_id: string }
         Returns: undefined
       }
+      move_gallery_photo: {
+        Args: { p_kind: string; p_photo_id: string; p_position: number }
+        Returns: string
+      }
       my_child_ids: { Args: never; Returns: string[] }
       my_children_course_ids: { Args: never; Returns: string[] }
       my_club: {
@@ -4484,6 +4488,15 @@ enrollment_monthly_packages: {
           p_method: string
           p_parent_id: string
           p_quotes: Json
+        }
+        Returns: Json
+      }
+      save_photo_upload: {
+        Args: {
+          p_consent?: boolean
+          p_finish?: boolean
+          p_link_id: string
+          p_storage_path: string
         }
         Returns: Json
       }

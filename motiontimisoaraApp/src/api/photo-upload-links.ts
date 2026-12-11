@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import { esteImagine, micsoreazaPoza } from '@/lib/media'
 
 export const PHOTO_PLACES = [
   'course_hero',
@@ -79,6 +80,106 @@ export async function getPhotoUploadLink(linkId: string, now: Date = new Date())
   const name = await targetName(place, data.target_id)
   if (name === undefined) return { ...base, status: 'target_missing', targetName: null }
   return { ...base, status: 'ready', targetName: name }
+}
+
+const BUCKET: Record<PhotoPlace, string> = {
+  course_hero: 'course-photos',
+  course_gallery: 'course-photos',
+  activity_hero: 'activity-photos',
+  activity_gallery: 'activity-photos',
+  camp_hero: 'camp-photos',
+  camp_gallery: 'camp-photos',
+  club_logo: 'club-assets',
+  club_hero: 'club-assets',
+  profile_photo: 'coach-photos',
+}
+
+function folder(place: PhotoPlace, targetId: string): string {
+  if (place.endsWith('_gallery')) return `${targetId}/gallery`
+  if (place === 'club_logo') return `${targetId}/logo`
+  if (place === 'profile_photo') return targetId
+  return `${targetId}/hero`
+}
+
+export type SavePhotoErrorCode =
+  | 'not_image'
+  | 'link_not_found'
+  | 'link_used'
+  | 'link_expired'
+  | 'gallery_full'
+  | 'consent_required'
+  | 'target_missing'
+  | 'failed'
+
+const KNOWN_HINTS: readonly SavePhotoErrorCode[] = [
+  'link_not_found',
+  'link_used',
+  'link_expired',
+  'gallery_full',
+  'consent_required',
+  'target_missing',
+]
+
+export class SavePhotoError extends Error {
+  readonly code: SavePhotoErrorCode
+
+  constructor(message: string, code: SavePhotoErrorCode) {
+    super(message)
+    this.code = code
+  }
+}
+
+export type SavedPhoto = { path: string; photoId: string | null; linkUsed: boolean }
+
+/**
+ * Uploads one photo for an upload link and saves it in the same database
+ * transaction that checks the link (own, unused, not expired).
+ *
+ * - hero, club logo/cover and profile photo: the link is consumed together
+ *   with the save, so `linkUsed` is true and no separate "mark used" call is
+ *   needed;
+ * - gallery: each photo is saved while the link stays open; pass
+ *   `finish: true` with the last one, or call `markPhotoUploadLinkUsed` on
+ *   "Gata". `consent` must be true (the parents' consent checkbox).
+ *
+ * The replaced file (old hero, logo, profile photo) is removed afterwards.
+ * Errors are `SavePhotoError` with a Romanian message and a stable code.
+ */
+export async function savePhotoToUploadLink(
+  link: { id: string; place: PhotoPlace; targetId: string },
+  file: File,
+  options: { consent?: boolean; finish?: boolean } = {},
+): Promise<SavedPhoto> {
+  if (!esteImagine(file)) throw new SavePhotoError('Poza trebuie să fie o imagine.', 'not_image')
+  const bucket = BUCKET[link.place]
+  const path = `${folder(link.place, link.targetId)}/${crypto.randomUUID()}.jpg`
+  const small = await micsoreazaPoza(file)
+  const { error: uploadError } = await supabase.storage
+    .from(bucket)
+    .upload(path, small, { contentType: 'image/jpeg', upsert: false })
+  if (uploadError) throw new SavePhotoError('Poza nu a putut fi urcată. Încearcă din nou.', 'failed')
+
+  const isGallery = link.place.endsWith('_gallery')
+  const { data, error } = await supabase.rpc('save_photo_upload', {
+    p_link_id: link.id,
+    p_storage_path: path,
+    p_consent: options.consent ?? false,
+    p_finish: isGallery ? (options.finish ?? false) : true,
+  })
+  if (error) {
+    // A database answer means the transaction rolled back, so the file is
+    // unused. Without one (network cut) the save may have gone through: the
+    // file stays rather than leave a reference to a missing photo.
+    if (error.code) await supabase.storage.from(bucket).remove([path])
+    const hint = KNOWN_HINTS.find((h) => h === error.hint)
+    throw new SavePhotoError(
+      hint ? error.message : 'Poza nu a putut fi salvată. Încearcă din nou.',
+      hint ?? 'failed',
+    )
+  }
+  const result = (data ?? {}) as { photoId?: string | null; oldPath?: string | null; used?: boolean }
+  if (result.oldPath) await supabase.storage.from(bucket).remove([result.oldPath])
+  return { path, photoId: result.photoId ?? null, linkUsed: result.used === true }
 }
 
 export async function markPhotoUploadLinkUsed(linkId: string): Promise<boolean> {
