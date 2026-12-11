@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import { esteImagine } from '@/lib/media'
+import { MESAJ_NU_E_POZA, estePozaValida } from '@/lib/image-signature'
 
 export class SportMutationError extends Error {}
 
@@ -98,6 +99,7 @@ async function removePreviousPhoto(sportId: string, path: string | null): Promis
 export async function setSportDefaultPhoto(sportId: string, file: File): Promise<SportPhotoResult> {
   if (!esteImagine(file) || file.size === 0)
     throw new SportMutationError('Alege un fișier imagine care nu este gol.')
+  if (!(await estePozaValida(file))) throw new SportMutationError(MESAJ_NU_E_POZA)
   const previous = await readPhotoPath(sportId)
   const ext =
     file.name

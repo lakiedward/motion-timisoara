@@ -22,6 +22,7 @@ import {
   selectMenuOptionLabels,
 } from '@/test/select-menu'
 import { setPickerValue } from '@/test/pickers'
+import { imageFile } from '@/test/image-files'
 
 vi.mock('@/api/course-packages', () => ({
   getCoursePackages: vi.fn().mockResolvedValue([]),
@@ -145,7 +146,7 @@ test('un curs creat pentru antrenor independent pleacă fără club și duce în
   setPickerValue(within(luni).getByLabelText('Ora start'), '18:00')
   setPickerValue(within(luni).getByLabelText('Ora final'), '19:00')
   fireEvent.change(screen.getByLabelText('Poza din capul paginii'), {
-    target: { files: [new File(['poza'], 'hero.jpg', { type: 'image/jpeg' })] },
+    target: { files: [imageFile('hero.jpg')] },
   })
   await user.type(screen.getByLabelText(/^Descriere/), 'Înot pentru începători.')
   await user.click(screen.getByRole('button', { name: 'Salvează' }))

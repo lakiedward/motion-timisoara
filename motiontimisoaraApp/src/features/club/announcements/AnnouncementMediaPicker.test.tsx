@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import AnnouncementMediaPicker from './AnnouncementMediaPicker'
 import type { FisierPregatit } from '@/lib/media'
+import { contentFor } from '@/test/image-files'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 vi.mock('@/lib/galerie', () => ({ galeriaSeDeschideNativ: () => false, alegeDinGalerie: vi.fn() }))
@@ -13,7 +14,7 @@ vi.mock('@/lib/galerie', () => ({ galeriaSeDeschideNativ: () => false, alegeDinG
 const MB = 1024 * 1024
 
 function file(name: string, type: string, size = 2048): File {
-  const f = new File(['x'], name, { type })
+  const f = new File([contentFor(type)], name, { type })
   Object.defineProperty(f, 'size', { value: size })
   return f
 }

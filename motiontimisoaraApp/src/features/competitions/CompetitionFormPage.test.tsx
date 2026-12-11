@@ -10,6 +10,7 @@ import { createConcurs, getConcurs, stergeConcurs } from '@/api/competition/comp
 import { deleteOffer } from '@/api/offer-deletion'
 import { schimbaPozaConcurs } from '@/api/competition/competition-hero'
 import { setPickerValue } from '@/test/pickers'
+import { imageFile } from '@/test/image-files'
 
 const owner = { role: 'CLUB' as const, clubId: 'club-1', coachUserId: null }
 
@@ -127,7 +128,7 @@ test('un concurs nou se salvează cu proprietarul clubului', async () => {
   setPickerValue(screen.getByLabelText(/^Ora închiderii înscrierilor/), '23:59')
   await user.type(screen.getByLabelText(/^Locația concursului/), 'Timișoara')
   fireEvent.change(screen.getByLabelText('Poza din capul paginii'), {
-    target: { files: [new File(['poza'], 'hero.jpg', { type: 'image/jpeg' })] },
+    target: { files: [imageFile('hero.jpg')] },
   })
   await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() =>
@@ -181,7 +182,7 @@ test('eșecul încărcării pozei șterge concursul abia creat și explică de c
   setPickerValue(screen.getByLabelText(/^Ora închiderii înscrierilor/), '23:59')
   await user.type(screen.getByLabelText(/^Locația concursului/), 'Timișoara')
   fireEvent.change(screen.getByLabelText('Poza din capul paginii'), {
-    target: { files: [new File(['poza'], 'hero.jpg', { type: 'image/jpeg' })] },
+    target: { files: [imageFile('hero.jpg')] },
   })
   await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() => expect(stergeConcurs).toHaveBeenCalledWith('k1'))

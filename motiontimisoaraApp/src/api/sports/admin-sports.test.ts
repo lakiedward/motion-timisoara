@@ -8,6 +8,7 @@ import {
   setSportDefaultPhoto,
   sportNameError,
 } from './admin-sports'
+import { imageFile } from '@/test/image-files'
 
 type Response = { data: unknown; error: { code?: string; message: string } | null }
 let responses: Response[] = []
@@ -51,7 +52,7 @@ vi.mock('@/lib/supabase', () => ({
 }))
 
 const previous = 'sport-1/default.jpg'
-const photo = () => new File(['image'], 'photo.png', { type: 'image/png' })
+const photo = () => imageFile('photo.png', 'image/png')
 const read = (path: string | null = previous): Response => ({
   data: { default_photo_storage_path: path },
   error: null,

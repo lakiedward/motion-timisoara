@@ -21,6 +21,7 @@ import { fetchSports } from '@/api/sports'
 import { toast } from 'sonner'
 import { findSelectMenuOption, pickSelectMenuValue } from '@/test/select-menu'
 import { setPickerValue } from '@/test/pickers'
+import { imageFile } from '@/test/image-files'
 
 vi.mock('@/api/offer-hero', () => ({
   schimbaPozaOferta: vi.fn().mockResolvedValue('a/hero/a.jpg'),
@@ -142,7 +143,7 @@ async function completeNewActivity(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText(/^Preț \(lei\)/), '40')
   await user.type(screen.getByLabelText(/^Descriere/), 'Atelier pentru copii')
   fireEvent.change(screen.getByLabelText('Poza din capul paginii'), {
-    target: { files: [new File(['poza'], 'hero.jpg', { type: 'image/jpeg' })] },
+    target: { files: [imageFile('hero.jpg')] },
   })
 }
 

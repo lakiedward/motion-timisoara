@@ -16,6 +16,7 @@ import { fetchSports } from '@/api/sports'
 import { getCursBnr } from '@/api/bnr-rate'
 import { pickSelectMenuValue } from '@/test/select-menu'
 import { setPickerValue } from '@/test/pickers'
+import { imageFile } from '@/test/image-files'
 
 vi.mock('@/api/coach', () => ({
   activitateaAreInscrieri: vi.fn().mockResolvedValue(false),
@@ -80,7 +81,7 @@ test('EUR citește cursul BNR și îl îngheață pe activitate', async () => {
   await user.type(screen.getByLabelText(/^Preț \(EUR\)/), '15')
   await user.type(screen.getByLabelText(/^Descriere/), 'Ieșire pe lac.')
   fireEvent.change(screen.getByLabelText('Poza din capul paginii'), {
-    target: { files: [new File(['poza'], 'hero.jpg', { type: 'image/jpeg' })] },
+    target: { files: [imageFile('hero.jpg')] },
   })
   await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() => expect(mockedCreate).toHaveBeenCalled())
@@ -128,7 +129,7 @@ async function completeaza(user: ReturnType<typeof userEvent.setup>, descriere =
   await user.type(screen.getByLabelText(/^Preț \(lei\)/), '20')
   if (descriere) await user.type(screen.getByLabelText(/^Descriere/), descriere)
   fireEvent.change(screen.getByLabelText('Poza din capul paginii'), {
-    target: { files: [new File(['poza'], 'hero.jpg', { type: 'image/jpeg' })] },
+    target: { files: [imageFile('hero.jpg')] },
   })
 }
 

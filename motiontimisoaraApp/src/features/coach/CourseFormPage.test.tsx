@@ -18,6 +18,7 @@ import { getCoursePackages, saveCoursePackages } from '@/api/course-packages'
 import { getCursBnr } from '@/api/bnr-rate'
 import { findSelectMenuOption, pickSelectMenuValue } from '@/test/select-menu'
 import { setPickerValue, pickerValue } from '@/test/pickers'
+import { imageFile } from '@/test/image-files'
 
 vi.mock('@/api/course-packages', () => ({
   getCoursePackages: vi.fn().mockResolvedValue([]),
@@ -69,7 +70,7 @@ function renderForm(ruta = '/coach/courses/new') {
 
 function punePozaHero() {
   fireEvent.change(screen.getByLabelText('Poza din capul paginii'), {
-    target: { files: [new File(['poza'], 'hero.jpg', { type: 'image/jpeg' })] },
+    target: { files: [imageFile('hero.jpg')] },
   })
 }
 

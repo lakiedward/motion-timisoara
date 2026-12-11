@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import { esteImagine, micsoreazaPoza } from '@/lib/media'
+import { mesajEroarePoza } from '@/lib/image-signature'
 import { motivUrcareEsuata } from '@/lib/upload-error'
 
 export const MAX_POZE_GALERIE = 12
@@ -127,7 +128,7 @@ export async function adaugaPozeGalerie(
       adaugate += 1
       ordine += 1
     } catch (eroare) {
-      refuzate.push(`${f.name}: ${motivUrcareEsuata(eroare)}`)
+      refuzate.push(`${f.name}: ${mesajEroarePoza(eroare, motivUrcareEsuata(eroare))}`)
     }
   }
 
