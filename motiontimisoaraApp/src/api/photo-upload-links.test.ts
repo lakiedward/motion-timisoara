@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   uploaded: [] as Array<{ bucket: string; path: string }>,
   removed: [] as Array<{ bucket: string; paths: string[] }>,
   removeFails: false,
+  uploadError: null as unknown,
   rpc: [] as Array<{ name: string; args: Record<string, unknown> }>,
   rpcResult: { data: null, error: null } as { data: unknown; error: unknown },
 }))
@@ -20,6 +21,7 @@ vi.mock('@/lib/supabase', () => ({
     storage: {
       from: (bucket: string) => ({
         upload: async (path: string) => {
+          if (state.uploadError) return { error: state.uploadError }
           state.uploaded.push({ bucket, path })
           return { error: null }
         },
@@ -45,6 +47,7 @@ beforeEach(() => {
   state.removed = []
   state.rpc = []
   state.removeFails = false
+  state.uploadError = null
   state.rpcResult = { data: null, error: null }
 })
 
@@ -124,4 +127,23 @@ test('an old file left in Storage is reported, not hidden', async () => {
   expect(saved.linkUsed).toBe(true)
   expect(saved.warning).toBe(OLD_FILE_LEFT)
   expect(state.removed).toHaveLength(2)
+})
+
+test('Storage refusals keep their reason: too large, wrong type, anything else', async () => {
+  const link = { id: LINK, place: 'course_hero' as const, targetId: TARGET }
+  const cases: Array<[unknown, string, RegExp]> = [
+    [{ message: 'The object exceeded the maximum allowed size', statusCode: '413', status: 400 }, 'too_large', /prea mare/],
+    [{ message: 'Payload too large', status: 413 }, 'too_large', /prea mare/],
+    [{ message: 'mime type image/heic is not supported', statusCode: '415', error: 'invalid_mime_type' }, 'bad_type', /JPG, PNG sau WebP/],
+    [{ message: 'Internal error', statusCode: '500' }, 'failed', /nu a putut fi urcată/],
+    [new TypeError('Failed to fetch'), 'failed', /nu a putut fi urcată/],
+  ]
+  for (const [uploadError, code, message] of cases) {
+    state.uploadError = uploadError
+    const error = await savePhotoToUploadLink(link, photo).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(SavePhotoError)
+    expect((error as SavePhotoError).code).toBe(code)
+    expect((error as SavePhotoError).message).toMatch(message)
+  }
+  expect(state.rpc).toEqual([])
 })

@@ -5,6 +5,7 @@ import * as admin from './admin'
 import * as club from './club'
 import * as clubImages from './club-images'
 import * as coach from './coach'
+import { imageFile } from '@/test/image-files'
 
 let raspuns: { data: unknown; error: unknown } = { data: null, error: null }
 let lant: string[] = []
@@ -50,7 +51,7 @@ beforeEach(() => {
   coloaneCitite = []
 })
 
-const poza = () => new File(['x'], 'poza.jpg', { type: 'image/jpeg' })
+const poza = () => imageFile('poza.jpg')
 
 const scrieri: [string, () => Promise<unknown>][] = [
   ['club.updateClub', () => club.updateClub('c1', {} as Parameters<typeof club.updateClub>[1])],

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -18,6 +18,7 @@ import { getCoursePackages, saveCoursePackages } from '@/api/course-packages'
 import { getCursBnr } from '@/api/bnr-rate'
 import { findSelectMenuOption, pickSelectMenuValue } from '@/test/select-menu'
 import { setPickerValue, pickerValue } from '@/test/pickers'
+import { puneHeroValid } from '@/test/hero-photo'
 
 vi.mock('@/api/course-packages', () => ({
   getCoursePackages: vi.fn().mockResolvedValue([]),
@@ -67,10 +68,8 @@ function renderForm(ruta = '/coach/courses/new') {
   )
 }
 
-function punePozaHero() {
-  fireEvent.change(screen.getByLabelText('Poza din capul paginii'), {
-    target: { files: [new File(['poza'], 'hero.jpg', { type: 'image/jpeg' })] },
-  })
+async function punePozaHero() {
+  await puneHeroValid()
 }
 
 async function completeazaProgram(user: ReturnType<typeof userEvent.setup>, zi = 'Luni') {
@@ -136,7 +135,7 @@ test('crearea trimite regula și anunță generarea ședințelor', async () => {
   await user.type(screen.getByLabelText(/^Capacitate/), '12')
   await user.type(screen.getByLabelText(/^Descriere/), 'Înot pentru începători.')
   await completeazaProgram(user)
-  punePozaHero()
+  await punePozaHero()
   await user.click(screen.getByRole('button', { name: 'Salvează' }))
 
   await waitFor(() => expect(mockedCreate).toHaveBeenCalled())
@@ -190,7 +189,7 @@ test('EUR citește cursul BNR și îl îngheață pe curs', async () => {
   await user.type(screen.getByLabelText(/^Capacitate/), '12')
   await user.type(screen.getByLabelText(/^Descriere/), 'Înot pentru începători.')
   await completeazaProgram(user)
-  punePozaHero()
+  await punePozaHero()
   await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() => expect(mockedCreate).toHaveBeenCalled())
   expect(mockedCreate.mock.calls[0][0]).toMatchObject({
@@ -209,7 +208,7 @@ test('fără descriere, salvarea cursului se oprește', async () => {
   await user.type(screen.getByLabelText(/^Preț \/ ședință \(lei\)/), '80')
   await user.type(screen.getByLabelText(/^Capacitate/), '12')
   await completeazaProgram(user)
-  punePozaHero()
+  await punePozaHero()
   await user.click(screen.getByRole('button', { name: 'Salvează' }))
   expect(await screen.findByText('Descrierea este obligatorie.')).toBeInTheDocument()
   expect(mockedCreate).not.toHaveBeenCalled()
@@ -225,7 +224,7 @@ test('fără capacitate, cursul se salvează fără limită de locuri', async ()
   await user.type(screen.getByLabelText(/^Preț \/ ședință \(lei\)/), '80')
   await user.type(screen.getByLabelText(/^Descriere/), 'Înot pentru începători.')
   await completeazaProgram(user)
-  punePozaHero()
+  await punePozaHero()
   expect(screen.getByLabelText('Capacitate')).toHaveAccessibleDescription(
     'Lasă gol dacă nu ai limită.',
   )
@@ -555,7 +554,7 @@ test('cursul nou rămâne inactiv dacă pachetele eșuează și reîncearcă pe 
   await user.type(screen.getByLabelText(/^Preț \/ ședință \(lei\)/), '80')
   await user.type(screen.getByLabelText(/^Descriere/), 'Înot pentru începători.')
   await completeazaProgram(user)
-  punePozaHero()
+  await punePozaHero()
   await user.click(screen.getByRole('button', { name: 'Adaugă un pachet' }))
   await user.type(screen.getByLabelText('Număr de ședințe'), '8')
   await user.type(screen.getByLabelText('Preț total (lei)'), '320')

@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import { publicUrl } from '@/api/public'
+import { MESAJ_NU_E_POZA, estePozaValida } from '@/lib/image-signature'
 import {
   campRulesFileContentType,
   campRulesFileExtensiePentru,
@@ -92,6 +93,7 @@ export async function incarcaFisierRegulament(
   if (refuz) throw new Error(refuz)
   const contentType = campRulesFileContentType(fisier)
   if (!contentType) throw new Error('Fișierul trebuie să fie PDF, imagine, Word sau Excel.')
+  if (!(await estePozaValida(fisier, contentType))) throw new Error(MESAJ_NU_E_POZA)
 
   const vechea = await citesteCale(table, id)
   const ext = campRulesFileExtensiePentru(contentType, fisier.name)

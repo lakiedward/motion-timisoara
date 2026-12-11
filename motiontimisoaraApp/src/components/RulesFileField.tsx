@@ -16,6 +16,7 @@ import {
   respingeRegulamentFisier,
   type CampRulesFileMeta,
 } from '@/lib/camp-rules'
+import { MESAJ_NU_E_POZA, estePozaValida } from '@/lib/image-signature'
 
 export default function RulesFileField({
   entityId,
@@ -86,11 +87,15 @@ export default function RulesFileField({
 
   const ocupat = urca.isPending || scoate.isPending
 
-  const alege = (fisier: File | undefined) => {
+  const alege = async (fisier: File | undefined) => {
     if (!fisier) return
     const refuz = respingeRegulamentFisier(fisier)
     if (refuz) {
       toast.error(refuz)
+      return
+    }
+    if (!(await estePozaValida(fisier, campRulesFileContentType(fisier) ?? fisier.type))) {
+      toast.error(MESAJ_NU_E_POZA)
       return
     }
     if (entityId) urca.mutate(fisier)
@@ -116,7 +121,7 @@ export default function RulesFileField({
         onChange={(e) => {
           const f = e.target.files?.[0]
           e.target.value = ''
-          alege(f)
+          void alege(f)
         }}
       />
       {afisat && (

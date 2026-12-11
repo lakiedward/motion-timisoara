@@ -10,6 +10,7 @@ import {
 } from '@/api/coach-profile/coach-photo'
 import { alegeDinGalerie, galeriaSeDeschideNativ } from '@/lib/galerie'
 import { esteImagine } from '@/lib/media'
+import { mesajEroarePoza } from '@/lib/image-signature'
 import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -134,7 +135,7 @@ export default function CoachPhotoField({ name }: { name: string }) {
         {photo.isError
           ? 'Nu am putut citi poza de profil.'
           : upload.isError
-            ? 'Nu am putut salva poza. Încearcă din nou.'
+            ? mesajEroarePoza(upload.error, 'Nu am putut salva poza. Încearcă din nou.')
             : 'Nu am putut scoate poza. Încearcă din nou.'}
       </p>
       {photo.isError && (

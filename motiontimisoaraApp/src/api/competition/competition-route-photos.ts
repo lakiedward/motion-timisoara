@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { esteImagine, micsoreazaPoza } from '@/lib/media'
+import { PozaNerecunoscuta, formatPoza, type FormatPoza } from '@/lib/image-signature'
 import type { Database } from '@/lib/database.types'
 import { supabase } from '@/lib/supabase'
 
@@ -59,43 +60,16 @@ export async function listCompetitionRoutePhotos(
 
 type SupportedImage = { extension: 'jpg' | 'png' | 'webp'; contentType: string }
 
+const SUPPORTED: Partial<Record<FormatPoza, SupportedImage>> = {
+  jpeg: { extension: 'jpg', contentType: 'image/jpeg' },
+  png: { extension: 'png', contentType: 'image/png' },
+  webp: { extension: 'webp', contentType: 'image/webp' },
+}
+
 async function supportedImage(content: Blob): Promise<SupportedImage | null> {
-  const bytes = new Uint8Array(await content.slice(0, 12).arrayBuffer())
-  if (
-    content.type === 'image/jpeg' &&
-    bytes[0] === 0xff &&
-    bytes[1] === 0xd8 &&
-    bytes[2] === 0xff
-  ) {
-    return { extension: 'jpg', contentType: 'image/jpeg' }
-  }
-  if (
-    content.type === 'image/png' &&
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47 &&
-    bytes[4] === 0x0d &&
-    bytes[5] === 0x0a &&
-    bytes[6] === 0x1a &&
-    bytes[7] === 0x0a
-  ) {
-    return { extension: 'png', contentType: 'image/png' }
-  }
-  if (
-    content.type === 'image/webp' &&
-    bytes[0] === 0x52 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46 &&
-    bytes[3] === 0x46 &&
-    bytes[8] === 0x57 &&
-    bytes[9] === 0x45 &&
-    bytes[10] === 0x42 &&
-    bytes[11] === 0x50
-  ) {
-    return { extension: 'webp', contentType: 'image/webp' }
-  }
-  return null
+  const format = await formatPoza(content)
+  const image = format ? SUPPORTED[format] : undefined
+  return image && image.contentType === content.type ? image : null
 }
 
 export async function addCompetitionRoutePhotos(
@@ -160,7 +134,11 @@ export async function addCompetitionRoutePhotos(
       if (error) throw error
       added += 1
       nextOrder += 1
-    } catch {
+    } catch (error) {
+      if (error instanceof PozaNerecunoscuta) {
+        rejected.push(`${file.name}: ${error.message}`)
+        continue
+      }
       let cleanupFailed = false
       if (uploadedPath) {
         try {

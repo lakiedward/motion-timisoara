@@ -85,6 +85,7 @@ import ForgotPasswordPage from '@/features/auth/ForgotPasswordPage'
 import ResetPasswordPage from '@/features/auth/ResetPasswordPage'
 import OAuthCallbackPage from '@/features/auth/OAuthCallbackPage'
 import OAuthConsentPage from '@/features/oauth-consent/OAuthConsentPage'
+import PhotoUploadPage from '@/features/photo-upload/PhotoUploadPage'
 import CoachSignupPage from '@/features/auth/CoachSignupPage'
 import ClubSignupPage from '@/features/auth/ClubSignupPage'
 import AccountLayout from '@/features/account/AccountLayout'
@@ -495,6 +496,11 @@ export const router = createBrowserRouter([
                   path: '/oauth/consent',
                   element: <OAuthConsentPage />,
                   handle: pageTitle('Conectezi un asistent AI'),
+                },
+                {
+                  path: '/incarca-poze/:linkId',
+                  element: <PhotoUploadPage />,
+                  handle: pageTitle('Încarci poze'),
                 },
               ],
             },

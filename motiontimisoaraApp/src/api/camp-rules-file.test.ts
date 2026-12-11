@@ -7,6 +7,8 @@ import {
   stergeRegulamentActivitate,
   stergeRegulamentFisier,
 } from './camp-rules-file'
+import { MESAJ_NU_E_POZA } from '@/lib/image-signature'
+import { imageFile } from '@/test/image-files'
 
 let jurnal: string[] = []
 let raspunsuri: Record<string, { data: unknown; error: unknown }> = {}
@@ -129,4 +131,32 @@ test('ștergerea golește rândul înainte de fișier', async () => {
   raspunsuri.camps = { data: { rules_file_storage_path: 'c1/vechi.pdf' }, error: null }
   await stergeRegulamentFisier('c1')
   expect(jurnal.indexOf('db.camps.update')).toBeLessThan(jurnal.indexOf('storage.remove 1'))
+})
+
+test.each([
+  ['image/jpeg', 'regulament.jpg'],
+  ['', 'regulament.jpg'],
+  ['image/png', 'regulament.png'],
+])('un text redenumit ca poză (tip „%s”, %s) e refuzat înainte de urcare', async (type, nume) => {
+  raspunsuri.camps = { data: { rules_file_storage_path: null }, error: null }
+  const text = new File(['nu sunt o poza, doar notite'], nume, { type })
+  await expect(incarcaRegulamentFisier('c1', text)).rejects.toThrow(MESAJ_NU_E_POZA)
+  expect(jurnal.some((r) => r.startsWith('storage.upload'))).toBe(false)
+})
+
+test('o poză reală ca regulament se urcă în continuare', async () => {
+  raspunsuri.camps = { data: { rules_file_storage_path: null }, error: null }
+  await incarcaRegulamentFisier('c1', imageFile('regulament.jpg'))
+  expect(jurnal).toContain('storage.upload uuid-nou.jpg')
+})
+
+test('PDF, Word și Excel nu trec prin verificarea pozelor', async () => {
+  raspunsuri.camps = { data: { rules_file_storage_path: null }, error: null }
+  const word = new File(['x'], 'regulament.docx', {
+    type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  })
+  await incarcaRegulamentFisier('c1', pdf())
+  await incarcaRegulamentFisier('c1', word)
+  expect(jurnal).toContain('storage.upload uuid-nou.pdf')
+  expect(jurnal).toContain('storage.upload uuid-nou.docx')
 })

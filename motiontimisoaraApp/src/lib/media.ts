@@ -11,6 +11,8 @@
  * un refuz de la server după ce au urcat 100 MB e o pierdere reală pentru om.
  */
 
+import { MESAJ_NU_E_POZA, PozaNerecunoscuta, asiguraPoza } from './image-signature'
+
 export const MAX_POZE = 6
 export const MAX_FILME = 1
 export const MAX_FILM_MB = 50
@@ -109,10 +111,12 @@ export function durataFilmului(f: File): Promise<number | null> {
  * an pentru un club întreg. Se face în browser, deci pe conexiunea omului urcă
  * fișierul mic, nu cel mare.
  *
- * Dacă randarea eșuează din orice motiv, întoarce fișierul original: mai bine o
- * poză mare decât nicio poză.
+ * Un fișier care se dă drept JPEG, PNG, WebP sau GIF, dar nu începe ca o poză,
+ * e refuzat cu `PozaNerecunoscuta`. Dacă randarea unei poze eșuează, întoarce fișierul original: mai bine o poză mare
+ * decât nicio poză.
  */
 export async function micsoreazaPoza(f: File): Promise<Blob> {
+  await asiguraPoza(f)
   try {
     const bitmap = await createImageBitmap(f)
     const scara = Math.min(1, LATURA_POZA / Math.max(bitmap.width, bitmap.height))
@@ -162,7 +166,14 @@ export async function pregatesteFisiere(
         refuzate.push(`„${f.name}" — poți pune cel mult ${MAX_POZE} poze la un anunț.`)
         continue
       }
-      const continut = await micsoreazaPoza(f)
+      const continut = await micsoreazaPoza(f).catch((eroare: unknown) => {
+        if (eroare instanceof PozaNerecunoscuta) return null
+        throw eroare
+      })
+      if (!continut) {
+        refuzate.push(`„${f.name}" — ${MESAJ_NU_E_POZA}`)
+        continue
+      }
       const contentType = continut.type || f.type
       if (!tipPermis(TIPURI_POZA, contentType)) {
         refuzate.push(`„${f.name}" e într-un format de poză pe care nu-l putem arăta. Alege o poză JPEG, PNG, WebP sau GIF.`)

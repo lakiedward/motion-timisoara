@@ -103,6 +103,8 @@ function folder(place: PhotoPlace, targetId: string): string {
 
 export type SavePhotoErrorCode =
   | 'not_image'
+  | 'too_large'
+  | 'bad_type'
   | 'link_not_found'
   | 'link_used'
   | 'link_expired'
@@ -127,6 +129,23 @@ export class SavePhotoError extends Error {
     super(message)
     this.code = code
   }
+}
+
+/** Storage refusals keep their reason: 413 (too large) and 415 (type not accepted). */
+function uploadFailure(error: unknown): SavePhotoError {
+  const e = (error && typeof error === 'object' ? error : {}) as Record<string, unknown>
+  const text = [e.message, e.statusCode, e.status, e.error]
+    .filter((v) => v !== undefined && v !== null)
+    .map(String)
+    .join(' ')
+    .toLowerCase()
+  if (text.includes('413') || text.includes('maximum allowed size') || text.includes('too large')) {
+    return new SavePhotoError('Poza e prea mare și nu am putut-o micșora. Alege altă poză.', 'too_large')
+  }
+  if (text.includes('415') || text.includes('mime type') || text.includes('not supported')) {
+    return new SavePhotoError('Formatul pozei nu e acceptat. Alege o poză JPG, PNG sau WebP.', 'bad_type')
+  }
+  return new SavePhotoError('Poza nu a putut fi urcată. Încearcă din nou.', 'failed')
 }
 
 export type SavedPhoto = {
@@ -179,7 +198,7 @@ export async function savePhotoToUploadLink(
   const { error: uploadError } = await supabase.storage
     .from(bucket)
     .upload(path, small, { contentType: 'image/jpeg', upsert: false })
-  if (uploadError) throw new SavePhotoError('Poza nu a putut fi urcată. Încearcă din nou.', 'failed')
+  if (uploadError) throw uploadFailure(uploadError)
 
   const isGallery = link.place.endsWith('_gallery')
   const { data, error } = await supabase.rpc('save_photo_upload', {
