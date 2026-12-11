@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { schimbaPozaHero, urlPublic } from '@/api/camp-photos'
 import { MAX_POZE_GALERIE, galerieTabara, galleryQueryKey } from '@/api/photo-gallery'
 import { FormSection } from '@/components/FormSection'
+import { mesajEroarePoza } from '@/lib/image-signature'
 import { Button } from '@/components/ui/button'
 import { GalleryPhotosEditor } from '@/features/photo-gallery/GalleryPhotosEditor'
 
@@ -32,7 +33,7 @@ export default function CampPhotosSection({
       toast.success('Poza din cap a fost schimbată.')
       reimprospateaza()
     },
-    onError: () => toast.error('Nu am putut schimba poza din cap.'),
+    onError: (eroare) => toast.error(mesajEroarePoza(eroare, 'Nu am putut schimba poza din cap.')),
   })
 
   return (

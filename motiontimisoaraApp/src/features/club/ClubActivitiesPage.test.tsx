@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -21,6 +21,7 @@ import { fetchSports } from '@/api/sports'
 import { toast } from 'sonner'
 import { findSelectMenuOption, pickSelectMenuValue } from '@/test/select-menu'
 import { setPickerValue } from '@/test/pickers'
+import { puneHeroValid } from '@/test/hero-photo'
 
 vi.mock('@/api/offer-hero', () => ({
   schimbaPozaOferta: vi.fn().mockResolvedValue('a/hero/a.jpg'),
@@ -141,9 +142,7 @@ async function completeNewActivity(user: ReturnType<typeof userEvent.setup>) {
   setPickerValue(screen.getByLabelText(/^Ora final/), '11:00')
   await user.type(screen.getByLabelText(/^Preț \(lei\)/), '40')
   await user.type(screen.getByLabelText(/^Descriere/), 'Atelier pentru copii')
-  fireEvent.change(screen.getByLabelText('Poza din capul paginii'), {
-    target: { files: [new File(['poza'], 'hero.jpg', { type: 'image/jpeg' })] },
-  })
+  await puneHeroValid()
 }
 
 test('formularul nou cere un antrenor din club și salvează regulamentul pe formular', async () => {

@@ -8,6 +8,7 @@ import { clubTeamTools, profileTools } from "./club.ts";
 import { courseTools } from "./courses.ts";
 import { locationTools } from "./locations.ts";
 import { mediaTools, paymentTools } from "./payments.ts";
+import { photoTools } from "./photos.ts";
 import { sessionTools } from "./sessions.ts";
 
 export const allTools = [
@@ -18,6 +19,7 @@ export const allTools = [
   ...campTools,
   ...campTeamTools,
   ...mediaTools,
+  ...photoTools,
   ...announcementTools,
   ...profileTools,
   ...clubTeamTools,

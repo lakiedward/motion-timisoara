@@ -28,13 +28,30 @@ export function GalleryPhotosEditor({
   placeholder,
   stergereDescriere,
   onChanged,
+  onAdded,
+  actionsFirst = false,
+  previewCount,
+  canAdd = () => true,
+  addingClosed = false,
+  adaugaPoze = (fisiere, existente) => adaugaPozeGalerie(tinta, fisiere, existente),
 }: {
   tinta: GalerieTinta
   placeholder: string
   stergereDescriere: string
   onChanged: () => void
+  onAdded?: (count: number) => void
+  actionsFirst?: boolean
+  previewCount?: number
+  canAdd?: () => boolean
+  addingClosed?: boolean
+  adaugaPoze?: (
+    fisiere: File[],
+    existente: number,
+  ) => Promise<{ adaugate: number; refuzate: string[] }>
 }) {
   const consentId = useId()
+  const listId = useId()
+  const [toate, setToate] = useState(false)
   const [acord, setAcord] = useState(false)
   const [seLucreaza, setSeLucreaza] = useState(false)
   const [deSters, setDeSters] = useState<{ poza: PozaGalerie; index: number } | null>(null)
@@ -67,14 +84,17 @@ export function GalleryPhotosEditor({
     onError: () => toast.error('Nu am putut schimba ordinea.'),
   })
 
+  const numarCunoscut = !isLoading && !isError
+
   const adauga = async (fisiere: File[]) => {
-    if (!fisiere.length) return
+    if (!fisiere.length || !numarCunoscut || !canAdd()) return
     setSeLucreaza(true)
     try {
-      const { adaugate, refuzate } = await adaugaPozeGalerie(tinta, fisiere, poze.length)
+      const { adaugate, refuzate } = await adaugaPoze(fisiere, poze.length)
       if (adaugate) toast.success(`${plural(adaugate, 'poză adăugată', 'poze adăugate')}.`)
       for (const motiv of refuzate) toast.error(motiv)
       onChanged()
+      if (adaugate) onAdded?.(adaugate)
     } finally {
       setSeLucreaza(false)
     }
@@ -92,6 +112,8 @@ export function GalleryPhotosEditor({
     }
   }
 
+  const ascunse = previewCount && !toate ? Math.max(0, poze.length - previewCount) : 0
+  const vizibile = ascunse ? poze.slice(0, previewCount) : poze
   const plina = poze.length >= MAX_POZE_GALERIE
   const ocupat = seLucreaza || muta.isPending || sterge.isPending
 
@@ -114,8 +136,8 @@ export function GalleryPhotosEditor({
       ))}
     </div>
   ) : poze.length > 0 ? (
-    <ul className={GRID} aria-label="Pozele din galerie">
-      {poze.map((p, i) => (
+    <ul id={listId} className={GRID} aria-label="Pozele din galerie">
+      {vizibile.map((p, i) => (
         <li key={p.id} className="bg-card overflow-hidden rounded-xl border">
           <img
             src={p.url}
@@ -172,35 +194,70 @@ export function GalleryPhotosEditor({
     </p>
   )
 
+  const vezi = ascunse ? (
+    <Button
+      type="button"
+      variant="outline"
+      className="h-touch-target"
+      onClick={() => {
+        setToate(true)
+        requestAnimationFrame(() => {
+          const urmatoarea = document
+            .getElementById(listId)
+            ?.querySelectorAll<HTMLInputElement>('input')[previewCount ?? 0]
+          urmatoarea?.focus()
+        })
+      }}
+    >
+      Vezi toate cele {poze.length} poze
+    </Button>
+  ) : null
+
+  const actiuni = (
+    <div className="bg-muted/50 space-y-3 rounded-xl border p-4">
+      <label htmlFor={consentId} className="flex cursor-pointer items-start gap-3 text-sm">
+        <Checkbox id={consentId} checked={acord} onChange={(e) => setAcord(e.target.checked)} />
+        <span>
+          Am acordul scris al părinților pentru fiecare copil care apare în pozele pe care le încarc
+          acum.
+        </span>
+      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          className="h-touch-target"
+          disabled={!acord || !numarCunoscut || plina || ocupat}
+          onClick={() =>
+            canAdd() &&
+            (galeriaSeDeschideNativ() ? void dinGalerieNativa() : input.current?.click())
+          }
+        >
+          <ImagePlus className="size-4" aria-hidden="true" />
+          {plina ? 'Galeria e plină' : seLucreaza ? 'Se urcă…' : 'Adaugă poze'}
+        </Button>
+        <span className="text-muted-foreground text-sm">
+          {numarCunoscut ? `${poze.length} din ${MAX_POZE_GALERIE} poze` : 'Se numără pozele…'}
+        </span>
+      </div>
+    </div>
+  )
+
   return (
     <>
-      {lista}
-      <div className="bg-muted/50 space-y-3 rounded-xl border p-4">
-        <label htmlFor={consentId} className="flex cursor-pointer items-start gap-3 text-sm">
-          <Checkbox id={consentId} checked={acord} onChange={(e) => setAcord(e.target.checked)} />
-          <span>
-            Am acordul scris al părinților pentru fiecare copil care apare în pozele pe care le
-            încarc acum.
-          </span>
-        </label>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            className="h-touch-target"
-            disabled={!acord || plina || ocupat}
-            onClick={() =>
-              galeriaSeDeschideNativ() ? void dinGalerieNativa() : input.current?.click()
-            }
-          >
-            <ImagePlus className="size-4" aria-hidden="true" />
-            {plina ? 'Galeria e plină' : seLucreaza ? 'Se urcă…' : 'Adaugă poze'}
-          </Button>
-          <span className="text-muted-foreground text-sm">
-            {poze.length} din {MAX_POZE_GALERIE} poze
-          </span>
-        </div>
-      </div>
+      {actionsFirst ? (
+        <>
+          {!addingClosed && actiuni}
+          {lista}
+          {vezi}
+        </>
+      ) : (
+        <>
+          {lista}
+          {vezi}
+          {!addingClosed && actiuni}
+        </>
+      )}
       <input
         ref={input}
         type="file"

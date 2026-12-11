@@ -237,8 +237,8 @@ export const campTools = [
       if (args.id) {
         const current = await readCamp(ctx, args.id);
         await saveCamp(ctx, args.id, current.slug as string, args, rate);
-        if (args.heroImageUrl) await setHeroFromUrl(ctx, "camps", args.id, args.heroImageUrl);
-        return { id: args.id, created: false };
+        const hero = args.heroImageUrl ? await setHeroFromUrl(ctx, "camps", args.id, args.heroImageUrl) : null;
+        return { id: args.id, created: false, ...(hero?.warning ? { warning: hero.warning } : {}) };
       }
       if (!args.heroImageUrl) throw new ToolError("Tabăra nouă are nevoie de poza principală (heroImageUrl).", "NO_HERO");
       const campId = crypto.randomUUID();

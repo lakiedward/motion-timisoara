@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -12,6 +12,7 @@ import { createAdminActivity, updateAdminActivity } from '@/api/activities/admin
 import { fetchSports } from '@/api/sports'
 import { findSelectMenuOption, pickSelectMenuValue } from '@/test/select-menu'
 import { setPickerValue } from '@/test/pickers'
+import { puneHeroValid } from '@/test/hero-photo'
 
 vi.mock('@/api/coach', () => ({
   activitateaAreInscrieri: vi.fn().mockResolvedValue(false),
@@ -99,9 +100,7 @@ async function completeaza(user: ReturnType<typeof userEvent.setup>, locatie: st
   setPickerValue(screen.getByLabelText(/^Ora final/), '11:00')
   await user.type(screen.getByLabelText(/^Preț \(lei\)/), '20')
   await user.type(screen.getByLabelText(/^Descriere/), 'Atelier pentru copii.')
-  fireEvent.change(screen.getByLabelText('Poza din capul paginii'), {
-    target: { files: [new File(['poza'], 'hero.jpg', { type: 'image/jpeg' })] },
-  })
+  await puneHeroValid()
 }
 
 test('admin creates a club activity with the chosen club coach and location', async () => {

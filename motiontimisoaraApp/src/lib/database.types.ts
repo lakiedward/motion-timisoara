@@ -3115,6 +3115,56 @@ enrollment_monthly_packages: {
           },
         ]
       }
+      photo_upload_links: {
+        Row: {
+          client_id: string | null
+          content_type: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          kind: string
+          place: string
+          storage_path: string | null
+          target_id: string
+          used_at: string | null
+          user_id: string
+        }
+        Insert: {
+          client_id?: string | null
+          content_type?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          kind?: string
+          place: string
+          storage_path?: string | null
+          target_id: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Update: {
+          client_id?: string | null
+          content_type?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          kind?: string
+          place?: string
+          storage_path?: string | null
+          target_id?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "photo_upload_links_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -3705,6 +3755,16 @@ enrollment_monthly_packages: {
         Args: { p_activity_id: string }
         Returns: number
       }
+      add_gallery_photo: {
+        Args: {
+          p_caption?: string
+          p_consent?: boolean
+          p_kind: string
+          p_offer_id: string
+          p_storage_path: string
+        }
+        Returns: Json
+      }
       admin_clubs: {
         Args: never
         Returns: {
@@ -3773,6 +3833,10 @@ enrollment_monthly_packages: {
       }
       bucharest_date: { Args: { p_at: string }; Returns: string }
       camp_enrolled_child_ids: { Args: never; Returns: string[] }
+      can_manage_photo_place: {
+        Args: { p_place: string; p_target_id: string }
+        Returns: boolean
+      }
       camp_rules_file_content_type_permis: {
         Args: { p_type: string }
         Returns: boolean
@@ -4103,6 +4167,10 @@ enrollment_monthly_packages: {
         Args: { p_as_of: string; p_expected_user_id: string }
         Returns: undefined
       }
+      move_gallery_photo: {
+        Args: { p_kind: string; p_photo_id: string; p_position: number }
+        Returns: string
+      }
       my_child_ids: { Args: never; Returns: string[] }
       my_children_course_ids: { Args: never; Returns: string[] }
       my_club: {
@@ -4430,6 +4498,15 @@ enrollment_monthly_packages: {
           p_method: string
           p_parent_id: string
           p_quotes: Json
+        }
+        Returns: Json
+      }
+      save_photo_upload: {
+        Args: {
+          p_consent?: boolean
+          p_finish?: boolean
+          p_link_id: string
+          p_storage_path: string
         }
         Returns: Json
       }

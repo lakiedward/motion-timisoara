@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -22,6 +22,7 @@ import {
   selectMenuOptionLabels,
 } from '@/test/select-menu'
 import { setPickerValue } from '@/test/pickers'
+import { puneHeroValid } from '@/test/hero-photo'
 
 vi.mock('@/api/course-packages', () => ({
   getCoursePackages: vi.fn().mockResolvedValue([]),
@@ -144,9 +145,7 @@ test('un curs creat pentru antrenor independent pleacă fără club și duce în
   const luni = screen.getByRole('group', { name: 'Luni' })
   setPickerValue(within(luni).getByLabelText('Ora start'), '18:00')
   setPickerValue(within(luni).getByLabelText('Ora final'), '19:00')
-  fireEvent.change(screen.getByLabelText('Poza din capul paginii'), {
-    target: { files: [new File(['poza'], 'hero.jpg', { type: 'image/jpeg' })] },
-  })
+  await puneHeroValid()
   await user.type(screen.getByLabelText(/^Descriere/), 'Înot pentru începători.')
   await user.click(screen.getByRole('button', { name: 'Salvează' }))
 

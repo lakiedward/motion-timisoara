@@ -1,5 +1,7 @@
 import { supabase } from '@/lib/supabase'
 import { esteImagine, micsoreazaPoza } from '@/lib/media'
+import { mesajEroarePoza } from '@/lib/image-signature'
+import { motivUrcareEsuata } from '@/lib/upload-error'
 
 export const MAX_POZE_GALERIE = 12
 export const MAX_DESCRIERE_POZA = 60
@@ -125,8 +127,8 @@ export async function adaugaPozeGalerie(
       }
       adaugate += 1
       ordine += 1
-    } catch {
-      refuzate.push(`${f.name}: nu a putut fi urcată.`)
+    } catch (eroare) {
+      refuzate.push(`${f.name}: ${mesajEroarePoza(eroare, motivUrcareEsuata(eroare))}`)
     }
   }
 

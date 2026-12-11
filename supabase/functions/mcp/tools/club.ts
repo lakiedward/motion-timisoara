@@ -35,7 +35,7 @@ export const profileTools = [
   defineTool({
     name: "update_coach_profile",
     title: "Profilul meu de antrenor",
-    description: "Schimbă numele, telefonul sau descrierea din profilul public de antrenor. Poza se schimbă pe site.",
+    description: "Schimbă numele, telefonul sau descrierea din profilul public de antrenor. Poza se schimbă cu set_profile_photo_from_url sau create_photo_upload_link.",
     input: z.object({
       name: z.string().trim().min(2).max(120).optional(),
       phone: z.string().trim().max(40).nullable().optional(),
@@ -68,7 +68,7 @@ export const profileTools = [
   defineTool({
     name: "update_club_profile",
     title: "Profilul clubului",
-    description: "Schimbă datele publice ale clubului (doar câmpurile date). Logo-ul și poza se schimbă pe site.",
+    description: "Schimbă datele publice ale clubului (doar câmpurile date). Sigla și poza clubului se schimbă cu set_club_image_from_url sau create_photo_upload_link.",
     input: z.object(clubFields).partial(),
     kind: "write",
     roles: ["CLUB"],

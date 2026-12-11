@@ -11,6 +11,7 @@
     "course-occurrences.ts",
     "offer-deletion.ts",
     "photo-gallery.ts",
+    "photo-upload-links.ts",
     "attachments.ts",
     "camp-enrolled.ts",
     "camp-photos.ts",
@@ -514,13 +515,13 @@
       ]
     },
     "photo-gallery.ts#galerieCurs": {
-      "excluded": "Galleries are file uploads; v1 keeps them on the website."
+      "excluded": "Target helper; the MCP tools take kind=course."
     },
     "photo-gallery.ts#galerieTabara": {
-      "excluded": "Galleries are file uploads; v1 keeps them on the website."
+      "excluded": "Target helper; the MCP tools take kind=camp."
     },
     "photo-gallery.ts#galerieActivitate": {
-      "excluded": "Galleries are file uploads; v1 keeps them on the website."
+      "excluded": "Target helper; the MCP tools take kind=activity."
     },
     "photo-gallery.ts#galleryQueryKey": {
       "excluded": "Query-cache helper."
@@ -532,19 +533,44 @@
       "excluded": "Public offer page."
     },
     "photo-gallery.ts#getPozeGalerie": {
-      "excluded": "Galleries are file uploads; v1 keeps them on the website."
+      "tools": [
+        "list_photos"
+      ]
     },
     "photo-gallery.ts#adaugaPozeGalerie": {
-      "excluded": "Galleries are file uploads; v1 keeps them on the website."
+      "tools": [
+        "add_gallery_photo_from_url",
+        "create_photo_upload_link"
+      ]
     },
     "photo-gallery.ts#schimbaDescrierePoza": {
-      "excluded": "Galleries are file uploads; v1 keeps them on the website."
+      "tools": [
+        "set_gallery_photo_caption"
+      ]
     },
     "photo-gallery.ts#stergePozaGalerie": {
-      "excluded": "Galleries are file uploads; v1 keeps them on the website."
+      "tools": [
+        "delete_gallery_photo"
+      ]
     },
     "photo-gallery.ts#mutaPozaGalerie": {
-      "excluded": "Galleries are file uploads; v1 keeps them on the website."
+      "tools": [
+        "move_gallery_photo"
+      ]
+    },
+    "photo-upload-links.ts#getPhotoUploadLink": {
+      "excluded": "Read by the upload page /incarca-poze/:linkId; the assistant checks the result with list_photos."
+    },
+    "photo-upload-links.ts#markPhotoUploadLinkUsed": {
+      "excluded": "Called by the upload page when the user taps Gata on a gallery link."
+    },
+    "photo-upload-links.ts#savePhotoToUploadLink": {
+      "excluded": "Used by the upload page /incarca-poze/:linkId; the assistant adds photos from a URL with add_gallery_photo_from_url and the set_*_from_url tools."
+    },
+    "photo-upload-links.ts#createPhotoUploadLink": {
+      "tools": [
+        "create_photo_upload_link"
+      ]
     },
     "attachments.ts#incarcaAtasamente": {
       "excluded": "Announcement attachments are file uploads; v1 keeps them on the website."
@@ -577,7 +603,8 @@
     "camp-photos.ts#schimbaPozaHero": {
       "tools": [
         "save_camp",
-        "set_offer_hero_photo"
+        "set_offer_hero_photo",
+        "create_photo_upload_link"
       ]
     },
     "camp-photos.ts#stergePozaHero": {
@@ -587,7 +614,8 @@
       "tools": [
         "create_course",
         "create_activity",
-        "set_offer_hero_photo"
+        "set_offer_hero_photo",
+        "create_photo_upload_link"
       ]
     },
     "offer-hero.ts#renuntaLaOfertaFaraHero": {
@@ -630,19 +658,29 @@
       "excluded": "Rules files are file uploads; v1 keeps them on the website."
     },
     "club-images.ts#setClubImage": {
-      "excluded": "Club logo and hero are file uploads; v1 keeps them on the website."
+      "tools": [
+        "set_club_image_from_url",
+        "create_photo_upload_link"
+      ]
     },
     "club-images.ts#clearClubImage": {
-      "excluded": "Club logo and hero are file uploads; v1 keeps them on the website."
+      "tools": [
+        "clear_club_image"
+      ]
     },
     "coach-profile/coach-photo.ts#getMyCoachPhotoPath": {
-      "excluded": "Coach photo is a file upload; v1 keeps it on the website."
+      "excluded": "Profile screen helper; the profile photo is replaced or cleared by the MCP tools."
     },
     "coach-profile/coach-photo.ts#setMyCoachPhoto": {
-      "excluded": "Coach photo is a file upload; v1 keeps it on the website."
+      "tools": [
+        "set_profile_photo_from_url",
+        "create_photo_upload_link"
+      ]
     },
     "coach-profile/coach-photo.ts#clearMyCoachPhoto": {
-      "excluded": "Coach photo is a file upload; v1 keeps it on the website."
+      "tools": [
+        "clear_profile_photo"
+      ]
     },
     "attendance/index.ts#recordAttendance": {
       "tools": [

@@ -11,9 +11,21 @@ import {
 } from "./context.ts";
 import { defineTool, runTool, type ToolDef } from "./lib/define.ts";
 import { fromDb, NOT_FOUND, ToolError } from "./lib/errors.ts";
-import { checkImageUrl, downloadImage, sniffImage } from "./lib/hero.ts";
+import {
+  checkImageUrl,
+  directDriveUrl,
+  downloadImage,
+  isPrivateAddress,
+  pinnedTransport,
+  readHttpResponse,
+  type Resolver,
+  type Transport,
+  sniffImage,
+  writeColumnImage,
+} from "./lib/hero.ts";
 import { sessionsAvailable } from "./tools/sessions.ts";
 import { LOCATION_IN_USE, locationTools } from "./tools/locations.ts";
+import { CAPTION_MAX, cleanCaption, GALLERY_MAX, photoTools, placeTarget, reorder } from "./tools/photos.ts";
 import { checkUpdatedAges } from "./tools/shared.ts";
 import { targetIdOf, WRITE_LIMIT } from "./lib/journal.ts";
 import { createHandler, protectedResourceMetadata } from "./server.ts";
@@ -390,31 +402,103 @@ Deno.test("photo redirects are checked before each request, never followed blind
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]);
   const site = (routes: Record<string, string | "image">) => {
     const asked: string[] = [];
-    const fetcher = ((input: URL | string, init?: RequestInit) => {
+    const addresses: string[] = [];
+    const fetcher: Transport = (input, address) => {
       const url = String(input);
       asked.push(url);
-      assertEquals(init?.redirect, "manual");
+      addresses.push(address);
       const route = routes[url];
       if (route === "image") return Promise.resolve(new Response(jpeg, { status: 200 }));
       if (route) return Promise.resolve(new Response(null, { status: 302, headers: { location: route } }));
       return Promise.resolve(new Response(null, { status: 404 }));
-    }) as typeof fetch;
-    return { asked, fetcher };
+    };
+    return { asked, addresses, fetcher };
   };
 
   const ok = site({ "https://a.example/p.jpg": "/img/p.jpg", "https://a.example/img/p.jpg": "image" });
-  assertEquals((await downloadImage("https://a.example/p.jpg", ok.fetcher)).ext, "jpg");
+  assertEquals((await downloadImage("https://a.example/p.jpg", ok.fetcher, publicDns)).ext, "jpg");
   assertEquals(ok.asked, ["https://a.example/p.jpg", "https://a.example/img/p.jpg"]);
+  // The connection goes to the address that was checked, never to a new lookup.
+  assertEquals(ok.addresses, ["93.184.216.34", "93.184.216.34"]);
 
   for (const inside of ["http://127.0.0.1/admin", "https://localhost/x", "https://10.0.0.5/x", "http://a.example/x"]) {
     const bad = site({ "https://a.example/p.jpg": inside });
-    await assertRejects(() => downloadImage("https://a.example/p.jpg", bad.fetcher), ToolError);
+    await assertRejects(() => downloadImage("https://a.example/p.jpg", bad.fetcher, publicDns), ToolError);
     assertEquals(bad.asked, ["https://a.example/p.jpg"]);
   }
 
   const loop = site({ "https://a.example/1": "https://a.example/2", "https://a.example/2": "https://a.example/1" });
-  await assertRejects(() => downloadImage("https://a.example/1", loop.fetcher), ToolError, "prea multe");
+  await assertRejects(() => downloadImage("https://a.example/1", loop.fetcher, publicDns), ToolError, "prea multe");
   assertEquals(loop.asked.length, 4);
+
+  // A public name that resolves to an inside address is refused before any
+  // request, on the first address and on every redirect target.
+  const dns: Resolver = (host) =>
+    Promise.resolve(host === "evil.example" ? ["93.184.216.34", "169.254.169.254"] : host === "v6.example" ? ["::ffff:10.0.0.1"] : ["93.184.216.34"]);
+  const first = site({});
+  await assertRejects(() => downloadImage("https://evil.example/p.jpg", first.fetcher, dns), ToolError, "publică");
+  assertEquals(first.asked, []);
+  for (const target of ["https://evil.example/p.jpg", "https://v6.example/p.jpg"]) {
+    const hop = site({ "https://a.example/p.jpg": target });
+    await assertRejects(() => downloadImage("https://a.example/p.jpg", hop.fetcher, dns), ToolError, "publică");
+    assertEquals(hop.asked, ["https://a.example/p.jpg"]);
+  }
+  const nowhere = site({});
+  await assertRejects(() => downloadImage("https://gone.example/p.jpg", nowhere.fetcher, () => Promise.resolve([])), ToolError, "serverul");
+  assertEquals(nowhere.asked, []);
+});
+
+const publicDns: Resolver = () => Promise.resolve(["93.184.216.34"]);
+
+Deno.test("only public unicast addresses count as public", () => {
+  for (const ip of [
+    "127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254", "100.64.0.1",
+    "0.0.0.0", "224.0.0.1", "::1", "::", "fe80::1", "fd00::1", "fc12::5", "::ffff:127.0.0.1", "::ffff:a00:1",
+    "64:ff9b::a00:1", "2002:a00:1::1", "2001:db8::1", "not-an-ip",
+  ]) assert(isPrivateAddress(ip), ip);
+  for (const ip of ["93.184.216.34", "8.8.8.8", "172.32.0.1", "2606:4700::1111", "::ffff:8.8.8.8", "2a00:1450:4001::1"]) {
+    assert(!isPrivateAddress(ip), ip);
+  }
+});
+
+Deno.test("public Google Drive links of one file all download the same way", async () => {
+  const direct = "https://drive.usercontent.google.com/download?id=1AbCdEfGhIjKlMn&export=download";
+  for (const raw of [
+    "https://drive.google.com/file/d/1AbCdEfGhIjKlMn/view?usp=sharing",
+    "https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMn",
+    "https://drive.google.com/open?id=1AbCdEfGhIjKlMn",
+    "https://docs.google.com/uc?id=1AbCdEfGhIjKlMn&export=view",
+  ]) assertEquals(directDriveUrl(new URL(raw)).href, direct);
+  assertThrows(() => directDriveUrl(new URL("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMn")), ToolError, "dosar");
+  for (const raw of [
+    "https://drive.google.com/file/d/1AbCdEfGhIjKlMn/view?usp=sharing&resourcekey=0-AbC_d",
+    "https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMn&resourcekey=0-AbC_d",
+  ]) assertEquals(directDriveUrl(new URL(raw)).href, `${direct}&resourcekey=0-AbC_d`);
+  assertEquals(directDriveUrl(new URL("https://a.example/x.jpg")).href, "https://a.example/x.jpg");
+
+  const page: Transport = (url) => {
+    assertEquals(String(url), direct);
+    return Promise.resolve(new Response("<html>Sign in</html>", { status: 200, headers: { "content-type": "text/html" } }));
+  };
+  await assertRejects(
+    () => downloadImage("https://drive.google.com/file/d/1AbCdEfGhIjKlMn/view", page, publicDns),
+    ToolError,
+    "Oricine are linkul",
+  );
+  const html: Transport = () => Promise.resolve(new Response("<html></html>", { headers: { "content-type": "text/html" } }));
+  await assertRejects(() => downloadImage("https://a.example/p", html, publicDns), ToolError, "pagină web");
+});
+
+Deno.test("a download cut off midway is a clear error, not a crash", async () => {
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(new Uint8Array([0xff, 0xd8, 0xff]));
+      controller.error(new TypeError("connection reset"));
+    },
+  });
+  const cut: Transport = () => Promise.resolve(new Response(body));
+  const error = await assertRejects(() => downloadImage("https://a.example/p.jpg", cut, publicDns), ToolError, "întrerupt");
+  assertEquals((error as ToolError).code, "DOWNLOAD");
 });
 
 Deno.test("roster counts open sessions plus dated packages valid on the session day", () => {
@@ -478,4 +562,319 @@ Deno.test("removing an age limit on update checks the cleared value, not the old
   checkUpdatedAges({ age_from: null, age_to: 5 }, current);
   assertThrows(() => checkUpdatedAges({ age_from: 15 }, current), ToolError, "Vârsta minimă");
   assertThrows(() => checkUpdatedAges({ age_to: 5 }, current), ToolError, "Vârsta minimă");
+});
+
+function chain(result: unknown, calls: unknown[][] = []): unknown {
+  const builder: unknown = new Proxy({}, {
+    get: (_target, prop) => {
+      if (prop === "then") return (resolve: (value: unknown) => void) => resolve(result);
+      return (...args: unknown[]) => {
+        calls.push([prop, ...args]);
+        return builder;
+      };
+    },
+  });
+  return builder;
+}
+
+const photoTool = (name: string) => photoTools.find((t) => t.name === name)! as unknown as ToolDef;
+const COURSE_ID = "22222222-2222-4222-8222-222222222222";
+
+Deno.test("photo places resolve to the caller's club, own profile or the given offer", () => {
+  const club = { role: "CLUB" as const, clubId: "33333333-3333-4333-8333-333333333333", userId: COACH.userId };
+  assertEquals(placeTarget(club, "club_logo"), club.clubId);
+  assertEquals(placeTarget(COACH, "profile_photo"), COACH.userId);
+  assertEquals(placeTarget(COACH, "camp_gallery", COURSE_ID), COURSE_ID);
+  assertThrows(() => placeTarget(COACH, "club_hero"), ToolError, "club");
+  assertThrows(() => placeTarget(club, "profile_photo"), ToolError, "antrenor");
+  assertThrows(() => placeTarget(COACH, "course_gallery"), ToolError, "id-ul");
+});
+
+Deno.test("gallery order and captions follow the site rules", () => {
+  const rows = ["a", "b", "c", "d"].map((id) => ({ id }));
+  assertEquals(reorder(rows, "c", 1).map((r) => r.id), ["c", "a", "b", "d"]);
+  assertEquals(reorder(rows, "a", 9).map((r) => r.id), ["b", "c", "d", "a"]);
+  assertEquals(reorder(rows, "b", 2).map((r) => r.id), ["a", "b", "c", "d"]);
+  assertThrows(() => reorder(rows, "x", 1), ToolError);
+  assertEquals(cleanCaption("  Încălzirea  "), "Încălzirea");
+  assertEquals(cleanCaption("   "), null);
+  assertThrows(() => cleanCaption("x".repeat(CAPTION_MAX + 1)), ToolError, "60");
+  assertEquals(GALLERY_MAX, 12);
+});
+
+Deno.test("gallery uploads need the parents' consent confirmed", () => {
+  const input = photoTool("add_gallery_photo_from_url").input;
+  const base = { kind: "camp", id: COURSE_ID, imageUrl: "https://example.com/a.jpg" };
+  assert(input.safeParse({ ...base, consentConfirmed: true }).success);
+  assert(!input.safeParse({ ...base, consentConfirmed: false }).success);
+  assert(!input.safeParse(base).success);
+});
+
+Deno.test("a full gallery is refused before anything is downloaded", async () => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({ id: `p${i}`, storage_path: `x/${i}.jpg`, display_order: i, caption: null }));
+  const db = {
+    rpc: () => Promise.resolve({ data: true, error: null }),
+    from: () => chain({ data: rows, error: null }),
+    storage: { from: () => ({ upload: () => Promise.reject(new Error("must not upload")) }) },
+  };
+  const ctx = { ...COACH, db, now: () => new Date() } as unknown as ToolContext;
+  const run = photoTool("add_gallery_photo_from_url").run({
+    kind: "course",
+    id: COURSE_ID,
+    imageUrl: "https://example.com/a.jpg",
+    consentConfirmed: true,
+  } as never, ctx);
+  const error = await assertRejects(() => run, ToolError, "12 poze");
+  assertEquals((error as ToolError).code, "GALLERY_FULL");
+});
+
+Deno.test("an upload link is created for the exact place and refused by RLS for others", async () => {
+  const tool = photoTool("create_photo_upload_link");
+  const make = (insert: { data: unknown; error: unknown }) => {
+    const calls: unknown[][] = [];
+    let n = 0;
+    const db = { from: () => chain(n++ === 0 ? { data: null, error: null } : insert, calls) };
+    const ctx = { ...COACH, db, siteUrl: "https://motion.test/", now: () => new Date("2026-12-10T10:00:00Z") } as unknown as ToolContext;
+    return { calls, ctx };
+  };
+  const ok = make({ data: { id: "44444444-4444-4444-8444-444444444444", expires_at: "2026-12-10T10:30:00Z" }, error: null });
+  const result = await tool.run({ place: "camp_gallery", id: COURSE_ID } as never, ok.ctx) as Logged;
+  assertEquals(result.url, "https://motion.test/incarca-poze/44444444-4444-4444-8444-444444444444");
+  assertEquals(result.id, COURSE_ID);
+  assert(ok.calls.some((c) => c[0] === "lt" && c[1] === "expires_at"));
+  const inserted = ok.calls.find((c) => c[0] === "insert")![1];
+  // client_id is filled by the database from the token, never sent by the caller.
+  assertEquals(inserted, { place: "camp_gallery", target_id: COURSE_ID });
+  const refused = make({ data: null, error: { code: "42501", message: "new row violates row-level security policy" } });
+  const error = await assertRejects(() => tool.run({ place: "camp_gallery", id: COURSE_ID } as never, refused.ctx), ToolError);
+  assertEquals((error as ToolError).code, "NOT_FOUND");
+});
+
+Deno.test("photo tools are limited to the right roles", () => {
+  const roles = (name: string) => photoTool(name).roles;
+  assertEquals(roles("set_club_image_from_url"), ["CLUB"]);
+  assertEquals(roles("clear_club_image"), ["CLUB"]);
+  assertEquals(roles("set_profile_photo_from_url"), ["COACH"]);
+  assertEquals(roles("clear_profile_photo"), ["COACH"]);
+  assertEquals(photoTool("delete_gallery_photo").kind, "destructive");
+  assertEquals(photoTool("list_photos").kind, "read");
+});
+
+Deno.test("moving a gallery photo is one database call, never row by row", async () => {
+  const calls: unknown[][] = [];
+  const rpcCalls: unknown[][] = [];
+  const db = {
+    rpc: (name: string, args: unknown) => {
+      rpcCalls.push([name, args]);
+      return Promise.resolve({ data: COURSE_ID, error: null });
+    },
+    from: () => chain({ data: [], error: null }, calls),
+    storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: "u" } }) }) },
+  };
+  const ctx = { ...COACH, db, now: () => new Date() } as unknown as ToolContext;
+  const photoId = "55555555-5555-4555-8555-555555555555";
+  const result = await photoTool("move_gallery_photo").run({ kind: "course", photoId, position: 2 } as never, ctx) as Logged;
+  assertEquals(rpcCalls, [["move_gallery_photo", { p_kind: "course", p_photo_id: photoId, p_position: 2 }]]);
+  assert(!calls.some((c) => c[0] === "update"));
+  assertEquals(result.id, COURSE_ID);
+});
+
+Deno.test("a gallery photo stays when its file cannot be removed", async () => {
+  const calls: unknown[][] = [];
+  const db = {
+    rpc: () => Promise.resolve({ data: true, error: null }),
+    from: () => chain({ data: { course_id: COURSE_ID, storage_path: `${COURSE_ID}/gallery/a.jpg` }, error: null }, calls),
+    storage: {
+      from: () => ({
+        remove: () => Promise.resolve({ data: [], error: { message: "down" } }),
+        list: () => Promise.resolve({ data: [{ name: "a.jpg" }], error: null }),
+      }),
+    },
+  };
+  const ctx = { ...COACH, db, now: () => new Date() } as unknown as ToolContext;
+  const photoId = "55555555-5555-4555-8555-555555555555";
+  const error = await assertRejects(
+    () => photoTool("delete_gallery_photo").run({ kind: "course", photoId } as never, ctx),
+    ToolError,
+    "a rămas în galerie",
+  );
+  assertEquals((error as ToolError).code, "STORAGE");
+  assert(!calls.some((c) => c[0] === "delete"));
+});
+
+Deno.test("a replaced image keeps its new file when the write may have gone through", async () => {
+  const removed: string[] = [];
+  let reads = 0;
+  const slot = { table: "clubs", column: "logo_storage_path", id: COURSE_ID, bucket: "club-assets", folder: `${COURSE_ID}/logo` };
+  let uploaded = "";
+  const db = {
+    from: () =>
+      chain(
+        reads++ === 0
+          ? { data: { logo_storage_path: "old.jpg" }, error: null }
+          : reads === 2
+          ? { data: null, error: { code: "57014", message: "timeout" } }
+          : { data: { logo_storage_path: uploaded }, error: null },
+      ),
+    storage: {
+      from: () => ({
+        upload: (path: string) => {
+          uploaded = path;
+          return Promise.resolve({ error: null });
+        },
+        remove: (paths: string[]) => {
+          removed.push(...paths);
+          return Promise.resolve({ data: paths, error: null });
+        },
+      }),
+    },
+  };
+  const ctx = { ...COACH, db } as unknown as ToolContext;
+  const image = { bytes: new Uint8Array([0xff, 0xd8, 0xff]), ext: "jpg", type: "image/jpeg" };
+  await assertRejects(() => writeColumnImage(ctx, slot, image), ToolError);
+  assertEquals(removed, []);
+});
+
+const STREAM = (text: string | Uint8Array) => {
+  const bytes = typeof text === "string" ? new TextEncoder().encode(text) : text;
+  let sent = false;
+  return {
+    read: (p: Uint8Array) => {
+      if (sent) return Promise.resolve(null);
+      sent = true;
+      p.set(bytes.subarray(0, p.length));
+      return Promise.resolve(Math.min(bytes.length, p.length));
+    },
+  };
+};
+
+Deno.test("the pinned connection reads plain, chunked, redirect and oversized answers", async () => {
+  const plain = await readHttpResponse(STREAM("HTTP/1.1 200 OK\r\nContent-Length: 3\r\nContent-Type: image/jpeg\r\n\r\nabcEXTRA"));
+  assertEquals(plain.status, 200);
+  assertEquals(new TextDecoder().decode(await plain.arrayBuffer()), "abc");
+  const chunked = await readHttpResponse(STREAM("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nab\r\n3;x=1\r\ncde\r\n0\r\n\r\n"));
+  assertEquals(new TextDecoder().decode(await chunked.arrayBuffer()), "abcde");
+  const moved = await readHttpResponse(STREAM("HTTP/1.1 302 Found\r\nLocation: /img.jpg\r\n\r\n"));
+  assertEquals([moved.status, moved.headers.get("location")], [302, "/img.jpg"]);
+  await assertRejects(() => readHttpResponse(STREAM("HTTP/1.1 200 OK\r\nContent-Length: 99999999\r\n\r\n")), ToolError, "8 MB");
+  await assertRejects(() => readHttpResponse(STREAM("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nabc")), ToolError, "întrerupt");
+  await assertRejects(() => readHttpResponse(STREAM("SSH-2.0-OpenSSH\r\n\r\n")), ToolError, "nu îl pot citi");
+  const broken = { read: () => Promise.reject(new Error("reset")) };
+  await assertRejects(() => readHttpResponse(broken), ToolError, "întrerupt");
+});
+
+Deno.test("the 10 second limit covers the DNS lookup too", async () => {
+  const hanging: Resolver = () => new Promise(() => {});
+  const never: Transport = () => Promise.reject(new Error("must not connect"));
+  const started = Date.now();
+  await assertRejects(() => downloadImage("https://slow.example/p.jpg", never, hanging, 50), ToolError, "prea mult");
+  assert(Date.now() - started < 2000);
+  const slowServer: Transport = () => new Promise(() => {});
+  await assertRejects(() => downloadImage("https://a.example/p.jpg", slowServer, publicDns, 50), ToolError, "prea mult");
+});
+
+const PARTS = (...texts: string[]) => {
+  const queue = texts.map((t) => new TextEncoder().encode(t));
+  return {
+    read: (p: Uint8Array) => {
+      const next = queue.shift();
+      if (!next) return Promise.resolve(null);
+      p.set(next);
+      return Promise.resolve(next.length);
+    },
+  };
+};
+const OK_CHUNKED = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n";
+
+Deno.test("a chunked body cut before its full terminator is refused, not saved truncated", async () => {
+  for (const body of ["2\r\nab\r\n0\r\n", "2\r\nab\r\n0", "2\r\nab\r\n", "2\r\nab", "2\r\nabX\r\n0\r\n\r\n", "5\r\nab"]) {
+    await assertRejects(() => readHttpResponse(STREAM(OK_CHUNKED + body)), ToolError, "întrerupt", body);
+  }
+  const trailers = await readHttpResponse(PARTS(OK_CHUNKED, "2\r\nab\r\n", "0\r\nX-Sum: 1\r\n\r\n"));
+  assertEquals(new TextDecoder().decode(await trailers.arrayBuffer()), "ab");
+});
+
+Deno.test("informational 1xx answers, Early Hints included, are skipped for the final one", async () => {
+  const hinted = await readHttpResponse(STREAM(
+    "HTTP/1.1 103 Early Hints\r\nLink: </a.css>; rel=preload\r\n\r\nHTTP/1.1 100 Continue\r\n\r\n" +
+      "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nX-Final: yes\r\n\r\nok",
+  ));
+  assertEquals([hinted.status, hinted.headers.get("x-final"), hinted.headers.get("link")], [200, "yes", null]);
+  assertEquals(new TextDecoder().decode(await hinted.arrayBuffer()), "ok");
+  const split = await readHttpResponse(PARTS("HTTP/1.1 103 Early Hints\r\n", "\r\nHTTP/1.1 302 Fo", "und\r\nLocation: /x\r\n\r\n"));
+  assertEquals([split.status, split.headers.get("location")], [302, "/x"]);
+  await assertRejects(() => readHttpResponse(STREAM("HTTP/1.1 103 Early Hints\r\n\r\n")), ToolError, "întrerupt");
+  await assertRejects(() => readHttpResponse(STREAM("HTTP/1.1 103 Early Hints\r\n\r\n".repeat(12))), ToolError, "nu îl pot citi");
+});
+
+Deno.test("a connection that opens after the deadline is closed and the request never leaves", async () => {
+  const sent: Uint8Array[] = [];
+  let closed = 0;
+  let handshakes = 0;
+  const fakeConn = (handshakeMs = 0) => ({
+    handshake: () => new Promise<void>((resolve) => setTimeout(resolve, handshakeMs)),
+    write: (p: Uint8Array) => {
+      sent.push(p);
+      return Promise.resolve(p.length);
+    },
+    read: () => Promise.resolve(null),
+    close: () => {
+      closed++;
+    },
+  });
+  const realConnect = Deno.connect;
+  const realStartTls = Deno.startTls;
+  const stub = (name: "connect" | "startTls", value: unknown) =>
+    Object.defineProperty(Deno, name, { value, configurable: true, writable: true });
+  try {
+    stub("connect", () => new Promise((resolve) => setTimeout(() => resolve(fakeConn()), 60)));
+    stub("startTls", () => {
+      handshakes++;
+      return Promise.resolve(fakeConn());
+    });
+    await assertRejects(
+      () => pinnedTransport(new URL("https://a.example/p.jpg"), "93.184.216.34", AbortSignal.timeout(10)),
+      ToolError,
+      "prea mult",
+    );
+    assertEquals([sent.length, handshakes], [0, 0]);
+    assert(closed >= 1);
+
+    // The deadline passing during the TLS handshake stops it the same way.
+    closed = 0;
+    stub("connect", () => Promise.resolve(fakeConn()));
+    stub("startTls", () => new Promise((resolve) => setTimeout(() => resolve(fakeConn()), 60)));
+    await assertRejects(
+      () => pinnedTransport(new URL("https://a.example/p.jpg"), "93.184.216.34", AbortSignal.timeout(10)),
+      ToolError,
+      "prea mult",
+    );
+    assertEquals(sent.length, 0);
+    assert(closed >= 1);
+
+    // Remus' case: startTls returns at once, the TLS handshake itself ends
+    // after the deadline. Not one byte of the HTTP request may be written.
+    closed = 0;
+    let handshakeDone = false;
+    stub("connect", () => Promise.resolve(fakeConn()));
+    stub("startTls", () => {
+      const conn = fakeConn(60);
+      const handshake = conn.handshake;
+      conn.handshake = () => handshake().then(() => {
+        handshakeDone = true;
+      });
+      return Promise.resolve(conn);
+    });
+    await assertRejects(
+      () => pinnedTransport(new URL("https://a.example/p.jpg"), "93.184.216.34", AbortSignal.timeout(10)),
+      ToolError,
+      "prea mult",
+    );
+    assert(handshakeDone);
+    assertEquals(sent.length, 0);
+    assert(closed >= 1);
+  } finally {
+    stub("connect", realConnect);
+    stub("startTls", realStartTls);
+  }
 });

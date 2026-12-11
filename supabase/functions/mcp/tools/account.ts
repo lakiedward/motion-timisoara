@@ -46,7 +46,7 @@ export const accountTools = [
           "abonamentul și plata lui (doar pe site)",
           "activarea plăților online Stripe (doar pe site)",
           "rambursări",
-          "galerii foto, atașamente și fișiere de regulament (doar pe site)",
+          "atașamente la anunțuri și fișiere de regulament (doar pe site)",
           "concursuri (doar pe site)",
         ],
       };
