@@ -188,9 +188,16 @@ function dechunk(raw: Uint8Array): Uint8Array {
     if (lineEnd < 0) throw new ToolError(INTERRUPTED, "DOWNLOAD");
     const length = parseInt(new TextDecoder().decode(raw.subarray(at, lineEnd)).split(";")[0].trim(), 16);
     if (!Number.isInteger(length) || length < 0) throw invalid();
+    if (length === 0) {
+      // "0\r\n", optional trailers, then an empty line: without that end the
+      // body may be cut, so it is refused rather than saved truncated.
+      if (indexOfBytes(raw, CRLF2, lineEnd) < 0) throw new ToolError(INTERRUPTED, "DOWNLOAD");
+      return join(parts, size);
+    }
     at = lineEnd + 2;
-    if (length === 0) return join(parts, size);
-    if (at + length > raw.length) throw new ToolError(INTERRUPTED, "DOWNLOAD");
+    if (at + length + 2 > raw.length || raw[at + length] !== 13 || raw[at + length + 1] !== 10) {
+      throw new ToolError(INTERRUPTED, "DOWNLOAD");
+    }
     size += length;
     if (size > HERO_MAX_BYTES) throw tooLarge();
     parts.push(raw.subarray(at, at + length));
@@ -217,16 +224,27 @@ export async function readHttpResponse(conn: Readable): Promise<Response> {
 
   let head: Uint8Array<ArrayBuffer> = new Uint8Array(0);
   let end = -1;
-  while (end < 0) {
-    const chunk = await read();
-    if (!chunk) throw new ToolError(INTERRUPTED, "DOWNLOAD");
-    head = join([head, chunk], head.length + chunk.length);
-    end = indexOfBytes(head, CRLF2, Math.max(0, head.length - chunk.length - 3));
-    if (end < 0 && head.length > HEAD_MAX) throw invalid();
+  let statusLine = "";
+  let lines: string[] = [];
+  let status = 0;
+  // Informational answers (100 Continue, 103 Early Hints) come before the
+  // final one on the same connection; they are skipped.
+  for (let informational = 0; ; informational++) {
+    end = indexOfBytes(head, CRLF2);
+    while (end < 0) {
+      const chunk = await read();
+      if (!chunk) throw new ToolError(INTERRUPTED, "DOWNLOAD");
+      head = join([head, chunk], head.length + chunk.length);
+      end = indexOfBytes(head, CRLF2, Math.max(0, head.length - chunk.length - 3));
+      if (end < 0 && head.length > HEAD_MAX) throw invalid();
+    }
+    [statusLine, ...lines] = new TextDecoder().decode(head.subarray(0, end)).split("\r\n");
+    status = Number(statusLine.match(/^HTTP\/1\.[01] (\d{3})/)?.[1]);
+    if (!status || status < 100 || status > 599) throw invalid();
+    if (status >= 200) break;
+    if (informational >= 10) throw invalid();
+    head = head.slice(end + 4);
   }
-  const [statusLine, ...lines] = new TextDecoder().decode(head.subarray(0, end)).split("\r\n");
-  const status = Number(statusLine.match(/^HTTP\/1\.[01] (\d{3})/)?.[1]);
-  if (!status || status < 200 || status > 599) throw invalid();
   const headers = new Headers();
   for (const line of lines) {
     const colon = line.indexOf(":");
@@ -271,9 +289,13 @@ export const pinnedTransport: Transport = async (url, address, signal) => {
   };
   signal.addEventListener("abort", close, { once: true });
   try {
+    // A connect or TLS handshake that finishes after the deadline is closed
+    // at once and the request is never sent.
     const tcp = await Deno.connect({ hostname: address, port: url.port ? Number(url.port) : 443 });
     conn = tcp;
+    if (signal.aborted) throw new ToolError(TIMED_OUT, "DOWNLOAD");
     conn = await Deno.startTls(tcp, { hostname: url.hostname });
+    if (signal.aborted) throw new ToolError(TIMED_OUT, "DOWNLOAD");
     const request = [
       `GET ${url.pathname || "/"}${url.search} HTTP/1.1`,
       `Host: ${url.host}`,

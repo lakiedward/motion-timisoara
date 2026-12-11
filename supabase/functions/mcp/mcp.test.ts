@@ -16,6 +16,7 @@ import {
   directDriveUrl,
   downloadImage,
   isPrivateAddress,
+  pinnedTransport,
   readHttpResponse,
   type Resolver,
   type Transport,
@@ -770,4 +771,87 @@ Deno.test("the 10 second limit covers the DNS lookup too", async () => {
   assert(Date.now() - started < 2000);
   const slowServer: Transport = () => new Promise(() => {});
   await assertRejects(() => downloadImage("https://a.example/p.jpg", slowServer, publicDns, 50), ToolError, "prea mult");
+});
+
+const PARTS = (...texts: string[]) => {
+  const queue = texts.map((t) => new TextEncoder().encode(t));
+  return {
+    read: (p: Uint8Array) => {
+      const next = queue.shift();
+      if (!next) return Promise.resolve(null);
+      p.set(next);
+      return Promise.resolve(next.length);
+    },
+  };
+};
+const OK_CHUNKED = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n";
+
+Deno.test("a chunked body cut before its full terminator is refused, not saved truncated", async () => {
+  for (const body of ["2\r\nab\r\n0\r\n", "2\r\nab\r\n0", "2\r\nab\r\n", "2\r\nab", "2\r\nabX\r\n0\r\n\r\n", "5\r\nab"]) {
+    await assertRejects(() => readHttpResponse(STREAM(OK_CHUNKED + body)), ToolError, "întrerupt", body);
+  }
+  const trailers = await readHttpResponse(PARTS(OK_CHUNKED, "2\r\nab\r\n", "0\r\nX-Sum: 1\r\n\r\n"));
+  assertEquals(new TextDecoder().decode(await trailers.arrayBuffer()), "ab");
+});
+
+Deno.test("informational 1xx answers, Early Hints included, are skipped for the final one", async () => {
+  const hinted = await readHttpResponse(STREAM(
+    "HTTP/1.1 103 Early Hints\r\nLink: </a.css>; rel=preload\r\n\r\nHTTP/1.1 100 Continue\r\n\r\n" +
+      "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nX-Final: yes\r\n\r\nok",
+  ));
+  assertEquals([hinted.status, hinted.headers.get("x-final"), hinted.headers.get("link")], [200, "yes", null]);
+  assertEquals(new TextDecoder().decode(await hinted.arrayBuffer()), "ok");
+  const split = await readHttpResponse(PARTS("HTTP/1.1 103 Early Hints\r\n", "\r\nHTTP/1.1 302 Fo", "und\r\nLocation: /x\r\n\r\n"));
+  assertEquals([split.status, split.headers.get("location")], [302, "/x"]);
+  await assertRejects(() => readHttpResponse(STREAM("HTTP/1.1 103 Early Hints\r\n\r\n")), ToolError, "întrerupt");
+  await assertRejects(() => readHttpResponse(STREAM("HTTP/1.1 103 Early Hints\r\n\r\n".repeat(12))), ToolError, "nu îl pot citi");
+});
+
+Deno.test("a connection that opens after the deadline is closed and the request never leaves", async () => {
+  const sent: Uint8Array[] = [];
+  let closed = 0;
+  let handshakes = 0;
+  const fakeConn = () => ({
+    write: (p: Uint8Array) => {
+      sent.push(p);
+      return Promise.resolve(p.length);
+    },
+    read: () => Promise.resolve(null),
+    close: () => {
+      closed++;
+    },
+  });
+  const realConnect = Deno.connect;
+  const realStartTls = Deno.startTls;
+  const stub = (name: "connect" | "startTls", value: unknown) =>
+    Object.defineProperty(Deno, name, { value, configurable: true, writable: true });
+  try {
+    stub("connect", () => new Promise((resolve) => setTimeout(() => resolve(fakeConn()), 60)));
+    stub("startTls", () => {
+      handshakes++;
+      return Promise.resolve(fakeConn());
+    });
+    await assertRejects(
+      () => pinnedTransport(new URL("https://a.example/p.jpg"), "93.184.216.34", AbortSignal.timeout(10)),
+      ToolError,
+      "prea mult",
+    );
+    assertEquals([sent.length, handshakes], [0, 0]);
+    assert(closed >= 1);
+
+    // The deadline passing during the TLS handshake stops it the same way.
+    closed = 0;
+    stub("connect", () => Promise.resolve(fakeConn()));
+    stub("startTls", () => new Promise((resolve) => setTimeout(() => resolve(fakeConn()), 60)));
+    await assertRejects(
+      () => pinnedTransport(new URL("https://a.example/p.jpg"), "93.184.216.34", AbortSignal.timeout(10)),
+      ToolError,
+      "prea mult",
+    );
+    assertEquals(sent.length, 0);
+    assert(closed >= 1);
+  } finally {
+    stub("connect", realConnect);
+    stub("startTls", realStartTls);
+  }
 });
