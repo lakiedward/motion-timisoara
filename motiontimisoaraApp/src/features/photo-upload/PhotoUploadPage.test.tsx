@@ -6,6 +6,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
 
 import PhotoUploadPage from './PhotoUploadPage'
+import { MESAJ_NU_E_POZA, PozaNerecunoscuta } from '@/lib/image-signature'
+import { contentFor } from '@/test/image-files'
 import { RequireAuth } from '@/routes/guards'
 import { signOut } from '@/api/auth'
 import { adaugaPozeGalerie, getPozeGalerie } from '@/api/photo-gallery'
@@ -73,7 +75,7 @@ function Probe() {
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
+  return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/incarca-poze/${LINK_ID}`]}>
         <Routes>
@@ -88,7 +90,11 @@ function renderPage() {
 }
 
 function photo(name = 'poza.jpg', type = 'image/jpeg') {
-  return new File(['x'], name, { type })
+  return new File([contentFor(type)], name, { type })
+}
+
+function textNamedJpg(name = 'notite.jpg') {
+  return new File(['doar text, nu e poză'], name, { type: 'image/jpeg' })
 }
 
 beforeEach(() => {
@@ -270,6 +276,45 @@ test.each([
 
   expect(await screen.findByRole('alert')).toHaveTextContent(message)
   expect(markUsed).not.toHaveBeenCalled()
+})
+
+test('hero and club cover: a text file named .jpg is refused before saving, the link stays open', async () => {
+  for (const place of ['course_hero', 'club_hero'] as const) {
+    getLink.mockResolvedValue(
+      link({ place, targetId: place === 'club_hero' ? 'club-1' : COURSE_ID }),
+    )
+    const user = userEvent.setup({ applyAccept: false })
+    const view = renderPage()
+    const label = place === 'club_hero' ? 'Coperta clubului' : 'Poza principală a cursului'
+
+    await user.upload(await screen.findByLabelText(label), textNamedJpg())
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(MESAJ_NU_E_POZA))
+    expect(save).not.toHaveBeenCalled()
+    expect(markUsed).not.toHaveBeenCalled()
+    expect(screen.queryByText(/Gata\./)).not.toBeInTheDocument()
+    expect(screen.getByLabelText(label)).toBeInTheDocument()
+    view.unmount()
+    vi.clearAllMocks()
+  }
+})
+
+test('gallery: a text file named .jpg is refused with the #495 message, nothing closes the link', async () => {
+  getLink.mockResolvedValue(link({ place: 'camp_gallery' }))
+  save.mockRejectedValue(new PozaNerecunoscuta())
+  const user = userEvent.setup({ applyAccept: false })
+  renderPage()
+
+  await user.click(await screen.findByRole('checkbox'))
+  await user.upload(
+    document.querySelector('input[type="file"]') as HTMLInputElement,
+    textNamedJpg('fals.jpg'),
+  )
+
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith(`fals.jpg: ${MESAJ_NU_E_POZA}`))
+  expect(markUsed).not.toHaveBeenCalled()
+  expect(screen.queryByText(/Gata\./)).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Adaugă poze' })).toBeEnabled()
 })
 
 test('a file that is not an image is refused before upload', async () => {

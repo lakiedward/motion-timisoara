@@ -1,5 +1,6 @@
 import { MAX_POZE_GALERIE } from '@/api/photo-gallery'
 import { SavePhotoError, savePhotoToUploadLink, type PhotoPlace } from '@/api/photo-upload-links'
+import { mesajEroarePoza } from '@/lib/image-signature'
 import { motivUrcareEsuata } from '@/lib/upload-error'
 
 export type SinglePlace = Exclude<
@@ -21,7 +22,9 @@ export function linkClosedBy(error: unknown): LinkClosed | null {
 }
 
 export function uploadErrorText(error: unknown): string {
-  return error instanceof SavePhotoError ? error.message : motivUrcareEsuata(error)
+  return error instanceof SavePhotoError
+    ? error.message
+    : mesajEroarePoza(error, motivUrcareEsuata(error))
 }
 
 export async function addGalleryPhotos(
