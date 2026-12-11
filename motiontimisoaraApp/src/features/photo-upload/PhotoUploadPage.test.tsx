@@ -10,6 +10,7 @@ import { RequireAuth } from '@/routes/guards'
 import { signOut } from '@/api/auth'
 import { adaugaPozeGalerie, getPozeGalerie } from '@/api/photo-gallery'
 import {
+  OLD_FILE_LEFT,
   SavePhotoError,
   getPhotoUploadLink,
   markPhotoUploadLinkUsed,
@@ -195,6 +196,48 @@ test('course hero link: one save consumes the link, no separate close', async ()
   expect(markUsed).not.toHaveBeenCalled()
   expect(screen.queryByLabelText('Poza principală a cursului')).not.toBeInTheDocument()
   expect(document.querySelector('img[src="blob:x"]')).toBeInTheDocument()
+})
+
+test('hero: a replaced file left in storage shows a notice next to the success', async () => {
+  getLink.mockResolvedValue(link({ place: 'course_hero' }))
+  save.mockResolvedValue({ ...SINGLE_SAVED, warning: OLD_FILE_LEFT })
+  const user = userEvent.setup()
+  renderPage()
+
+  await user.upload(await screen.findByLabelText('Poza principală a cursului'), photo())
+
+  expect(
+    await screen.findByText('Gata. Întoarce-te în conversația cu asistentul.'),
+  ).toBeInTheDocument()
+  expect(screen.getByText(OLD_FILE_LEFT).closest('p')).toHaveAttribute('role', 'status')
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('gallery: adding waits for the real photo count', async () => {
+  getLink.mockResolvedValue(link())
+  vi.mocked(getPozeGalerie).mockReturnValue(new Promise(() => {}))
+  const user = userEvent.setup()
+  renderPage()
+
+  await user.click(await screen.findByRole('checkbox'))
+
+  expect(screen.getByRole('button', { name: 'Adaugă poze' })).toBeDisabled()
+  expect(screen.getByText('Se numără pozele…')).toBeInTheDocument()
+  expect(screen.queryByText('0 din 12 poze')).not.toBeInTheDocument()
+  await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, photo())
+  expect(save).not.toHaveBeenCalled()
+})
+
+test('gallery: a failed count keeps adding off', async () => {
+  getLink.mockResolvedValue(link())
+  vi.mocked(getPozeGalerie).mockRejectedValue(new Error('offline'))
+  const user = userEvent.setup()
+  renderPage()
+
+  await user.click(await screen.findByRole('checkbox'))
+
+  expect(await screen.findByText('Nu am putut încărca pozele.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Adaugă poze' })).toBeDisabled()
 })
 
 test('a file that is too large shows why and keeps the link unused', async () => {

@@ -84,8 +84,10 @@ export function GalleryPhotosEditor({
     onError: () => toast.error('Nu am putut schimba ordinea.'),
   })
 
+  const numarCunoscut = !isLoading && !isError
+
   const adauga = async (fisiere: File[]) => {
-    if (!fisiere.length || !canAdd()) return
+    if (!fisiere.length || !numarCunoscut || !canAdd()) return
     setSeLucreaza(true)
     try {
       const { adaugate, refuzate } = await adaugaPoze(fisiere, poze.length)
@@ -225,7 +227,7 @@ export function GalleryPhotosEditor({
           type="button"
           variant="outline"
           className="h-touch-target"
-          disabled={!acord || plina || ocupat}
+          disabled={!acord || !numarCunoscut || plina || ocupat}
           onClick={() =>
             canAdd() &&
             (galeriaSeDeschideNativ() ? void dinGalerieNativa() : input.current?.click())
@@ -235,7 +237,7 @@ export function GalleryPhotosEditor({
           {plina ? 'Galeria e plină' : seLucreaza ? 'Se urcă…' : 'Adaugă poze'}
         </Button>
         <span className="text-muted-foreground text-sm">
-          {poze.length} din {MAX_POZE_GALERIE} poze
+          {numarCunoscut ? `${poze.length} din ${MAX_POZE_GALERIE} poze` : 'Se numără pozele…'}
         </span>
       </div>
     </div>

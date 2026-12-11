@@ -21,7 +21,7 @@ export function SinglePhotoUpload({
 }: {
   link: UploadTarget & { place: SinglePlace }
   label: string
-  onSaved: (linkUsed: boolean) => void
+  onSaved: (linkUsed: boolean, warning?: string) => void
   onClosed: (reason: LinkClosed) => void
   canUpload: () => boolean
 }) {
@@ -32,7 +32,7 @@ export function SinglePhotoUpload({
     onSuccess: (saved) => {
       for (const queryKey of QUERIES_AFTER_UPLOAD[link.place])
         void qc.invalidateQueries({ queryKey })
-      onSaved(saved.linkUsed)
+      onSaved(saved.linkUsed, saved.warning)
     },
     onError: (error) => {
       const closed = linkClosedBy(error)

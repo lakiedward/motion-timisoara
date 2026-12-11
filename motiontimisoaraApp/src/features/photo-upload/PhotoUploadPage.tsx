@@ -48,16 +48,16 @@ const BLOCKED: Record<Blocked, { title: string; text: string }> = {
   },
 }
 
-function Note({ tone, children }: { tone: 'success' | 'error'; children: ReactNode }) {
+function Note({ tone, children }: { tone: 'success' | 'warning' | 'error'; children: ReactNode }) {
   const Icon = tone === 'success' ? CircleCheck : CircleAlert
   return (
     <p
-      role={tone === 'success' ? 'status' : 'alert'}
+      role={tone === 'error' ? 'alert' : 'status'}
       className={cn(
         'flex items-start gap-2 rounded-md px-3 py-2 text-sm font-medium',
-        tone === 'success'
-          ? 'bg-success/14 text-success-ink'
-          : 'bg-destructive/10 text-destructive',
+        tone === 'success' && 'bg-success/14 text-success-ink',
+        tone === 'warning' && 'bg-muted text-foreground',
+        tone === 'error' && 'bg-destructive/10 text-destructive',
       )}
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -123,7 +123,7 @@ function Picker({
 }: {
   target: UploadTarget
   onUploaded: () => void
-  onSaved: (linkUsed: boolean) => void
+  onSaved: (linkUsed: boolean, warning?: string) => void
   onClosed: (reason: LinkClosed) => void
   stillValid: () => boolean
   done: boolean
@@ -167,6 +167,7 @@ function ReadyView({ link, role }: { link: PhotoUploadLink; role: Role }) {
   const { expired, stillValid } = useLinkExpiry(link.expiresAt)
   const mark = useMutation({ mutationFn: () => markPhotoUploadLinkUsed(link.id) })
   const [saved, setSaved] = useState(false)
+  const [warning, setWarning] = useState<string | null>(null)
   const [closed, setClosed] = useState<LinkClosed | null>(null)
   const closedNow = useRef(false)
   const uploaded = saved || !mark.isIdle
@@ -176,7 +177,8 @@ function ReadyView({ link, role }: { link: PhotoUploadLink; role: Role }) {
     mark.mutate()
   }
 
-  const onSaved = (linkUsed: boolean) => {
+  const onSaved = (linkUsed: boolean, note?: string) => {
+    if (note) setWarning(note)
     if (linkUsed) setSaved(true)
     else onUploaded()
   }
@@ -196,7 +198,10 @@ function ReadyView({ link, role }: { link: PhotoUploadLink; role: Role }) {
 
   const progress =
     saved || mark.isSuccess ? (
-      <Note tone="success">Gata. Întoarce-te în conversația cu asistentul.</Note>
+      <div className="flex flex-col gap-2">
+        <Note tone="success">Gata. Întoarce-te în conversația cu asistentul.</Note>
+        {warning && <Note tone="warning">{warning}</Note>}
+      </div>
     ) : mark.isError ? (
       <div className="flex flex-col gap-2">
         <Note tone="error">
