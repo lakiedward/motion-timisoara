@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, Outlet, RouterProvider, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -70,7 +70,8 @@ function renderAt(path: string) {
     ],
     { initialEntries: [path] },
   )
-  return render(<RouterProvider router={router} />)
+  render(<RouterProvider router={router} />)
+  return router
 }
 
 async function openMoti(user: ReturnType<typeof userEvent.setup>) {
@@ -263,5 +264,28 @@ describe('Moti', () => {
     expect(
       within(panel).getByRole('button', { name: 'Cum schimb adresa unei locații?' }),
     ).toBeInTheDocument()
+  })
+  test('going back with the browser starts a clean visit', async () => {
+    const user = userEvent.setup()
+    const router = renderAt('/club/locations')
+    await user.type(screen.getByLabelText('Nume locație'), 'Bazin Nord')
+    let panel = await openMoti(user)
+    await askText(user, 'Unde pun piscina nouă?')
+    await user.click(await within(panel).findByRole('button', { name: 'Adaugă locație' }))
+    await user.click(await screen.findByRole('button', { name: 'Renunț' }))
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent('/club/locations/new'),
+    )
+    await act(() => router.navigate(-1))
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent(/^\/club\/locations$/),
+    )
+    expect(screen.getByLabelText('Nume locație')).toHaveValue('')
+    panel = await openMoti(user)
+    await askText(user, 'Unde pun piscina nouă?')
+    const buttons = await within(panel).findAllByRole('button', { name: 'Adaugă locație' })
+    await user.click(buttons[buttons.length - 1])
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByTestId('where')).toHaveTextContent('/club/locations/new')
   })
 })

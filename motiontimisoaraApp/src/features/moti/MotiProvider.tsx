@@ -36,8 +36,8 @@ export function MotiProvider({ children }: { children: ReactNode }) {
     list: [],
   })
   const [leaving, setLeaving] = useState<MotiGuide | null>(null)
-  const [touchedVisit, setTouchedVisit] = useState<string | null>(null)
-  const touched = touchedVisit === location.key
+  const [touchedVisit, setTouchedVisit] = useState<typeof location | null>(null)
+  const touched = touchedVisit === location
   const open = owner !== null && openFor === owner
   const exchanges = useMemo(
     () => (owner !== null && session.owner === owner ? session.list : []),
@@ -46,7 +46,7 @@ export function MotiProvider({ children }: { children: ReactNode }) {
   const setOpen = useCallback((next: boolean) => setOpenFor(next ? owner : null), [owner])
 
   useEffect(() => {
-    const visit = location.key
+    const visit = location
     const onInput = (event: Event) => {
       const target = event.target
       if (target instanceof Element && target.closest('[data-moti-panel]')) return
@@ -58,7 +58,7 @@ export function MotiProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('input', onInput, true)
       document.removeEventListener('change', onInput, true)
     }
-  }, [location.key])
+  }, [location])
 
   const context = useMemo<MotiContext | null>(
     () =>
