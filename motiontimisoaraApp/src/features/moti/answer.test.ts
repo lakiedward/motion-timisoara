@@ -19,6 +19,8 @@ describe('features Motion does not have', () => {
     'cum trimit SMS la toti parintii',
     'pot trimite un sms grupei de mâine?',
     'cum scriu pe WhatsApp la parinti',
+    'Mesaj pe WhatsApp la părinți',
+    'Cum postez un anunț fără WhatsApp? Cum trimit SMS părinților?',
     'cum trimit un SMS de confirmare după înscriere?',
     'cum trimit un anunț fără email, dar prin WhatsApp?',
     'cum dau un anunt pe Messenger',
@@ -42,6 +44,8 @@ describe('features Motion does not have', () => {
     'Unde văd notificarea SMS pentru plata cu cardul?',
     'Unde văd mesajul de confirmare pe WhatsApp?',
     'Cum creez un curs fără să-l export în Excel?',
+    'Cum postez un anunț în aplicație, nu prin WhatsApp?',
+    'Cum trimit un anunț în aplicație? Unde văd SMS-ul de confirmare a plății cu cardul?',
   ])('%s is not a missing feature unless it names one', (question) => {
     expect(missingCapability(question)).toBeUndefined()
   })
@@ -49,6 +53,7 @@ describe('features Motion does not have', () => {
   test.each([
     ['CLUB', 'Unde văd SMS-ul de confirmare a plății cu cardul?', 'club.card-payments'],
     ['CLUB', 'Cum postez un anunț în aplicație, fără WhatsApp?', 'club.announcement-new'],
+    ['CLUB', 'Cum postez un anunț în aplicație, nu prin WhatsApp?', 'club.announcement-new'],
     ['COACH', 'Cum tipăresc codul de la intrare fără Excel?', 'coach.entrance-code'],
     ['COACH', 'Unde văd SMS-ul de confirmare a plății cu cardul?', 'coach.card-payments'],
   ] as const)(

@@ -32,6 +32,10 @@ const SEND_ACTIONS = [
   "anuntam",
   "informez",
   "informa",
+  "mesaj",
+  "mesaje",
+  "notificare",
+  "notificari",
 ];
 
 const EXPORT_ACTIONS = [
@@ -74,24 +78,30 @@ export const MOTI_MISSING_CAPABILITIES: readonly MotiMissingCapability[] = [
   },
 ];
 
-const NEGATIONS = new Set(["fara"]);
 const TURNS = new Set(["dar", "ci", "insa", "doar", "numai"]);
+const MEANS = new Set(["prin", "pe", "in", "cu", "folosind"]);
 
-function plainWords(text: string): string[] {
+function sentences(text: string): string[][] {
   return text
     .toLowerCase()
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/whats app/g, "whatsapp")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()
-    .split(" ")
-    .filter(Boolean);
+    .split(/[.?!;\n]+/)
+    .map((part) =>
+      part
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim()
+        .split(" ")
+        .filter(Boolean),
+    )
+    .filter((words) => words.length > 0);
 }
 
 function negated(words: string[], index: number): boolean {
   for (let at = index - 1; at >= 0; at -= 1) {
-    if (NEGATIONS.has(words[at])) return true;
+    if (words[at] === "fara") return true;
+    if (words[at] === "nu" && MEANS.has(words[at + 1])) return true;
     if (TURNS.has(words[at])) return false;
   }
   return false;
@@ -110,8 +120,8 @@ function requested(
 export function missingCapability(
   text: string,
 ): MotiMissingCapability | undefined {
-  const words = plainWords(text);
+  const parts = sentences(text);
   return MOTI_MISSING_CAPABILITIES.find((capability) =>
-    requested(words, capability),
+    parts.some((words) => requested(words, capability)),
   );
 }
