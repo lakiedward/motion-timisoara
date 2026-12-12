@@ -9,15 +9,42 @@ function Invoke-MotiBudgetDocker {
     if ($LASTEXITCODE -ne 0) { throw "Docker command failed with exit code $LASTEXITCODE." }
 }
 
-$parallel = @'
+function Get-MotiParallelScript {
+    param([int] $First, [int] $Last, [int] $Amount)
+    $script = @'
 set -e
-for n in $(seq 101 140); do
+for n in $(seq FIRST LAST); do
   id=$(printf '00000000-0000-0000-0000-%012d' "$n")
-  psql -X -A -t -U supabase_admin -d moti_guide_budget_test -c "SELECT public.moti_reserve('$id'::uuid, 100000) ->> 'status'" > "/tmp/moti-$n.out" &
+  psql -X -A -t -U supabase_admin -d moti_guide_budget_test -c "SELECT public.moti_reserve('$id'::uuid, AMOUNT) ->> 'status'" > "/tmp/moti-FIRST-$n.out" &
 done
 wait
-cat /tmp/moti-*.out | sort | uniq -c
-'@ -replace "`r", ''
+cat /tmp/moti-FIRST-*.out | sort | uniq -c
+'@
+    return ($script -replace "`r", '' -replace 'FIRST', $First -replace 'LAST', $Last -replace 'AMOUNT', $Amount)
+}
+
+$pilotSetup = @'
+UPDATE public.moti_budget_months SET used_micro_usd = 0, requests = 0, cap_micro_usd = 5000000;
+DELETE FROM public.moti_rate_limits;
+INSERT INTO public.moti_pilot(max_calls, max_reserved_micro_usd) VALUES (40, 260000);
+'@
+
+$pilotFinal = @'
+DO $$
+DECLARE
+    v_calls INTEGER;
+    v_reserved BIGINT;
+    v_used BIGINT;
+BEGIN
+    SELECT calls, reserved_micro_usd INTO v_calls, v_reserved FROM public.moti_pilot WHERE active;
+    SELECT sum(used_micro_usd) INTO v_used FROM public.moti_budget_months;
+    IF v_calls <> 40 OR v_reserved <> 40000 OR v_used <> 40000 THEN
+        RAISE EXCEPTION '60 parallel calls under the 40-call pilot: calls %, reserved %, budget used %', v_calls, v_reserved, v_used;
+    END IF;
+END;
+$$;
+SELECT 'moti pilot stop concurrency check passed' AS result;
+'@
 
 $final = @'
 DO $$
@@ -50,8 +77,11 @@ try {
     Invoke-MotiBudgetDocker @('cp', (Join-Path $PSScriptRoot '../migrations'), "${containerName}:/tmp/migrations")
     Invoke-MotiBudgetDocker @('cp', (Join-Path $PSScriptRoot 'moti-guide-budget.sql'), "${containerName}:/tmp/test.sql")
     Invoke-MotiBudgetDocker @('exec', $containerName, 'psql', '-X', '-U', 'supabase_admin', '-d', $database, '-v', 'ON_ERROR_STOP=1', '-f', '/tmp/test.sql')
-    Invoke-MotiBudgetDocker @('exec', $containerName, 'bash', '-c', $parallel)
+    Invoke-MotiBudgetDocker @('exec', $containerName, 'bash', '-c', (Get-MotiParallelScript -First 101 -Last 140 -Amount 100000))
     Invoke-MotiBudgetDocker @('exec', $containerName, 'psql', '-X', '-U', 'supabase_admin', '-d', $database, '-v', 'ON_ERROR_STOP=1', '-c', $final)
+    Invoke-MotiBudgetDocker @('exec', $containerName, 'psql', '-X', '-U', 'supabase_admin', '-d', $database, '-v', 'ON_ERROR_STOP=1', '-c', $pilotSetup)
+    Invoke-MotiBudgetDocker @('exec', $containerName, 'bash', '-c', (Get-MotiParallelScript -First 141 -Last 200 -Amount 1000))
+    Invoke-MotiBudgetDocker @('exec', $containerName, 'psql', '-X', '-U', 'supabase_admin', '-d', $database, '-v', 'ON_ERROR_STOP=1', '-c', $pilotFinal)
 } finally {
     & docker rm --force --volumes $containerName *> $null
 }

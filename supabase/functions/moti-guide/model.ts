@@ -2,8 +2,11 @@ export const MOTI_MODEL = "gpt-6-luna";
 export const MAX_OUTPUT_TOKENS = 64;
 export const MAX_REQUEST_BYTES = 50_000;
 export const MAX_RESERVATION_MICRO_USD = 100_000;
-export const INPUT_NANO_USD_PER_TOKEN = 125;
+export const INPUT_NANO_USD_PER_TOKEN = 100;
+export const CACHED_INPUT_NANO_USD_PER_TOKEN = 10;
+export const CACHE_WRITE_NANO_USD_PER_TOKEN = 125;
 export const OUTPUT_NANO_USD_PER_TOKEN = 500;
+export const RESERVED_INPUT_NANO_USD_PER_TOKEN = CACHE_WRITE_NANO_USD_PER_TOKEN;
 export const MESSAGE_OVERHEAD_TOKENS = 200;
 
 export type GuideForModel = {
@@ -18,7 +21,12 @@ export type ModelChoice =
   | { status: "clarify" }
   | { status: "none" };
 
-export type Usage = { inputTokens: number; outputTokens: number };
+export type Usage = {
+  inputTokens: number;
+  cachedTokens: number;
+  cacheWriteTokens: number | null;
+  outputTokens: number;
+};
 
 export type ModelOutcome =
   | { kind: "answer"; choice: ModelChoice | null; usage: Usage | null }
@@ -81,14 +89,19 @@ export function requestBytes(body: unknown): number {
 
 export function reservationMicroUsd(bytes: number): number {
   return Math.ceil(
-    ((bytes + MESSAGE_OVERHEAD_TOKENS) * INPUT_NANO_USD_PER_TOKEN +
+    ((bytes + MESSAGE_OVERHEAD_TOKENS) * RESERVED_INPUT_NANO_USD_PER_TOKEN +
       MAX_OUTPUT_TOKENS * OUTPUT_NANO_USD_PER_TOKEN) / 1000,
   );
 }
 
 export function usageMicroUsd(usage: Usage): number {
+  const writes = usage.cacheWriteTokens ??
+    usage.inputTokens - usage.cachedTokens;
+  const ordinary = usage.inputTokens - usage.cachedTokens - writes;
   return Math.ceil(
-    (usage.inputTokens * INPUT_NANO_USD_PER_TOKEN +
+    (ordinary * INPUT_NANO_USD_PER_TOKEN +
+      usage.cachedTokens * CACHED_INPUT_NANO_USD_PER_TOKEN +
+      writes * CACHE_WRITE_NANO_USD_PER_TOKEN +
       usage.outputTokens * OUTPUT_NANO_USD_PER_TOKEN) / 1000,
   );
 }
@@ -105,7 +118,22 @@ export function readUsage(payload: unknown): Usage | null {
   const inputTokens = count(usage.input_tokens);
   const outputTokens = count(usage.output_tokens);
   if (inputTokens === null || outputTokens === null) return null;
-  return { inputTokens, outputTokens };
+  const details = usage.input_tokens_details as
+    | Record<string, unknown>
+    | null
+    | undefined;
+  const cachedTokens = details?.cached_tokens === undefined
+    ? 0
+    : count(details.cached_tokens);
+  const cacheWriteTokens = details?.cache_write_tokens === undefined
+    ? null
+    : count(details.cache_write_tokens);
+  if (cachedTokens === null) return null;
+  if (details?.cache_write_tokens !== undefined && cacheWriteTokens === null) {
+    return null;
+  }
+  if (cachedTokens + (cacheWriteTokens ?? 0) > inputTokens) return null;
+  return { inputTokens, cachedTokens, cacheWriteTokens, outputTokens };
 }
 
 function outputText(payload: unknown): string | null {
@@ -137,13 +165,20 @@ export function readChoice(
   } catch {
     return null;
   }
-  const { status, guideId } = (parsed ?? {}) as Record<string, unknown>;
-  if (status === "clarify") return { status: "clarify" };
-  if (status === "none") return { status: "none" };
-  if (status !== "match") return null;
-  if (typeof guideId !== "string" || !allowedIds.has(guideId)) {
-    return { status: "none" };
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return null;
   }
+  const keys = Object.keys(parsed).sort();
+  if (keys.length !== 2 || keys[0] !== "guideId" || keys[1] !== "status") {
+    return null;
+  }
+  const { status, guideId } = parsed as Record<string, unknown>;
+  if (typeof guideId !== "string") return null;
+  if (status === "clarify" || status === "none") {
+    return guideId === "" ? { status } : null;
+  }
+  if (status !== "match" || guideId === "") return null;
+  if (!allowedIds.has(guideId)) return { status: "none" };
   return { status: "match", guideId };
 }
 

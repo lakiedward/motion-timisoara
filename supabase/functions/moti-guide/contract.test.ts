@@ -10,24 +10,26 @@ import {
   MAX_REQUEST_BYTES,
   MAX_RESERVATION_MICRO_USD,
   readChoice,
+  readUsage,
   requestBytes,
   reservationMicroUsd,
   usageMicroUsd,
 } from "./model.ts";
-import { guidesForRole } from "../_shared/moti/catalog.ts";
+import { guidesForRole, MOTI_GUIDES } from "../_shared/moti/catalog.ts";
+import { isSensitiveQuestion } from "./person.ts";
 
 const clubGuides: GuideForModel[] = [
   {
     id: "club-location-new",
     title: "Adaugă o locație",
     phrases: ["unde pun piscina noua", "locatie noua"],
-    screens: ["club.locations"],
+    screens: ["locations"],
   },
   {
     id: "club-course-new",
     title: "Creează un curs",
     phrases: ["curs nou"],
-    screens: ["club.courses"],
+    screens: ["courses"],
   },
 ];
 const coachGuides: GuideForModel[] = [
@@ -35,7 +37,7 @@ const coachGuides: GuideForModel[] = [
     id: "coach-course-new",
     title: "Creează un curs",
     phrases: ["curs nou"],
-    screens: ["coach.courses"],
+    screens: ["courses"],
   },
 ];
 
@@ -60,7 +62,7 @@ function setup(overrides: Partial<MotiDeps> & { role?: string | null; reply?: ()
   const deps: MotiDeps = {
     authenticate: (req) => Promise.resolve(req.headers.get("Authorization") ? "user-1" : null),
     activeRole: () => Promise.resolve(overrides.role === undefined ? "CLUB" : overrides.role),
-    isScreen: (key) => ["club.locations", "club.courses", "coach.courses", "other"].includes(key),
+    isScreen: (key) => ["locations", "courses", "other"].includes(key),
     guidesForRole: (role) => role === "CLUB" ? clubGuides : coachGuides,
     looksSensitive: (text) => /\d{13}|@/.test(text),
     config: () => ({ enabled: true, apiKey: "test-key", baseUrl: "https://model.test/v1/" }),
@@ -102,7 +104,7 @@ function post(body: unknown, auth = true) {
   });
 }
 
-const question = { question: "Unde pun piscina nouă?", screen: "club.locations" };
+const question = { question: "Unde pun piscina nouă?", screen: "locations" };
 
 Deno.test("a club question gets the chosen guide and the reservation is settled with the real usage", async () => {
   const { handler, calls, reserves, settles, logs } = setup();
@@ -112,7 +114,7 @@ Deno.test("a club question gets the chosen guide and the reservation is settled 
   assertEquals(calls.length, 1);
   assertEquals(calls[0].url, "https://model.test/v1/responses");
   assertEquals(calls[0].auth, "Bearer test-key");
-  assertEquals(settles, [["2026-12-01", reserves[0], usageMicroUsd({ inputTokens: 900, outputTokens: 12 })]]);
+  assertEquals(settles, [["2026-12-01", reserves[0], 119]]);
   assertEquals(logs, [{ event: "moti_guide", outcome: "match", role: "CLUB" }]);
 });
 
@@ -126,7 +128,7 @@ Deno.test("the model request carries only the question, the screen and the role'
   assertEquals(body.max_output_tokens, MAX_OUTPUT_TOKENS);
   assertEquals(Object.keys(body).sort(), ["input", "instructions", "max_output_tokens", "model", "reasoning", "store", "text"]);
   assertEquals(JSON.parse(String(body.input)), {
-    screen: "club.locations",
+    screen: "locations",
     question: "Unde pun piscina nouă?",
     guides: [
       { id: "club-location-new", title: "Adaugă o locație", phrases: ["unde pun piscina noua", "locatie noua"], onScreen: true },
@@ -145,7 +147,7 @@ Deno.test("a coach only gets the coach guides", async () => {
     role: "COACH",
     reply: () => modelAnswer(JSON.stringify({ status: "match", guideId: "coach-course-new" })),
   });
-  const response = await handler(post({ question: "Cum fac un curs nou?", screen: "coach.courses" }));
+  const response = await handler(post({ question: "Cum fac un curs nou?", screen: "courses" }));
   assertEquals(await response.json(), { status: "match", guideId: "coach-course-new" });
   assert(!String(calls[0].body.input).includes("club-"));
 });
@@ -155,7 +157,7 @@ Deno.test("an id outside the role's guides becomes none", async () => {
     role: "COACH",
     reply: () => modelAnswer(JSON.stringify({ status: "match", guideId: "club-location-new" })),
   });
-  const response = await handler(post({ question: "Locație nouă", screen: "coach.courses" }));
+  const response = await handler(post({ question: "Locație nouă", screen: "courses" }));
   assertEquals(await response.json(), { status: "none" });
 });
 
@@ -192,11 +194,11 @@ Deno.test("invalid input is refused with 400 before any reservation", async () =
     "not json",
     [],
     { question: "Unde?" },
-    { question: "Unde?", screen: "club.locations", courseId: "abc" },
-    { question: "   ", screen: "club.locations" },
-    { question: "x".repeat(301), screen: "club.locations" },
+    { question: "Unde?", screen: "locations", courseId: "abc" },
+    { question: "   ", screen: "locations" },
+    { question: "x".repeat(301), screen: "locations" },
     { question: "Unde?", screen: "club.payments.secret" },
-    { question: 5, screen: "club.locations" },
+    { question: 5, screen: "locations" },
     { question: "Unde?", screen: "other", padding: "y".repeat(5000) },
   ];
   for (const body of cases) {
@@ -230,7 +232,7 @@ Deno.test("AI is off unless it is enabled and has a key", async () => {
 });
 
 Deno.test("cap and rate limit answer unavailable without calling the model", async () => {
-  for (const status of ["budget", "rate_limited"] as const) {
+  for (const status of ["budget", "rate_limited", "pilot_limit"] as const) {
     const { handler, calls, logs } = setup({ reserve: () => Promise.resolve({ status }) });
     const response = await handler(post(question));
     assertEquals(await response.json(), { status: "unavailable" });
@@ -295,13 +297,12 @@ Deno.test("a failed settlement keeps the answer and is logged", async () => {
 });
 
 Deno.test("the reservation bounds the real cost of any request", () => {
-  const body = buildModelRequest("ș".repeat(300), "club.locations", clubGuides);
+  const body = buildModelRequest("ș".repeat(300), "locations", clubGuides);
   const bytes = requestBytes(body);
   const reserved = reservationMicroUsd(bytes);
-  const worstCase = usageMicroUsd({ inputTokens: bytes + 200, outputTokens: MAX_OUTPUT_TOKENS });
+  const worstCase = usageMicroUsd({ inputTokens: bytes + 200, cachedTokens: 0, cacheWriteTokens: bytes + 200, outputTokens: MAX_OUTPUT_TOKENS });
   assert(reserved >= worstCase);
   assertEquals(reservationMicroUsd(1500 - 200), Math.ceil((1500 * 125 + 64 * 500) / 1000));
-  assertEquals(usageMicroUsd({ inputTokens: 1500, outputTokens: 200 }), 288);
 });
 
 Deno.test("only completed answers in the schema are read", () => {
@@ -311,6 +312,20 @@ Deno.test("only completed answers in the schema are read", () => {
   assertEquals(readChoice(payload("incomplete", '{"status":"match","guideId":"a"}'), ids), null);
   assertEquals(readChoice(payload("completed", '{"status":"open","guideId":"a"}'), ids), null);
   assertEquals(readChoice({ status: "completed", output: [{ type: "message", content: [{ type: "refusal", refusal: "no" }] }] }, ids), null);
+  for (const text of [
+    '{"status":"match","guideId":"a","why":"x"}',
+    '{"status":"match"}',
+    '{"status":"match","guideId":""}',
+    '{"status":"match","guideId":7}',
+    '{"status":"clarify","guideId":"a"}',
+    '{"status":"none","guideId":null}',
+    '["match","a"]',
+    '"match"',
+  ]) {
+    assertEquals(readChoice(payload("completed", text), ids), null, text);
+  }
+  assertEquals(readChoice(payload("completed", '{"guideId":"","status":"clarify"}'), ids), { status: "clarify" });
+  assertEquals(readChoice(payload("completed", '{"status":"match","guideId":"b"}'), ids), { status: "none" });
 });
 
 Deno.test("the shared catalog fits the limits and its steps, answers and paths never reach the model", () => {
@@ -328,5 +343,73 @@ Deno.test("the shared catalog fits the limits and its steps, answers and paths n
       assert(!sent.includes(JSON.stringify(guide.answer)), guide.id);
       for (const step of guide.steps) assert(!sent.includes(JSON.stringify(step)), guide.id);
     }
+  }
+});
+
+Deno.test("settlement uses the published rates per token kind; the reservation keeps the cache-write margin", () => {
+  const usage = (input_tokens: number, output_tokens: number, details?: Record<string, number>) =>
+    readUsage({ usage: { input_tokens, output_tokens, ...(details ? { input_tokens_details: details } : {}) } });
+  assertEquals(usageMicroUsd(usage(1500, 200, { cached_tokens: 0, cache_write_tokens: 0 })!), 250);
+  assertEquals(usageMicroUsd(usage(1800, 12, { cached_tokens: 1700, cache_write_tokens: 0 })!), 33);
+  assertEquals(usageMicroUsd(usage(1800, 12, { cached_tokens: 0, cache_write_tokens: 1792 })!), 231);
+  assertEquals(usageMicroUsd(usage(1500, 200, { cached_tokens: 0 })!), 288);
+  assertEquals(usageMicroUsd(usage(1500, 200)!), 288);
+  assertEquals(usage(100, 1, { cached_tokens: 80, cache_write_tokens: 30 }), null);
+  assertEquals(usage(100, 1, { cached_tokens: -1 }), null);
+  assertEquals(reservationMicroUsd(1300), Math.ceil((1500 * 125 + 64 * 500) / 1000));
+  for (const role of ["COACH", "CLUB"] as const) {
+    const bytes = requestBytes(buildModelRequest("ș".repeat(300), "locations", guidesForRole(role)));
+    const reserved = reservationMicroUsd(bytes);
+    const tokens = bytes + 200;
+    const allWrites = usageMicroUsd({ inputTokens: tokens, cachedTokens: 0, cacheWriteTokens: tokens, outputTokens: MAX_OUTPUT_TOKENS });
+    const standard = usageMicroUsd({ inputTokens: tokens, cachedTokens: 0, cacheWriteTokens: 0, outputTokens: MAX_OUTPUT_TOKENS });
+    assert(reserved >= allWrites && allWrites > standard, `${role}: ${bytes} B, reserved ${reserved}, all writes ${allWrites}, standard ${standard}`);
+  }
+});
+
+Deno.test("a failed provider call is never retried", async () => {
+  for (const reply of [() => new Response("{}", { status: 500 }), () => new Response("{}", { status: 429 }), () => Promise.reject(new TypeError("network"))]) {
+    const { handler, calls } = setup({ reply });
+    await handler(post(question));
+    assertEquals(calls.length, 1);
+  }
+});
+
+Deno.test("an answer outside the schema is unavailable, not a guess", async () => {
+  const { handler, settles } = setup({ reply: () => modelAnswer(JSON.stringify({ status: "clarify", guideId: "club-location-new" })) });
+  assertEquals(await (await handler(post(question))).json(), { status: "unavailable" });
+  assertEquals(settles.length, 1);
+});
+
+Deno.test("a real cost above the reservation is recorded and logged", async () => {
+  const { handler, settles, reserves, logs } = setup({ reply: () => modelAnswer(JSON.stringify({ status: "none", guideId: "" }), { input_tokens: 1_000_000, output_tokens: 12 }) });
+  assertEquals(await (await handler(post(question))).json(), { status: "none" });
+  assertEquals(settles, [["2026-12-01", reserves[0], 125_006]]);
+  assert(logs.some((event) => event.event === "moti_usage_over_reservation" && event.actualMicroUsd === 125_006 && event.reservedMicroUsd === reserves[0]));
+});
+
+Deno.test("names of people stay on the server, catalog wording passes", () => {
+  for (const text of [
+    "Unde văd prezența copilului meu Andrei?",
+    "copilul meu andrei nu apare la prezenta",
+    "fiica mea ioana nu e inscrisa",
+    "Cum adaug pe Maria Popescu la curs?",
+    "Mama lui Andrei vrea factura",
+    "CNP 5010101123456",
+    "Sună-mă la 0722 123 456",
+  ]) {
+    assert(isSensitiveQuestion(text), text);
+  }
+  for (const text of [
+    "Unde pun piscina nouă?",
+    "Cum leg contul Stripe?",
+    "Cum marchez prezența fiului meu?",
+    "Elevul meu nu apare in lista",
+    "Unde fac un curs nou? Vreau și o tabără.",
+  ]) {
+    assert(!isSensitiveQuestion(text), text);
+  }
+  for (const guide of MOTI_GUIDES) {
+    for (const phrase of [guide.title, ...guide.phrases]) assert(!isSensitiveQuestion(phrase), `${guide.id}: ${phrase}`);
   }
 });

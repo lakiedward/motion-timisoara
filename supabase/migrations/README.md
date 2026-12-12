@@ -135,10 +135,10 @@ Applying it is a live step; see `docs/superpowers/specs/2026-12-10-mcp-poze.md`.
 `00161_moti_guide_budget.sql` (branch `feat/moti-guide-backend`) is NOT applied remotely yet.
 It backs the `moti-guide` Edge Function (AI help for coaches and clubs).
 `public.moti_budget_months` holds the global monthly AI budget in micro-USD (cap 5 USD,
-CHECK forbids a higher cap) and the 80 % alert time. `public.moti_rate_limits` holds
+CHECK forbids a higher cap), the 80 % alert time and `overrun_at`, which stops the month if a real cost ever passes its reservation. `public.moti_pilot` starts one active pilot stop: 40 model calls or 0.26 USD of cumulative reservations. `public.moti_rate_limits` holds
 per-user counters (3 per minute, 20 per day), deleted with the account; neither table
 stores question text. RLS is on with no policies and client roles have no grants.
-`moti_reserve(uuid, bigint)` takes the rate slot and reserves the amount in one
+`moti_reserve(uuid, bigint)` takes the rate slot, checks the pilot stop and reserves the amount in one
 transaction with a conditional update on the month row, so parallel calls never pass
 the cap; `moti_settle(date, bigint, bigint)` replaces a reservation with the real cost.
 Both are SECURITY DEFINER with `search_path = ''`, EXECUTE only for `service_role`.

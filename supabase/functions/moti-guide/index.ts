@@ -5,8 +5,8 @@ import {
   supabaseForUser,
 } from "../_shared/supabase.ts";
 import { guidesForRole, isMotiScreen } from "../_shared/moti/catalog.ts";
-import { looksSensitive } from "../_shared/moti/privacy.ts";
 import { createMotiHandler, type Reservation } from "./handler.ts";
+import { isSensitiveQuestion } from "./person.ts";
 
 const handler = createMotiHandler({
   async authenticate(req) {
@@ -16,7 +16,7 @@ const handler = createMotiHandler({
   activeRole: getActiveUserRole,
   isScreen: isMotiScreen,
   guidesForRole,
-  looksSensitive,
+  looksSensitive: isSensitiveQuestion,
   config: () => ({
     enabled: Deno.env.get("MOTI_AI_ENABLED") === "true",
     apiKey: Deno.env.get("MOTI_OPENAI_API_KEY") ?? "",

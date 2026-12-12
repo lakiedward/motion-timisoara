@@ -97,7 +97,7 @@ const server = createServer((req, res) => {
     send(res, 200, {
       status: 'completed',
       output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(choice) }] }],
-      usage: { input_tokens: Math.ceil(raw.length / 4), output_tokens: 12 },
+      usage: { input_tokens: Math.ceil(raw.length / 4), input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 }, output_tokens: 12 },
     })
   })
 })

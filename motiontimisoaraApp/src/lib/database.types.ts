@@ -2862,6 +2862,7 @@ enrollment_monthly_packages: {
           created_at: string
           id: string
           month: string
+          overrun_at: string | null
           requests: number
           updated_at: string
           used_micro_usd: number
@@ -2872,6 +2873,7 @@ enrollment_monthly_packages: {
           created_at?: string
           id?: string
           month: string
+          overrun_at?: string | null
           requests?: number
           updated_at?: string
           used_micro_usd?: number
@@ -2882,9 +2884,43 @@ enrollment_monthly_packages: {
           created_at?: string
           id?: string
           month?: string
+          overrun_at?: string | null
           requests?: number
           updated_at?: string
           used_micro_usd?: number
+        }
+        Relationships: []
+      }
+      moti_pilot: {
+        Row: {
+          active: boolean
+          calls: number
+          created_at: string
+          id: string
+          max_calls: number
+          max_reserved_micro_usd: number
+          reserved_micro_usd: number
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          calls?: number
+          created_at?: string
+          id?: string
+          max_calls: number
+          max_reserved_micro_usd: number
+          reserved_micro_usd?: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          calls?: number
+          created_at?: string
+          id?: string
+          max_calls?: number
+          max_reserved_micro_usd?: number
+          reserved_micro_usd?: number
+          updated_at?: string
         }
         Relationships: []
       }

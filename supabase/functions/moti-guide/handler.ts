@@ -20,7 +20,7 @@ export type MotiConfig = { enabled: boolean; apiKey: string; baseUrl: string };
 
 export type Reservation =
   | { status: "ok"; month: string; usedMicroUsd: number; capMicroUsd: number; alert: boolean }
-  | { status: "rate_limited" | "budget" };
+  | { status: "rate_limited" | "pilot_limit" | "budget" };
 
 export type MotiLogEvent = Record<string, string | number | boolean>;
 
@@ -141,6 +141,13 @@ export function createMotiHandler(deps: MotiDeps) {
       : outcome.kind === "answer" && outcome.usage
       ? usageMicroUsd(outcome.usage)
       : null;
+    if (actual !== null && actual > reserved) {
+      deps.log({
+        event: "moti_usage_over_reservation",
+        reservedMicroUsd: reserved,
+        actualMicroUsd: actual,
+      });
+    }
     if (actual !== null) {
       await deps.settle(reservation.month, reserved, actual).catch(() =>
         deps.log({ event: "moti_guide", outcome: "settle_failed", role })

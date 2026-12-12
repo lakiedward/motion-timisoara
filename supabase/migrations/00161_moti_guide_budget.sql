@@ -9,6 +9,7 @@ CREATE TABLE public.moti_budget_months (
     used_micro_usd BIGINT NOT NULL DEFAULT 0 CHECK (used_micro_usd >= 0),
     requests INTEGER NOT NULL DEFAULT 0 CHECK (requests >= 0),
     alert_80_at TIMESTAMPTZ,
+    overrun_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -24,16 +25,37 @@ CREATE TABLE public.moti_rate_limits (
 
 CREATE INDEX moti_rate_limits_day_idx ON public.moti_rate_limits(day);
 
+-- Pilot stop: while a row is active, model calls stop after max_calls or once
+-- the cumulative reservations would pass max_reserved_micro_usd. Settlement
+-- never lowers these counters. Ending the pilot is a deliberate UPDATE.
+CREATE TABLE public.moti_pilot (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    active BOOLEAN NOT NULL DEFAULT true,
+    max_calls INTEGER NOT NULL CHECK (max_calls BETWEEN 0 AND 1000),
+    max_reserved_micro_usd BIGINT NOT NULL CHECK (max_reserved_micro_usd BETWEEN 0 AND 5000000),
+    calls INTEGER NOT NULL DEFAULT 0 CHECK (calls >= 0),
+    reserved_micro_usd BIGINT NOT NULL DEFAULT 0 CHECK (reserved_micro_usd >= 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX moti_pilot_one_active_idx ON public.moti_pilot((true)) WHERE active;
+
+INSERT INTO public.moti_pilot(max_calls, max_reserved_micro_usd) VALUES (40, 260000);
+
 ALTER TABLE public.moti_budget_months ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.moti_rate_limits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.moti_pilot ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.moti_budget_months FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.moti_rate_limits FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.moti_pilot FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.moti_budget_months TO service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.moti_rate_limits TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.moti_pilot TO service_role;
 
 -- Takes one rate slot for the user and reserves the amount on this month's
--- budget in the same transaction. Returns {status: ok|rate_limited|budget}.
+-- budget in the same transaction. Returns {status: ok|rate_limited|pilot_limit|budget}.
 -- The budget is one conditional UPDATE on the month row, so concurrent
 -- reservations serialize on that row and their sum never passes the cap.
 CREATE FUNCTION public.moti_reserve(p_user_id UUID, p_amount_micro_usd BIGINT)
@@ -48,6 +70,7 @@ DECLARE
     v_month DATE := date_trunc('month', clock_timestamp() AT TIME ZONE 'Europe/Bucharest')::date;
     v_minute TIMESTAMPTZ := date_trunc('minute', clock_timestamp());
     v_rate public.moti_rate_limits%ROWTYPE;
+    v_pilot public.moti_pilot%ROWTYPE;
     v_alert_before TIMESTAMPTZ;
     v_used BIGINT;
     v_cap BIGINT;
@@ -78,6 +101,17 @@ BEGIN
         RETURN jsonb_build_object('status', 'rate_limited');
     END IF;
 
+    SELECT * INTO v_pilot FROM public.moti_pilot
+    WHERE active
+    FOR UPDATE;
+
+    IF v_pilot.id IS NOT NULL AND (
+        v_pilot.calls >= v_pilot.max_calls
+        OR v_pilot.reserved_micro_usd + p_amount_micro_usd > v_pilot.max_reserved_micro_usd
+    ) THEN
+        RETURN jsonb_build_object('status', 'pilot_limit');
+    END IF;
+
     INSERT INTO public.moti_budget_months(month)
     VALUES (v_month)
     ON CONFLICT (month) DO NOTHING;
@@ -97,11 +131,20 @@ BEGIN
         END,
         updated_at = v_now
     WHERE month = v_month
+        AND overrun_at IS NULL
         AND used_micro_usd + p_amount_micro_usd <= cap_micro_usd
     RETURNING used_micro_usd, cap_micro_usd INTO v_used, v_cap;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('status', 'budget');
+    END IF;
+
+    IF v_pilot.id IS NOT NULL THEN
+        UPDATE public.moti_pilot
+        SET calls = calls + 1,
+            reserved_micro_usd = reserved_micro_usd + p_amount_micro_usd,
+            updated_at = v_now
+        WHERE id = v_pilot.id;
     END IF;
 
     UPDATE public.moti_rate_limits
@@ -131,6 +174,9 @@ $$;
 
 -- Replaces a reservation with the real cost. A failed provider call that was
 -- never processed settles with 0; an unknown outcome is not settled at all.
+-- A real cost above its reservation is still recorded (it was spent), and it
+-- stops the month: overrun_at is set and moti_reserve refuses until a person
+-- checks the bound and clears it.
 CREATE FUNCTION public.moti_settle(
     p_month DATE,
     p_reserved_micro_usd BIGINT,
@@ -150,6 +196,10 @@ BEGIN
 
     UPDATE public.moti_budget_months
     SET used_micro_usd = greatest(0, used_micro_usd - p_reserved_micro_usd + p_actual_micro_usd),
+        overrun_at = CASE
+            WHEN p_actual_micro_usd > p_reserved_micro_usd THEN coalesce(overrun_at, clock_timestamp())
+            ELSE overrun_at
+        END,
         updated_at = clock_timestamp()
     WHERE month = p_month;
 END;

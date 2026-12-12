@@ -24,6 +24,20 @@ CREATE FUNCTION pg_temp.user_n(n INTEGER) RETURNS UUID LANGUAGE sql AS $$
     SELECT ('00000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
 $$;
 
+DO $$
+BEGIN
+    IF (SELECT count(*) FROM public.moti_pilot WHERE active AND max_calls = 40 AND max_reserved_micro_usd = 260000 AND calls = 0) <> 1 THEN
+        RAISE EXCEPTION 'the migration must start one active pilot of 40 calls and 0.26 USD';
+    END IF;
+    BEGIN
+        INSERT INTO public.moti_pilot(max_calls, max_reserved_micro_usd) VALUES (1, 1);
+        RAISE EXCEPTION 'a second active pilot accepted';
+    EXCEPTION WHEN unique_violation THEN NULL;
+    END;
+    UPDATE public.moti_pilot SET active = false;
+END;
+$$;
+
 CREATE FUNCTION pg_temp.month_now() RETURNS DATE LANGUAGE sql AS $$
     SELECT date_trunc('month', clock_timestamp() AT TIME ZONE 'Europe/Bucharest')::date
 $$;
@@ -34,7 +48,7 @@ DECLARE
     v_object TEXT;
 BEGIN
     FOREACH v_role IN ARRAY ARRAY['anon', 'authenticated'] LOOP
-        FOREACH v_object IN ARRAY ARRAY['public.moti_budget_months', 'public.moti_rate_limits'] LOOP
+        FOREACH v_object IN ARRAY ARRAY['public.moti_budget_months', 'public.moti_rate_limits', 'public.moti_pilot'] LOOP
             IF has_table_privilege(v_role, v_object, 'SELECT')
                 OR has_table_privilege(v_role, v_object, 'INSERT')
                 OR has_table_privilege(v_role, v_object, 'UPDATE')
@@ -52,7 +66,8 @@ BEGIN
         RAISE EXCEPTION 'service_role must execute the Moti budget functions';
     END IF;
     IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.moti_budget_months'::regclass)
-        OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.moti_rate_limits'::regclass) THEN
+        OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.moti_rate_limits'::regclass)
+        OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.moti_pilot'::regclass) THEN
         RAISE EXCEPTION 'RLS must be enabled on the Moti tables';
     END IF;
 END;
@@ -192,6 +207,73 @@ BEGIN
     DELETE FROM auth.users WHERE id = pg_temp.user_n(41);
     IF EXISTS (SELECT FROM public.moti_rate_limits WHERE user_id = pg_temp.user_n(41)) THEN
         RAISE EXCEPTION 'rate rows must go with the account';
+    END IF;
+END;
+$$;
+
+DO $$
+DECLARE
+    v_month DATE := pg_temp.month_now();
+BEGIN
+    UPDATE public.moti_budget_months SET used_micro_usd = 0, cap_micro_usd = 5000000, overrun_at = NULL WHERE month = v_month;
+    PERFORM public.moti_reserve(pg_temp.user_n(60), 1000);
+    PERFORM public.moti_settle(v_month, 1000, 900);
+    IF (SELECT overrun_at FROM public.moti_budget_months WHERE month = v_month) IS NOT NULL THEN
+        RAISE EXCEPTION 'a cost within the reservation is not an overrun';
+    END IF;
+    PERFORM public.moti_reserve(pg_temp.user_n(61), 1000);
+    PERFORM public.moti_settle(v_month, 1000, 4000);
+    IF (SELECT used_micro_usd FROM public.moti_budget_months WHERE month = v_month) <> 4900
+        OR (SELECT overrun_at FROM public.moti_budget_months WHERE month = v_month) IS NULL THEN
+        RAISE EXCEPTION 'a cost above the reservation must be recorded and mark the month';
+    END IF;
+    IF public.moti_reserve(pg_temp.user_n(62), 1) ->> 'status' <> 'budget' THEN
+        RAISE EXCEPTION 'after an overrun the month must refuse new calls';
+    END IF;
+    UPDATE public.moti_budget_months SET overrun_at = NULL WHERE month = v_month;
+END;
+$$;
+
+DO $$
+DECLARE
+    v_month DATE := pg_temp.month_now();
+    v_pilot UUID;
+    v_results TEXT[];
+    v_used_before BIGINT;
+BEGIN
+    UPDATE public.moti_budget_months SET used_micro_usd = 0, cap_micro_usd = 5000000 WHERE month = v_month;
+    INSERT INTO public.moti_pilot(max_calls, max_reserved_micro_usd) VALUES (3, 2500) RETURNING id INTO v_pilot;
+    v_results := ARRAY[
+        public.moti_reserve(pg_temp.user_n(50), 1000) ->> 'status',
+        public.moti_reserve(pg_temp.user_n(51), 1000) ->> 'status',
+        public.moti_reserve(pg_temp.user_n(52), 1000) ->> 'status',
+        public.moti_reserve(pg_temp.user_n(53), 500) ->> 'status',
+        public.moti_reserve(pg_temp.user_n(54), 1) ->> 'status'
+    ];
+    IF v_results <> ARRAY['ok', 'ok', 'pilot_limit', 'ok', 'pilot_limit'] THEN
+        RAISE EXCEPTION 'pilot stop on reserved amount then on calls: got %', v_results;
+    END IF;
+    IF EXISTS (SELECT FROM public.moti_rate_limits WHERE user_id IN (pg_temp.user_n(52), pg_temp.user_n(54)) AND day_count > 0) THEN
+        RAISE EXCEPTION 'a pilot stop must not use the rate slot';
+    END IF;
+    SELECT used_micro_usd INTO v_used_before FROM public.moti_budget_months WHERE month = v_month;
+    IF v_used_before <> 2500 THEN
+        RAISE EXCEPTION 'a pilot stop must not reserve budget, used %', v_used_before;
+    END IF;
+    PERFORM public.moti_settle(v_month, 1000, 0);
+    IF (SELECT reserved_micro_usd FROM public.moti_pilot WHERE id = v_pilot) <> 2500
+        OR (SELECT calls FROM public.moti_pilot WHERE id = v_pilot) <> 3 THEN
+        RAISE EXCEPTION 'settlement must not lower the pilot counters';
+    END IF;
+    UPDATE public.moti_budget_months SET cap_micro_usd = 2500, used_micro_usd = 2500 WHERE month = v_month;
+    UPDATE public.moti_pilot SET max_calls = 10, max_reserved_micro_usd = 100000 WHERE id = v_pilot;
+    IF public.moti_reserve(pg_temp.user_n(55), 1000) ->> 'status' <> 'budget'
+        OR (SELECT calls FROM public.moti_pilot WHERE id = v_pilot) <> 3 THEN
+        RAISE EXCEPTION 'a refused budget must not count as a pilot call';
+    END IF;
+    UPDATE public.moti_pilot SET active = false WHERE id = v_pilot;
+    IF public.moti_reserve(pg_temp.user_n(56), 1000) ->> 'status' <> 'budget' THEN
+        RAISE EXCEPTION 'without an active pilot only the budget applies';
     END IF;
 END;
 $$;
