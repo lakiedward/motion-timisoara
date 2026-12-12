@@ -144,6 +144,15 @@ the cap; `moti_settle(date, bigint, bigint)` replaces a reservation with the rea
 All three are SECURITY DEFINER with `search_path = ''`, EXECUTE only for `service_role`.
 Applying it is a live step; see `docs/superpowers/specs/2026-12-12-moti-guide-backend.md`.
 
+`00162_moti_unconfirmed_calls.sql` (local branch `feat/moti-unconfirmed-calls`, after 00161) is NOT applied remotely yet.
+It adds `public.moti_calls` (month, amounts, state, times; no user or text): `moti_reserve` writes each
+model call as `pending` in the same transaction as its reservation and allows one pending call at a
+time, so a call whose confirmation never arrives blocks every instance (`busy`, then `unconfirmed`
+after 30 s). `moti_settle(uuid, bigint)` replaces the month-based version and resolves a call once;
+`moti_keep_call(uuid)` keeps the whole reservation for unknown outcomes; `moti_reconcile_call(uuid,
+bigint)` is the manual reconciliation of an unconfirmed call. All SECURITY DEFINER, service_role only.
+See `docs/superpowers/specs/2026-12-12-moti-unconfirmed-calls.md`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
