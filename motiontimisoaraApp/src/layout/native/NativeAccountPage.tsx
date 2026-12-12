@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/lib/auth-context'
+import { MotiButton } from '@/features/moti/MotiButton'
 import { accountGroups, informationNavigation } from './navigation-model'
 import { NativeLinkGroup } from './NativeLinkGroup'
 
@@ -72,6 +73,7 @@ export default function NativeAccountPage() {
           </CardContent>
         </Card>
       )}
+      <MotiButton variant="card" />
       <NativeLinkGroup
         title="Descoperă"
         items={[{ to: '/exploreaza', label: 'Explorează Motion', icon: Compass }]}

@@ -54,11 +54,11 @@ Header (mobile 390x844)              Panel (bottom sheet, max 85dvh)
 
 The destination button calls `navigate()`. It never sets `window.location`.
 
-1. **Forms with `useLeaveGuard`** (course, activity, club activity): the guard already blocks in-app navigation and shows `LeaveFormDialog`.
+1. **Forms with `useLeaveGuard`** (club activity, child form): the guard already blocks in-app navigation and shows `LeaveFormDialog`. The coach course and activity forms guard only their own back and cancel buttons, so they fall under point 2.
    - `useLeaveGuard` now also reports, through a tiny registry (`leave-guard-registry.ts`), whether a guard is armed.
    - When one is armed, Moti closes the panel and navigates. The existing dialog asks once.
 2. **Other screens:** Moti tracks `input` and `change` events outside its own panel since the route was entered.
-   - If anything was typed and the destination path differs, Moti asks first with `ConfirmDialog`: "Pleci din pagina asta? Ce ai completat și n-ai salvat se pierde." It offers "Rămân" and "Pleacă".
+   - If anything was typed and the destination path differs, Moti asks first with the existing `LeaveFormDialog`: "Renunți la modificări?", with the buttons "Rămân" and "Renunț".
    - The tracker resets on every pathname change.
 3. **Destination equals the current path:** Moti only closes the panel.
 

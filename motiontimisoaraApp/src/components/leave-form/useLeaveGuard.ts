@@ -1,8 +1,11 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useBlocker } from 'react-router-dom'
+
+import { armLeaveGuard } from './leave-guard-registry'
 
 export function useLeaveGuard(when: boolean) {
   const permis = useRef(false)
+  useEffect(() => (when ? armLeaveGuard() : undefined), [when])
   const blocker = useBlocker(
     useCallback(
       ({ currentLocation, nextLocation }) =>

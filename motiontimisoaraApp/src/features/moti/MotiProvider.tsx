@@ -1,0 +1,159 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+
+import { LeaveFormDialog } from '@/components/leave-form/LeaveFormDialog'
+import { leaveGuardArmed } from '@/components/leave-form/leave-guard-registry'
+import { useAuth } from '@/lib/auth-context'
+import { isNative } from '@/lib/platform'
+import { NATIVE_BUILD } from '@/lib/store-compliance'
+import {
+  visibleGuides,
+  type MotiCategory,
+  type MotiGuide,
+  type MotiRole,
+} from '../../../../supabase/functions/_shared/moti/catalog'
+import { answerQuestion, type MotiContext } from './answer'
+import { MotiStateContext, type MotiExchange, type MotiState } from './moti-context'
+import { MotiPanel } from './MotiPanel'
+import { screenForPath } from './screen'
+
+const KEPT = 6
+let nextExchangeId = 1
+
+function motiRole(role: string | undefined): MotiRole | null {
+  return role === 'COACH' || role === 'CLUB' ? role : null
+}
+
+export function MotiProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+  const role = motiRole(user?.role)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const owner = role && user ? user.id : null
+  const [openFor, setOpenFor] = useState<string | null>(null)
+  const [session, setSession] = useState<{ owner: string | null; list: MotiExchange[] }>({
+    owner: null,
+    list: [],
+  })
+  const [leaving, setLeaving] = useState<MotiGuide | null>(null)
+  const [touchedPath, setTouchedPath] = useState<string | null>(null)
+  const touched = touchedPath === location.pathname
+  const open = owner !== null && openFor === owner
+  const exchanges = useMemo(
+    () => (owner !== null && session.owner === owner ? session.list : []),
+    [owner, session],
+  )
+  const setOpen = useCallback((next: boolean) => setOpenFor(next ? owner : null), [owner])
+
+  useEffect(() => {
+    const pathname = location.pathname
+    const onInput = (event: Event) => {
+      const target = event.target
+      if (target instanceof Element && target.closest('[data-moti-panel]')) return
+      setTouchedPath(pathname)
+    }
+    document.addEventListener('input', onInput, true)
+    document.addEventListener('change', onInput, true)
+    return () => {
+      document.removeEventListener('input', onInput, true)
+      document.removeEventListener('change', onInput, true)
+    }
+  }, [location.pathname])
+
+  const context = useMemo<MotiContext | null>(
+    () =>
+      role
+        ? {
+            role,
+            platform: NATIVE_BUILD || isNative() ? 'native' : 'web',
+            screen: screenForPath(location.pathname),
+          }
+        : null,
+    [role, location.pathname],
+  )
+
+  const record = useCallback(
+    (question: string, answer: MotiExchange['answer']) => {
+      const id = nextExchangeId++
+      setSession((current) => ({
+        owner,
+        list: [...(current.owner === owner ? current.list : []), { id, question, answer }].slice(
+          -KEPT,
+        ),
+      }))
+      return id
+    },
+    [owner],
+  )
+
+  const ask = useCallback(
+    (question: string) => {
+      if (!context) return
+      const id = record(question, null)
+      void answerQuestion(question, context).then((answer) =>
+        setSession((current) => ({
+          ...current,
+          list: current.list.map((item) => (item.id === id ? { ...item, answer } : item)),
+        })),
+      )
+    },
+    [context, record],
+  )
+
+  const pick = useCallback(
+    (guide: MotiGuide) => {
+      record(guide.title, { kind: 'guide', guide })
+    },
+    [record],
+  )
+
+  const browse = useCallback(
+    (category: MotiCategory) => {
+      if (!context) return
+      const guides = visibleGuides(context.role, context.platform).filter(
+        (guide) => guide.category === category,
+      )
+      record(
+        category,
+        guides.length > 0 ? { kind: 'choices', guides, reason: 'category' } : { kind: 'none' },
+      )
+    },
+    [context, record],
+  )
+
+  const go = useCallback(
+    (guide: MotiGuide) => {
+      setOpen(false)
+      if (guide.destination.path === location.pathname) return
+      if (touched && !leaveGuardArmed()) {
+        setLeaving(guide)
+        return
+      }
+      navigate(guide.destination.path)
+    },
+    [location.pathname, navigate, setOpen, touched],
+  )
+
+  const state = useMemo<MotiState | null>(
+    () => (context ? { open, setOpen, context, exchanges, ask, pick, browse, go } : null),
+    [context, open, setOpen, exchanges, ask, pick, browse, go],
+  )
+
+  return (
+    <MotiStateContext.Provider value={state}>
+      {children}
+      {state ? <MotiPanel /> : null}
+      <LeaveFormDialog
+        open={leaving !== null}
+        onOpenChange={(next) => {
+          if (!next) setLeaving(null)
+        }}
+        onLeave={() => {
+          const target = leaving
+          setLeaving(null)
+          if (target) navigate(target.destination.path)
+        }}
+      />
+    </MotiStateContext.Provider>
+  )
+}
