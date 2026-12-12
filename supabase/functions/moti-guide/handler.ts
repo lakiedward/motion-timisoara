@@ -1,0 +1,158 @@
+import { MOTI_QUESTION_MAX } from "../_shared/moti/privacy.ts";
+import {
+  buildModelRequest,
+  callModel,
+  type GuideForModel,
+  MAX_REQUEST_BYTES,
+  MAX_RESERVATION_MICRO_USD,
+  requestBytes,
+  reservationMicroUsd,
+  usageMicroUsd,
+} from "./model.ts";
+
+export const MAX_QUESTION_LENGTH = MOTI_QUESTION_MAX;
+export const MAX_BODY_BYTES = 4_000;
+export const MODEL_TIMEOUT_MS = 8_000;
+
+export type MotiStatus = "match" | "clarify" | "none" | "sensitive" | "unavailable";
+
+export type MotiConfig = { enabled: boolean; apiKey: string; baseUrl: string };
+
+export type Reservation =
+  | { status: "ok"; month: string; usedMicroUsd: number; capMicroUsd: number; alert: boolean }
+  | { status: "rate_limited" | "budget" };
+
+export type MotiLogEvent = Record<string, string | number | boolean>;
+
+export type MotiDeps = {
+  authenticate(req: Request): Promise<string | null>;
+  activeRole(userId: string): Promise<string | null>;
+  isScreen(key: string): boolean;
+  guidesForRole(role: "COACH" | "CLUB"): readonly GuideForModel[];
+  looksSensitive(text: string): boolean;
+  config(): MotiConfig;
+  reserve(userId: string, amountMicroUsd: number): Promise<Reservation>;
+  settle(month: string, reservedMicroUsd: number, actualMicroUsd: number): Promise<void>;
+  fetch: typeof fetch;
+  log(event: MotiLogEvent): void;
+  timeoutMs?: number;
+};
+
+function json(status: number, body: Record<string, unknown>): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+async function readInput(
+  req: Request,
+  isScreen: (key: string) => boolean,
+): Promise<{ question: string; screen: string } | null> {
+  const raw = await req.text().catch(() => null);
+  if (raw === null || new TextEncoder().encode(raw).length > MAX_BODY_BYTES) {
+    return null;
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  const keys = Object.keys(body).sort();
+  if (keys.length !== 2 || keys[0] !== "question" || keys[1] !== "screen") {
+    return null;
+  }
+  const { question, screen } = body as Record<string, unknown>;
+  if (typeof question !== "string" || typeof screen !== "string") return null;
+  const trimmed = question.trim();
+  if (trimmed.length === 0 || trimmed.length > MAX_QUESTION_LENGTH) return null;
+  if (!isScreen(screen)) return null;
+  return { question: trimmed, screen };
+}
+
+export function createMotiHandler(deps: MotiDeps) {
+  return async (req: Request): Promise<Response> => {
+    if (req.method !== "POST") {
+      return json(405, { error: "method_not_allowed" });
+    }
+    const userId = await deps.authenticate(req);
+    if (!userId) return json(401, { error: "unauthorized" });
+    const role = await deps.activeRole(userId);
+    if (role !== "COACH" && role !== "CLUB") {
+      return json(403, { error: "forbidden" });
+    }
+    const input = await readInput(req, deps.isScreen);
+    if (!input) return json(400, { error: "invalid_input" });
+
+    const answer = (status: MotiStatus, outcome: string, guideId?: string) => {
+      deps.log({ event: "moti_guide", outcome, role });
+      return json(200, guideId ? { status, guideId } : { status });
+    };
+
+    if (deps.looksSensitive(input.question)) {
+      return answer("sensitive", "sensitive");
+    }
+    const config = deps.config();
+    if (!config.enabled || !config.apiKey) {
+      return answer("unavailable", "off");
+    }
+    const guides = deps.guidesForRole(role);
+    if (guides.length === 0) return answer("none", "no_guides");
+
+    const body = buildModelRequest(input.question, input.screen, guides);
+    const bytes = requestBytes(body);
+    const reserved = reservationMicroUsd(bytes);
+    if (bytes > MAX_REQUEST_BYTES || reserved > MAX_RESERVATION_MICRO_USD) {
+      return answer("unavailable", "request_too_large");
+    }
+
+    let reservation: Reservation;
+    try {
+      reservation = await deps.reserve(userId, reserved);
+    } catch {
+      return answer("unavailable", "reserve_failed");
+    }
+    if (reservation.status !== "ok") {
+      return answer("unavailable", reservation.status);
+    }
+    if (reservation.alert) {
+      deps.log({
+        event: "moti_budget_alert",
+        month: reservation.month,
+        usedMicroUsd: reservation.usedMicroUsd,
+        capMicroUsd: reservation.capMicroUsd,
+      });
+    }
+
+    const allowedIds = new Set(guides.map((guide) => guide.id));
+    const outcome = await callModel(
+      deps.fetch,
+      config.baseUrl,
+      config.apiKey,
+      body,
+      allowedIds,
+      deps.timeoutMs ?? MODEL_TIMEOUT_MS,
+    );
+
+    const actual = outcome.kind === "refused"
+      ? 0
+      : outcome.kind === "answer" && outcome.usage
+      ? usageMicroUsd(outcome.usage)
+      : null;
+    if (actual !== null) {
+      await deps.settle(reservation.month, reserved, actual).catch(() =>
+        deps.log({ event: "moti_guide", outcome: "settle_failed", role })
+      );
+    }
+
+    if (outcome.kind === "refused") return answer("unavailable", "provider_refused");
+    if (outcome.kind === "unknown") return answer("unavailable", "provider_failed");
+    if (!outcome.choice) return answer("unavailable", "unreadable_answer");
+    if (outcome.choice.status === "match") {
+      return answer("match", "match", outcome.choice.guideId);
+    }
+    return answer(outcome.choice.status, outcome.choice.status);
+  };
+}

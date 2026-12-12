@@ -2855,6 +2855,66 @@ enrollment_monthly_packages: {
           },
         ]
       }
+      moti_budget_months: {
+        Row: {
+          alert_80_at: string | null
+          cap_micro_usd: number
+          created_at: string
+          id: string
+          month: string
+          requests: number
+          updated_at: string
+          used_micro_usd: number
+        }
+        Insert: {
+          alert_80_at?: string | null
+          cap_micro_usd?: number
+          created_at?: string
+          id?: string
+          month: string
+          requests?: number
+          updated_at?: string
+          used_micro_usd?: number
+        }
+        Update: {
+          alert_80_at?: string | null
+          cap_micro_usd?: number
+          created_at?: string
+          id?: string
+          month?: string
+          requests?: number
+          updated_at?: string
+          used_micro_usd?: number
+        }
+        Relationships: []
+      }
+      moti_rate_limits: {
+        Row: {
+          day: string
+          day_count: number
+          minute_count: number
+          minute_start: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          day: string
+          day_count?: number
+          minute_count?: number
+          minute_start: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          day?: string
+          day_count?: number
+          minute_count?: number
+          minute_start?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       parent_live_location_consents: {
         Row: {
           consented_at: string | null
@@ -4165,6 +4225,18 @@ enrollment_monthly_packages: {
       join_club_by_invitation: { Args: { p_code: string }; Returns: Json }
       mark_parent_announcements_seen: {
         Args: { p_as_of: string; p_expected_user_id: string }
+        Returns: undefined
+      }
+      moti_reserve: {
+        Args: { p_amount_micro_usd: number; p_user_id: string }
+        Returns: Json
+      }
+      moti_settle: {
+        Args: {
+          p_actual_micro_usd: number
+          p_month: string
+          p_reserved_micro_usd: number
+        }
         Returns: undefined
       }
       move_gallery_photo: {
