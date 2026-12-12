@@ -223,4 +223,45 @@ describe('Moti', () => {
       await within(panel).findByRole('button', { name: 'Codul de la intrare' }),
     ).toBeInTheDocument()
   })
+  test('after leaving and coming back, an untouched page does not ask again', async () => {
+    const user = userEvent.setup()
+    renderAt('/club/locations')
+    await user.type(screen.getByLabelText('Nume locație'), 'Bazin Nord')
+    let panel = await openMoti(user)
+    await askText(user, 'Unde pun piscina nouă?')
+    await user.click(await within(panel).findByRole('button', { name: 'Adaugă locație' }))
+    await user.click(await screen.findByRole('button', { name: 'Renunț' }))
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent('/club/locations/new'),
+    )
+    panel = await openMoti(user)
+    await askText(user, 'cum schimb adresa locatiei')
+    await user.click(await within(panel).findByRole('button', { name: 'Deschide Locații' }))
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent(/^\/club\/locations$/),
+    )
+    expect(screen.getByLabelText('Nume locație')).toHaveValue('')
+    panel = await openMoti(user)
+    await askText(user, 'Unde pun piscina nouă?')
+    const buttons = await within(panel).findAllByRole('button', { name: 'Adaugă locație' })
+    await user.click(buttons[buttons.length - 1])
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByTestId('where')).toHaveTextContent('/club/locations/new')
+  })
+
+  test('suggestions fold after the first answer and can be opened again', async () => {
+    const user = userEvent.setup()
+    renderAt('/club/locations')
+    const panel = await openMoti(user)
+    await user.click(within(panel).getByRole('button', { name: 'Unde adaug o locație nouă?' }))
+    const toggle = within(panel).getByRole('button', { name: 'Sugestii pentru ecranul ăsta' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(
+      within(panel).queryByRole('button', { name: 'Cum schimb adresa unei locații?' }),
+    ).toBeNull()
+    await user.click(toggle)
+    expect(
+      within(panel).getByRole('button', { name: 'Cum schimb adresa unei locații?' }),
+    ).toBeInTheDocument()
+  })
 })

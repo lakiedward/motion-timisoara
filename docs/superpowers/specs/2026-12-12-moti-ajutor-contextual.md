@@ -34,13 +34,13 @@ Header (mobile 390x844)              Panel (bottom sheet, max 85dvh)
 **Where the Ajutor button is:**
 
 - **Web, under 1024 px:** in the sticky portal header, next to the profile chip. It has an icon and the text "Ajutor", with a touch target of at least 44 px.
-- **Web, from 1024 px:** in the sidebar, above the theme row. The panel opens from the right, 420 px wide.
+- **Web, from 1024 px:** in the sidebar, above the theme row. The panel opens from the right, at most 448 px wide (`sm:max-w-md`).
 - **Native (Capacitor):** in the top bar, before the theme toggle, for COACH and CLUB only.
 - **Menus:** the mobile drawer and the native account page also list "Ajutor Moti". Both open the same panel.
 
 **How the panel behaves:**
 
-- **Opening on a screen:** the panel shows up to 3 suggestions for that screen. Screens with no suggestions fall back to the dashboard's.
+- **Opening on a screen:** the panel shows up to 3 suggestions for that screen. Screens with fewer than 3 are filled with the dashboard's. After the first answer they fold under a „Sugestii pentru ecranul ăsta” toggle.
 - **Pressing a suggestion:** Moti answers it straight from the catalog. This never calls the server.
 - **The answer:**
   - one short sentence, plus the destination button;
@@ -59,7 +59,7 @@ The destination button calls `navigate()`. It never sets `window.location`.
    - When one is armed, Moti closes the panel and navigates. The existing dialog asks once.
 2. **Other screens:** Moti tracks `input` and `change` events outside its own panel since the route was entered.
    - If anything was typed and the destination path differs, Moti asks first with the existing `LeaveFormDialog`: "Renunți la modificări?", with the buttons "Rămân" and "Renunț".
-   - The tracker resets on every pathname change.
+   - The tracker belongs to one visit (the router's `location.key`), so a page reached again starts clean.
 3. **Destination equals the current path:** Moti only closes the panel.
 
 ## Catalog (shared with the backend)

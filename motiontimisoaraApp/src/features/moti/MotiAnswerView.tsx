@@ -16,13 +16,13 @@ const CHOICE_TEXT: Record<ChoiceReason, string> = {
 }
 
 const chipClassName =
-  'min-h-touch-target w-full justify-start whitespace-normal rounded-xl px-3 py-2 text-left'
+  'min-h-touch-target w-full justify-start whitespace-normal wrap-anywhere rounded-xl px-3 py-2 text-left'
 
 function GuideAnswer({ guide, go }: { guide: MotiGuide; go: MotiState['go'] }) {
   const [steps, setSteps] = useState(false)
   return (
     <div className="space-y-2">
-      <p className="text-sm">{guide.answer}</p>
+      <p className="text-sm wrap-anywhere">{guide.answer}</p>
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => go(guide)}>
           {guide.destination.label}
@@ -33,7 +33,7 @@ function GuideAnswer({ guide, go }: { guide: MotiGuide; go: MotiState['go'] }) {
         </Button>
       </div>
       {steps ? (
-        <ol className="list-decimal space-y-1 pl-5 text-sm">
+        <ol className="list-decimal space-y-1 pl-5 text-sm wrap-anywhere">
           {guide.steps.map((step) => (
             <li key={step}>{step}</li>
           ))}
