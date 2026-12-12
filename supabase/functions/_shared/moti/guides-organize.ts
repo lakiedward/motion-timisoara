@@ -68,6 +68,8 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
       "marchez prezenta",
       "condica",
       "cine a venit la antrenament",
+      "cati copii au fost la antrenament",
+      "copii prezenti azi",
       "bifez copiii prezenti",
       "absente",
     ],
@@ -162,6 +164,7 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
       "Deschide „Prezență” din meniu și alege ședința.",
       "Apasă „Partajează locația”, bifează acordul și apasă „Pornește partajarea”.",
       "La final apasă „Oprește partajarea”.",
+      "Partajarea se poate porni cu 30 de minute înainte de ședință și până la 15 minute după încheiere.",
     ],
     path: "/attendance",
     label: "Deschide Prezență",
@@ -179,6 +182,7 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
       "plata numerar",
       "incasari cash",
       "parintele a platit cash",
+      "mi a dat banii in mana",
     ],
     steps: [
       "Deschide „Încasări cash” din meniu.",
@@ -268,6 +272,7 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
       "scriu parintilor",
       "mesaj catre parinti",
       "programez un anunt",
+      "nu avem antrenament",
     ],
     steps: [
       "Deschide „Anunțuri” din meniu.",

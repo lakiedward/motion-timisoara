@@ -9,12 +9,13 @@ import { ScrollToTop } from '@/layout/ScrollToTop'
 import { usesNativeNavigation } from '@/layout/native/native-runtime'
 import { useAuth } from '@/lib/auth-context'
 import { useRouteTitle } from '@/lib/page-title'
+import { MotiProvider } from '@/features/moti/MotiProvider'
 
 export default function RootLayout() {
   const { user } = useAuth()
   useRouteTitle()
   return (
-    <>
+    <MotiProvider>
       <NativeOAuthListener />
       <PushListener />
       <NativePaymentListener />
@@ -29,6 +30,6 @@ export default function RootLayout() {
         </>
       )}
       <Toaster richColors position="top-center" />
-    </>
+    </MotiProvider>
   )
 }

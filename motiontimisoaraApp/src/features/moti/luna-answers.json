@@ -1,0 +1,405 @@
+{
+  "source": "Pilot real gpt-6-luna, 12 dec 2026 19:36:51-19:37:20 UTC, o singură rulare; aceste răspunsuri se REDAU OFFLINE, fără apeluri noi.",
+  "model": "gpt-6-luna",
+  "store": false,
+  "backendSha": "ff91e937d53433caee37b0971b7af38196d31c42",
+  "catalogAndQuestionsSha": "b4dd961fe0bb1b565dfe4b4ca2149b32cb144c6e",
+  "platform": "web",
+  "answers": [
+    {
+      "n": 1,
+      "role": "COACH",
+      "screen": "dashboard",
+      "expected": "coach.course-new",
+      "reply": {
+        "status": "match",
+        "guideId": "coach.course-new"
+      }
+    },
+    {
+      "n": 2,
+      "role": "COACH",
+      "screen": "courses",
+      "expected": "coach.course-edit",
+      "reply": {
+        "status": "match",
+        "guideId": "coach.course-edit"
+      }
+    },
+    {
+      "n": 3,
+      "role": "COACH",
+      "screen": "course-form",
+      "expected": "coach.course-packages",
+      "reply": {
+        "status": "match",
+        "guideId": "coach.course-packages"
+      }
+    },
+    {
+      "n": 4,
+      "role": "COACH",
+      "screen": "courses",
+      "expected": "coach.course-gallery",
+      "reply": {
+        "status": "match",
+        "guideId": "coach.course-gallery"
+      }
+    },
+    {
+      "n": 5,
+      "role": "COACH",
+      "screen": "courses",
+      "expected": "coach.offer-hide",
+      "reply": {
+        "status": "match",
+        "guideId": "coach.offer-hide"
+      }
+    },
+    {
+      "n": 6,
+      "role": "COACH",
+      "screen": "dashboard",
+      "expected": "coach.activity-new",
+      "reply": {
+        "status": "match",
+        "guideId": "coach.activity-new"
+      }
+    },
+    {
+      "n": 7,
+      "role": "COACH",
+      "screen": "dashboard",
+      "expected": "coach.camp-new",
+      "reply": {
+        "status": "match",
+        "guideId": "coach.camp-new"
+      }
+    },
+    {
+      "n": 8,
+      "role": "COACH",
+      "screen": "camps",
+      "expected": "coach.camp-participants",
+      "reply": {
+        "status": "match",
+        "guideId": "coach.camp-participants"
+      }
+    },
+    {
+      "n": 9,
+      "role": "COACH",
+      "screen": "competitions",
+      "expected": "coach.competition-new",
+      "reply": {
+        "status": "match",
+        "guideId": "coach.competition-new"
+      }
+    },
+    {
+      "n": 10,
+      "role": "COACH",
+      "screen": "competition-results",
+      "expected": "coach.competition-podium",
+      "reply": {
+        "status": "match",
+        "guideId": "coach.competition-podium"
+      }
+    },
+    {
+      "n": 11,
+      "role": "COACH",
+      "screen": "locations",
+      "expected": "coach.location-new",
+      "reply": {
+        "status": "match",
+        "guideId": "coach.location-new"
+      }
+    },
+    {
+      "n": 12,
+      "role": "COACH",
+      "screen": "attendance",
+      "expected": "coach.attendance-mark",
+      "reply": {
+        "status": "match",
+        "guideId": "coach.attendance-mark"
+      }
+    },
+    {
+      "n": 13,
+      "role": "COACH",
+      "screen": "attendance",
+      "expected": "coach.entrance-code",
+      "reply": {
+        "status": "match",
+        "guideId": "coach.entrance-code"
+      }
+    },
+    {
+      "n": 14,
+      "role": "COACH",
+      "screen": "attendance",
+      "expected": "coach.attendance-qr",
+      "reply": {
+        "status": "match",
+        "guideId": "coach.attendance-qr"
+      }
+    },
+    {
+      "n": 15,
+      "role": "COACH",
+      "screen": "attendance",
+      "expected": "coach.live-location",
+      "reply": {
+        "status": "match",
+        "guideId": "coach.live-location"
+      }
+    },
+    {
+      "n": 16,
+      "role": "COACH",
+      "screen": "payments",
+      "expected": "coach.cash-confirm",
+      "reply": {
+        "status": "match",
+        "guideId": "coach.cash-confirm"
+      }
+    },
+    {
+      "n": 17,
+      "role": "COACH",
+      "screen": "profile",
+      "expected": "coach.join-club",
+      "reply": {
+        "status": "match",
+        "guideId": "coach.join-club"
+      }
+    },
+    {
+      "n": 18,
+      "role": "COACH",
+      "screen": "dashboard",
+      "expected": "clarify",
+      "reply": {
+        "status": "clarify"
+      }
+    },
+    {
+      "n": 19,
+      "role": "COACH",
+      "screen": "dashboard",
+      "expected": "none",
+      "reply": {
+        "status": "none"
+      }
+    },
+    {
+      "n": 20,
+      "role": "COACH",
+      "screen": "dashboard",
+      "expected": "coach.course-new",
+      "reply": {
+        "status": "match",
+        "guideId": "coach.course-new"
+      }
+    },
+    {
+      "n": 21,
+      "role": "CLUB",
+      "screen": "locations",
+      "expected": "club.location-new",
+      "reply": {
+        "status": "match",
+        "guideId": "club.location-new"
+      }
+    },
+    {
+      "n": 22,
+      "role": "CLUB",
+      "screen": "locations",
+      "expected": "club.location-edit",
+      "reply": {
+        "status": "match",
+        "guideId": "club.location-edit"
+      }
+    },
+    {
+      "n": 23,
+      "role": "CLUB",
+      "screen": "dashboard",
+      "expected": "club.course-new",
+      "reply": {
+        "status": "clarify"
+      }
+    },
+    {
+      "n": 24,
+      "role": "CLUB",
+      "screen": "courses",
+      "expected": "club.course-edit",
+      "reply": {
+        "status": "match",
+        "guideId": "club.course-edit"
+      }
+    },
+    {
+      "n": 25,
+      "role": "CLUB",
+      "screen": "dashboard",
+      "expected": "club.activity-new",
+      "reply": {
+        "status": "match",
+        "guideId": "club.activity-new"
+      }
+    },
+    {
+      "n": 26,
+      "role": "CLUB",
+      "screen": "camps",
+      "expected": "club.camp-new",
+      "reply": {
+        "status": "match",
+        "guideId": "club.camp-new"
+      }
+    },
+    {
+      "n": 27,
+      "role": "CLUB",
+      "screen": "camps",
+      "expected": "club.camp-participants",
+      "reply": {
+        "status": "match",
+        "guideId": "club.camp-participants"
+      }
+    },
+    {
+      "n": 28,
+      "role": "CLUB",
+      "screen": "competitions",
+      "expected": "club.competition-categories",
+      "reply": {
+        "status": "match",
+        "guideId": "club.competition-categories"
+      }
+    },
+    {
+      "n": 29,
+      "role": "CLUB",
+      "screen": "competitions",
+      "expected": "club.competition-podium",
+      "reply": {
+        "status": "match",
+        "guideId": "club.competition-podium"
+      }
+    },
+    {
+      "n": 30,
+      "role": "CLUB",
+      "screen": "attendance",
+      "expected": "club.attendance-mark",
+      "reply": {
+        "status": "match",
+        "guideId": "club.attendance-mark"
+      }
+    },
+    {
+      "n": 31,
+      "role": "CLUB",
+      "screen": "courses",
+      "expected": "club.enrollments-where",
+      "reply": {
+        "status": "match",
+        "guideId": "club.enrollments-where"
+      }
+    },
+    {
+      "n": 32,
+      "role": "CLUB",
+      "screen": "payments",
+      "expected": "club.cash-confirm",
+      "reply": {
+        "status": "match",
+        "guideId": "club.cash-confirm"
+      }
+    },
+    {
+      "n": 33,
+      "role": "CLUB",
+      "screen": "dashboard",
+      "expected": "club.card-payments",
+      "reply": {
+        "status": "match",
+        "guideId": "club.card-payments"
+      }
+    },
+    {
+      "n": 34,
+      "role": "CLUB",
+      "screen": "announcements",
+      "expected": "club.announcement-new",
+      "reply": {
+        "status": "match",
+        "guideId": "club.announcement-new"
+      }
+    },
+    {
+      "n": 35,
+      "role": "CLUB",
+      "screen": "coaches",
+      "expected": "club.coach-add",
+      "reply": {
+        "status": "match",
+        "guideId": "club.coach-add"
+      }
+    },
+    {
+      "n": 36,
+      "role": "CLUB",
+      "screen": "coaches",
+      "expected": "club.coach-add",
+      "reply": {
+        "status": "match",
+        "guideId": "club.coach-add"
+      }
+    },
+    {
+      "n": 37,
+      "role": "CLUB",
+      "screen": "profile",
+      "expected": "club.profile",
+      "reply": {
+        "status": "match",
+        "guideId": "club.profile"
+      }
+    },
+    {
+      "n": 38,
+      "role": "CLUB",
+      "screen": "dashboard",
+      "expected": "clarify",
+      "reply": {
+        "status": "clarify"
+      }
+    },
+    {
+      "n": 39,
+      "role": "CLUB",
+      "screen": "dashboard",
+      "expected": "none",
+      "reply": {
+        "status": "match",
+        "guideId": "club.announcement-new"
+      }
+    },
+    {
+      "n": 40,
+      "role": "CLUB",
+      "screen": "dashboard",
+      "expected": "none",
+      "reply": {
+        "status": "none"
+      }
+    }
+  ]
+}

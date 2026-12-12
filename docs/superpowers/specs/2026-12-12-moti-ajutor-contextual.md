@@ -34,13 +34,13 @@ Header (mobile 390x844)              Panel (bottom sheet, max 85dvh)
 **Where the Ajutor button is:**
 
 - **Web, under 1024 px:** in the sticky portal header, next to the profile chip. It has an icon and the text "Ajutor", with a touch target of at least 44 px.
-- **Web, from 1024 px:** in the sidebar, above the theme row. The panel opens from the right, 420 px wide.
+- **Web, from 1024 px:** in the sidebar, above the theme row. The panel opens from the right, at most 448 px wide (`sm:max-w-md`).
 - **Native (Capacitor):** in the top bar, before the theme toggle, for COACH and CLUB only.
 - **Menus:** the mobile drawer and the native account page also list "Ajutor Moti". Both open the same panel.
 
 **How the panel behaves:**
 
-- **Opening on a screen:** the panel shows up to 3 suggestions for that screen. Screens with no suggestions fall back to the dashboard's.
+- **Opening on a screen:** the panel shows up to 3 suggestions for that screen. Screens with fewer than 3 are filled with the dashboard's. After the first answer they fold under a „Sugestii pentru ecranul ăsta” toggle.
 - **Pressing a suggestion:** Moti answers it straight from the catalog. This never calls the server.
 - **The answer:**
   - one short sentence, plus the destination button;
@@ -54,12 +54,12 @@ Header (mobile 390x844)              Panel (bottom sheet, max 85dvh)
 
 The destination button calls `navigate()`. It never sets `window.location`.
 
-1. **Forms with `useLeaveGuard`** (course, activity, club activity): the guard already blocks in-app navigation and shows `LeaveFormDialog`.
+1. **Forms with `useLeaveGuard`** (club activity, child form): the guard already blocks in-app navigation and shows `LeaveFormDialog`. The coach course and activity forms guard only their own back and cancel buttons, so they fall under point 2.
    - `useLeaveGuard` now also reports, through a tiny registry (`leave-guard-registry.ts`), whether a guard is armed.
    - When one is armed, Moti closes the panel and navigates. The existing dialog asks once.
 2. **Other screens:** Moti tracks `input` and `change` events outside its own panel since the route was entered.
-   - If anything was typed and the destination path differs, Moti asks first with `ConfirmDialog`: "Pleci din pagina asta? Ce ai completat și n-ai salvat se pierde." It offers "Rămân" and "Pleacă".
-   - The tracker resets on every pathname change.
+   - If anything was typed and the destination path differs, Moti asks first with the existing `LeaveFormDialog`: "Renunți la modificări?", with the buttons "Rămân" and "Renunț".
+   - The tracker belongs to one visit (the router's `location.key`), so a page reached again starts clean.
 3. **Destination equals the current path:** Moti only closes the panel.
 
 ## Catalog (shared with the backend)
@@ -106,13 +106,15 @@ At least 20 questions per role are covered. Each guide's steps were checked agai
 flowchart TD
   Q[Question or suggestion] --> S{looksSensitive?}
   S -- yes --> R[Ask to rephrase without personal data. Nothing is sent.]
-  S -- no --> L{Local match confident?}
+  S -- no --> M{Names a feature Motion lacks? SMS, chat apps, export}
+  M -- yes --> X[Say Motion has no such feature. No guide, nothing sent.]
+  M -- no --> L{Local match confident?}
   L -- yes --> G[Show guide]
   L -- no --> A{AI enabled: VITE_MOTI_AI=1?}
   A -- no --> F[Local fallback: candidates or categories]
   A -- yes --> E[moti-guide question, screen]
   E -- match + allowedGuide --> G
-  E -- clarify --> C[Te referi la: top local candidates]
+  E -- clarify --> C[Te referi la: top local candidates, or ask for details with the categories]
   E -- none --> N[No guide + categories]
   E -- sensitive --> R
   E -- unavailable / error / not allowed --> F
@@ -121,7 +123,16 @@ flowchart TD
 **The local match** (`features/moti/match.ts`):
 
 - It lowercases the text, removes diacritics, tokenises and drops Romanian stop words, then scores guide phrases and the title.
-- A match is **confident** when the best score passes the threshold and beats the second score by a margin.
+- A match is **confident** when all three hold:
+  - the best score passes the threshold;
+  - it beats the second score by a margin;
+  - the question shares at least two distinct words with the guide, or one word that no other guide of the role uses, in a question of at least two distinct words.
+- One word alone ("poze", or "poze poze") is an intention without an action, so the server decides it or asks for details. Repeated words count once.
+- **Missing features:** `MOTI_MISSING_CAPABILITIES` in `_shared/moti/capabilities.ts` lists them: SMS, chat apps, export to Excel or CSV. A question that asks for one gets no guide, even when the model picks one.
+  - Asking means the channel word comes with a verb of that capability: send, write, post or notify for SMS and chat apps; export, download, save or "vreau" for Excel and CSV. An undetermined request noun ("mesaj", "notificare", "anunț") also counts, unless the sentence is about receiving or checking ("primit", "verific", "văd"): then the message is one that arrived, not one to send. Definite nouns such as "notificarea" or "mesajul" refer to something that exists and do not. Each sentence is judged on its own.
+  - A channel that is only mentioned keeps the normal path: "Unde văd SMS-ul de confirmare a plății?" opens card payments.
+  - A channel after "fără" or "nu prin / nu pe" is excluded, until a turn such as "dar" or "ci": "Cum postez un anunț fără WhatsApp?" opens announcements, while "fără email, dar prin WhatsApp" is still a missing feature.
+- **The 40-question gate:** `luna-replay.test.ts` replays the saved answers of the real Luna pilot (12 December 2026) against `answerWith`, offline.
 - Otherwise the top 3 become candidates.
 
 The local match works with no network and no AI. It is also what users get whenever the AI is off, over budget or failing.
@@ -156,7 +167,7 @@ out: 200 { status: 'match' | 'clarify' | 'none' | 'sensitive' | 'unavailable', g
 ## Privacy
 
 - **The question:** it reaches the server only after the local privacy check.
-- **The screen:** only its key is sent (for example `club.locations`), never the URL.
+- **The screen:** only its key is sent (for example `locations`; screen keys do not include the role), never the URL.
 - **Telemetry:** none in this version. Aggregate counts come later, after the plan's pilot approval.
 
 ## MCP parity

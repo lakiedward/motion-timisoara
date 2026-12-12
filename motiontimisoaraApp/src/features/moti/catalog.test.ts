@@ -13,6 +13,7 @@ import {
   suggestionsFor,
   visibleGuides,
 } from '../../../../supabase/functions/_shared/moti/catalog'
+import { matchLocally } from './match'
 
 const routesSource = ['src/routes/router.tsx', 'src/routes/subscription-routes.tsx']
   .map((file) => readFileSync(resolve(process.cwd(), file), 'utf8'))
@@ -80,5 +81,19 @@ describe('Moti catalog', () => {
         expect(suggestionsFor(screen, role, 'web').length, `${role} ${screen}`).toBe(3)
       }
     }
+  })
+})
+
+describe('hide and delete guides open the list of the same offer', () => {
+  test.each([
+    ['CLUB', 'Șterg activitatea', '/club/activities'],
+    ['COACH', 'cum ascund activitatea', '/coach/activities'],
+    ['COACH', 'Șterg concursul', '/coach/competitions'],
+    ['CLUB', 'sterg tabara', '/club/camps'],
+    ['CLUB', 'sterg un curs', '/club/courses'],
+  ] as const)('%s: %s → %s', (role, question, path) => {
+    const result = matchLocally(question, visibleGuides(role, 'web'))
+    expect(result.kind).toBe('match')
+    if (result.kind === 'match') expect(result.guide.destination.path).toBe(path)
   })
 })

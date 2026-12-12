@@ -7,6 +7,7 @@ import { Logo } from '@/components/Logo'
 import { ThemeToggle } from '@/components/theme/ThemeToggle'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { MotiButton } from '@/features/moti/MotiButton'
 import { activeDestination, bottomNavigation, nativeScreen } from './navigation-model'
 import { setNativeDocumentScroll } from './native-keyboard'
 import { useNativeKeyboardViewport } from './useNativeKeyboardViewport'
@@ -70,6 +71,7 @@ export function NativeAppShell({ role, children }: { role: Role | null; children
             <Logo showText={false} />
           )}
           <p className="min-w-0 flex-1 truncate text-base font-semibold">{screen.title}</p>
+          <MotiButton variant="icon" />
           <ThemeToggle />
         </div>
       </header>

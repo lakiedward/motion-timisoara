@@ -41,7 +41,8 @@
     "live-location/discovery.ts",
     "live-location/index.ts",
     "live-location/target.ts",
-    "live-location/transport.ts"
+    "live-location/transport.ts",
+    "moti.ts"
   ],
   "toolsWithoutSiteFunction": {
     "delete_location": "The site only deactivates locations. RLS policy locations_delete, the FK restrictions and the shared-location guard already allow deleting an unused own location."
@@ -996,6 +997,12 @@
     },
     "live-location/index.ts#LocationError": {
       "excluded": "Error class of the live-location flow; live location is excluded (phone GPS, Mihai 2026-12-09)."
+    },
+    "moti.ts#askMoti": {
+      "excluded": "Moti is in-app help that opens the app's own screens; an assistant connected through MCP works on the data with its own tools and has no screens to open."
+    },
+    "moti.ts#motiAiEnabled": {
+      "excluded": "Moti is in-app help that opens the app's own screens; an assistant connected through MCP works on the data with its own tools and has no screens to open."
     }
   }
 }

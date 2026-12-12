@@ -63,3 +63,9 @@ export function suggestionsFor(
   );
   return [...here, ...general].slice(0, 3);
 }
+
+export {
+  missingCapability,
+  MOTI_MISSING_CAPABILITIES,
+  type MotiMissingCapability,
+} from "./capabilities.ts";
