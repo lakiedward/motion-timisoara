@@ -30,11 +30,16 @@ const handler = createMotiHandler({
     if (error) throw error;
     return data as Reservation;
   },
-  async settle(month, reservedMicroUsd, actualMicroUsd) {
+  async settle(callId, actualMicroUsd) {
     const { error } = await supabaseAdmin.rpc("moti_settle", {
-      p_month: month,
-      p_reserved_micro_usd: reservedMicroUsd,
+      p_call_id: callId,
       p_actual_micro_usd: actualMicroUsd,
+    });
+    if (error) throw error;
+  },
+  async keep(callId) {
+    const { error } = await supabaseAdmin.rpc("moti_keep_call", {
+      p_call_id: callId,
     });
     if (error) throw error;
   },

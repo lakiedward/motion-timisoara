@@ -20,8 +20,15 @@ export type MotiStatus = "match" | "clarify" | "none" | "sensitive" | "unavailab
 export type MotiConfig = { enabled: boolean; apiKey: string; baseUrl: string };
 
 export type Reservation =
-  | { status: "ok"; month: string; usedMicroUsd: number; capMicroUsd: number; alert: boolean }
-  | { status: "rate_limited" | "pilot_limit" | "budget" };
+  | {
+    status: "ok";
+    callId: string;
+    month: string;
+    usedMicroUsd: number;
+    capMicroUsd: number;
+    alert: boolean;
+  }
+  | { status: "rate_limited" | "busy" | "unconfirmed" | "pilot_limit" | "budget" };
 
 export type MotiLogEvent = Record<string, string | number | boolean>;
 
@@ -33,7 +40,8 @@ export type MotiDeps = {
   looksSensitive(text: string): boolean;
   config(): MotiConfig;
   reserve(userId: string, amountMicroUsd: number): Promise<Reservation>;
-  settle(month: string, reservedMicroUsd: number, actualMicroUsd: number): Promise<void>;
+  settle(callId: string, actualMicroUsd: number): Promise<void>;
+  keep(callId: string): Promise<void>;
   stopMonth(month: string): Promise<void>;
   fetch: typeof fetch;
   log(event: MotiLogEvent): void;
@@ -153,8 +161,12 @@ export function createMotiHandler(deps: MotiDeps) {
         actualMicroUsd: actual,
       });
     }
-    if (actual !== null) {
-      const settled = await deps.settle(reservation.month, reserved, actual)
+    if (actual === null) {
+      await deps.keep(reservation.callId).catch(() =>
+        deps.log({ event: "moti_guide", outcome: "keep_failed", role })
+      );
+    } else {
+      const settled = await deps.settle(reservation.callId, actual)
         .then(() => true, () => false);
       if (!settled) {
         deps.log({ event: "moti_guide", outcome: "settle_failed", role });

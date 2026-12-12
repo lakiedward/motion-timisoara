@@ -58,7 +58,8 @@ function setup(overrides: Partial<MotiDeps> & { role?: string | null; reply?: ()
   const calls: Call[] = [];
   const logs: Record<string, unknown>[] = [];
   const reserves: number[] = [];
-  const settles: [string, number, number][] = [];
+  const settles: [string, number][] = [];
+  const keeps: string[] = [];
   const stops: string[] = [];
   const deps: MotiDeps = {
     authenticate: (req) => Promise.resolve(req.headers.get("Authorization") ? "user-1" : null),
@@ -71,14 +72,19 @@ function setup(overrides: Partial<MotiDeps> & { role?: string | null; reply?: ()
       reserves.push(amount);
       return Promise.resolve({
         status: "ok",
+        callId: "call-1",
         month: "2026-12-01",
         usedMicroUsd: amount,
         capMicroUsd: 5_000_000,
         alert: false,
       } as Reservation);
     },
-    settle: (month, reserved, actual) => {
-      settles.push([month, reserved, actual]);
+    settle: (callId, actual) => {
+      settles.push([callId, actual]);
+      return Promise.resolve();
+    },
+    keep: (callId) => {
+      keeps.push(callId);
       return Promise.resolve();
     },
     stopMonth: (month) => {
@@ -98,7 +104,7 @@ function setup(overrides: Partial<MotiDeps> & { role?: string | null; reply?: ()
     log: (event) => logs.push(event),
     ...overrides,
   };
-  return { handler: createMotiHandler(deps), calls, logs, reserves, settles, stops };
+  return { handler: createMotiHandler(deps), calls, logs, reserves, settles, keeps, stops };
 }
 
 function post(body: unknown, auth = true) {
@@ -119,7 +125,8 @@ Deno.test("a club question gets the chosen guide and the reservation is settled 
   assertEquals(calls.length, 1);
   assertEquals(calls[0].url, "https://model.test/v1/responses");
   assertEquals(calls[0].auth, "Bearer test-key");
-  assertEquals(settles, [["2026-12-01", reserves[0], 119]]);
+  assert(reserves[0] > 119);
+  assertEquals(settles, [["call-1", 119]]);
   assertEquals(logs, [{ event: "moti_guide", outcome: "match", role: "CLUB" }]);
 });
 
@@ -237,7 +244,7 @@ Deno.test("AI is off unless it is enabled and has a key", async () => {
 });
 
 Deno.test("cap and rate limit answer unavailable without calling the model", async () => {
-  for (const status of ["budget", "rate_limited", "pilot_limit"] as const) {
+  for (const status of ["budget", "rate_limited", "pilot_limit", "busy", "unconfirmed"] as const) {
     const { handler, calls, logs } = setup({ reserve: () => Promise.resolve({ status }) });
     const response = await handler(post(question));
     assertEquals(await response.json(), { status: "unavailable" });
@@ -251,7 +258,7 @@ Deno.test("cap and rate limit answer unavailable without calling the model", asy
 
 Deno.test("the 80 percent alert is logged with numbers only", async () => {
   const { handler, logs } = setup({
-    reserve: () => Promise.resolve({ status: "ok", month: "2026-12-01", usedMicroUsd: 4_000_100, capMicroUsd: 5_000_000, alert: true }),
+    reserve: () => Promise.resolve({ status: "ok", callId: "call-1", month: "2026-12-01", usedMicroUsd: 4_000_100, capMicroUsd: 5_000_000, alert: true }),
   });
   await handler(post(question));
   assertEquals(logs[0], { event: "moti_budget_alert", month: "2026-12-01", usedMicroUsd: 4_000_100, capMicroUsd: 5_000_000 });
@@ -260,9 +267,10 @@ Deno.test("the 80 percent alert is logged with numbers only", async () => {
 
 Deno.test("a refused provider call releases the reservation", async () => {
   for (const status of [400, 401, 429]) {
-    const { handler, settles, reserves } = setup({ reply: () => new Response("{}", { status }) });
+    const { handler, settles, keeps } = setup({ reply: () => new Response("{}", { status }) });
     assertEquals(await (await handler(post(question))).json(), { status: "unavailable" });
-    assertEquals(settles, [["2026-12-01", reserves[0], 0]]);
+    assertEquals(settles, [["call-1", 0]]);
+    assertEquals(keeps, []);
   }
 });
 
@@ -274,7 +282,7 @@ Deno.test("an unknown provider outcome keeps the whole reservation", async () =>
     () => new Promise<Response>(() => {}),
   ];
   for (const reply of replies) {
-    const { handler, settles } = setup({
+    const { handler, settles, keeps } = setup({
       timeoutMs: 50,
       reply,
       fetch: (_input, init) =>
@@ -285,6 +293,7 @@ Deno.test("an unknown provider outcome keeps the whole reservation", async () =>
     });
     assertEquals(await (await handler(post(question))).json(), { status: "unavailable" });
     assertEquals(settles, []);
+    assertEquals(keeps, ["call-1"]);
   }
 });
 
@@ -292,7 +301,7 @@ Deno.test("an unreadable answer with usage is settled and answers unavailable", 
   const { handler, settles } = setup({ reply: () => modelAnswer("not json", { input_tokens: 10, output_tokens: 2 }) });
   assertEquals(await (await handler(post(question))).json(), { status: "unavailable" });
   assertEquals(settles.length, 1);
-  assertEquals(settles[0][2], 3);
+  assertEquals(settles[0][1], 3);
 });
 
 Deno.test("a failed settlement keeps the answer and is logged", async () => {
@@ -389,7 +398,7 @@ Deno.test("an answer outside the schema is unavailable, not a guess", async () =
 Deno.test("a real cost above the reservation is recorded and logged", async () => {
   const { handler, settles, reserves, logs } = setup({ reply: () => modelAnswer(JSON.stringify({ status: "none", guideId: "" }), { input_tokens: 1_000_000, output_tokens: 12 }) });
   assertEquals(await (await handler(post(question))).json(), { status: "none" });
-  assertEquals(settles, [["2026-12-01", reserves[0], 125_006]]);
+  assertEquals(settles, [["call-1", 125_006]]);
   assert(logs.some((event) => event.event === "moti_usage_over_reservation" && event.actualMicroUsd === 125_006 && event.reservedMicroUsd === reserves[0]));
 });
 
@@ -446,7 +455,7 @@ Deno.test("an absurd usage is clamped before settlement and never skips it", asy
     reply: () => modelAnswer(JSON.stringify({ status: "none", guideId: "" }), { input_tokens: 9_000_000_000_000_000, output_tokens: 1 }),
   });
   await handler(post(question));
-  assertEquals(settles[0][2], 1_000_000_000_000);
+  assertEquals(settles[0][1], 1_000_000_000_000);
   assertEquals(stops, []);
 });
 
@@ -456,4 +465,19 @@ Deno.test("a failed settlement within the reservation does not stop the month", 
   await handler(post(question));
   assertEquals(stops, []);
   assertEquals(calls.length, 2);
+});
+
+Deno.test("an answer without usage keeps the reservation through the pending call", async () => {
+  const { handler, settles, keeps } = setup({
+    reply: () => new Response(JSON.stringify({ status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: '{"status":"none","guideId":""}' }] }] }), { status: 200 }),
+  });
+  assertEquals(await (await handler(post(question))).json(), { status: "none" });
+  assertEquals(settles, []);
+  assertEquals(keeps, ["call-1"]);
+});
+
+Deno.test("a failed keep is logged and the answer still goes back", async () => {
+  const { handler, logs } = setup({ keep: () => Promise.reject(new Error("db")), reply: () => new Response("{}", { status: 500 }) });
+  assertEquals(await (await handler(post(question))).json(), { status: "unavailable" });
+  assert(logs.some((event) => event.outcome === "keep_failed"));
 });

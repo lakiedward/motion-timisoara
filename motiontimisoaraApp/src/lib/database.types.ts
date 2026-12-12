@@ -2891,6 +2891,44 @@ enrollment_monthly_packages: {
         }
         Relationships: []
       }
+      moti_calls: {
+        Row: {
+          actual_micro_usd: number | null
+          created_at: string
+          id: string
+          month: string
+          reserved_micro_usd: number
+          resolved_at: string | null
+          state: string
+        }
+        Insert: {
+          actual_micro_usd?: number | null
+          created_at?: string
+          id?: string
+          month: string
+          reserved_micro_usd: number
+          resolved_at?: string | null
+          state?: string
+        }
+        Update: {
+          actual_micro_usd?: number | null
+          created_at?: string
+          id?: string
+          month?: string
+          reserved_micro_usd?: number
+          resolved_at?: string | null
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "moti_calls_month_fkey"
+            columns: ["month"]
+            isOneToOne: false
+            referencedRelation: "moti_budget_months"
+            referencedColumns: ["month"]
+          },
+        ]
+      }
       moti_pilot: {
         Row: {
           active: boolean
@@ -4263,17 +4301,18 @@ enrollment_monthly_packages: {
         Args: { p_as_of: string; p_expected_user_id: string }
         Returns: undefined
       }
+      moti_keep_call: { Args: { p_call_id: string }; Returns: boolean }
+      moti_reconcile_call: {
+        Args: { p_actual_micro_usd: number; p_call_id: string }
+        Returns: boolean
+      }
       moti_reserve: {
         Args: { p_amount_micro_usd: number; p_user_id: string }
         Returns: Json
       }
       moti_settle: {
-        Args: {
-          p_actual_micro_usd: number
-          p_month: string
-          p_reserved_micro_usd: number
-        }
-        Returns: undefined
+        Args: { p_actual_micro_usd: number; p_call_id: string }
+        Returns: boolean
       }
       moti_stop_month: { Args: { p_month: string }; Returns: undefined }
       move_gallery_photo: {
