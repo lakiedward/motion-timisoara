@@ -156,7 +156,7 @@ out: 200 { status: 'match' | 'clarify' | 'none' | 'sensitive' | 'unavailable', g
 ## Privacy
 
 - **The question:** it reaches the server only after the local privacy check.
-- **The screen:** only its key is sent (for example `club.locations`), never the URL.
+- **The screen:** only its key is sent (for example `locations`; screen keys do not include the role), never the URL.
 - **Telemetry:** none in this version. Aggregate counts come later, after the plan's pilot approval.
 
 ## MCP parity

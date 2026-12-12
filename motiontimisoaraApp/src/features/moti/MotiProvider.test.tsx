@@ -161,6 +161,8 @@ describe('Moti', () => {
     await askText(user, 'organizez ceva la munte vara')
     await waitFor(() => expect(ask).toHaveBeenCalled())
     expect(await within(panel).findByText(/Te referi la|Nu am încă un ghid/)).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(ask).toHaveBeenCalledTimes(1)
   })
 
   test('a category shows its guides', async () => {
