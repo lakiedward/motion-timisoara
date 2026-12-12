@@ -5,6 +5,7 @@ import {
   type GuideForModel,
   MAX_REQUEST_BYTES,
   MAX_RESERVATION_MICRO_USD,
+  MAX_SETTLEMENT_MICRO_USD,
   requestBytes,
   reservationMicroUsd,
   usageMicroUsd,
@@ -33,6 +34,7 @@ export type MotiDeps = {
   config(): MotiConfig;
   reserve(userId: string, amountMicroUsd: number): Promise<Reservation>;
   settle(month: string, reservedMicroUsd: number, actualMicroUsd: number): Promise<void>;
+  stopMonth(month: string): Promise<void>;
   fetch: typeof fetch;
   log(event: MotiLogEvent): void;
   timeoutMs?: number;
@@ -73,6 +75,7 @@ async function readInput(
 }
 
 export function createMotiHandler(deps: MotiDeps) {
+  let stoppedByOverrun = false;
   return async (req: Request): Promise<Response> => {
     if (req.method !== "POST") {
       return json(405, { error: "method_not_allowed" });
@@ -98,6 +101,7 @@ export function createMotiHandler(deps: MotiDeps) {
     if (!config.enabled || !config.apiKey) {
       return answer("unavailable", "off");
     }
+    if (stoppedByOverrun) return answer("unavailable", "overrun_stop");
     const guides = deps.guidesForRole(role);
     if (guides.length === 0) return answer("none", "no_guides");
 
@@ -139,9 +143,10 @@ export function createMotiHandler(deps: MotiDeps) {
     const actual = outcome.kind === "refused"
       ? 0
       : outcome.kind === "answer" && outcome.usage
-      ? usageMicroUsd(outcome.usage)
+      ? Math.min(usageMicroUsd(outcome.usage), MAX_SETTLEMENT_MICRO_USD)
       : null;
-    if (actual !== null && actual > reserved) {
+    const overrun = actual !== null && actual > reserved;
+    if (overrun) {
       deps.log({
         event: "moti_usage_over_reservation",
         reservedMicroUsd: reserved,
@@ -149,9 +154,17 @@ export function createMotiHandler(deps: MotiDeps) {
       });
     }
     if (actual !== null) {
-      await deps.settle(reservation.month, reserved, actual).catch(() =>
-        deps.log({ event: "moti_guide", outcome: "settle_failed", role })
-      );
+      const settled = await deps.settle(reservation.month, reserved, actual)
+        .then(() => true, () => false);
+      if (!settled) {
+        deps.log({ event: "moti_guide", outcome: "settle_failed", role });
+      }
+      if (overrun && !settled) {
+        stoppedByOverrun = true;
+        await deps.stopMonth(reservation.month).catch(() =>
+          deps.log({ event: "moti_guide", outcome: "stop_failed", role })
+        );
+      }
     }
 
     if (outcome.kind === "refused") return answer("unavailable", "provider_refused");

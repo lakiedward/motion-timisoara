@@ -38,6 +38,12 @@ const handler = createMotiHandler({
     });
     if (error) throw error;
   },
+  async stopMonth(month) {
+    const { error } = await supabaseAdmin.rpc("moti_stop_month", {
+      p_month: month,
+    });
+    if (error) throw error;
+  },
   fetch: (input, init) => fetch(input, init),
   log: (event) => console.log(JSON.stringify(event)),
 });

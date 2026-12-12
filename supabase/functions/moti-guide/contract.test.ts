@@ -59,6 +59,7 @@ function setup(overrides: Partial<MotiDeps> & { role?: string | null; reply?: ()
   const logs: Record<string, unknown>[] = [];
   const reserves: number[] = [];
   const settles: [string, number, number][] = [];
+  const stops: string[] = [];
   const deps: MotiDeps = {
     authenticate: (req) => Promise.resolve(req.headers.get("Authorization") ? "user-1" : null),
     activeRole: () => Promise.resolve(overrides.role === undefined ? "CLUB" : overrides.role),
@@ -80,6 +81,10 @@ function setup(overrides: Partial<MotiDeps> & { role?: string | null; reply?: ()
       settles.push([month, reserved, actual]);
       return Promise.resolve();
     },
+    stopMonth: (month) => {
+      stops.push(month);
+      return Promise.resolve();
+    },
     fetch: async (input, init) => {
       calls.push({
         url: String(input),
@@ -93,7 +98,7 @@ function setup(overrides: Partial<MotiDeps> & { role?: string | null; reply?: ()
     log: (event) => logs.push(event),
     ...overrides,
   };
-  return { handler: createMotiHandler(deps), calls, logs, reserves, settles };
+  return { handler: createMotiHandler(deps), calls, logs, reserves, settles, stops };
 }
 
 function post(body: unknown, auth = true) {
@@ -395,6 +400,11 @@ Deno.test("names of people stay on the server, catalog wording passes", () => {
     "fiica mea ioana nu e inscrisa",
     "Cum adaug pe Maria Popescu la curs?",
     "Mama lui Andrei vrea factura",
+    "Cum îl înscriu pe Andrei Popescu la curs?",
+    "Andrei vine la curs. Cum îl înscriu?",
+    "cum îl înscriu pe andrei popescu la curs?",
+    "am platit pentru ioana si nu apare",
+    "Ana a lipsit azi, cum marchez?",
     "CNP 5010101123456",
     "Sună-mă la 0722 123 456",
   ]) {
@@ -406,10 +416,44 @@ Deno.test("names of people stay on the server, catalog wording passes", () => {
     "Cum marchez prezența fiului meu?",
     "Elevul meu nu apare in lista",
     "Unde fac un curs nou? Vreau și o tabără.",
+    "cum adaug o locatie noua",
+    "Cum confirm plata pentru cursul de inot?",
+    "Cum fac factura pe firma?",
+    "Buna, cum adaug un curs?",
+    "Se poate plati cu cardul?",
   ]) {
     assert(!isSensitiveQuestion(text), text);
   }
   for (const guide of MOTI_GUIDES) {
     for (const phrase of [guide.title, ...guide.phrases]) assert(!isSensitiveQuestion(phrase), `${guide.id}: ${phrase}`);
   }
+});
+
+Deno.test("when settling a cost above the reservation fails, the month is stopped and this instance stops calling", async () => {
+  const { handler, stops, calls, reserves } = setup({
+    settle: () => Promise.reject(new Error("check violation")),
+    reply: () => modelAnswer(JSON.stringify({ status: "none", guideId: "" }), { input_tokens: 10_000_000, output_tokens: 1 }),
+  });
+  assertEquals(await (await handler(post(question))).json(), { status: "none" });
+  assertEquals(stops, ["2026-12-01"]);
+  assertEquals(await (await handler(post(question))).json(), { status: "unavailable" });
+  assertEquals(calls.length, 1);
+  assertEquals(reserves.length, 1);
+});
+
+Deno.test("an absurd usage is clamped before settlement and never skips it", async () => {
+  const { handler, settles, stops } = setup({
+    reply: () => modelAnswer(JSON.stringify({ status: "none", guideId: "" }), { input_tokens: 9_000_000_000_000_000, output_tokens: 1 }),
+  });
+  await handler(post(question));
+  assertEquals(settles[0][2], 1_000_000_000_000);
+  assertEquals(stops, []);
+});
+
+Deno.test("a failed settlement within the reservation does not stop the month", async () => {
+  const { handler, stops, calls } = setup({ settle: () => Promise.reject(new Error("db")) });
+  await handler(post(question));
+  await handler(post(question));
+  assertEquals(stops, []);
+  assertEquals(calls.length, 2);
 });

@@ -94,6 +94,13 @@ const server = createServer((req, res) => {
     }
     const choice = choose(input)
     count(choice.status)
+    if (question.includes('mock-huge')) {
+      return send(res, 200, {
+        status: 'completed',
+        output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(choice) }] }],
+        usage: { input_tokens: 10000000, output_tokens: 12 },
+      })
+    }
     send(res, 200, {
       status: 'completed',
       output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(choice) }] }],

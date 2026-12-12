@@ -140,8 +140,8 @@ per-user counters (3 per minute, 20 per day), deleted with the account; neither 
 stores question text. RLS is on with no policies and client roles have no grants.
 `moti_reserve(uuid, bigint)` takes the rate slot, checks the pilot stop and reserves the amount in one
 transaction with a conditional update on the month row, so parallel calls never pass
-the cap; `moti_settle(date, bigint, bigint)` replaces a reservation with the real cost.
-Both are SECURITY DEFINER with `search_path = ''`, EXECUTE only for `service_role`.
+the cap; `moti_settle(date, bigint, bigint)` replaces a reservation with the real cost and sets `overrun_at` when it is higher; `moti_stop_month(date)` stops a month when that settlement fails.
+All three are SECURITY DEFINER with `search_path = ''`, EXECUTE only for `service_role`.
 Applying it is a live step; see `docs/superpowers/specs/2026-12-12-moti-guide-backend.md`.
 
 **Next migration number = highest existing + 1.** Check with

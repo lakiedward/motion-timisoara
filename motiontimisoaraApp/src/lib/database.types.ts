@@ -4275,6 +4275,7 @@ enrollment_monthly_packages: {
         }
         Returns: undefined
       }
+      moti_stop_month: { Args: { p_month: string }; Returns: undefined }
       move_gallery_photo: {
         Args: { p_kind: string; p_photo_id: string; p_position: number }
         Returns: string

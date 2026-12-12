@@ -190,7 +190,7 @@ AS $$
 BEGIN
     IF p_month IS NULL OR p_reserved_micro_usd IS NULL OR p_actual_micro_usd IS NULL
         OR p_reserved_micro_usd <= 0 OR p_reserved_micro_usd > 100000
-        OR p_actual_micro_usd < 0 OR p_actual_micro_usd > 1000000 THEN
+        OR p_actual_micro_usd < 0 OR p_actual_micro_usd > 1000000000000 THEN
         RAISE EXCEPTION 'invalid moti settlement' USING ERRCODE = '22023';
     END IF;
 
@@ -205,7 +205,29 @@ BEGIN
 END;
 $$;
 
+-- Last resort when the settlement of a cost above its reservation fails:
+-- stops the month without touching the amounts.
+CREATE FUNCTION public.moti_stop_month(p_month DATE)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+    IF p_month IS NULL OR p_month <> date_trunc('month', p_month)::date THEN
+        RAISE EXCEPTION 'invalid moti month' USING ERRCODE = '22023';
+    END IF;
+    INSERT INTO public.moti_budget_months(month, overrun_at)
+    VALUES (p_month, clock_timestamp())
+    ON CONFLICT (month) DO UPDATE
+    SET overrun_at = coalesce(public.moti_budget_months.overrun_at, clock_timestamp()),
+        updated_at = clock_timestamp();
+END;
+$$;
+
 REVOKE ALL ON FUNCTION public.moti_reserve(UUID, BIGINT) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.moti_settle(DATE, BIGINT, BIGINT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.moti_stop_month(DATE) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.moti_reserve(UUID, BIGINT) TO service_role;
 GRANT EXECUTE ON FUNCTION public.moti_settle(DATE, BIGINT, BIGINT) TO service_role;
+GRANT EXECUTE ON FUNCTION public.moti_stop_month(DATE) TO service_role;

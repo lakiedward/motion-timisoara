@@ -57,12 +57,14 @@ BEGIN
             END IF;
         END LOOP;
         IF has_function_privilege(v_role, 'public.moti_reserve(uuid, bigint)', 'EXECUTE')
-            OR has_function_privilege(v_role, 'public.moti_settle(date, bigint, bigint)', 'EXECUTE') THEN
+            OR has_function_privilege(v_role, 'public.moti_settle(date, bigint, bigint)', 'EXECUTE')
+            OR has_function_privilege(v_role, 'public.moti_stop_month(date)', 'EXECUTE') THEN
             RAISE EXCEPTION '% must not execute the Moti budget functions', v_role;
         END IF;
     END LOOP;
     IF NOT has_function_privilege('service_role', 'public.moti_reserve(uuid, bigint)', 'EXECUTE')
-        OR NOT has_function_privilege('service_role', 'public.moti_settle(date, bigint, bigint)', 'EXECUTE') THEN
+        OR NOT has_function_privilege('service_role', 'public.moti_settle(date, bigint, bigint)', 'EXECUTE')
+        OR NOT has_function_privilege('service_role', 'public.moti_stop_month(date)', 'EXECUTE') THEN
         RAISE EXCEPTION 'service_role must execute the Moti budget functions';
     END IF;
     IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.moti_budget_months'::regclass)
@@ -230,7 +232,29 @@ BEGIN
     IF public.moti_reserve(pg_temp.user_n(62), 1) ->> 'status' <> 'budget' THEN
         RAISE EXCEPTION 'after an overrun the month must refuse new calls';
     END IF;
-    UPDATE public.moti_budget_months SET overrun_at = NULL WHERE month = v_month;
+    UPDATE public.moti_budget_months SET overrun_at = NULL, used_micro_usd = 0 WHERE month = v_month;
+    PERFORM public.moti_reserve(pg_temp.user_n(63), 953);
+    PERFORM public.moti_settle(v_month, 953, 1250006);
+    IF (SELECT used_micro_usd FROM public.moti_budget_months WHERE month = v_month) <> 1250006
+        OR (SELECT overrun_at FROM public.moti_budget_months WHERE month = v_month) IS NULL THEN
+        RAISE EXCEPTION 'a large overrun (1 250 006 µUSD) must be recorded and stop the month';
+    END IF;
+    UPDATE public.moti_budget_months SET overrun_at = NULL, used_micro_usd = 0 WHERE month = v_month;
+    PERFORM public.moti_stop_month(v_month);
+    IF public.moti_reserve(pg_temp.user_n(64), 1) ->> 'status' <> 'budget' THEN
+        RAISE EXCEPTION 'moti_stop_month must stop the month';
+    END IF;
+    PERFORM public.moti_stop_month((v_month + interval '1 month')::date);
+    IF (SELECT overrun_at FROM public.moti_budget_months WHERE month = (v_month + interval '1 month')::date) IS NULL THEN
+        RAISE EXCEPTION 'moti_stop_month must create a stopped row for a month without one';
+    END IF;
+    BEGIN
+        PERFORM public.moti_stop_month(DATE '2026-12-12');
+        RAISE EXCEPTION 'a day that is not a month start accepted';
+    EXCEPTION WHEN invalid_parameter_value THEN NULL;
+    END;
+    DELETE FROM public.moti_budget_months WHERE month = (v_month + interval '1 month')::date;
+    UPDATE public.moti_budget_months SET overrun_at = NULL, used_micro_usd = 0 WHERE month = v_month;
 END;
 $$;
 

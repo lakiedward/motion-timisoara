@@ -2,6 +2,7 @@ export const MOTI_MODEL = "gpt-6-luna";
 export const MAX_OUTPUT_TOKENS = 64;
 export const MAX_REQUEST_BYTES = 50_000;
 export const MAX_RESERVATION_MICRO_USD = 100_000;
+export const MAX_SETTLEMENT_MICRO_USD = 1_000_000_000_000;
 export const INPUT_NANO_USD_PER_TOKEN = 100;
 export const CACHED_INPUT_NANO_USD_PER_TOKEN = 10;
 export const CACHE_WRITE_NANO_USD_PER_TOKEN = 125;
