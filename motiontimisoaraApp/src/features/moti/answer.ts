@@ -1,7 +1,9 @@
-import { askMoti } from '@/api/moti'
+import { askMoti, type MotiReply } from '@/api/moti'
 import {
   allowedGuide,
+  missingCapability,
   visibleGuides,
+  type MotiMissingCapability,
   type MotiGuide,
   type MotiPlatform,
   type MotiRole,
@@ -24,7 +26,7 @@ export type ChoiceReason = 'unsure' | 'vague' | 'category'
 export type MotiAnswer =
   | { kind: 'guide'; guide: MotiGuide }
   | { kind: 'choices'; guides: MotiGuide[]; reason: ChoiceReason }
-  | { kind: 'none' }
+  | { kind: 'none'; missing?: MotiMissingCapability }
   | { kind: 'sensitive' }
 
 function fallback(local: ReturnType<typeof matchLocally>, reason: ChoiceReason): MotiAnswer {
@@ -33,19 +35,34 @@ function fallback(local: ReturnType<typeof matchLocally>, reason: ChoiceReason):
   return { kind: 'none' }
 }
 
-export async function answerQuestion(text: string, context: MotiContext): Promise<MotiAnswer> {
+type Ask = (question: string, screen: MotiScreen) => Promise<MotiReply>
+
+export async function answerWith(
+  text: string,
+  context: MotiContext,
+  ask: Ask,
+): Promise<MotiAnswer> {
   const question = text.trim().slice(0, MOTI_QUESTION_MAX)
   if (!question) return { kind: 'none' }
   if (looksSensitive(question)) return { kind: 'sensitive' }
+  const capability = missingCapability(question)
+  if (capability) return { kind: 'none', missing: capability }
   const guides = visibleGuides(context.role, context.platform)
   const local = matchLocally(question, guides)
   if (local.kind === 'match') return { kind: 'guide', guide: local.guide }
-  const reply = await askMoti(question, context.screen)
+  const reply = await ask(question, context.screen)
   if (reply.status === 'sensitive') return { kind: 'sensitive' }
   if (reply.status === 'match' && reply.guideId) {
     const guide = allowedGuide(reply.guideId, context.role, context.platform)
     if (guide) return { kind: 'guide', guide }
   }
   if (reply.status === 'none') return { kind: 'none' }
+  if (reply.status === 'clarify' && local.kind === 'none') {
+    return { kind: 'choices', guides: [], reason: 'vague' }
+  }
   return fallback(local, reply.status === 'clarify' ? 'vague' : 'unsure')
+}
+
+export function answerQuestion(text: string, context: MotiContext): Promise<MotiAnswer> {
+  return answerWith(text, context, askMoti)
 }

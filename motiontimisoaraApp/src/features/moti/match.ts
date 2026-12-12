@@ -47,6 +47,28 @@ export function scoreGuide(question: string[], guide: MotiGuide): number {
   return Math.max(...sources.map((source) => overlap(question, source)))
 }
 
+const vocabularies = new WeakMap<MotiGuide, Set<string>>()
+
+function vocabulary(guide: MotiGuide): Set<string> {
+  let words = vocabularies.get(guide)
+  if (!words) {
+    words = new Set([guide.title, ...guide.phrases].flatMap(tokens))
+    vocabularies.set(guide, words)
+  }
+  return words
+}
+
+function distinctive(question: string[], guide: MotiGuide, guides: readonly MotiGuide[]) {
+  const own = vocabulary(guide)
+  const shared = [...new Set(question.filter((word) => own.has(word)))]
+  if (shared.length >= 2) return true
+  return (
+    shared.length === 1 &&
+    question.length >= 2 &&
+    guides.filter((other) => vocabulary(other).has(shared[0])).length === 1
+  )
+}
+
 export type LocalMatch =
   | { kind: 'match'; guide: MotiGuide }
   | { kind: 'candidates'; guides: MotiGuide[] }
@@ -65,7 +87,11 @@ export function matchLocally(text: string, guides: readonly MotiGuide[]): LocalM
     .sort((a, b) => b.score - a.score)
   if (ranked.length === 0) return { kind: 'none' }
   const [best, second] = ranked
-  if (best.score >= CONFIDENT && (!second || best.score - second.score >= MARGIN)) {
+  if (
+    best.score >= CONFIDENT &&
+    (!second || best.score - second.score >= MARGIN) &&
+    distinctive(question, best.guide, guides)
+  ) {
     return { kind: 'match', guide: best.guide }
   }
   return { kind: 'candidates', guides: ranked.slice(0, 3).map((item) => item.guide) }

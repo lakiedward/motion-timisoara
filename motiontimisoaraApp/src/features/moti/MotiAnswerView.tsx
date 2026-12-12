@@ -53,7 +53,7 @@ export function MotiAnswerView({ answer, moti }: { answer: MotiAnswer; moti: Mot
       </p>
     )
   }
-  if (answer.kind === 'choices') {
+  if (answer.kind === 'choices' && answer.guides.length > 0) {
     return (
       <div className="space-y-2">
         <p className="text-sm">{CHOICE_TEXT[answer.reason]}</p>
@@ -72,9 +72,15 @@ export function MotiAnswerView({ answer, moti }: { answer: MotiAnswer; moti: Mot
       </div>
     )
   }
+  const intro =
+    answer.kind === 'choices'
+      ? 'Spune-mi puțin mai precis ce vrei să faci. Alege un subiect:'
+      : answer.kind === 'none' && answer.missing
+        ? `Motion nu are ${answer.missing.label}, așa că nu-ți pot arăta un drum pentru asta. Alege alt subiect:`
+        : 'Nu am încă un ghid pentru asta. Alege un subiect:'
   return (
     <div className="space-y-2">
-      <p className="text-sm">Nu am încă un ghid pentru asta. Alege un subiect:</p>
+      <p className="text-sm wrap-anywhere">{intro}</p>
       <div className="flex flex-wrap gap-2">
         {MOTI_CATEGORIES.map((category) => (
           <Button key={category} variant="outline" onClick={() => moti.browse(category)}>

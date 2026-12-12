@@ -106,13 +106,15 @@ At least 20 questions per role are covered. Each guide's steps were checked agai
 flowchart TD
   Q[Question or suggestion] --> S{looksSensitive?}
   S -- yes --> R[Ask to rephrase without personal data. Nothing is sent.]
-  S -- no --> L{Local match confident?}
+  S -- no --> M{Names a feature Motion lacks? SMS, chat apps, export}
+  M -- yes --> X[Say Motion has no such feature. No guide, nothing sent.]
+  M -- no --> L{Local match confident?}
   L -- yes --> G[Show guide]
   L -- no --> A{AI enabled: VITE_MOTI_AI=1?}
   A -- no --> F[Local fallback: candidates or categories]
   A -- yes --> E[moti-guide question, screen]
   E -- match + allowedGuide --> G
-  E -- clarify --> C[Te referi la: top local candidates]
+  E -- clarify --> C[Te referi la: top local candidates, or ask for details with the categories]
   E -- none --> N[No guide + categories]
   E -- sensitive --> R
   E -- unavailable / error / not allowed --> F
@@ -121,7 +123,13 @@ flowchart TD
 **The local match** (`features/moti/match.ts`):
 
 - It lowercases the text, removes diacritics, tokenises and drops Romanian stop words, then scores guide phrases and the title.
-- A match is **confident** when the best score passes the threshold and beats the second score by a margin.
+- A match is **confident** when all three hold:
+  - the best score passes the threshold;
+  - it beats the second score by a margin;
+  - the question shares at least two words with the guide, or one word that no other guide of the role uses, in a question of at least two words.
+- One word alone ("poze") is an intention without an action, so the server decides it or asks for details.
+- **Missing features:** `MOTI_MISSING_CAPABILITIES` in `_shared/moti/capabilities.ts` lists them: SMS, chat apps, export to Excel or CSV. A question naming one never gets a guide, even when the model picks one.
+- **The 40-question gate:** `luna-replay.test.ts` replays the saved answers of the real Luna pilot (12 December 2026) against `answerWith`, offline.
 - Otherwise the top 3 become candidates.
 
 The local match works with no network and no AI. It is also what users get whenever the AI is off, over budget or failing.

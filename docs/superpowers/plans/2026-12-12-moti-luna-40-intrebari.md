@@ -17,6 +17,12 @@ The set has 20 questions per role. It mixes diacritics and none, vague questions
 
 **Already checked locally, without AI** (`match.test.ts`): every question with an expected guide finds it at least as a choice, and at least 28 are answered with no server call.
 
+**Real pilot (12 December 2026):** run once by Tudor with `gpt-6-luna`, on #497 `b4dd961f` and #496 `ff91e937`.
+- Luna alone: 38/40.
+- Together with the app: 37/40. The misses were #18, #38 and #39.
+- The saved answers are in `motiontimisoaraApp/src/features/moti/luna-answers.json`. `luna-replay.test.ts` replays them offline through the app logic, with no new calls.
+- If the catalog or the model request changes, the saved answers may no longer be what Luna would say today. The replay then checks only the app logic.
+
 | # | Rol | Ecran | Întrebare | Așteptat |
 |---|---|---|---|---|
 | 1 | antrenor | `dashboard` | Cum adaug un curs nou de înot pentru copii? | `coach.course-new` |

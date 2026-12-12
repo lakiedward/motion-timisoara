@@ -288,4 +288,26 @@ describe('Moti', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(screen.getByTestId('where')).toHaveTextContent('/club/locations/new')
   })
+  test('Luna asking for details is shown even with no local choices', async () => {
+    ask.mockResolvedValue({ status: 'clarify' })
+    const user = userEvent.setup()
+    renderAt('/club')
+    const panel = await openMoti(user)
+    await askText(user, 'nu merge')
+    expect(
+      await within(panel).findByText(/Spune-mi puțin mai precis ce vrei să faci/),
+    ).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'Tabere' })).toBeInTheDocument()
+  })
+
+  test('a feature Motion does not have gets no guide', async () => {
+    ask.mockResolvedValue({ status: 'match', guideId: 'club.announcement-new' })
+    const user = userEvent.setup()
+    renderAt('/club')
+    const panel = await openMoti(user)
+    await askText(user, 'cum trimit SMS la toti parintii')
+    expect(await within(panel).findByText(/Motion nu are trimitere prin SMS/)).toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'Deschide Anunțuri' })).toBeNull()
+    expect(ask).not.toHaveBeenCalled()
+  })
 })
