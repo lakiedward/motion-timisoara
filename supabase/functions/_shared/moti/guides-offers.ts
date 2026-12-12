@@ -256,6 +256,7 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
       "locul 1",
       "clasament",
       "premiere",
+      "public podiumul",
     ],
     steps: [
       "Deschide „Concursuri” din meniu.",
