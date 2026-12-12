@@ -88,6 +88,10 @@ const server = createServer((req, res) => {
       count('429')
       return send(res, 429, { error: 'rate' })
     }
+    if (question.includes('mock-wait')) {
+      count('wait')
+      await new Promise((resolve) => setTimeout(resolve, 5000))
+    }
     if (question.includes('mock-slow')) {
       count('slow')
       await new Promise((resolve) => setTimeout(resolve, 15000))

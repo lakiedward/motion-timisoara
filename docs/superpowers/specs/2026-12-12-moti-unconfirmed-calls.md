@@ -20,7 +20,7 @@ The state of a call is written before the call, in the same transaction as its r
 
 ## Tradeoff
 
-Only one model call can be in flight. A question that arrives during another call (about 1 s, at most 8 s) gets the local guide instead of AI. At the pilot's volume (40 calls) and the 5 USD cap (about 20 000 calls a month, under one call per minute on average) collisions are rare. Raising the limit would reopen the window that this change closes: an in-flight call and an abandoned one look the same until their deadline.
+The limit is global: one model call in flight across all accounts, roles and instances, not one per account. Simultaneous questions are expected and are not ruled out by the average volume (two coaches at the same moment, peaks after a club message). The second request does not wait and does not fail: it answers `unavailable` at once, the client shows the local guide, and the next question after the first call ends goes to the model again. Raising the limit would reopen the window that this change closes: an in-flight call and an abandoned one look the same until their deadline.
 
 `moti_calls` holds no user id or text: month, amounts, state and times. Resolved rows older than 100 days are deleted opportunistically.
 
@@ -29,7 +29,15 @@ Only one model call can be in flight. A question that arrives during another cal
 - Isolated SQL (`supabase/tests/run-moti-unconfirmed-calls.ps1`): grants, gate, idempotent settlement, keep, reconciliation, overrun, cap and pilot with the gate, 40 parallel reservations (1 ok, 39 busy) and 100 parallel reserve+settle cycles with exact accounting.
 - Deno contract: keep on unknown outcomes, busy/unconfirmed as `unavailable`.
 - Kong on the local stack: probe 11 (both writes fail), with the very next request on a new worker answered locally and no model call; then recovery by reconciliation; a normal timeout followed at once by a successful call.
+- Two accounts at once (coach and club): while the coach's call is in flight, the club's request gets `unavailable` and the model is not called; right after the first call ends the club gets an AI answer (2 model calls in total). The local `functions serve` queues requests to the same function, so this check sends the second account to a copy of the same function under another name (`moti-guide-b`), which behaves as a second instance on the same database. The mock model holds `mock-wait` questions for 5 s.
 
 ## Live steps (each on Laki's card, by Dana)
 
-Apply 00162 after 00161, redeploy `moti-guide`, and add to the runbook how to reconcile an `unconfirmed` call (read the usage in the provider dashboard, then `select public.moti_reconcile_call('<id>', <micro-usd>)`).
+Order, with `MOTI_AI_ENABLED` still off:
+
+1. 00161 (from #496) must already be applied.
+2. Apply 00162. It replaces `moti_reserve` and changes `moti_settle` to `(p_call_id uuid, p_actual_micro_usd bigint)`; the #496 function is not compatible with it.
+3. Deploy `moti-guide` from this branch right after 00162, before any AI traffic.
+4. Only then turn AI on for the pilot.
+
+Add to the runbook how to reconcile an `unconfirmed` call (read the usage in the provider dashboard, then `select public.moti_reconcile_call('<id>', <micro-usd>)`).
