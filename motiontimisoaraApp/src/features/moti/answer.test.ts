@@ -18,7 +18,10 @@ describe('features Motion does not have', () => {
   test.each([
     'cum trimit SMS la toti parintii',
     'pot trimite un sms grupei de mâine?',
-    'mesaj pe WhatsApp la parinti',
+    'cum scriu pe WhatsApp la parinti',
+    'cum trimit un SMS de confirmare după înscriere?',
+    'cum trimit un anunț fără email, dar prin WhatsApp?',
+    'cum dau un anunt pe Messenger',
     'trimit pe Telegram anuntul',
     'cum export lista de copii in Excel',
     'vreau un CSV cu prezența',
@@ -35,13 +38,31 @@ describe('features Motion does not have', () => {
     'cum trimit un anunt la parinti',
     'printez codul de la intrare',
     'unde vad smsul de confirmare al platii cu cardul',
+    'Unde văd confirmarea SMS a plății cu cardul?',
+    'Unde văd notificarea SMS pentru plata cu cardul?',
+    'Unde văd mesajul de confirmare pe WhatsApp?',
+    'Cum creez un curs fără să-l export în Excel?',
   ])('%s is not a missing feature unless it names one', (question) => {
     expect(missingCapability(question)).toBeUndefined()
   })
+
+  test.each([
+    ['CLUB', 'Unde văd SMS-ul de confirmare a plății cu cardul?', 'club.card-payments'],
+    ['CLUB', 'Cum postez un anunț în aplicație, fără WhatsApp?', 'club.announcement-new'],
+    ['COACH', 'Cum tipăresc codul de la intrare fără Excel?', 'coach.entrance-code'],
+    ['COACH', 'Unde văd SMS-ul de confirmare a plății cu cardul?', 'coach.card-payments'],
+  ] as const)(
+    '%s: a channel that is only mentioned (%s) keeps the real guide',
+    async (role, question, id) => {
+      const ask = vi.fn(async () => ({ status: 'unavailable' as const }))
+      const answer = await answerWith(question, { ...club, role }, ask)
+      expect(ids(answer)).toEqual([id])
+    },
+  )
 })
 
 describe('vague questions', () => {
-  test.each(['poze', 'plăți', 'galerie', 'locatie'])(
+  test.each(['poze', 'plăți', 'galerie', 'locatie', 'poze poze', 'Plăți? plăți!'])(
     'one word (%s) is never answered locally with certainty',
     (question) => {
       for (const role of ['COACH', 'CLUB'] as const) {

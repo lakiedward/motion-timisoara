@@ -126,9 +126,12 @@ flowchart TD
 - A match is **confident** when all three hold:
   - the best score passes the threshold;
   - it beats the second score by a margin;
-  - the question shares at least two words with the guide, or one word that no other guide of the role uses, in a question of at least two words.
-- One word alone ("poze") is an intention without an action, so the server decides it or asks for details.
-- **Missing features:** `MOTI_MISSING_CAPABILITIES` in `_shared/moti/capabilities.ts` lists them: SMS, chat apps, export to Excel or CSV. A question naming one never gets a guide, even when the model picks one.
+  - the question shares at least two distinct words with the guide, or one word that no other guide of the role uses, in a question of at least two distinct words.
+- One word alone ("poze", or "poze poze") is an intention without an action, so the server decides it or asks for details. Repeated words count once.
+- **Missing features:** `MOTI_MISSING_CAPABILITIES` in `_shared/moti/capabilities.ts` lists them: SMS, chat apps, export to Excel or CSV. A question that asks for one gets no guide, even when the model picks one.
+  - Asking means the channel word comes with a verb of that capability: send, write, post or notify for SMS and chat apps; export, download, save or "vreau" for Excel and CSV. Nouns such as "notificarea" or "mesajul" do not count.
+  - A channel that is only mentioned keeps the normal path: "Unde văd SMS-ul de confirmare a plății?" opens card payments.
+  - A channel after "fără" is excluded, until a turn such as "dar" or "ci": "Cum postez un anunț fără WhatsApp?" opens announcements, while "fără email, dar prin WhatsApp" is still a missing feature.
 - **The 40-question gate:** `luna-replay.test.ts` replays the saved answers of the real Luna pilot (12 December 2026) against `answerWith`, offline.
 - Otherwise the top 3 become candidates.
 

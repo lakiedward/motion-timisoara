@@ -79,7 +79,7 @@ const MARGIN = 0.2
 const CANDIDATE = 0.3
 
 export function matchLocally(text: string, guides: readonly MotiGuide[]): LocalMatch {
-  const question = tokens(text)
+  const question = [...new Set(tokens(text))]
   if (question.length === 0) return { kind: 'none' }
   const ranked = guides
     .map((guide) => ({ guide, score: scoreGuide(question, guide) }))
