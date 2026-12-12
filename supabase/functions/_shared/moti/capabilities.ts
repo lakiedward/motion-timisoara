@@ -3,6 +3,7 @@ export interface MotiMissingCapability {
   label: string;
   words: readonly string[];
   actions: readonly string[];
+  nouns: readonly string[];
 }
 
 const SEND_ACTIONS = [
@@ -27,16 +28,25 @@ const SEND_ACTIONS = [
   "distribuiesc",
   "partajez",
   "partaja",
-  "anunt",
   "anunta",
   "anuntam",
   "informez",
   "informa",
-  "mesaj",
-  "mesaje",
-  "notificare",
-  "notificari",
 ];
+
+const SEND_NOUNS = ["anunt", "mesaj", "mesaje", "notificare", "notificari"];
+
+const OBSERVE = new Set([
+  "vad",
+  "verific",
+  "primesc",
+  "primit",
+  "primeste",
+  "primesti",
+  "gasesc",
+  "apare",
+  "citesc",
+]);
 
 const EXPORT_ACTIONS = [
   "export",
@@ -63,18 +73,21 @@ export const MOTI_MISSING_CAPABILITIES: readonly MotiMissingCapability[] = [
     label: "trimitere prin SMS",
     words: ["sms", "smsuri"],
     actions: SEND_ACTIONS,
+    nouns: SEND_NOUNS,
   },
   {
     id: "chat-apps",
     label: "mesaje pe WhatsApp, Telegram sau Messenger",
     words: ["whatsapp", "telegram", "messenger"],
     actions: SEND_ACTIONS,
+    nouns: SEND_NOUNS,
   },
   {
     id: "export",
     label: "export în Excel sau CSV",
     words: ["excel", "csv", "xls", "xlsx", "export", "exporta", "exportez"],
     actions: EXPORT_ACTIONS,
+    nouns: [],
   },
 ];
 
@@ -114,7 +127,12 @@ function requested(
   const asked = words.some(
     (word, index) => capability.words.includes(word) && !negated(words, index),
   );
-  return asked && words.some((word) => capability.actions.includes(word));
+  if (!asked) return false;
+  if (words.some((word) => capability.actions.includes(word))) return true;
+  return (
+    !words.some((word) => OBSERVE.has(word)) &&
+    words.some((word) => capability.nouns.includes(word))
+  );
 }
 
 export function missingCapability(

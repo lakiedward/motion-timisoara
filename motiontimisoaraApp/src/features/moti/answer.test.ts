@@ -45,6 +45,8 @@ describe('features Motion does not have', () => {
     'Unde văd mesajul de confirmare pe WhatsApp?',
     'Cum creez un curs fără să-l export în Excel?',
     'Cum postez un anunț în aplicație, nu prin WhatsApp?',
+    'Cum verific dacă am primit un mesaj de confirmare a plății cu cardul prin SMS?',
+    'Văd o notificare pe WhatsApp despre plată?',
     'Cum trimit un anunț în aplicație? Unde văd SMS-ul de confirmare a plății cu cardul?',
   ])('%s is not a missing feature unless it names one', (question) => {
     expect(missingCapability(question)).toBeUndefined()
@@ -54,6 +56,16 @@ describe('features Motion does not have', () => {
     ['CLUB', 'Unde văd SMS-ul de confirmare a plății cu cardul?', 'club.card-payments'],
     ['CLUB', 'Cum postez un anunț în aplicație, fără WhatsApp?', 'club.announcement-new'],
     ['CLUB', 'Cum postez un anunț în aplicație, nu prin WhatsApp?', 'club.announcement-new'],
+    [
+      'CLUB',
+      'Cum verific dacă am primit un mesaj de confirmare a plății cu cardul prin SMS?',
+      'club.card-payments',
+    ],
+    [
+      'COACH',
+      'Cum verific dacă am primit un mesaj de confirmare a plății cu cardul prin SMS?',
+      'coach.card-payments',
+    ],
     ['COACH', 'Cum tipăresc codul de la intrare fără Excel?', 'coach.entrance-code'],
     ['COACH', 'Unde văd SMS-ul de confirmare a plății cu cardul?', 'coach.card-payments'],
   ] as const)(
