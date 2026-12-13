@@ -18,6 +18,7 @@ import { signOut } from '@/api/auth'
 import { cn } from '@/lib/utils'
 import type { PortalNavItem } from '@/layout/navigation'
 import { usesNativeNavigation } from '@/layout/native/native-runtime'
+import { MotiButton } from '@/features/moti/MotiButton'
 
 export type { PortalNavItem } from '@/layout/navigation'
 
@@ -271,6 +272,7 @@ export function PortalLayout({
         </div>
         <div className="shrink-0 border-t p-3">
           {profileTo && fullName ? <ProfileCard to={profileTo} name={fullName} /> : null}
+          <MotiButton variant="menu" />
           <ThemeRow />
           <LogoutControl pending={loggingOut} error={logoutError} onLogout={onLogout} />
         </div>
@@ -313,6 +315,7 @@ export function PortalLayout({
               {profileTo && fullName ? (
                 <ProfileCard to={profileTo} name={fullName} onNavigate={closeSheet} />
               ) : null}
+              <MotiButton variant="menu" onOpen={closeSheet} />
               <ThemeRow />
               <LogoutControl pending={loggingOut} error={logoutError} onLogout={onLogout} />
             </div>
@@ -321,11 +324,14 @@ export function PortalLayout({
         <Link to="/" className={logoLinkClassName}>
           <Logo />
         </Link>
-        {profileTo && fullName ? (
-          <ProfileChip to={profileTo} name={fullName} />
-        ) : (
-          <span className="ml-auto text-sm font-medium">{firstName}</span>
-        )}
+        <div className="ml-auto flex items-center gap-1">
+          <MotiButton />
+          {profileTo && fullName ? (
+            <ProfileChip to={profileTo} name={fullName} />
+          ) : (
+            <span className="text-sm font-medium">{firstName}</span>
+          )}
+        </div>
       </header>
 
       <main className="mx-auto max-w-6xl p-6">

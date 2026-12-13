@@ -10,6 +10,13 @@ on:
       - 'supabase/migrations/00084_location_reverse_cache.sql'
       - 'supabase/migrations/00085_location_reverse_provider.sql'
       - 'supabase/tests/location-reverse/**'
+      - 'supabase/functions/moti-guide/**'
+      - 'supabase/functions/_shared/moti/**'
+      - 'supabase/migrations/00161_moti_guide_budget.sql'
+      - 'supabase/migrations/00162_moti_unconfirmed_calls.sql'
+      - 'supabase/tests/*moti-unconfirmed-calls*'
+      - 'supabase/tests/*moti-guide*'
+      - 'supabase/tests/moti-guide/**'
       - 'supabase/migrations/00081_restrict_sport_deletion.sql'
       - 'supabase/tests/sport-deletion/**'
       - 'supabase/migrations/00055_camp_announcement_audience.sql'
@@ -154,6 +161,16 @@ jobs:
         run: deno test --no-lock supabase/functions/location-reverse/contract.test.ts
       - name: Type-check location reverse function
         run: deno check --no-lock supabase/functions/location-reverse/index.ts
+      - name: Verify Moti guide contract
+        run: deno test --no-lock --node-modules-dir=none supabase/functions/moti-guide/contract.test.ts
+      - name: Type-check Moti guide function
+        run: deno check --no-lock --node-modules-dir=none supabase/functions/moti-guide/index.ts
+      - name: Verify Moti budget reservations and rate limit
+        shell: pwsh
+        run: ./supabase/tests/run-moti-guide-budget.ps1
+      - name: Verify Moti unconfirmed calls block every instance
+        shell: pwsh
+        run: ./supabase/tests/run-moti-unconfirmed-calls.ps1
       - name: Verify MCP server for coaches and clubs
         run: deno test --no-lock --node-modules-dir=none supabase/functions/mcp/mcp.test.ts
       - name: Type-check MCP server function

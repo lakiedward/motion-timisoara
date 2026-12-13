@@ -132,6 +132,27 @@ gallery in one transaction. All three are SECURITY INVOKER, so the table policie
 the gate.
 Applying it is a live step; see `docs/superpowers/specs/2026-12-10-mcp-poze.md`.
 
+`00161_moti_guide_budget.sql` (branch `feat/moti-guide-backend`) is NOT applied remotely yet.
+It backs the `moti-guide` Edge Function (AI help for coaches and clubs).
+`public.moti_budget_months` holds the global monthly AI budget in micro-USD (cap 5 USD,
+CHECK forbids a higher cap), the 80 % alert time and `overrun_at`, which stops the month if a real cost ever passes its reservation. `public.moti_pilot` starts one active pilot stop: 40 model calls or 0.26 USD of cumulative reservations. `public.moti_rate_limits` holds
+per-user counters (3 per minute, 20 per day), deleted with the account; neither table
+stores question text. RLS is on with no policies and client roles have no grants.
+`moti_reserve(uuid, bigint)` takes the rate slot, checks the pilot stop and reserves the amount in one
+transaction with a conditional update on the month row, so parallel calls never pass
+the cap; `moti_settle(date, bigint, bigint)` replaces a reservation with the real cost and sets `overrun_at` when it is higher; `moti_stop_month(date)` stops a month when that settlement fails.
+All three are SECURITY DEFINER with `search_path = ''`, EXECUTE only for `service_role`.
+Applying it is a live step; see `docs/superpowers/specs/2026-12-12-moti-guide-backend.md`.
+
+`00162_moti_unconfirmed_calls.sql` (local branch `feat/moti-unconfirmed-calls`, after 00161) is NOT applied remotely yet.
+It adds `public.moti_calls` (month, amounts, state, times; no user or text): `moti_reserve` writes each
+model call as `pending` in the same transaction as its reservation and allows one pending call at a
+time, so a call whose confirmation never arrives blocks every instance (`busy`, then `unconfirmed`
+after 30 s). `moti_settle(uuid, bigint)` replaces the month-based version and resolves a call once;
+`moti_keep_call(uuid)` keeps the whole reservation for unknown outcomes; `moti_reconcile_call(uuid,
+bigint)` is the manual reconciliation of an unconfirmed call. All SECURITY DEFINER, service_role only.
+See `docs/superpowers/specs/2026-12-12-moti-unconfirmed-calls.md`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

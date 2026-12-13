@@ -142,6 +142,9 @@ verify_jwt = true
 [functions.location-reverse]
 verify_jwt = true
 
+[functions.moti-guide]
+verify_jwt = true
+
 [functions.stripe-connect]
 verify_jwt = true
 

@@ -2855,6 +2855,140 @@ enrollment_monthly_packages: {
           },
         ]
       }
+      moti_budget_months: {
+        Row: {
+          alert_80_at: string | null
+          cap_micro_usd: number
+          created_at: string
+          id: string
+          month: string
+          overrun_at: string | null
+          requests: number
+          updated_at: string
+          used_micro_usd: number
+        }
+        Insert: {
+          alert_80_at?: string | null
+          cap_micro_usd?: number
+          created_at?: string
+          id?: string
+          month: string
+          overrun_at?: string | null
+          requests?: number
+          updated_at?: string
+          used_micro_usd?: number
+        }
+        Update: {
+          alert_80_at?: string | null
+          cap_micro_usd?: number
+          created_at?: string
+          id?: string
+          month?: string
+          overrun_at?: string | null
+          requests?: number
+          updated_at?: string
+          used_micro_usd?: number
+        }
+        Relationships: []
+      }
+      moti_calls: {
+        Row: {
+          actual_micro_usd: number | null
+          created_at: string
+          id: string
+          month: string
+          reserved_micro_usd: number
+          resolved_at: string | null
+          state: string
+        }
+        Insert: {
+          actual_micro_usd?: number | null
+          created_at?: string
+          id?: string
+          month: string
+          reserved_micro_usd: number
+          resolved_at?: string | null
+          state?: string
+        }
+        Update: {
+          actual_micro_usd?: number | null
+          created_at?: string
+          id?: string
+          month?: string
+          reserved_micro_usd?: number
+          resolved_at?: string | null
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "moti_calls_month_fkey"
+            columns: ["month"]
+            isOneToOne: false
+            referencedRelation: "moti_budget_months"
+            referencedColumns: ["month"]
+          },
+        ]
+      }
+      moti_pilot: {
+        Row: {
+          active: boolean
+          calls: number
+          created_at: string
+          id: string
+          max_calls: number
+          max_reserved_micro_usd: number
+          reserved_micro_usd: number
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          calls?: number
+          created_at?: string
+          id?: string
+          max_calls: number
+          max_reserved_micro_usd: number
+          reserved_micro_usd?: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          calls?: number
+          created_at?: string
+          id?: string
+          max_calls?: number
+          max_reserved_micro_usd?: number
+          reserved_micro_usd?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      moti_rate_limits: {
+        Row: {
+          day: string
+          day_count: number
+          minute_count: number
+          minute_start: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          day: string
+          day_count?: number
+          minute_count?: number
+          minute_start: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          day?: string
+          day_count?: number
+          minute_count?: number
+          minute_start?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       parent_live_location_consents: {
         Row: {
           consented_at: string | null
@@ -4167,6 +4301,20 @@ enrollment_monthly_packages: {
         Args: { p_as_of: string; p_expected_user_id: string }
         Returns: undefined
       }
+      moti_keep_call: { Args: { p_call_id: string }; Returns: boolean }
+      moti_reconcile_call: {
+        Args: { p_actual_micro_usd: number; p_call_id: string }
+        Returns: boolean
+      }
+      moti_reserve: {
+        Args: { p_amount_micro_usd: number; p_user_id: string }
+        Returns: Json
+      }
+      moti_settle: {
+        Args: { p_actual_micro_usd: number; p_call_id: string }
+        Returns: boolean
+      }
+      moti_stop_month: { Args: { p_month: string }; Returns: undefined }
       move_gallery_photo: {
         Args: { p_kind: string; p_photo_id: string; p_position: number }
         Returns: string

@@ -1,0 +1,113 @@
+import { describe, expect, test, vi } from 'vitest'
+
+import { missingCapability } from '../../../../supabase/functions/_shared/moti/catalog'
+import { answerWith, type MotiAnswer } from './answer'
+import { matchLocally } from './match'
+import { visibleGuides } from '../../../../supabase/functions/_shared/moti/catalog'
+
+const club = { role: 'CLUB', platform: 'web', screen: 'dashboard' } as const
+const coach = { role: 'COACH', platform: 'web', screen: 'dashboard' } as const
+
+function ids(answer: MotiAnswer) {
+  if (answer.kind === 'guide') return [answer.guide.id]
+  if (answer.kind === 'choices') return answer.guides.map((g) => g.id)
+  return []
+}
+
+describe('features Motion does not have', () => {
+  test.each([
+    'cum trimit SMS la toti parintii',
+    'pot trimite un sms grupei de mâine?',
+    'cum scriu pe WhatsApp la parinti',
+    'Mesaj pe WhatsApp la părinți',
+    'Cum postez un anunț fără WhatsApp? Cum trimit SMS părinților?',
+    'cum trimit un SMS de confirmare după înscriere?',
+    'cum trimit un anunț fără email, dar prin WhatsApp?',
+    'cum dau un anunt pe Messenger',
+    'trimit pe Telegram anuntul',
+    'cum export lista de copii in Excel',
+    'vreau un CSV cu prezența',
+    'pot exporta incasarile?',
+  ])('%s is answered as missing, without a guide and without the server', async (question) => {
+    const ask = vi.fn(async () => ({ status: 'match' as const, guideId: 'club.announcement-new' }))
+    const answer = await answerWith(question, club, ask)
+    expect(answer.kind).toBe('none')
+    expect(answer.kind === 'none' && answer.missing).toBeTruthy()
+    expect(ask).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    'cum trimit un anunt la parinti',
+    'printez codul de la intrare',
+    'unde vad smsul de confirmare al platii cu cardul',
+    'Unde văd confirmarea SMS a plății cu cardul?',
+    'Unde văd notificarea SMS pentru plata cu cardul?',
+    'Unde văd mesajul de confirmare pe WhatsApp?',
+    'Cum creez un curs fără să-l export în Excel?',
+    'Cum postez un anunț în aplicație, nu prin WhatsApp?',
+    'Cum verific dacă am primit un mesaj de confirmare a plății cu cardul prin SMS?',
+    'Văd o notificare pe WhatsApp despre plată?',
+    'Cum trimit un anunț în aplicație? Unde văd SMS-ul de confirmare a plății cu cardul?',
+  ])('%s is not a missing feature unless it names one', (question) => {
+    expect(missingCapability(question)).toBeUndefined()
+  })
+
+  test.each([
+    ['CLUB', 'Unde văd SMS-ul de confirmare a plății cu cardul?', 'club.card-payments'],
+    ['CLUB', 'Cum postez un anunț în aplicație, fără WhatsApp?', 'club.announcement-new'],
+    ['CLUB', 'Cum postez un anunț în aplicație, nu prin WhatsApp?', 'club.announcement-new'],
+    [
+      'CLUB',
+      'Cum verific dacă am primit un mesaj de confirmare a plății cu cardul prin SMS?',
+      'club.card-payments',
+    ],
+    [
+      'COACH',
+      'Cum verific dacă am primit un mesaj de confirmare a plății cu cardul prin SMS?',
+      'coach.card-payments',
+    ],
+    ['COACH', 'Cum tipăresc codul de la intrare fără Excel?', 'coach.entrance-code'],
+    ['COACH', 'Unde văd SMS-ul de confirmare a plății cu cardul?', 'coach.card-payments'],
+  ] as const)(
+    '%s: a channel that is only mentioned (%s) keeps the real guide',
+    async (role, question, id) => {
+      const ask = vi.fn(async () => ({ status: 'unavailable' as const }))
+      const answer = await answerWith(question, { ...club, role }, ask)
+      expect(ids(answer)).toEqual([id])
+    },
+  )
+})
+
+describe('vague questions', () => {
+  test.each(['poze', 'plăți', 'galerie', 'locatie', 'poze poze', 'Plăți? plăți!'])(
+    'one word (%s) is never answered locally with certainty',
+    (question) => {
+      for (const role of ['COACH', 'CLUB'] as const) {
+        expect(matchLocally(question, visibleGuides(role, 'web')).kind).not.toBe('match')
+      }
+    },
+  )
+
+  test('Luna asks for clarification even with no local choices', async () => {
+    const answer = await answerWith('nu merge', coach, async () => ({ status: 'clarify' }))
+    expect(answer).toEqual({ kind: 'choices', guides: [], reason: 'vague' })
+  })
+
+  test('a vague word follows Luna instead of guessing', async () => {
+    const answer = await answerWith('poze', club, async () => ({ status: 'clarify' }))
+    expect(answer.kind).toBe('choices')
+    expect(answer.kind === 'choices' && answer.reason).toBe('vague')
+  })
+
+  test.each([
+    ['COACH', 'cum îmi schimb poza de profil', 'coach.profile'],
+    ['CLUB', 'Unde pun pozele de la antrenament în galerie?', 'club.course-gallery'],
+    ['CLUB', 'Cum creez un curs și îl dau unui antrenor?', 'club.course-new'],
+    ['COACH', 'unde e codul de la intrare', 'coach.entrance-code'],
+  ] as const)('%s: a clear question (%s) is still answered locally', async (role, question, id) => {
+    const ask = vi.fn(async () => ({ status: 'unavailable' as const }))
+    const answer = await answerWith(question, { ...club, role }, ask)
+    expect(ids(answer)).toEqual([id])
+    expect(ask).not.toHaveBeenCalled()
+  })
+})
