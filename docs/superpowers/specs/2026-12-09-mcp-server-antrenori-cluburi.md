@@ -56,7 +56,7 @@ Legend: R read, W write, D destructive or irreversible (`destructiveHint: true`,
 ### Account and reference data
 | Tool | Does | Existing path | Kind | Role |
 |---|---|---|---|---|
-| `get_my_account` | Role, name, club, subscription state, Stripe Connect state with a link to the site | `my_profile`, `my_club`, `subscriptions`, `coach_profiles` / `clubs` | R | C K |
+| `get_my_account` | Role, name, club, Stripe Connect state with a link to the site; says the organizer account is free (subscription state dropped on 2026-12-14) | `my_profile`, `my_club`, `coach_profiles` / `clubs` | R | C K |
 | `list_sports` | Sports and ids | `sports` select | R | C K |
 | `get_bnr_rate` | Today's EUR rate in millionths | EF `bnr-rate` | R | C K |
 
@@ -137,7 +137,7 @@ Legend: R read, W write, D destructive or irreversible (`destructiveHint: true`,
 |---|---|---|
 | Refunds, any Stripe money movement | Real money; admin-only today | — |
 | Stripe Connect onboarding | Stripe-hosted identity flow | `get_my_account` returns the state and the link `/coach/stripe` or `/club/stripe` |
-| Buy or change a subscription, billing portal | Sold only on the web; Stripe Checkout | Link `/coach/abonament` or `/club/abonament` |
+| Buy or change a subscription, billing portal | Organizer subscriptions are retired since 2026-12-14; coach and club accounts are free (PR #504, MCP follow-up PR #505) | — |
 | Account deletion, admin tools, parent tools | Out of scope by role | — |
 | `create_managed_coach` | The function returns a temporary password; it would pass through the AI provider's logs | Link `/club/coaches` |
 | Galleries, announcement attachments, rules files, club logo/hero, coach photo | File uploads; the assistant has no file handle. Only the required hero comes in v1, from a URL | Link to the edit page |
@@ -145,7 +145,8 @@ Legend: R read, W write, D destructive or irreversible (`destructiveHint: true`,
 | Live location (`live-location/*`) | Comes from the phone's GPS during a session (Mihai, 2026-12-09) | — |
 | Ratings (`ratings.ts`) | Given by parents; coaches and clubs only read the public summary | Website |
 | Joining a club with a code, coach sign-up invitation (`coach-registration/*`) | Changes who controls the coach's offers / happens before the account exists | Website |
-| Stripe Connect, subscriptions (`stripe-connect.ts`, `subscriptions/billing.ts`) | Stripe money and identity flows | Links from `get_my_account` |
+| Stripe Connect (`stripe-connect.ts`) | Stripe money and identity flows | Link from `get_my_account` |
+| Subscriptions (`subscriptions/billing.ts`) | Retired since 2026-12-14; organizer accounts are free | — |
 
 Covered areas from Matei's inventory (`inventar-antrenor-club.md`, 109 functions): activity attendance (`get_activity_roster`, `record_activity_attendance`), entrance code (`get_entrance_code`, `rotate_entrance_code`), offer hero (`set_offer_hero_photo`), camp enrollments (`list_camp_enrollments`, minimal fields) and cash payments (`list_cash_payments`, plus `confirm_cash_payment` with `destructiveHint`, so the client asks before confirming). Coach photo, club images, camp photos and the camp rules file are file uploads and stay on the website; each export has its reason in `parity.json`. The registry covers 40 API files, and the test fails on any new export.
 

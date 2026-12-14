@@ -12,6 +12,7 @@ on:
       - 'supabase/tests/location-reverse/**'
       - 'supabase/functions/moti-guide/**'
       - 'supabase/functions/_shared/moti/**'
+      - 'supabase/functions/mcp/**'
       - 'supabase/migrations/00161_moti_guide_budget.sql'
       - 'supabase/migrations/00162_moti_unconfirmed_calls.sql'
       - 'supabase/tests/*moti-unconfirmed-calls*'
