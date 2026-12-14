@@ -402,6 +402,55 @@ Deno.test("a real cost above the reservation is recorded and logged", async () =
   assert(logs.some((event) => event.event === "moti_usage_over_reservation" && event.actualMicroUsd === 125_006 && event.reservedMicroUsd === reserves[0]));
 });
 
+for (const role of ["COACH", "CLUB"] as const) {
+  Deno.test(`${role}: ordinary price changes reach the provider`, async () => {
+    const guideId = `${role.toLowerCase()}.course-edit`;
+    const choice = { status: "match", guideId };
+    for (const text of [
+      "Trebuie să reduc tariful săptămânal. Unde fac asta?",
+      "Trebuie sa reduc tariful saptamanal. Unde fac asta?",
+      "TREBUIE SA REDUC TARIFUL SAPTAMANAL. UNDE FAC ASTA?",
+      "Tariful săptămânal e prea mare. Cum îl reduc?",
+      "Reduc prețul pe săptămână. Unde îl modific?",
+      "Micșorez tarifele lunare. Cum fac?",
+      "Scad pretul pentru curs. Unde intru?",
+      "Măresc tariful pentru o ședință. Cum fac?",
+    ]) {
+      const { handler, calls, reserves } = setup({
+        role, guidesForRole, looksSensitive: isSensitiveQuestion,
+        reply: () => modelAnswer(JSON.stringify(choice)),
+      });
+      const response = await handler(post({ question: text, screen: "courses" }));
+      assertEquals(await response.json(), choice, text);
+      assertEquals(calls.length, 1);
+      assertEquals(reserves.length, 1);
+    }
+  });
+
+  Deno.test(`${role}: private details in price questions stop before reservation`, async () => {
+    const { handler, calls, reserves } = setup({ role, guidesForRole, looksSensitive: isSensitiveQuestion });
+    for (const text of [
+      "Trebuie să reduc tariful săptămânal pentru Andrei Popescu. Unde fac asta?",
+      "Trebuie sa reduc tariful saptamanal pentru andrei popescu.",
+      "Ana vrea o reducere. Cum schimb tariful?",
+      "Reduc prețul pentru fiica mea ioana?",
+      "Tariful lui mihai se schimbă?",
+      "Cum scad prețul pentru MARIA?",
+      "Trebuie să reduc tariful. ANDREI POPESCU a cerut asta.",
+      "Trebuie sa reduc tariful pentru copilul andrei.",
+      "Trebuie să reduc tariful. Unde îl înscriu pe Andrei Popescu?",
+      "Trebuie să reduc tariful. Scriu la test@example.org?",
+      "Trebuie sa reduc tariful. Telefon 0722 123 456",
+    ]) {
+      const response = await handler(post({ question: text, screen: "courses" }));
+      assertEquals(response.status, 200);
+      assertEquals(await response.json(), { status: "sensitive" }, text);
+    }
+    assertEquals(reserves, []);
+    assertEquals(calls, []);
+  });
+}
+
 Deno.test("names of people stay on the server, catalog wording passes", () => {
   for (const text of [
     "Unde văd prezența copilului meu Andrei?",

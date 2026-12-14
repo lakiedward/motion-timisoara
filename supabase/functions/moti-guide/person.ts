@@ -52,6 +52,16 @@ const POSSESSIVES = new Set([
 
 const PERSON_MARKERS = new Set(["pe", "lui", "lu", "pentru"]);
 
+// Exact terms only. Keep them out of the stem vocabulary used after person markers.
+const PRICE_WORDS = new Set([
+  "tarif", "tariful", "tarife", "tarifele", "tarifului", "tarifelor",
+  "pret", "pretul", "preturi", "preturile", "pretului", "preturilor",
+]);
+const PRICE_TERMS = new Set([
+  "trebuie", "reduc", "scad", "micsorez", "maresc", "cresc", "majorez",
+  "saptamanal", "saptamanala", "saptamanale", "lunar", "lunara", "lunare",
+]);
+
 const plain = (text: string) =>
   text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
@@ -83,16 +93,21 @@ function known(word: string, vocab: Vocabulary): boolean {
 export function mentionsPerson(text: string, vocab: Vocabulary): boolean {
   const original = text.split(/[^\p{L}\d]+/u).filter(Boolean);
   const words = original.map(plain);
+  const aboutPrice = words.some((word) => PRICE_WORDS.has(word));
   for (let index = 0; index < words.length; index++) {
     const word = words[index];
     const next = words[index + 1];
     if (
-      /^\p{Lu}\p{Ll}{2,}/u.test(original[index]) && !known(word, vocab)
+      (/^\p{Lu}\p{Ll}{2,}/u.test(original[index]) ||
+        (aboutPrice && /^\p{Lu}{3,}$/u.test(original[index]))) &&
+      !known(word, vocab) &&
+      !PRICE_WORDS.has(word) && !(aboutPrice && PRICE_TERMS.has(word))
     ) {
       return true;
     }
     if (
-      PERSON_MARKERS.has(word) && next && next.length >= 3 &&
+      (PERSON_MARKERS.has(word) || (aboutPrice && RELATIVES.has(word))) &&
+      next && next.length >= 3 &&
       !known(next, vocab)
     ) {
       return true;

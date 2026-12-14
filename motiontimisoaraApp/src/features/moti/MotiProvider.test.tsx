@@ -128,7 +128,21 @@ describe('Moti', () => {
     const panel = await openMoti(user)
     await askText(user, 'copilul meu Andrei nu apare la prezență')
     expect(await within(panel).findByText(/Scoate datele personale/)).toBeInTheDocument()
+    expect(within(panel).getByText(/a rămas pe dispozitiv/)).toBeInTheDocument()
     expect(ask).not.toHaveBeenCalled()
+  })
+
+  test('Motion received a question rejected before AI', async () => {
+    ask.mockResolvedValue({ status: 'sensitive' })
+    const user = userEvent.setup()
+    renderAt('/club')
+    const panel = await openMoti(user)
+    await askText(user, 'Cum verific o confirmare?')
+    expect(
+      await within(panel).findByText(/Motion a primit întrebarea.*înainte să ajungă la AI/),
+    ).toBeInTheDocument()
+    expect(within(panel).queryByText(/a rămas pe dispozitiv|Nu am trimis nimic/)).toBeNull()
+    expect(ask).toHaveBeenCalledTimes(1)
   })
 
   test('an unclear question goes to the server with only the question and the screen key', async () => {
