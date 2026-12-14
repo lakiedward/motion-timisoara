@@ -1,7 +1,8 @@
 [build]
   base = "motiontimisoaraApp"
   command = '''
-    if [ "${CONTEXT:-}" = "branch-deploy" ] && [ "${BRANCH:-}" = "master" ]; then
+    if { [ "${CONTEXT:-}" = "production" ] && [ "${BRANCH:-}" = "production" ]; } ||
+       { [ "${CONTEXT:-}" = "branch-deploy" ] && [ "${BRANCH:-}" = "master" ]; }; then
       export VITE_MOTI_AI=1
     else
       export VITE_MOTI_AI=0
