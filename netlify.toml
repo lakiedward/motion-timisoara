@@ -1,6 +1,13 @@
 [build]
   base = "motiontimisoaraApp"
-  command = "npm run build"
+  command = '''
+    if [ "${CONTEXT:-}" = "branch-deploy" ] && [ "${BRANCH:-}" = "master" ]; then
+      export VITE_MOTI_AI=1
+    else
+      export VITE_MOTI_AI=0
+    fi
+    npm run build
+  '''
   publish = "dist"
 
 [build.environment]
