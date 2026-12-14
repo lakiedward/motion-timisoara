@@ -60,13 +60,17 @@ describe('Moti catalog', () => {
     expect(findForbidden(JSON.stringify(MOTI_GUIDES))).toEqual([])
   })
 
-  test('subscription pages are web only', () => {
-    const plan = MOTI_GUIDES.filter((guide) => guide.destination.path.endsWith('/abonament'))
-    expect(plan.length).toBe(2)
-    for (const guide of plan) expect(guide.platforms).toEqual(['web'])
-    expect(visibleGuides('COACH', 'native').some((g) => g.id === 'coach.plan')).toBe(false)
-    expect(allowedGuide('coach.plan', 'COACH', 'native')).toBeUndefined()
-    expect(allowedGuide('coach.plan', 'COACH', 'web')?.id).toBe('coach.plan')
+  test('no guide sends an organizer to a subscription page', () => {
+    expect(MOTI_GUIDES.filter((guide) => /abonament|preturi/.test(guide.destination.path))).toEqual(
+      [],
+    )
+    for (const guide of MOTI_GUIDES.filter((g) => g.id.endsWith('.plan'))) {
+      expect(guide.answer).toContain('gratuit')
+      expect(guide.destination.path).toMatch(/\/stripe$/)
+      expect(guide.platforms).toEqual(['web', 'native'])
+    }
+    expect(allowedGuide('coach.plan', 'COACH', 'native')?.id).toBe('coach.plan')
+    expect(allowedGuide('club.plan', 'CLUB', 'web')?.id).toBe('club.plan')
   })
 
   test('a guide of the other role is never allowed', () => {

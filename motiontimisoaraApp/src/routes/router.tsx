@@ -4,9 +4,9 @@ import CoreLayout from '@/layout/CoreLayout'
 import { RequireAuth, RequireRole } from '@/routes/guards'
 import {
   ADMIN_SUBSCRIPTION_ROUTES,
-  CLUB_SUBSCRIPTION_ROUTES,
-  COACH_SUBSCRIPTION_ROUTES,
-  SUBSCRIPTION_ROUTES,
+  clubSubscriptionRoutes,
+  coachSubscriptionRoutes,
+  publicSubscriptionRoutes,
 } from '@/routes/subscription-routes'
 import { NATIVE_BUILD, webOnly } from '@/lib/store-compliance'
 import { pageTitle } from '@/lib/page-title'
@@ -156,7 +156,7 @@ export const router = createBrowserRouter([
             element: <AccountDeletionPage />,
             handle: pageTitle('Ștergerea contului'),
           },
-          ...(NATIVE_BUILD ? [] : webOnly(SUBSCRIPTION_ROUTES)),
+          ...(NATIVE_BUILD ? [] : publicSubscriptionRoutes()),
           ...(import.meta.env.DEV
             ? [
                 { path: '/dev/ui', element: <UiGalleryPage /> },
@@ -252,7 +252,7 @@ export const router = createBrowserRouter([
               },
               { path: '/coach/profile', element: <CoachOwnProfilePage /> },
               { path: '/coach/stripe', element: <CoachStripePage /> },
-              ...(NATIVE_BUILD ? [] : webOnly(COACH_SUBSCRIPTION_ROUTES)),
+              ...(NATIVE_BUILD ? [] : coachSubscriptionRoutes()),
               { path: '/stripe/onboarding/complete', element: <CoachStripePage /> },
               { path: '/stripe/onboarding/refresh', element: <CoachStripePage /> },
             ],
@@ -420,7 +420,7 @@ export const router = createBrowserRouter([
                 children: [
                   { path: '/club', element: <ClubDashboard /> },
                   { path: '/club/stripe', element: <ClubStripePage /> },
-                  ...(NATIVE_BUILD ? [] : webOnly(CLUB_SUBSCRIPTION_ROUTES)),
+                  ...(NATIVE_BUILD ? [] : clubSubscriptionRoutes()),
                   { path: '/club/stripe/onboarding/complete', element: <ClubStripePage /> },
                   { path: '/club/stripe/onboarding/refresh', element: <ClubStripePage /> },
                   { path: '/club/coaches', element: <ClubCoachesPage /> },

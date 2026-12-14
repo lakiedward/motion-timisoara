@@ -14,6 +14,8 @@ on:
       - 'supabase/functions/_shared/moti/**'
       - 'supabase/migrations/00161_moti_guide_budget.sql'
       - 'supabase/migrations/00162_moti_unconfirmed_calls.sql'
+      - 'supabase/migrations/00163_free_organizer_accounts.sql'
+      - 'supabase/tests/*free-organizer-accounts*'
       - 'supabase/tests/*moti-unconfirmed-calls*'
       - 'supabase/tests/*moti-guide*'
       - 'supabase/tests/moti-guide/**'
@@ -303,6 +305,9 @@ jobs:
       - name: Verify subscription security fixes before and after
         shell: pwsh
         run: ./supabase/tests/run-subscription-security-fixes.ps1
+      - name: Verify free organizer accounts ignore subscriptions
+        shell: pwsh
+        run: ./supabase/tests/run-free-organizer-accounts.ps1
 
   build:
     runs-on: ubuntu-latest

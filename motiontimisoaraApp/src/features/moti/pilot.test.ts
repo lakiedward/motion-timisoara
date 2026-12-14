@@ -67,7 +67,8 @@ describe.each(['COACH', 'CLUB'] as const)('Moti web %s', (role) => {
     expect(invoke).not.toHaveBeenCalled()
     expect(await answerWith(question, ctx, wrong)).toEqual(answer)
     if (answer.kind === 'guide' && key === 'plan') {
-      expect(answer.guide.answer).toContain('Nu poți descărca')
+      expect(answer.guide.answer).toContain('este gratuit')
+      expect(answer.guide.answer).toContain('nu primești factură de la Motion')
       expect(answer.guide.answer).toContain('Chitanța Stripe nu este factură fiscală')
     }
   })
@@ -162,9 +163,12 @@ describe.each(['COACH', 'CLUB'] as const)('Moti web %s', (role) => {
     expect(resolveTopic(question, visibleGuides(role, 'web'))).toBeUndefined()
   })
 
-  test('the subscription cannot open on native', async () => {
-    expect(await answerWith('Factura Motion', { ...ctx, platform: 'native' }, wrong)).toEqual({
-      kind: 'none',
+  test('the free account answer also opens on native', async () => {
+    expect(
+      await answerWith('Factura Motion', { ...ctx, platform: 'native' }, wrong),
+    ).toMatchObject({
+      kind: 'guide',
+      guide: { id: prefix + 'plan', destination: { path: `/${role.toLowerCase()}/stripe` } },
     })
   })
   test('a new object without a subject cannot imply a new course', () => {

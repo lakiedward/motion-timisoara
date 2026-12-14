@@ -275,3 +275,17 @@ reorganizing this document; correct obsolete facts with current evidence.
   and verifies the new webhook and stores its secret before deleting the old one.
   `stripe-inventory.mjs` accepts only restricted `rk_` keys — the cloud Stripe key is LIVE
   and the 13.11 launch rehearsal found no safety net before 20.11 (To-Do #504).
+- 2026-12-14 — Supersedes the subscription entries above (owner, 2026-12-14). Coach and club
+  accounts are free and no feature depends on a subscription. The app hides the subscription
+  pages (`/coach/abonament`, `/club/abonament` and `/preturi` redirect to the panel or home),
+  the menu entries, the coach banner and every request to pay one
+  (`SUBSCRIPTIONS_OFFERED = false` in `src/lib/store-compliance.ts`). The subscription
+  sections of `/termeni` need a terms version bump released together with `create-enrollment`
+  (see `docs/superpowers/specs/2026-12-14-free-organizer-accounts.md`). Migration
+  `00163_free_organizer_accounts.sql` opens the SQL access rules and the club coach limit for
+  good. Subscription code (`create-subscription-checkout`, `billing-portal`,
+  `subscription-billing`, tables and the admin page) stays in the repo, unused by organizers,
+  for a possible return. Parent card payments are unchanged: destination charge to the
+  organizer's Express account with an application fee equal to the Stripe processing fee
+  (ceiling plus refund in `stripe-webhook`). Without subscriptions the platform earns nothing
+  on payments, and Motion keeps paying Connect's per-account and payout fees.
