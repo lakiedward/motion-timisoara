@@ -11,7 +11,7 @@ export function enrollmentAgeReason(
   today = bucharestToday(new Date()),
 ): string | null {
   const birthDate = participant.birth_date;
-  if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
+  if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate) || birthDate > today) {
     return `Data nașterii pentru ${participant.name} lipsește sau nu este validă.`;
   }
   const years = Number(today.slice(0, 4)) - Number(birthDate.slice(0, 4));

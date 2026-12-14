@@ -168,6 +168,12 @@ keep 0–120). Remote state on 2026-12-14 (read only): 0 courses and 0 activitie
 them. Recount rows with an age above 25 or a reversed range right before applying.
 Isolated test: `pwsh -NoProfile -File supabase/tests/run-course-activity-age-limit.ps1`.
 
+`00165_enrollment_age_at_save.sql` (PR #508) is pending deployment. It replaces the age check in
+`save_enrollment_batch` under the existing offer and child row locks. Course and activity
+checkout use the date in Europe/Bucharest and the current limits, including an inclusive
+maximum of 25 when unset. No public type or grant changes. Isolated test:
+`pwsh -NoProfile -File supabase/tests/run-course-package-checkout.ps1`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

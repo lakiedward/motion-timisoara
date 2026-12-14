@@ -829,6 +829,7 @@ for (const [kind, table] of [["COURSE", "courses"], ["ACTIVITY", "activities"]] 
       { birthDate: `${year - 6}-01-01`, reason: "Vârsta minimă pentru Copil A este de 7 ani." },
       { birthDate: `${year - 13}-01-01`, reason: "Vârsta maximă pentru Copil A este de 12 ani." },
       { birthDate: null, reason: "Data nașterii pentru Copil A lipsește sau nu este validă." },
+      { birthDate: `${year + 1}-01-01`, reason: "Data nașterii pentru Copil A lipsește sau nu este validă." },
     ];
     for (const { birthDate, reason } of cases) {
       context.db.tables.children[0].birth_date = birthDate;
