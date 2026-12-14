@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
-import { webOnly } from '@/lib/store-compliance'
+import { subscriptionOnly, webOnly } from '@/lib/store-compliance'
 
 export interface PortalNavItem {
   to: string
@@ -39,7 +39,7 @@ export const coachNavigation: PortalNavItem[] = [
   { to: '/coach/attendance', label: 'Prezență', icon: ClipboardCheck, group: 'Organizare' },
   { to: '/coach/payments', label: 'Încasări cash', icon: Banknote, group: 'Organizare' },
   { to: '/coach/announcements', label: 'Anunțuri', icon: Megaphone, group: 'Organizare' },
-  ...webOnly([
+  ...subscriptionOnly([
     { to: '/coach/abonament', label: 'Abonament', icon: CreditCard, group: 'Organizare' },
   ]),
 ]
@@ -56,7 +56,7 @@ export const clubNavigation: PortalNavItem[] = [
   { to: '/club/attendance', label: 'Prezență', icon: ClipboardCheck, group: 'Organizare' },
   { to: '/club/payments', label: 'Încasări cash', icon: Banknote, group: 'Organizare' },
   { to: '/club/announcements', label: 'Anunțuri', icon: Megaphone, group: 'Organizare' },
-  ...webOnly([
+  ...subscriptionOnly([
     { to: '/club/abonament', label: 'Abonament', icon: CreditCard, group: 'Organizare' },
   ]),
 ]

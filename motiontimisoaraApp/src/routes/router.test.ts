@@ -76,7 +76,6 @@ const PAGINI_PUBLICE_CU_TITLU = [
   '/termeni',
   '/confidentialitate',
   '/stergere-cont',
-  '/preturi',
   '/login',
   '/signup',
   '/register',
