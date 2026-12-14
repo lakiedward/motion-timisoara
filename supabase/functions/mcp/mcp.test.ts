@@ -24,6 +24,7 @@ import {
   writeColumnImage,
 } from "./lib/hero.ts";
 import { sessionsAvailable } from "./tools/sessions.ts";
+import { accountTools, FREE_ACCOUNT } from "./tools/account.ts";
 import { LOCATION_IN_USE, locationTools } from "./tools/locations.ts";
 import { CAPTION_MAX, cleanCaption, GALLERY_MAX, photoTools, placeTarget, reorder } from "./tools/photos.ts";
 import { checkUpdatedAges } from "./tools/shared.ts";
@@ -369,6 +370,30 @@ Deno.test("database errors become Romanian messages", () => {
   const english = fromDb({ code: "42501", message: "permission denied for table courses" });
   assertEquals(english.message, NOT_FOUND);
   assert(fromDb({ code: "P0001", message: "COACH_LIMIT_REACHED" }) instanceof ToolError);
+  for (const message of ["COACH_LIMIT_REACHED", "SUBSCRIPTION_INACTIVE"]) {
+    assert(!/abonament|pachet|plan/i.test(fromDb({ code: "P0001", message }).message));
+  }
+});
+
+Deno.test("get_my_account describes a free account without subscription data", async () => {
+  const tool = accountTools.find((t) => t.name === "get_my_account")!;
+  for (const role of ["COACH", "CLUB"] as const) {
+    const tables: string[] = [];
+    const query = {
+      select: () => query,
+      eq: () => query,
+      maybeSingle: () =>
+        Promise.resolve({ data: { id: "22222222-2222-4222-8222-222222222222", name: "Club", city: "Timișoara", stripe_onboarding_complete: true }, error: null }),
+    };
+    const ctx = { ...context(role), db: { from: (t: string) => (tables.push(t), query) } } as unknown as ToolContext;
+    const result = await tool.run({} as never, ctx) as Logged;
+    assertEquals(tables, [role === "CLUB" ? "clubs" : "coach_profiles"]);
+    assertEquals(result.account, FREE_ACCOUNT);
+    assertEquals((result.onlinePayments as Logged).ready, true);
+    const text = JSON.stringify({ ...result, account: null });
+    assert(!/subscription|abonament/i.test(text), text);
+  }
+  assert(!/abonament/i.test(tool.description));
 });
 
 Deno.test("hero URLs must be public https addresses", () => {

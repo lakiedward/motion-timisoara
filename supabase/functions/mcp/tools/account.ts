@@ -3,32 +3,23 @@ import { defineTool } from "../lib/define.ts";
 import { fromDb, ToolError } from "../lib/errors.ts";
 import { link, panel, requireClubIfClub } from "./shared.ts";
 
-const SUBSCRIPTION_COLUMNS =
-  "plan_code, scheduled_plan_code, status, trial_end, current_period_end, cancel_at_period_end";
+export const FREE_ACCOUNT =
+  "Contul de antrenor sau club pe Motion este gratuit: nu are abonament și Motion nu emite factură pentru el.";
 
 export const accountTools = [
   defineTool({
     name: "get_my_account",
     title: "Contul meu",
     description:
-      "Arată cine e conectat (antrenor sau club), clubul, starea abonamentului și a plăților online (Stripe), cu linkuri spre site pentru ce nu se face prin asistent. Cheam-o prima.",
+      "Arată cine e conectat (antrenor sau club), clubul și starea plăților online (Stripe), cu linkuri spre site pentru ce nu se face prin asistent. Contul de organizator e gratuit. Cheam-o prima.",
     input: z.object({}),
     kind: "read",
     roles: ["COACH", "CLUB"],
     run: async (_args, ctx) => {
       const clubId = requireClubIfClub(ctx);
-      let subscription = ctx.db.from("subscriptions").select(SUBSCRIPTION_COLUMNS)
-        .eq("subscriber_type", ctx.role);
-      subscription = ctx.role === "CLUB"
-        ? subscription.eq("club_id", clubId!)
-        : subscription.eq("coach_user_id", ctx.userId);
-      const [subRes, payRes] = await Promise.all([
-        subscription.order("created_at").limit(1).maybeSingle(),
-        ctx.role === "CLUB"
-          ? ctx.db.from("clubs").select("id, name, city, stripe_onboarding_complete").eq("id", clubId!).maybeSingle()
-          : ctx.db.from("coach_profiles").select("stripe_onboarding_complete").eq("user_id", ctx.userId).maybeSingle(),
-      ]);
-      if (subRes.error) throw fromDb(subRes.error);
+      const payRes = await (ctx.role === "CLUB"
+        ? ctx.db.from("clubs").select("id, name, city, stripe_onboarding_complete").eq("id", clubId!).maybeSingle()
+        : ctx.db.from("coach_profiles").select("stripe_onboarding_complete").eq("user_id", ctx.userId).maybeSingle());
       if (payRes.error) throw fromDb(payRes.error);
       const pay = payRes.data as { stripe_onboarding_complete?: boolean; name?: string; city?: string } | null;
       return {
@@ -36,14 +27,12 @@ export const accountTools = [
         name: ctx.name,
         email: ctx.email,
         club: ctx.role === "CLUB" ? { id: clubId, name: pay?.name ?? null, city: pay?.city ?? null } : null,
-        subscription: subRes.data ?? null,
-        subscriptionLink: link(ctx, `${panel(ctx)}/abonament`),
+        account: FREE_ACCOUNT,
         onlinePayments: {
           ready: pay?.stripe_onboarding_complete ?? false,
           link: link(ctx, `${panel(ctx)}/stripe`),
         },
         notAvailableHere: [
-          "abonamentul și plata lui (doar pe site)",
           "activarea plăților online Stripe (doar pe site)",
           "rambursări",
           "atașamente la anunțuri și fișiere de regulament (doar pe site)",

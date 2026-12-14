@@ -954,13 +954,13 @@
       "excluded": "Stripe-hosted identity flow; outside v1 by decision. get_my_account gives the link."
     },
     "subscriptions/billing.ts#startSubscriptionCheckout": {
-      "excluded": "Subscriptions are sold only on the web through Stripe Checkout; outside v1 by decision."
+      "excluded": "Organizer subscriptions are retired (free accounts since 2026-12-14); the module stays in the repo unused by the organizer UI."
     },
     "subscriptions/billing.ts#openBillingPortal": {
-      "excluded": "Stripe billing portal; outside v1 by decision."
+      "excluded": "Organizer subscriptions are retired (free accounts since 2026-12-14); no billing portal for organizers."
     },
     "subscriptions/billing.ts#changeSubscriptionPlan": {
-      "excluded": "Subscription changes move money through Stripe; outside v1 by decision."
+      "excluded": "Organizer subscriptions are retired (free accounts since 2026-12-14); there are no plans to change."
     },
     "live-location/discovery.ts#getActiveLocationSessions": {
       "excluded": "Live location comes from the phone's GPS during a session; an AI assistant has no device position. Excluded by decision (Mihai, 2026-12-09)."
