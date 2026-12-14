@@ -38,7 +38,7 @@ import { BackLink } from '@/components/page-header/PageHeader'
 import { Button } from '@/components/ui/button'
 import { OfferDeleteAction } from '@/components/OfferDeleteAction'
 import { FieldMessage, fieldDescription } from '@/components/ui/field'
-import { MAX_AGE, validateAgeRangeFields } from '@/lib/age-range/age-range'
+import { AGE_RANGE_HINT, MAX_AGE, validateAgeRangeFields } from '@/lib/age-range/age-range'
 import { Input } from '@/components/ui/input'
 import { LeaveFormDialog } from '@/components/leave-form/LeaveFormDialog'
 import { useLeaveGuard } from '@/components/leave-form/useLeaveGuard'
@@ -510,7 +510,7 @@ export function ClubActivityForm() {
               <FieldMessage id="age_to" error={errors.age_to?.message} />
             </div>
             <p id="varste-hint" className="text-muted-foreground text-sm sm:col-span-2">
-              Lasă gol dacă nu ai limită. Poți completa doar una.
+              {AGE_RANGE_HINT}
             </p>
           </div>
         </FormSection>

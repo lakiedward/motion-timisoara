@@ -39,7 +39,7 @@ import { OfferDeleteAction } from '@/components/OfferDeleteAction'
 import { ActivityScheduleFields } from '@/components/ActivityScheduleFields'
 import { FormSection, RequiredFieldsNote, RequiredMark } from '@/components/FormSection'
 import { FieldMessage, fieldDescription } from '@/components/ui/field'
-import { MAX_AGE, validateAgeRangeFields } from '@/lib/age-range/age-range'
+import { AGE_RANGE_HINT, MAX_AGE, validateAgeRangeFields } from '@/lib/age-range/age-range'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -474,7 +474,7 @@ export default function ActivityFormPage({ portal = 'coach' }: { portal?: Activi
               <FieldMessage id="age_to" error={errors.age_to?.message} />
             </div>
             <p id="varste-hint" className="text-muted-foreground text-sm sm:col-span-2">
-              Lasă gol dacă nu ai limită. Poți completa doar una.
+              {AGE_RANGE_HINT}
             </p>
           </div>
         </FormSection>
