@@ -1,6 +1,7 @@
 import type { RefinementCtx } from 'zod'
 
-export const MAX_AGE = 99
+export const MAX_AGE = 25
+export const AGE_RANGE_HINT = `Fără minim se aplică 0 ani. Fără maxim se aplică ${MAX_AGE} de ani.`
 
 const validAge = (age: number | null | undefined): age is number =>
   age != null && Number.isInteger(age) && age >= 0 && age <= MAX_AGE
@@ -21,7 +22,7 @@ function ageInputError(raw: string | undefined) {
   if (!raw?.trim()) return null
   const age = Number(raw)
   if (!Number.isInteger(age)) return 'Scrie vârsta ca număr întreg.'
-  if (age < 0 || age > MAX_AGE) return `Vârsta trebuie să fie între 0 și ${MAX_AGE} ani.`
+  if (age < 0 || age > MAX_AGE) return `Vârsta trebuie să fie între 0 și ${MAX_AGE} de ani.`
   return null
 }
 

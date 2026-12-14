@@ -239,14 +239,14 @@ test('câmpurile sunt grupate în Despre curs, Copii și locuri și Preț', asyn
   expect(screen.getByText('Copii și locuri')).toBeInTheDocument()
   expect(screen.getByText('Preț')).toBeInTheDocument()
   expect(screen.getByLabelText(/^Vârstă minimă/)).toHaveAccessibleDescription(
-    'Lasă gol dacă nu ai limită. Poți completa doar una.',
+    'Fără minim se aplică 0 ani. Fără maxim se aplică 25 de ani.',
   )
 })
 
 test('sub vârste stă fraza despre limita opțională, fără toggle', async () => {
   renderForm()
   expect(
-    await screen.findByText('Lasă gol dacă nu ai limită. Poți completa doar una.'),
+    await screen.findByText('Fără minim se aplică 0 ani. Fără maxim se aplică 25 de ani.'),
   ).toBeInTheDocument()
   expect(screen.queryByRole('switch')).not.toBeInTheDocument()
 })

@@ -137,7 +137,7 @@ test('frazele de fus și de capacitate stau pe formular, iar poza folosește fra
   expect(screen.getByLabelText('Vârstă minimă')).toHaveValue(null)
   expect(screen.getByLabelText('Vârstă maximă')).toHaveValue(null)
   expect(
-    screen.getByText('Lasă gol dacă nu ai limită. Poți completa doar una.'),
+    screen.getByText('Fără minim se aplică 0 ani. Fără maxim se aplică 25 de ani.'),
   ).toBeInTheDocument()
   expect(screen.queryByRole('switch')).not.toBeInTheDocument()
   expect(

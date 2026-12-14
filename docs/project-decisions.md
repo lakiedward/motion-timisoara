@@ -289,3 +289,14 @@ reorganizing this document; correct obsolete facts with current evidence.
   organizer's Express account with an application fee equal to the Stripe processing fee
   (ceiling plus refund in `stripe-webhook`). Without subscriptions the platform earns nothing
   on payments, and Motion keeps paying Connect's per-account and payout fees.
+- 2026-12-14 — Course and activity age ranges are 0–25 years (owner), like camp age
+  categories; competitions keep 0–120. `MAX_AGE = 25` in `src/lib/age-range/age-range.ts`
+  drives the coach, club and admin forms, the MCP course and activity tools accept at most
+  25, and migration `00164_course_activity_age_limit.sql` adds CHECK constraints on
+  `courses` and `activities` (each end 0–25 or NULL, minimum not above maximum). The product
+  database had no course or activity rows when the constraints were written.
+  New enrollments use the participant's birth date in Romania on the day of signup.
+  Both enrollment functions use 25 as the default maximum and honor a smaller offer maximum.
+  The checkout shows the server's reason and disables ineligible participants. Migration
+  `00165_enrollment_age_at_save.sql` repeats the rule within the save transaction, after
+  locking the offer and child, before any enrollment or payment can be committed.

@@ -1,3 +1,5 @@
+import { enrollmentAgeReason } from "./_shared/enrollment-age.ts";
+import { bucharestToday } from "./_shared/course-package.ts";
 import { TERMS_SHA256, TERMS_VERSION, rulesFingerprint, sha256Hex } from "./_shared/checkout-acceptance.ts";
 import { createValidationHandler } from "./validate-enrollment/handler.ts";
 import { createEnrollmentHandler } from "./create-enrollment/handler.ts";
@@ -673,6 +675,7 @@ Deno.test("cash creation refuses a second adult seat for the same parent", async
 Deno.test("courses and activities reject includeSelf before pricing", async () => {
   for (const kind of ["COURSE", "ACTIVITY"]) {
     const context = fixture("PARENT", kind);
+    equal((await context.validate(["child-a"], { includeSelf: true })).status, 400);
     equal((await context.create(["child-a"], {}, { includeSelf: true })).status, 400);
     equal(context.db.rpcCalls, []);
     equal(context.db.attempts, []);
@@ -794,4 +797,60 @@ Deno.test("the database refusal for an offer without access keeps its code", asy
   const response = await context.create(undefined, quoted.versions);
   equal(response.status, 409);
   equal(await response.json(), { error: "Această ofertă nu primește înscrieri momentan.", code: "SUBSCRIPTION_INACTIVE" });
+});
+
+for (const [kind, table] of [["COURSE", "courses"], ["ACTIVITY", "activities"]] as const) {
+  Deno.test(`${kind} applies an inclusive maximum of 25 with no configured upper bound`, async () => {
+    const context = fixture("PARENT", kind);
+    const year = Number(bucharestToday(new Date()).slice(0, 4));
+    Object.assign(context.db.tables[table][0], { age_from: null, age_to: null });
+    context.db.tables.children[0].birth_date = `${year - 25}-01-01`;
+    context.db.tables.children[1].birth_date = `${year - 26}-01-01`;
+
+    const { results, versions } = await quote(context);
+    equal(results.map((result) => result.eligible), [true, false]);
+    equal(results[1].reason, "Vârsta maximă pentru Copil B este de 25 de ani.");
+    for (const paymentMethod of ["CARD", "CASH"]) {
+      const rejected = await context.create(undefined, versions, { paymentMethod });
+      equal(rejected.status, 400);
+      equal((await rejected.json()).error, results[1].reason);
+      equal(context.db.attempts, []);
+    }
+
+    equal((await context.create(["child-a"], versions)).status, 200);
+    equal(context.db.tables.enrollments.map((row) => row.child_id), ["child-a"]);
+  });
+
+  Deno.test(`${kind} keeps the configured limits and requires a stored birth date`, async () => {
+    const context = fixture("PARENT", kind);
+    const year = Number(bucharestToday(new Date()).slice(0, 4));
+    Object.assign(context.db.tables[table][0], { age_from: 7, age_to: 12 });
+    const cases = [
+      { birthDate: `${year - 6}-01-01`, reason: "Vârsta minimă pentru Copil A este de 7 ani." },
+      { birthDate: `${year - 13}-01-01`, reason: "Vârsta maximă pentru Copil A este de 12 ani." },
+      { birthDate: null, reason: "Data nașterii pentru Copil A lipsește sau nu este validă." },
+      { birthDate: `${year + 1}-01-01`, reason: "Data nașterii pentru Copil A lipsește sau nu este validă." },
+    ];
+    for (const { birthDate, reason } of cases) {
+      context.db.tables.children[0].birth_date = birthDate;
+      const { results } = await quote(context, ["child-a"]);
+      equal(results.map((result) => [result.eligible, result.reason]), [[false, reason]]);
+      const rejected = await context.create(["child-a"]);
+      equal(rejected.status, 400);
+      equal((await rejected.json()).error, reason);
+      equal(context.db.attempts, []);
+    }
+
+    context.db.tables.children[0].birth_date = `${year - 12}-01-01`;
+    const { results, versions } = await quote(context, ["child-a"]);
+    equal(results[0].eligible, true);
+    equal((await context.create(["child-a"], versions, { paymentMethod: "CASH" })).status, 200);
+  });
+}
+
+Deno.test("the 26th birthday is the first ineligible day, including for a legacy maximum above 25", () => {
+  const range = { age_from: null, age_to: 99 };
+  const participant = { name: "Copil A", birth_date: "2000-12-14" };
+  equal(enrollmentAgeReason(range, participant, "2026-12-13"), null);
+  equal(enrollmentAgeReason(range, participant, "2026-12-14"), "Vârsta maximă pentru Copil A este de 25 de ani.");
 });

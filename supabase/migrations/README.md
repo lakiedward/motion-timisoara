@@ -161,6 +161,19 @@ depend on `subscription_settings.launch_at`, a plan or a Checkout hold. Tables, 
 stay. Isolated test: `pwsh -NoProfile -File supabase/tests/run-free-organizer-accounts.ps1`.
 Remote state on 2026-12-14 (read only): `launch_at` NULL, so the rules were already dormant.
 
+`00164_course_activity_age_limit.sql` (branch `codex/feat-feature-age-limit-25`) is NOT applied remotely yet.
+CHECK constraints on `courses` and `activities`: `age_from` and `age_to` are NULL or 0–25, and the
+minimum is not above the maximum (owner decision 2026-12-14; camps already stop at 25, competitions
+keep 0–120). Remote state on 2026-12-14 (read only): 0 courses and 0 activities, so nothing violates
+them. Recount rows with an age above 25 or a reversed range right before applying.
+Isolated test: `pwsh -NoProfile -File supabase/tests/run-course-activity-age-limit.ps1`.
+
+`00165_enrollment_age_at_save.sql` (PR #508) is pending deployment. It replaces the age check in
+`save_enrollment_batch` under the existing offer and child row locks. Course and activity
+checkout use the date in Europe/Bucharest and the current limits, including an inclusive
+maximum of 25 when unset. No public type or grant changes. Isolated test:
+`pwsh -NoProfile -File supabase/tests/run-course-package-checkout.ps1`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

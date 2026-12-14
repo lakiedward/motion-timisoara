@@ -16,6 +16,9 @@ on:
       - 'supabase/migrations/00162_moti_unconfirmed_calls.sql'
       - 'supabase/migrations/00163_free_organizer_accounts.sql'
       - 'supabase/tests/*free-organizer-accounts*'
+      - 'supabase/migrations/00164_course_activity_age_limit.sql'
+      - 'supabase/migrations/00165_enrollment_age_at_save.sql'
+      - 'supabase/tests/*course-activity-age-limit*'
       - 'supabase/tests/*moti-unconfirmed-calls*'
       - 'supabase/tests/*moti-guide*'
       - 'supabase/tests/moti-guide/**'
@@ -308,6 +311,9 @@ jobs:
       - name: Verify free organizer accounts ignore subscriptions
         shell: pwsh
         run: ./supabase/tests/run-free-organizer-accounts.ps1
+      - name: Verify course and activity age limit
+        shell: pwsh
+        run: ./supabase/tests/run-course-activity-age-limit.ps1
 
   build:
     runs-on: ubuntu-latest
