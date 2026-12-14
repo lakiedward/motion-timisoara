@@ -13,6 +13,8 @@ const CHOICE_TEXT: Record<ChoiceReason, string> = {
   unsure: 'Nu sunt sigur ce cauți. Te referi la:',
   vague: 'Spune-mi puțin mai precis. Te referi la:',
   category: 'Ce vrei să faci?',
+  rate: 'La cursuri alegi prețul pe ședință sau pe pachet. Nu există un tarif săptămânal separat. Ce vrei să modifici?',
+  duration: 'Pentru o singură zi alege o activitate. Pentru mai multe zile, o tabără.',
 }
 
 const chipClassName =
@@ -45,11 +47,14 @@ function GuideAnswer({ guide, go }: { guide: MotiGuide; go: MotiState['go'] }) {
 
 export function MotiAnswerView({ answer, moti }: { answer: MotiAnswer; moti: MotiState }) {
   if (answer.kind === 'guide') return <GuideAnswer guide={answer.guide} go={moti.go} />
+  if (answer.kind === 'notice') return <p className="text-sm wrap-anywhere">{answer.text}</p>
   if (answer.kind === 'sensitive') {
     return (
       <p className="text-sm">
-        Scoate datele personale (nume, telefon, email, CNP, card) și întreabă din nou. Nu am trimis
-        nimic.
+        {answer.source === 'local'
+          ? 'Întrebarea a rămas pe dispozitiv.'
+          : 'Motion a primit întrebarea și a oprit-o înainte să ajungă la AI.'}{' '}
+        Scoate datele personale (nume, telefon, email, CNP, card) și întreabă din nou.
       </p>
     )
   }
@@ -74,7 +79,9 @@ export function MotiAnswerView({ answer, moti }: { answer: MotiAnswer; moti: Mot
   }
   const intro =
     answer.kind === 'choices'
-      ? 'Spune-mi puțin mai precis ce vrei să faci. Alege un subiect:'
+      ? answer.reason === 'unsure'
+        ? 'Nu am încă un ghid pentru asta. Alege un subiect:'
+        : 'Spune-mi puțin mai precis ce vrei să faci. Alege un subiect:'
       : answer.kind === 'none' && answer.missing
         ? `Motion nu are ${answer.missing.label}, așa că nu-ți pot arăta un drum pentru asta. Alege alt subiect:`
         : 'Nu am încă un ghid pentru asta. Alege un subiect:'

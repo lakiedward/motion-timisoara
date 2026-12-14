@@ -74,6 +74,13 @@ export type LocalMatch =
   | { kind: 'candidates'; guides: MotiGuide[] }
   | { kind: 'none' }
 
+// Common verbs and adjectives may rank relevant guides but cannot establish a subject.
+const GENERIC = new Set(
+  tokens(
+    'adaug nou noua creez schimb modific arat pun aleg organizez facut intru introduce direct gasesc lista verific vara iarna munte motion aplicatie',
+  ),
+)
+
 const CONFIDENT = 0.6
 const MARGIN = 0.2
 const CANDIDATE = 0.3
@@ -83,7 +90,11 @@ export function matchLocally(text: string, guides: readonly MotiGuide[]): LocalM
   if (question.length === 0) return { kind: 'none' }
   const ranked = guides
     .map((guide) => ({ guide, score: scoreGuide(question, guide) }))
-    .filter((item) => item.score >= CANDIDATE)
+    .filter(
+      ({ guide, score }) =>
+        score >= CANDIDATE &&
+        question.some((word) => !GENERIC.has(word) && vocabulary(guide).has(word)),
+    )
     .sort((a, b) => b.score - a.score)
   if (ranked.length === 0) return { kind: 'none' }
   const [best, second] = ranked

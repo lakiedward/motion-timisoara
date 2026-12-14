@@ -38,10 +38,11 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
     screens: ["courses", "course-form"],
     title: "Cum schimb programul sau prețul unui curs?",
     answer:
-      "Deschizi cursul din Cursuri cu „Editează”. Dacă are înscrieri, prețul, sportul și locația rămân cele salvate.",
+      "În Cursuri → Editează, prețul e pe ședință, nu pe săptămână. Dacă există înscrieri, prețul, sportul și locația rămân cele salvate.",
     phrases: [
       "schimb programul cursului",
       "modific pretul cursului",
+      "schimb suma pe intalnire",
       "editez un curs",
       "mut ora cursului",
       "schimb ziua cursului",
@@ -50,7 +51,7 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
     steps: [
       "Deschide „Cursuri” din meniu.",
       "Pe rândul cursului apasă „Editează”.",
-      "Schimbă zilele sau orele la „Program” și prețul la „Preț”.",
+      "Schimbă zilele sau orele la „Program” și prețul la „Preț / ședință” dacă e disponibil.",
       "Apasă „Salvează”. Ședințele viitoare urmează programul nou.",
       "Dacă cursul are înscrieri, prețul, sportul și locația nu se mai pot schimba.",
     ],
@@ -65,6 +66,7 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
     answer: "Pachetele se pun în formularul cursului, la secțiunea „Pachete”.",
     phrases: [
       "pachet de sedinte",
+      "abonament pentru grupa",
       "abonament de sedinte la curs",
       "pret pentru mai multe sedinte",
       "reducere la pachet",
@@ -91,6 +93,8 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
       "galerie curs",
       "pun poze cu copiii",
       "poze in galerie",
+      "imagini de la intalnire",
+      "fotografii de la sedinta",
       "o zi la curs",
       "acord parinti poze",
     ],
@@ -204,6 +208,7 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
       "activitate noua",
       "eveniment de o zi",
       "iesire cu copiii",
+      "excursie de o zi",
       "antrenament special",
       "workshop",
     ],
@@ -229,6 +234,7 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
       "tabara noua",
       "tabara de vara",
       "cantonament",
+      "excursie de mai multe zile",
       "organizez o tabara",
     ],
     steps: [

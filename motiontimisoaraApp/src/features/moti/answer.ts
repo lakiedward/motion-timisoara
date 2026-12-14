@@ -14,6 +14,7 @@ import {
   MOTI_QUESTION_MAX,
 } from '../../../../supabase/functions/_shared/moti/privacy'
 import { matchLocally } from './match'
+import { resolveTopic } from './topics'
 
 export interface MotiContext {
   role: MotiRole
@@ -21,18 +22,19 @@ export interface MotiContext {
   screen: MotiScreen
 }
 
-export type ChoiceReason = 'unsure' | 'vague' | 'category'
+export type ChoiceReason = 'unsure' | 'vague' | 'category' | 'rate' | 'duration'
 
 export type MotiAnswer =
   | { kind: 'guide'; guide: MotiGuide }
   | { kind: 'choices'; guides: MotiGuide[]; reason: ChoiceReason }
   | { kind: 'none'; missing?: MotiMissingCapability }
-  | { kind: 'sensitive' }
+  | { kind: 'sensitive'; source: 'local' | 'server' }
+  | { kind: 'notice'; text: string }
 
 function fallback(local: ReturnType<typeof matchLocally>, reason: ChoiceReason): MotiAnswer {
   if (local.kind === 'match') return { kind: 'guide', guide: local.guide }
   if (local.kind === 'candidates') return { kind: 'choices', guides: local.guides, reason }
-  return { kind: 'none' }
+  return { kind: 'choices', guides: [], reason }
 }
 
 type Ask = (question: string, screen: MotiScreen) => Promise<MotiReply>
@@ -44,14 +46,16 @@ export async function answerWith(
 ): Promise<MotiAnswer> {
   const question = text.trim().slice(0, MOTI_QUESTION_MAX)
   if (!question) return { kind: 'none' }
-  if (looksSensitive(question)) return { kind: 'sensitive' }
+  if (looksSensitive(question)) return { kind: 'sensitive', source: 'local' }
   const capability = missingCapability(question)
   if (capability) return { kind: 'none', missing: capability }
   const guides = visibleGuides(context.role, context.platform)
+  const topic = resolveTopic(question, guides)
+  if (topic) return topic
   const local = matchLocally(question, guides)
   if (local.kind === 'match') return { kind: 'guide', guide: local.guide }
   const reply = await ask(question, context.screen)
-  if (reply.status === 'sensitive') return { kind: 'sensitive' }
+  if (reply.status === 'sensitive') return { kind: 'sensitive', source: 'server' }
   if (reply.status === 'match' && reply.guideId) {
     const guide = allowedGuide(reply.guideId, context.role, context.platform)
     if (guide) return { kind: 'guide', guide }

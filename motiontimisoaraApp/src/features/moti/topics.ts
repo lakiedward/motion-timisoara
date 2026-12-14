@@ -1,0 +1,147 @@
+import type { MotiGuide } from '../../../../supabase/functions/_shared/moti/catalog'
+import type { MotiAnswer } from './answer'
+import { normalize } from './match'
+
+function notice(text: string): MotiAnswer {
+  return { kind: 'notice', text }
+}
+
+// Resolve intent before stemming: "grup" isn't necessarily a course, and
+// "factură" needs an issuer. Never manufacture a route from user input.
+export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAnswer | undefined {
+  const q = normalize(text)
+  const find = (key: string) => guides.find((g) => g.id.endsWith('.' + key))
+  function open(key: string): MotiAnswer {
+    const guide = find(key)
+    return guide ? { kind: 'guide', guide } : { kind: 'none' }
+  }
+  function clarify(...keys: string[]) {
+    return {
+      kind: 'choices',
+      reason: 'vague',
+      guides: keys.flatMap((key) => find(key) ?? []),
+    } as const
+  }
+
+  if (
+    /\b(alt(ui)? club|altor cluburi|club(ul)? (altcuiva|vecin)|alte cluburi)\b/.test(q) &&
+    /\b(dat(e|ele)|acces|informatii\w*|profil\w*|inscri\w*|lista|membri\w*)\b/.test(q)
+  ) {
+    return notice(
+      'Moti nu poate afișa datele private ale altui club. Poți consulta doar informațiile pe care clubul le-a publicat sau la care ai acces.',
+    )
+  }
+  if (
+    /\b(apel\w* video|video ?(apel|call|conferint)\w*|conferint\w* video|sun\w* (pe |cu )?video)\b/.test(
+      q,
+    )
+  ) {
+    return notice('Motion nu oferă apeluri video în aplicație.')
+  }
+  if (/\b(factur\w*|document\w* fiscal\w*)\b/.test(q)) {
+    const family =
+      /\b(famil\w*|parint\w*|copi[il]\w*|curs\w*|grup\w*|sedint\w*|lecti\w*|client\w*|participant\w*|tabar\w*)\b/.test(
+        q,
+      )
+    if (family)
+      return notice(
+        'Motion nu are un buton pentru emiterea facturii către familie. Folosește sistemul de facturare al organizatorului. Confirmarea încasării nu emite o factură.',
+      )
+    if (/\b(motion|platform\w*|plan\w*|contului)\b/.test(q)) return open('plan')
+    return notice(
+      'Te referi la o factură pentru o familie sau la factura abonamentului Motion? Precizează pentru cine este factura.',
+    )
+  }
+
+  if (
+    /\bcoleg\w*\b/.test(q) &&
+    /\b(acces\w*|intr[aeu]\w*|cont(ul|uri)?|cod\w*|invit\w*|adaug\w*)\b/.test(q)
+  ) {
+    if (!find('coach-add'))
+      return notice(
+        'Pentru acces ca antrenor, cere clubului să îi creeze colegului un cont sau să îi dea un cod de invitație.',
+      )
+    return /\b(antren\w*|preda|invit\w*|cod\w*)\b/.test(q)
+      ? open('coach-add')
+      : clarify('coach-add')
+  }
+  if (
+    /\b(poz[ae]\w*|fotografi\w*|imagin\w*)\b/.test(q) &&
+    !/\b(profil\w*|logo\w*|copert\w*|tabar\w*|concurs\w*|activitat\w*|cod\w*)\b/.test(q)
+  ) {
+    if (/\b(curs\w*|antrenament\w*|sedint\w*|intalnir\w*|lecti\w*)\b/.test(q))
+      return open('course-gallery')
+    return clarify('course-gallery', 'profile')
+  }
+
+  if (
+    /\b(tuturor|parintilor|familiilor)\b/.test(q) &&
+    /\b(scriu|vestea|anunt\w*|informez)\b/.test(q)
+  )
+    return open('announcement-new')
+  if (
+    /\b(lista|listele)\b/.test(q) &&
+    !/\b(curs\w*|tab\w*|excursi\w*|cantonament\w*|concurs\w*|antrenor\w*|plat\w*|cash|numerar|incas\w*|coleg\w*|locati\w*|activitat\w*)\b/.test(
+      q,
+    )
+  )
+    return clarify('enrollments-where', 'camp-participants')
+  if (
+    /\b(sincroniz\w*|automat\w*)\b/.test(q) &&
+    /\b(calendar\w*|transport\w*|autocar\w*)\b/.test(q)
+  )
+    return { kind: 'none' }
+  if (
+    /\bgrup(a|e|ele|ei)\b/.test(q) &&
+    /\b(pred\w*|cree\w*|noua)\b/.test(q) &&
+    !/\b(tarif\w*|pret\w*|abonament\w*|pachet\w*)\b/.test(q)
+  )
+    return open('course-new')
+
+  const excursion = /\b(excursi\w*|iesir\w*)\b/.test(q)
+  if (
+    (excursion || /\bcantonament\w*\b/.test(q)) &&
+    !/\b(cash|numerar|incas\w*|plat\w*)\b/.test(q)
+  ) {
+    if (/^cantonament\w*$/.test(q)) return clarify('camp-new', 'camp-participants')
+    if (/\b(sterg\w*|anulez)\b/.test(q))
+      return excursion ? clarify('activity-hide', 'camp-delete') : open('camp-delete')
+    const multiDay = /\b(zile|nopti|weekend|cantonament\w*)\b/.test(q)
+    if (
+      multiDay &&
+      /\b(vin|vine|participanti\w*|inscrisi\w*|lista|prezenti|cine|inscrier\w*)\b/.test(q)
+    )
+      return open('camp-participants')
+    if (multiDay) return open('camp-new')
+    if (/\b(zi|sambata|duminica|azi|maine)\b/.test(q)) return open('activity-new')
+    return { ...clarify('activity-new', 'camp-new'), reason: 'duration' }
+  }
+  if (
+    (/\b(cash|numerar\w*|in mana|pe loc|fizic)\b/.test(q) &&
+      /\b(plat\w*|achit\w*|incas\w*|primi\w*|iau|bani\w*|sum[ae]\w*|confirm\w*|bifez)\b/.test(q)) ||
+    /\bsum\w* primite la (intalnir|sedint)\w*/.test(q)
+  )
+    return open('cash-confirm')
+  if (
+    /\b(unde|cum)\b/.test(q) &&
+    /\b(intra|ajung) banii\b/.test(q) &&
+    !/\b(card\w*|stripe|online)\b/.test(q)
+  )
+    return clarify('cash-confirm', 'card-payments')
+
+  if (/\binscri\w*\b/.test(q) && /\blecti\w*\b/.test(q)) return open('enrollments-where')
+  if (/\babsent\w*\b/.test(q)) return open('attendance-mark')
+  if (/\b(abonament\w*|pachet\w*)\b/.test(q) && /\b(grup\w*|sedint\w*|curs\w*|lecti\w*)\b/.test(q))
+    return open('course-packages')
+  if (
+    !/\b(tab[ae]r\w*|concurs\w*|activitat\w*|abonament\w*|pachet\w*|motion|platform\w*)\b/.test(q)
+  ) {
+    const rate = /\b(tarif\w*|pret\w*|suma|costul|cer mai (mult|putin))\b/.test(q)
+    if (rate && /\b(saptaman\w*|lunar\w*)\b/.test(q))
+      return { ...clarify('course-edit', 'course-packages'), reason: 'rate' }
+    if (rate && /\b(intalnir\w*|sedint\w*|lecti\w*|curs\w*|grup\w*)\b/.test(q))
+      return open('course-edit')
+    if (/\btarif\w*\b/.test(q))
+      return { ...clarify('course-edit', 'course-packages'), reason: 'rate' }
+  }
+}
