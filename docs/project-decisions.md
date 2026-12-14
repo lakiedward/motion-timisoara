@@ -295,3 +295,6 @@ reorganizing this document; correct obsolete facts with current evidence.
   25, and migration `00164_course_activity_age_limit.sql` adds CHECK constraints on
   `courses` and `activities` (each end 0–25 or NULL, minimum not above maximum). The product
   database had no course or activity rows when the constraints were written.
+  New enrollments use the participant's birth date in Romania on the day of signup.
+  Both enrollment functions use 25 as the default maximum and honor a smaller offer maximum.
+  The checkout shows the server's reason and disables ineligible participants.

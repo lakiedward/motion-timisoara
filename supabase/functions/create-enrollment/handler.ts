@@ -1,3 +1,4 @@
+import { enrollmentAgeReason } from "../_shared/enrollment-age.ts";
 import { getEnrollmentAdultPrice, getEnrollmentChildPrices, quoteSubjectKey, validSelection, enrollmentJson, type EnrollmentServices, type EnrollmentOffer, type ExistingEnrollment } from "../_shared/enrollment-pricing.ts";
 import { completedEnrollmentPrices, notifyCashEnrollments, saveEnrollmentBatch } from "./persistence.ts";
 import { type CourseChoice, resolveCourseChoice, sessionsChoice } from "../_shared/course-package.ts";
@@ -24,15 +25,6 @@ interface EnrollmentRequest {
   };
   acceptance?: ClientAcceptance;
   renewEnrollmentId?: string;
-}
-
-function ageOf(birthDate: string): number {
-  const d = new Date(birthDate);
-  const now = new Date();
-  let age = now.getFullYear() - d.getFullYear();
-  const m = now.getMonth() - d.getMonth();
-  if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
-  return age;
 }
 
 async function loadExisting(
@@ -103,7 +95,7 @@ export function createEnrollmentHandler({ db: supabaseAdmin, getUser, getUserRol
         { status: 400, headers: { "Content-Type": "application/json" } },
       );
     }
-    let children: { id: string; name: string; parent_id: string; birth_date: string }[] = [];
+    let children: { id: string; name: string; parent_id: string; birth_date: string | null }[] = [];
     if (childIds.length) {
       const { data, error: childErr } = await supabaseAdmin
         .from("children")
@@ -177,23 +169,8 @@ export function createEnrollmentHandler({ db: supabaseAdmin, getUser, getUserRol
         );
       }
       for (const child of children) {
-        const age = ageOf(child.birth_date);
-        if (course.age_from != null && age < course.age_from) {
-          return new Response(
-            JSON.stringify({
-              error: `Vârsta minimă este ${course.age_from} ani (${child.name} are ${age})`,
-            }),
-            { status: 400, headers: { "Content-Type": "application/json" } },
-          );
-        }
-        if (course.age_to != null && age > course.age_to) {
-          return new Response(
-            JSON.stringify({
-              error: `Vârsta maximă este ${course.age_to} ani (${child.name} are ${age})`,
-            }),
-            { status: 400, headers: { "Content-Type": "application/json" } },
-          );
-        }
+        const reason = enrollmentAgeReason(course, child);
+        if (reason) return enrollmentJson({ error: reason }, 400);
       }
       offer = course;
       choice = await resolveCourseChoice(supabaseAdmin, entityId, body);
@@ -257,7 +234,7 @@ export function createEnrollmentHandler({ db: supabaseAdmin, getUser, getUserRol
     } else {
       const { data: activity } = await supabaseAdmin
         .from("activities")
-        .select("price, currency, eur_ron_rate_micros, capacity, active")
+        .select("price, currency, eur_ron_rate_micros, capacity, age_from, age_to, active")
         .eq("id", entityId)
         .single();
       if (!activity) {
@@ -271,6 +248,10 @@ export function createEnrollmentHandler({ db: supabaseAdmin, getUser, getUserRol
           JSON.stringify({ error: "Activity is not active" }),
           { status: 400, headers: { "Content-Type": "application/json" } },
         );
+      }
+      for (const child of children) {
+        const reason = enrollmentAgeReason(activity, child);
+        if (reason) return enrollmentJson({ error: reason }, 400);
       }
       offer = activity;
       if (newEnrollmentCount > 0 && activity.capacity != null) {

@@ -357,3 +357,33 @@ test('a course with packages sells only its packages and sends the chosen packag
   })
   expect(mocks.create.mock.calls[0][0]).not.toHaveProperty('sessionPackageSize')
 })
+
+test.each(['COURSE', 'ACTIVITY'] as const)(
+  'blocks an overage participant in %s checkout and allows an eligible participant',
+  async (kind) => {
+    const reason = 'Vârsta maximă pentru Alex este de 25 de ani.'
+    const year = new Date().getFullYear()
+    mocks.children.mockResolvedValue([
+      { id: 'overage', name: 'Alex', birth_date: `${year - 26}-01-01` },
+      { id: 'eligible', name: 'Dana', birth_date: `${year - 25}-01-01` },
+    ])
+    mocks.validate.mockResolvedValue({
+      allowCash: true,
+      capacity: { available: null, requested: 1, sufficient: true },
+      results: [
+        { childId: 'overage', eligible: false, severity: 'error', reason },
+        { childId: 'eligible', eligible: true, amount: 0, currency: 'RON', priceVersion: 'a'.repeat(64) },
+      ],
+    })
+
+    const user = userEvent.setup()
+    renderWizard({}, kind)
+    expect(await screen.findByText(reason)).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Alex/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Continuă' })).toBeDisabled()
+    expect(screen.queryByText('Mă înscriu și eu')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: /Dana/ }))
+    expect(screen.getByRole('button', { name: 'Continuă' })).toBeEnabled()
+    expect(mocks.create).not.toHaveBeenCalled()
+  },
+)
