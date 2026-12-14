@@ -153,13 +153,17 @@ after 30 s). `moti_settle(uuid, bigint)` replaces the month-based version and re
 bigint)` is the manual reconciliation of an unconfirmed call. All SECURITY DEFINER, service_role only.
 See `docs/superpowers/specs/2026-12-12-moti-unconfirmed-calls.md`.
 
-`00163_free_organizer_accounts.sql` (branch `codex/feat-free-accounts-no-subscriptions`) is NOT applied remotely yet.
+`00163_free_organizer_accounts.sql` (PR #504) is applied remotely as `20261214145619`.
 Coach and club accounts are free (owner decision 2026-12-14). `private.subscriber_has_access_at`
 returns true for every well formed subscriber and `private.club_coach_limit` returns NULL, so
 visibility, new enrollments, course renewals, package checkout and the club coach limit no longer
 depend on `subscription_settings.launch_at`, a plan or a Checkout hold. Tables, triggers and rows
 stay. Isolated test: `pwsh -NoProfile -File supabase/tests/run-free-organizer-accounts.ps1`.
 Remote state on 2026-12-14 (read only): `launch_at` NULL, so the rules were already dormant.
+Applied on 2026-12-14 from master `fe5932b9` as remote version `20261214145619`
+(`free_organizer_accounts`) after the owner's approval. The ledger statement md5 equals the
+blob (`49bc8a44d9e73622c52f8790fd3ff924`), both installed function bodies match the file,
+and SECURITY DEFINER, `search_path = ''` and the existing grants are unchanged.
 
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
