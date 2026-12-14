@@ -38,7 +38,7 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
     screens: ["courses", "course-form"],
     title: "Cum schimb programul sau prețul unui curs?",
     answer:
-      "În Cursuri → Editează, prețul e pe ședință, nu pe săptămână. Dacă există înscrieri, prețul, sportul și locația rămân cele salvate.",
+      "În Cursuri → Editează setezi un singur preț pe ședință pentru tot cursul. După înscrieri, prețul, sportul și locația rămân cele salvate.",
     phrases: [
       "schimb programul cursului",
       "modific pretul cursului",

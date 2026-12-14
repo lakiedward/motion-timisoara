@@ -6,8 +6,21 @@ function notice(text: string): MotiAnswer {
   return { kind: 'notice', text }
 }
 
-// Resolve intent before stemming: "grup" isn't necessarily a course, and
-// "factură" needs an issuer. Never manufacture a route from user input.
+function asksToChangeSessionPrice(question: string): boolean {
+  const session =
+    /\b(pe|la|pentru) (o |fiecare )?(sedint\w*|intalnir\w*|antrenament\w*|lecti\w*)\b|\bcand (vin|vine|particip\w*) la (antrenament\w*|sedint\w*|lecti\w*)\b/
+  const edit = /\b(schimb\w*|modific\w*|ajustez|stabilesc|setez|maresc|micsorez|cresc|scad|reduc)\b/
+  const paymentAmount = /\bcat (se )?plat(es[ct]\w*|it\w*)\b/
+  const chargeAmount = /\bcer(e|em)? (o |un |alte? )?(valoar\w*|sum[ae]\w*|pret\w*|tarif\w*)\b/
+  const anotherTask =
+    /\b(cash|numerar\w*|incas\w*|confirm\w*|am primit|am incasat|anunt\w*|poze|fotograf\w*|imagin\w*|galerie|curs nou|grupa noua)\b/
+  return (
+    session.test(question) &&
+    !anotherTask.test(question) &&
+    ((edit.test(question) && paymentAmount.test(question)) || chargeAmount.test(question))
+  )
+}
+
 export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAnswer | undefined {
   const q = normalize(text)
   const find = (key: string) => guides.find((g) => g.id.endsWith('.' + key))
@@ -136,6 +149,7 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
   if (
     !/\b(tab[ae]r\w*|concurs\w*|activitat\w*|abonament\w*|pachet\w*|motion|platform\w*)\b/.test(q)
   ) {
+    if (asksToChangeSessionPrice(q)) return open('course-edit')
     const rate = /\b(tarif\w*|pret\w*|suma|costul|cer mai (mult|putin))\b/.test(q)
     if (rate && /\b(saptaman\w*|lunar\w*)\b/.test(q))
       return { ...clarify('course-edit', 'course-packages'), reason: 'rate' }

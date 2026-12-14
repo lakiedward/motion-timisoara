@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { supabase } from '@/lib/supabase'
 import { answerQuestion, answerWith, type MotiContext } from './answer'
 import { matchLocally } from './match'
+import { resolveTopic } from './topics'
 import { visibleGuides } from '../../../../supabase/functions/_shared/moti/catalog'
 
 vi.mock('@/lib/supabase', () => ({ supabase: { functions: { invoke: vi.fn() } } }))
@@ -98,6 +99,51 @@ describe.each(['COACH', 'CLUB'] as const)('Moti web %s', (role) => {
       })
     }
   })
+  test.each([
+    'Cum schimb cât plătește fiecare când vine la antrenament?',
+    'Ce opțiuni am dacă vreau să cer o valoare diferită la fiecare întâlnire?',
+    'Cum modific cât se plătește pe ședință?',
+    'Pot cere alte sume la fiecare lecție?',
+    'Cum stabilesc cat platesc copiii cand vin la antrenament?',
+  ])('%s opens the price guide without asking AI', async (question) => {
+    vi.stubEnv('VITE_MOTI_AI', '1')
+    const answer = await answerQuestion(question, ctx)
+    expect(answer).toMatchObject({
+      kind: 'guide',
+      guide: {
+        id: prefix + 'course-edit',
+        destination: { path: '/' + role.toLowerCase() + '/courses' },
+        answer: expect.stringContaining('un singur preț pe ședință pentru tot cursul'),
+        steps: expect.arrayContaining([
+          'Dacă cursul are înscrieri, prețul, sportul și locația nu se mai pot schimba.',
+        ]),
+      },
+    })
+    expect(invoke).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['Cum confirm în numerar cât plătește fiecare la fiecare ședință?', 'cash-confirm'],
+    ['Cum schimb fotografiile de la întâlnire?', 'course-gallery'],
+    ['Cum adaug un curs nou de înot pentru copii?', 'course-new'],
+    ['Cum schimb abonamentul pe ședințe la curs?', 'course-packages'],
+  ])('%s keeps its own guide', async (question, key) => {
+    const ask = vi.fn(async () => ({ status: 'unavailable' as const }))
+    expect(await answerWith(question, ctx, ask)).toMatchObject({
+      kind: 'guide',
+      guide: { id: prefix + key },
+    })
+    expect(ask).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    'Cum schimb fiecare întâlnire?',
+    'Cât plătește fiecare când vine la antrenament?',
+    'Pot cere o sumă diferită?',
+  ])('%s is left to general matching', (question) => {
+    expect(resolveTopic(question, visibleGuides(role, 'web'))).toBeUndefined()
+  })
+
   test('the subscription cannot open on native', async () => {
     expect(await answerWith('Factura Motion', { ...ctx, platform: 'native' }, wrong)).toEqual({
       kind: 'none',
