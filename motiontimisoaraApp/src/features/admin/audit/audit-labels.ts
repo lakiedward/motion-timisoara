@@ -17,6 +17,7 @@ export const ENTITY_LABELS: Record<string, string> = {
 
 const NAMED_ACTIONS: Record<string, string> = {
   'club.approve': 'Club aprobat',
+  'club_invitation.revoke': 'Cod de club anulat',
   'user.enable': 'Cont activat',
   'user.disable': 'Cont dezactivat',
   'feedback_answer.hide': 'Părere ascunsă',

@@ -40,7 +40,10 @@ export const paymentTools = [
     kind: "read",
     roles: ["COACH", "CLUB"],
     run: async (_args, ctx) => {
-      const { data, error } = await ctx.db.rpc("get_card_payments_month");
+      // A coach who owns a club picks the Stripe account, like the site's coach and club pages (00171).
+      const { data, error } = ctx.ownedClubId
+        ? await ctx.db.rpc("get_card_payments_month", { p_as: ctx.role === "CLUB" ? "club" : "coach" })
+        : await ctx.db.rpc("get_card_payments_month");
       if (error) throw fromDb(error, "Nu am putut încărca plățile online.");
       const row = (data as Record<string, unknown>[] | null)?.[0];
       if (!row) throw new ToolError("Nu am putut încărca plățile online.", "EMPTY");

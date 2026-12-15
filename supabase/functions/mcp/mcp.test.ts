@@ -9,7 +9,8 @@ import {
   ROLE_REFUSED,
   type ToolContext,
 } from "./context.ts";
-import { defineTool, runTool, type ToolDef } from "./lib/define.ts";
+import { AS_CLUB_ONLY, AS_COACH_ONLY, AS_NOT_OWNER, defineTool, runTool, type ToolDef } from "./lib/define.ts";
+import { paymentTools } from "./tools/payments.ts";
 import { fromDb, NOT_FOUND, ToolError } from "./lib/errors.ts";
 import {
   checkImageUrl,
@@ -157,7 +158,9 @@ Deno.test("a parent account is refused with 403 and a Romanian message", async (
   assert(!(response.headers.get("WWW-Authenticate") ?? "").includes("error="));
 });
 
-function authDb(options: { sessionAlive: boolean; role?: string; enabled?: boolean; clientId?: string }) {
+function authDb(
+  options: { sessionAlive: boolean; role?: string; enabled?: boolean; clientId?: string; ownClub?: string },
+) {
   const sub = COACH.userId;
   return {
     auth: {
@@ -177,6 +180,8 @@ function authDb(options: { sessionAlive: boolean; role?: string; enabled?: boole
             data: [{ id: sub, role: options.role ?? "COACH", enabled: options.enabled ?? true, name: "A", email: "a@b.c" }],
             error: null,
           }
+          : name === "my_club" && options.ownClub
+          ? { data: [{ id: options.ownClub }], error: null }
           : { data: [], error: null },
       ),
   } as unknown as SupabaseClient;
@@ -396,6 +401,206 @@ Deno.test("get_my_account describes a free account without subscription data", a
   assert(!/abonament/i.test(tool.description));
 });
 
+const OWNED_CLUB = "55555555-5555-4555-8555-555555555555";
+const OWNER: Caller = { ...COACH, ownedClubId: OWNED_CLUB };
+
+function ownerContext(logged: Logged[] = []): ToolContext {
+  return { ...context("COACH", 0, logged), ownedClubId: OWNED_CLUB };
+}
+
+const seenBy = (roles: ("COACH" | "CLUB")[]) => {
+  const seen: { role: string; clubId: string | null; args: Logged }[] = [];
+  const tool = defineTool({
+    name: "probe",
+    title: "Probe",
+    description: "test",
+    input: z.object({}),
+    kind: "read",
+    roles,
+    run: (args, ctx) => {
+      seen.push({ role: ctx.role, clubId: ctx.clubId, args: args as Logged });
+      return Promise.resolve({ ok: true });
+    },
+  }) as unknown as ToolDef;
+  return { tool, seen };
+};
+
+const errorOf = (result: { content: { text: string }[] }) => JSON.parse(result.content[0].text) as Logged;
+
+Deno.test("my_club gives a CLUB its club and a COACH the club he owns", async () => {
+  const owner = await resolveCaller(authDb({ sessionAlive: true, ownClub: OWNED_CLUB }), "t") as Caller;
+  assertEquals([owner.role, owner.clubId, owner.ownedClubId], ["COACH", null, OWNED_CLUB]);
+  const coach = await resolveCaller(authDb({ sessionAlive: true }), "t") as Caller;
+  assertEquals([coach.clubId, coach.ownedClubId], [null, null]);
+  const club = await resolveCaller(authDb({ sessionAlive: true, role: "CLUB", ownClub: OWNED_CLUB }), "t") as Caller;
+  assertEquals([club.role, club.clubId, club.ownedClubId], ["CLUB", OWNED_CLUB, null]);
+});
+
+Deno.test("a coach who owns a club acts as coach by default and as the club with as: club", async () => {
+  const both = seenBy(["COACH", "CLUB"]);
+  await runTool(both.tool, {}, ownerContext());
+  await runTool(both.tool, { as: "coach" }, ownerContext());
+  await runTool(both.tool, { as: "club" }, ownerContext());
+  assertEquals(both.seen, [
+    { role: "COACH", clubId: null, args: {} },
+    { role: "COACH", clubId: null, args: {} },
+    { role: "CLUB", clubId: OWNED_CLUB, args: {} },
+  ]);
+
+  const clubOnly = seenBy(["CLUB"]);
+  const missing = await runTool(clubOnly.tool, {}, ownerContext());
+  assertEquals(errorOf(missing), { error: AS_CLUB_ONLY, code: "ROLE" });
+  await runTool(clubOnly.tool, { as: "club" }, ownerContext());
+  assertEquals(clubOnly.seen, [{ role: "CLUB", clubId: OWNED_CLUB, args: {} }]);
+
+  const coachOnly = seenBy(["COACH"]);
+  const asClub = await runTool(coachOnly.tool, { as: "club" }, ownerContext());
+  assertEquals(errorOf(asClub), { error: AS_COACH_ONLY, code: "ROLE" });
+  assertEquals(coachOnly.seen.length, 0);
+});
+
+Deno.test("as: club is refused for coaches without a club, and a club account cannot act as coach", async () => {
+  const both = seenBy(["COACH", "CLUB"]);
+  assertEquals(errorOf(await runTool(both.tool, { as: "club" }, context("COACH"))), { error: AS_NOT_OWNER, code: "INVALID" });
+  assertEquals(errorOf(await runTool(both.tool, { as: "coach" }, context("CLUB"))).code, "INVALID");
+  assertEquals(errorOf(await runTool(both.tool, { as: "admin" }, ownerContext())).code, "INVALID");
+  await runTool(both.tool, { as: "club" }, context("CLUB"));
+  assertEquals(both.seen, [{ role: "CLUB", clubId: "22222222-2222-4222-8222-222222222222", args: {} }]);
+});
+
+Deno.test("tools/list gives a club owner's coach account the club tools with as", async () => {
+  type Listed = { name: string; inputSchema: { properties?: Record<string, Logged>; required?: string[] } };
+  const listFor = async (caller: Caller) => {
+    const response = await handler(() => caller)(rpc({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }));
+    return ((await rpcResult(response)).result as { tools: Listed[] }).tools;
+  };
+  const owner = await listFor(OWNER);
+  const coach = await listFor(COACH);
+  const club = await listFor({ ...COACH, role: "CLUB", clubId: OWNED_CLUB });
+  const find = (tools: Listed[], name: string) => tools.find((t) => t.name === name);
+
+  const listCourses = find(owner, "list_courses")!;
+  assert(listCourses.inputSchema.properties?.as, "list_courses takes as");
+  assert(!listCourses.inputSchema.required?.includes("as"));
+  const removeCoach = find(owner, "remove_club_coach")!;
+  assert(removeCoach.inputSchema.required?.includes("as"), "club-only tools need as: club");
+  const coachProfile = find(owner, "update_coach_profile")!;
+  assert(!coachProfile.inputSchema.properties?.as, "coach-only tools have no as");
+  assert(find(owner, "respond_camp_invitation"));
+
+  for (const tools of [coach, club]) {
+    assert(tools.every((t) => !t.inputSchema.properties?.as), "plain coach and club accounts see no as");
+  }
+  assert(!find(coach, "remove_club_coach"));
+  assertEquals(owner.length, new Set([...coach, ...club].map((t) => t.name)).size);
+});
+
+Deno.test("through the MCP server, as is refused for accounts that cannot use it, never ignored", async () => {
+  const club: Caller = { ...COACH, role: "CLUB", clubId: OWNED_CLUB };
+  const call = async (caller: Caller, args: Logged, roles: ("COACH" | "CLUB")[] = ["COACH", "CLUB"]) => {
+    const probe = seenBy(roles);
+    const response = await handler(() => caller, [probe.tool])(
+      rpc({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "probe", arguments: args } }),
+    );
+    assertEquals(response.status, 200);
+    const result = (await rpcResult(response)).result as { content: { text: string }[]; isError?: boolean };
+    return { body: JSON.parse(result.content[0].text) as Logged, isError: result.isError, seen: probe.seen };
+  };
+
+  const stranger = await call(COACH, { as: "club" });
+  assertEquals([stranger.isError, stranger.body.error, stranger.seen.length], [true, AS_NOT_OWNER, 0]);
+  const clubAsCoach = await call(club, { as: "coach" });
+  assertEquals([clubAsCoach.isError, clubAsCoach.body.code, clubAsCoach.seen.length], [true, "INVALID", 0]);
+
+  const clubAsClub = await call(club, { as: "club" });
+  assertEquals(clubAsClub.seen, [{ role: "CLUB", clubId: OWNED_CLUB, args: {} }]);
+  const ownerAsClub = await call(OWNER, { as: "club" });
+  assertEquals(ownerAsClub.seen, [{ role: "CLUB", clubId: OWNED_CLUB, args: {} }]);
+  const ownerDefault = await call(OWNER, {});
+  assertEquals(ownerDefault.seen, [{ role: "COACH", clubId: null, args: {} }]);
+  const coachPlain = await call(COACH, {});
+  assertEquals(coachPlain.seen, [{ role: "COACH", clubId: null, args: {} }]);
+
+  // A coach-only tool has no `as` in its schema even for a club owner: as: "club" is refused, not dropped.
+  const ownerCoachOnly = await call(OWNER, { as: "club" }, ["COACH"]);
+  assertEquals([ownerCoachOnly.isError, ownerCoachOnly.body.error, ownerCoachOnly.seen.length], [true, AS_COACH_ONLY, 0]);
+  const ownerCoachOnlyDefault = await call(OWNER, {}, ["COACH"]);
+  assertEquals(ownerCoachOnlyDefault.seen, [{ role: "COACH", clubId: null, args: {} }]);
+  const ownerCoachOnlyAsCoach = await call(OWNER, { as: "coach" }, ["COACH"]);
+  assertEquals(ownerCoachOnlyAsCoach.seen, [{ role: "COACH", clubId: null, args: {} }]);
+});
+
+Deno.test("a club owner's as: club on the real coach-only tools never reaches them", async () => {
+  const coachOnly = (allTools as ToolDef[]).filter((tool) => tool.roles.length === 1 && tool.roles[0] === "COACH");
+  assert(coachOnly.length >= 6, "coach-only tools");
+  for (const tool of coachOnly) {
+    const response = await handler(() => OWNER)(
+      rpc({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: tool.name, arguments: { as: "club" } } }),
+    );
+    const result = (await rpcResult(response)).result as { content: { text: string }[]; isError?: boolean };
+    assertEquals(result.isError, true, tool.name);
+    assertEquals(JSON.parse(result.content[0].text), { error: AS_COACH_ONLY, code: "ROLE" }, tool.name);
+  }
+});
+
+Deno.test("only a club owner's coach account is told about as in the server instructions", async () => {
+  const instructionsFor = async (caller: Caller) => {
+    const response = await handler(() => caller)(rpc({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } },
+    }));
+    return ((await rpcResult(response)).result as { instructions: string }).instructions;
+  };
+  assertMatch(await instructionsFor(OWNER), /as: "club"/);
+  assert(!/as:/.test(await instructionsFor(COACH)));
+  assert(!/as:/.test(await instructionsFor({ ...COACH, role: "CLUB", clubId: OWNED_CLUB })));
+});
+
+Deno.test("card payments ask for the chosen Stripe account only when a coach owns a club", async () => {
+  const tool = paymentTools.find((t) => t.name === "get_card_payments_month")! as unknown as ToolDef;
+  const calls: unknown[][] = [];
+  const withDb = (ctx: ToolContext): ToolContext => ({
+    ...ctx,
+    db: {
+      rpc: (...args: unknown[]) => (calls.push(args), Promise.resolve({ data: [{ gross: 0 }], error: null })),
+    } as unknown as SupabaseClient,
+  });
+  await runTool(tool, {}, withDb(ownerContext()));
+  await runTool(tool, { as: "club" }, withDb(ownerContext()));
+  await runTool(tool, {}, withDb(context("COACH")));
+  await runTool(tool, {}, withDb(context("CLUB")));
+  assertEquals(calls, [
+    ["get_card_payments_month", { p_as: "coach" }],
+    ["get_card_payments_month", { p_as: "club" }],
+    ["get_card_payments_month"],
+    ["get_card_payments_month"],
+  ]);
+});
+
+Deno.test("get_my_account tells a club owner which club he owns and how to act for it", async () => {
+  const tool = accountTools.find((t) => t.name === "get_my_account")! as unknown as ToolDef;
+  const query = {
+    select: () => query,
+    eq: () => query,
+    maybeSingle: () => Promise.resolve({ data: { name: "Club Nou", approved_at: null, stripe_onboarding_complete: false }, error: null }),
+  };
+  const ctx = { ...ownerContext(), db: { from: () => query } } as unknown as ToolContext;
+  const asCoach = JSON.parse((await runTool(tool, {}, ctx)).content[0].text) as Logged;
+  assertEquals(asCoach.role, "COACH");
+  assertEquals(asCoach.club, null);
+  const owned = asCoach.ownedClub as Logged;
+  assertEquals([owned.id, owned.name, owned.approved, owned.actingAs], [OWNED_CLUB, "Club Nou", false, "coach"]);
+  const asClub = JSON.parse((await runTool(tool, { as: "club" }, ctx)).content[0].text) as Logged;
+  assertEquals(asClub.role, "CLUB");
+  assertEquals((asClub.club as Logged).id, OWNED_CLUB);
+  assertEquals((asClub.ownedClub as Logged).actingAs, "club");
+  assertMatch((asClub.onlinePayments as Logged).link as string, /\/club\/stripe$/);
+  const plain = JSON.parse((await runTool(tool, {}, { ...ctx, ownedClubId: null })).content[0].text) as Logged;
+  assertEquals(plain.ownedClub, undefined);
+});
+
 Deno.test("hero URLs must be public https addresses", () => {
   assertEquals(checkImageUrl("https://images.example.com/a.jpg").hostname, "images.example.com");
   for (const bad of [
@@ -611,6 +816,8 @@ Deno.test("photo places resolve to the caller's club, own profile or the given o
   assertEquals(placeTarget(COACH, "profile_photo"), COACH.userId);
   assertEquals(placeTarget(COACH, "camp_gallery", COURSE_ID), COURSE_ID);
   assertThrows(() => placeTarget(COACH, "club_hero"), ToolError, "club");
+  assertThrows(() => placeTarget(OWNER, "club_logo"), ToolError, AS_CLUB_ONLY);
+  assertEquals(placeTarget({ ...OWNER, role: "CLUB", clubId: OWNED_CLUB }, "club_logo"), OWNED_CLUB);
   assertThrows(() => placeTarget(club, "profile_photo"), ToolError, "antrenor");
   assertThrows(() => placeTarget(COACH, "course_gallery"), ToolError, "id-ul");
 });

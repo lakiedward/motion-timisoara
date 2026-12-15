@@ -8,6 +8,8 @@ export type Caller = {
   clientId: string;
   role: Role;
   clubId: string | null;
+  /** The club a COACH account owns (spec 2026-12-15): club tools take `as: "club"`. Null for CLUB accounts. */
+  ownedClubId?: string | null;
   name: string;
   email: string;
 };
@@ -110,17 +112,16 @@ export async function resolveCaller(
   if (profile.enabled !== true) {
     return { status: 403, error: "access_denied", description: ROLE_REFUSED };
   }
-  let clubId: string | null = null;
-  if (profile.role === "CLUB") {
-    const { data: clubs, error: clubError } = await db.rpc("my_club");
-    if (clubError) return { status: 401, error: "invalid_token", description: TOKEN_REFUSED };
-    clubId = ((clubs as { id: string }[] | null) ?? [])[0]?.id ?? null;
-  }
+  // my_club() returns the club owned by the caller (owner_user_id), for CLUB and COACH accounts alike.
+  const { data: clubs, error: clubError } = await db.rpc("my_club");
+  if (clubError) return { status: 401, error: "invalid_token", description: TOKEN_REFUSED };
+  const ownClubId = ((clubs as { id: string }[] | null) ?? [])[0]?.id ?? null;
   return {
     userId: claims.sub,
     clientId,
     role: profile.role,
-    clubId,
+    clubId: profile.role === "CLUB" ? ownClubId : null,
+    ownedClubId: profile.role === "COACH" ? ownClubId : null,
     name: profile.name,
     email: profile.email,
   };
