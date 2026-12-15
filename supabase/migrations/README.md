@@ -186,7 +186,10 @@ owner records manual attendance on his club's other courses, never QR there; his
 QR), `private.is_camp_location_staff`, `private.location_session_audience` and the read/status
 branch of `private.coach_live_location_transaction`. A coach who is only a member gains nothing;
 CLUB accounts are unchanged. The `club_announcements` policies and `private.list_coach_live_locations`
-already worked by ownership and are not redefined. New `public.create_own_club(...)`, service_role
+already worked by ownership and are not redefined. `clubs_insert` (00011) is tightened to ADMIN
+only: before, any signed-in user could insert a club owned by himself, which with ownership-based
+rights would have given a PARENT or COACH club rights on a self-made club; clubs are created only by
+`register-club` and `create_own_club` (service role). New `public.create_own_club(...)`, service_role
 only: a COACH with a coach profile and no club gets a club pending approval, its sports and a
 `club_coaches` row; no role change. Isolated test (replays every migration):
 `pwsh -NoProfile -File supabase/tests/club-owned-by-coach/run.ps1`; add `-Baseline` to replay
