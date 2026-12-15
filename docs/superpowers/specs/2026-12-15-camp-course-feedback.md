@@ -113,9 +113,9 @@ numele copilului sau date despre sănătate."
 - `feedback_answers`: id, round id, parent profile id, score 1–5, text fields,
   would_recommend, created_at, hidden_at. One answer per round; the answer's
   parent must be the round's parent.
-- Organizer screens read only through `list_offer_feedback`, which leaves out
-  hidden answers by default. The table SELECT policy does not filter
-  `hidden_at`, so PR 3 must not read `feedback_answers` directly.
+- Organizer screens read through `list_offer_feedback`, which leaves out
+  hidden answers by default. The table SELECT policy hides them from assigned
+  coaches too; only the parent, the owner and admin read hidden answers.
 - RLS: insert only through an RPC that checks enrollment and the open window;
   select for the parent (own), the offer's owner (coach or club owner), the
   assigned coaches, and admin. No update by the parent after sending in
