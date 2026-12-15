@@ -3,6 +3,7 @@ import { enrollmentJson } from "../_shared/enrollment-pricing.ts";
 import { loadRenewalTarget, MAX_RENEWAL_SESSIONS, renewalQuote, validRenewalRequest } from "../_shared/course-renewal.ts";
 import { resolveCourseChoice } from "../_shared/course-package.ts";
 import { offerAcceptsEnrollments, SUBSCRIPTION_INACTIVE_MESSAGE } from "../_shared/subscription-access.ts";
+import { CLUB_NOT_APPROVED, CLUB_NOT_APPROVED_MESSAGE, offerClubApproved } from "../_shared/club-approval.ts";
 
 export async function validateRenewal(
   db: SupabaseClient,
@@ -18,7 +19,9 @@ export async function validateRenewal(
   }
   const target = await loadRenewalTarget(db, parentId, body.renewEnrollmentId);
   let accepts: boolean;
+  let clubApproved: boolean;
   try {
+    clubApproved = await offerClubApproved(db, "COURSE", target.courseId);
     accepts = await offerAcceptsEnrollments(db, "COURSE", target.courseId);
   } catch {
     return enrollmentJson({ error: "Nu am putut verifica oferta. Reîncearcă." }, 503);
@@ -31,6 +34,12 @@ export async function validateRenewal(
     remainingSessions: target.remainingSessions,
     openPayment: target.openPayment,
   };
+  if (!clubApproved) {
+    return enrollmentJson({
+      renewal: { ...base, eligible: false, severity: "error", reason: CLUB_NOT_APPROVED_MESSAGE, code: CLUB_NOT_APPROVED },
+      allowCash: true,
+    });
+  }
   if (!accepts) {
     return enrollmentJson({
       renewal: { ...base, eligible: false, severity: "error", reason: SUBSCRIPTION_INACTIVE_MESSAGE },

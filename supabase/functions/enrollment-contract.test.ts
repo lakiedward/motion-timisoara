@@ -129,6 +129,7 @@ class FakeDatabase {
   accessChecks: Row[] = [];
 
   async rpc(name: string, args: Row) {
+    if (name === "enrollment_offer_club_approved") return Promise.resolve({ data: true, error: null });
     if (name === "enrollment_offer_has_access") {
       this.accessChecks.push(args);
       return Promise.resolve({ data: this.offerAccess, error: null });

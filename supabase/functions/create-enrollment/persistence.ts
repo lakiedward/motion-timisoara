@@ -79,6 +79,7 @@ export async function saveEnrollmentBatch(db: SupabaseClient, input: SaveBatchIn
       error: status === 500 ? "Nu am putut salva înscrierile. Reîncearcă." : error.message,
       ...(error.details === "PRICE_CHANGED" ? { code: "PRICE_CHANGED" } : {}),
       ...(error.details === "SUBSCRIPTION_INACTIVE" ? { code: "SUBSCRIPTION_INACTIVE" } : {}),
+      ...(error.details === "CLUB_NOT_APPROVED" ? { code: "CLUB_NOT_APPROVED" } : {}),
     }, status);
   }
   if (!data?.enrollmentIds?.length) throw enrollmentJson({ error: "Nu s-au creat înscrieri. Reîncearcă." }, 500);
