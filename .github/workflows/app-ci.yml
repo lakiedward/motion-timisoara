@@ -144,6 +144,13 @@ on:
       - 'supabase/tests/camp-course-feedback/**'
       - 'supabase/migrations/00174_admin_feedback_list.sql'
       - 'supabase/tests/admin-feedback-list/**'
+      - 'supabase/migrations/00177_club_approval_gate.sql'
+      - 'supabase/tests/club-approval-gate/**'
+      - 'supabase/functions/_shared/club-approval.ts'
+      - 'supabase/functions/_shared/competition-registration.ts'
+      - 'supabase/functions/club-approval-contract.test.ts'
+      - 'supabase/functions/create-competition-registration/**'
+      - 'supabase/functions/validate-competition-registration/**'
   workflow_dispatch:
 
 concurrency:
@@ -271,9 +278,9 @@ jobs:
         shell: pwsh
         run: ./supabase/tests/run-podium-minor-names.ps1
       - name: Verify enrollment and payment-intent contracts
-        run: deno test --no-lock supabase/functions/enrollment-contract.test.ts supabase/functions/_shared/price-snapshot.test.ts supabase/functions/_shared/payment-intent.test.ts supabase/functions/_shared/payment-charge.test.ts supabase/functions/bnr-rate-contract.test.ts supabase/functions/_shared/stripe-return-url.test.ts supabase/functions/_shared/stripe.test.ts supabase/functions/_shared/checkout-session.test.ts supabase/functions/_shared/stripe-fee-settlement.test.ts supabase/functions/_shared/active-role.test.ts supabase/functions/_shared/payment-current.test.ts supabase/functions/course-renewal-contract.test.ts supabase/functions/course-package-contract.test.ts supabase/functions/course-monthly-package-contract.test.ts supabase/functions/course-day-package-contract.test.ts
+        run: deno test --no-lock supabase/functions/enrollment-contract.test.ts supabase/functions/_shared/price-snapshot.test.ts supabase/functions/_shared/payment-intent.test.ts supabase/functions/_shared/payment-charge.test.ts supabase/functions/bnr-rate-contract.test.ts supabase/functions/_shared/stripe-return-url.test.ts supabase/functions/_shared/stripe.test.ts supabase/functions/_shared/checkout-session.test.ts supabase/functions/_shared/stripe-fee-settlement.test.ts supabase/functions/_shared/active-role.test.ts supabase/functions/_shared/payment-current.test.ts supabase/functions/course-renewal-contract.test.ts supabase/functions/course-package-contract.test.ts supabase/functions/course-monthly-package-contract.test.ts supabase/functions/course-day-package-contract.test.ts supabase/functions/club-approval-contract.test.ts
       - name: Type-check Stripe Connect function
-        run: deno check --no-lock supabase/functions/stripe-connect/index.ts supabase/functions/stripe-webhook/index.ts supabase/functions/create-enrollment/index.ts supabase/functions/validate-enrollment/index.ts supabase/functions/create-payment-intent/index.ts supabase/functions/create-checkout-session/index.ts
+        run: deno check --no-lock supabase/functions/stripe-connect/index.ts supabase/functions/stripe-webhook/index.ts supabase/functions/create-enrollment/index.ts supabase/functions/validate-enrollment/index.ts supabase/functions/create-payment-intent/index.ts supabase/functions/create-checkout-session/index.ts supabase/functions/create-competition-registration/index.ts supabase/functions/validate-competition-registration/index.ts
       - name: Verify subscription price sync contract
         run: deno test --no-lock --allow-read=motiontimisoaraApp/src supabase/functions/sync-subscription-prices/contract.test.ts
       - name: Type-check subscription price sync function
@@ -358,6 +365,9 @@ jobs:
       - name: Verify parent feedback for camps and courses SQL
         shell: pwsh
         run: ./supabase/tests/camp-course-feedback/run.ps1
+      - name: Verify offers of unapproved clubs are hidden and closed to new enrollments
+        shell: pwsh
+        run: ./supabase/tests/club-approval-gate/run.ps1
 
       - name: Verify admin feedback list SQL
         shell: pwsh

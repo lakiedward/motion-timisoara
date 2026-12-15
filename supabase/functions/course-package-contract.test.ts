@@ -65,7 +65,7 @@ class FakeDb {
   removeChannel() { return Promise.resolve("ok"); }
   rpc(name: string, args: Row) {
     this.rpcCalls.push({ name, args: structuredClone(args) });
-    if (name === "enrollment_offer_has_access") return Promise.resolve({ data: true, error: null });
+    if (name === "enrollment_offer_has_access" || name === "enrollment_offer_club_approved") return Promise.resolve({ data: true, error: null });
     const ids = [name === "start_course_renewal" ? args.p_enrollment_id : "enr-new"];
     return Promise.resolve({
       data: { enrollmentId: ids[0], enrollmentIds: ids, createdEnrollmentIds: ids, paymentId: "pay-new", reused: false,
