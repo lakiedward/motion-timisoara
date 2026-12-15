@@ -1,6 +1,7 @@
 # Club created from a coach account
 
-Status: proposal for the owner's review. No code, migration or deployment yet.
+Status: accepted by the owner on 2026-12-15 with all recommendations (see
+"Owner decisions"). Implementation follows the delivery plan, one PR at a time.
 Requested by Titi on 2026-12-15; the owner chose "Club din contul de antrenor"
 over a separate club account.
 
@@ -206,7 +207,7 @@ them attendance or live location functions with role branches).
   (`ON DELETE CASCADE` on `owner_user_id`). Club transfer to another owner is
   out of scope.
 
-## Decisions for the owner
+## Owner decisions (2026-12-15, all recommendations accepted)
 
 1. Titi's existing coach offers: stay on the coach and keep paying him, or be
    moved to the club? Recommended: stay; move manually per offer.
@@ -215,3 +216,8 @@ them attendance or live location functions with role branches).
    Recommended: yes.
 4. The club needs its own valid CUI (ANAF check), as in club registration.
    Recommended: yes, because card payments go to the club as a legal entity.
+
+Accepted on 2026-12-15: Titi's existing offers stay on his coach account and
+move to the club manually, one by one; invitation links have 1 use and expire
+after 14 days; admin approval stays mandatory; the club needs its own CUI
+verified with ANAF, like any club.
