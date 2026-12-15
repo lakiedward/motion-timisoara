@@ -17,7 +17,8 @@ const BUCKET = 'camp-photos'
 export type CampLocation = Pick<
   Tables<'locations'>,
   'id' | 'name' | 'lat' | 'lng' | 'address' | 'city'
->
+> &
+  Partial<Pick<Tables<'locations'>, 'county' | 'country'>>
 
 export type CategoriePret = Pick<
   Tables<'camp_price_items'>,
@@ -109,7 +110,7 @@ export async function getTaberePublice(
   let q = supabase
     .from('camps')
     .select(
-      '*, club:clubs(id, name), coach:profiles(id, name), location:locations(id, name, lat, lng, address, city)',
+      '*, club:clubs(id, name), coach:profiles(id, name), location:locations(id, name, lat, lng, address, city, county, country)',
     )
   if (clubId) q = q.eq('club_id', clubId)
   if (coachFilter) q = q.or(await coachCampFilter(coachFilter))
@@ -172,7 +173,7 @@ export async function getTabaraDetaliu(slug: string): Promise<TabaraDetaliu | nu
   const { data: rand, error } = await supabase
     .from('camps')
     .select(
-      '*, club:clubs(id, name), coach:profiles(id, name), location:locations(id, name, lat, lng, address, city)',
+      '*, club:clubs(id, name), coach:profiles(id, name), location:locations(id, name, lat, lng, address, city, county, country)',
     )
     .eq('slug', slug)
     .maybeSingle()

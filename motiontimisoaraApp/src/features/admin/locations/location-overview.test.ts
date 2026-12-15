@@ -13,6 +13,7 @@ import {
 
 function loc(p: Partial<AdminLocation> & { id: string; name: string }): AdminLocation {
   return {
+    country: 'RO',
     address: 'Str. Paris 3',
     city: 'Timișoara',
     county: 'Timiș',

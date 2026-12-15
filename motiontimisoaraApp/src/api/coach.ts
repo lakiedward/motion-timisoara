@@ -258,6 +258,7 @@ export interface LocationFormInput {
   lng: number | null
   description: string | null
   county?: string | null
+  country?: string
 }
 
 export async function createLocation(input: LocationFormInput): Promise<Tables<'locations'>> {

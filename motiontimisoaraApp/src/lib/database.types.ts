@@ -2715,6 +2715,7 @@ enrollment_monthly_packages: {
           capacity: number | null
           city: string | null
           club_id: string | null
+          country: string
           county: string | null
           created_by_user_id: string | null
           description: string | null
@@ -2731,6 +2732,7 @@ enrollment_monthly_packages: {
           capacity?: number | null
           city?: string | null
           club_id?: string | null
+          country?: string
           county?: string | null
           created_by_user_id?: string | null
           description?: string | null
@@ -2747,6 +2749,7 @@ enrollment_monthly_packages: {
           capacity?: number | null
           city?: string | null
           club_id?: string | null
+          country?: string
           county?: string | null
           created_by_user_id?: string | null
           description?: string | null

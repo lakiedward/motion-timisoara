@@ -174,6 +174,13 @@ checkout use the date in Europe/Bucharest and the current limits, including an i
 maximum of 25 when unset. No public type or grant changes. Isolated test:
 `pwsh -NoProfile -File supabase/tests/run-course-package-checkout.ps1`.
 
+`00167_location_country.sql` (branch `feat/foreign-locations`) is NOT applied remotely yet. Number
+00166 is taken by the open age-limit PR #511; the two migrations are independent. Adds
+`locations.country` (ISO 3166-1 alpha-2, NOT NULL, default `RO`, CHECK `^[A-Z]{2}$`), so every
+existing row and every old client stays Romanian. For other countries `county` is the free-text
+region. Grants on `locations` are table-level, so nothing else changes. Checked on an isolated
+PostgreSQL 16: an existing row becomes `RO`, `AT` is accepted, `at`, `AUT` and NULL are refused.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

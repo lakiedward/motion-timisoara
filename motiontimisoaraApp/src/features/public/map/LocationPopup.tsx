@@ -5,6 +5,7 @@ import type { ActivityListItem, CourseListItem } from '@/api/public'
 import type { Loc } from '@/lib/locuri'
 import { formatAgeRange } from '@/lib/age-range/age-range'
 import { plural } from '@/lib/plural'
+import { foreignPlace } from '@/lib/geography/countries'
 import {
   SPORT_COLOR,
   SPORT_COLOR_FALLBACK,
@@ -85,7 +86,7 @@ export default function LocationPopup({
             </div>
             <div className="text-primary-foreground mt-1 break-words text-xs leading-snug">
               {location.address ? `${location.address}, ` : ''}
-              {location.city}
+              {(location.randuri?.[0] && foreignPlace(location.randuri[0])) ?? location.city}
             </div>
             {location.cluburi > 1 && (
               <div className="text-primary-foreground mt-1 text-xs">

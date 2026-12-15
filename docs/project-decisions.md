@@ -300,3 +300,11 @@ reorganizing this document; correct obsolete facts with current evidence.
   The checkout shows the server's reason and disables ineligible participants. Migration
   `00165_enrollment_age_at_save.sql` repeats the rule within the save transaction, after
   locking the offer and child, before any enrollment or payment can be committed.
+- 2026-12-15 — Locations can be outside Romania (owner). `locations.country` (ISO code,
+  default `RO`, migration `00167_location_country.sql`) is chosen in the coach, club and admin
+  location form, with România first and preselected; Romanian locations keep the county and
+  city lists unchanged. For another country the region and city are free text, and the address
+  search (Photon, already used, no new key) fills country, region, city and the point, for
+  example "Radstadt" → Austria, Salzburg. Course, activity and camp details and the map popup
+  add "city, region, country" only for locations abroad. The MCP location tools accept
+  `country`.
