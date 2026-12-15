@@ -98,7 +98,7 @@ export default function AdminLocationsPage() {
           className="order-last w-full md:order-none md:w-80"
           value={query}
           onChange={(e) => set({ query: e.target.value })}
-          placeholder="Caută locație, regiune, țară, organizator"
+          placeholder="Locație, regiune, țară, organizator"
           aria-label="Caută locații după nume, adresă, oraș, regiune, țară sau organizator"
         />
         <PageNewLink to="/admin/locations/new">Locație nouă</PageNewLink>
