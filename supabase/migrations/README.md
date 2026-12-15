@@ -223,10 +223,19 @@ only: a COACH with a coach profile and no club gets a club pending approval, its
 `pwsh -NoProfile -File supabase/tests/club-owned-by-coach/run.ps1`; add `-Baseline` to replay
 without 00169 and check that CLUB, member and coach results were the same before.
 
-`00170` is reserved for the admin audit log (teammate branch); it is not in this checkout yet.
+`00170_admin_audit_log.sql` (branch `codex/feat-admin-audit-log`) is NOT applied remotely yet.
+It comes after 00167 (PR #514) and 00169 (PR #515), both on master. Makes `public.audit_logs`
+append-only for clients (drops the ADMIN insert/update/delete policies and revokes those
+privileges from anon and authenticated; SELECT for ADMIN stays; service-role writes such as
+`contact-form` keep working). Adds `private.write_admin_audit`, the trigger
+`audit_admin_write` on eleven admin-edited tables (records active-ADMIN writes with changed
+column names only), `public.log_admin_action_as` (service_role only) and
+`public.admin_audit_log` (ADMIN only). Replaces `approve_club` so it records `club.approve`.
+Deploy `admin-set-user-enabled` after it. See `docs/superpowers/specs/2026-12-15-admin-audit-log.md`.
+Isolated test: `pwsh -NoProfile -File supabase/tests/admin-audit-log/run.ps1`.
 
 `00171_club_anaf_state.sql` (branch `codex/feat-club-owner-coach-edge`) is NOT applied remotely yet.
-Apply it after 00169 (and after 00170 when that lands; it does not depend on 00170). Adds
+Apply it after 00169 and 00170 (it does not depend on 00170). Adds
 `clubs.anaf_verified_at` (timestamptz) and `clubs.anaf_checked_name` (text, at most 300 characters),
 written only by the server after the ANAF lookup: `register-club` and the new `create-own-club`
 Edge function. Like the `company_*` columns (00035) they have no column SELECT grant for anon or

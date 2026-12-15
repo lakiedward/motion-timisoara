@@ -73,6 +73,7 @@ test('admin navigation keeps the accepted destinations in order', () => {
     ['Abonamente', '/admin/subscriptions'],
     ['Sporturi', '/admin/sports'],
     ['Coduri invitație', '/admin/codes'],
+    ['Jurnal', '/admin/audit'],
   ])
 })
 
@@ -90,6 +91,7 @@ test.each([
   ['/admin/payments', 'Plăți'],
   ['/admin/sports', 'Sporturi'],
   ['/admin/codes', 'Coduri invitație'],
+  ['/admin/audit', 'Jurnal'],
 ])('route %s highlights only %s', (path, label) => {
   renderPortal({ path })
   const links = within(screen.getByRole('navigation')).getAllByRole('link')

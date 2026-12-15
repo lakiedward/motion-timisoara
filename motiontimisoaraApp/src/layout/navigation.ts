@@ -6,6 +6,7 @@ import {
   CreditCard,
   Dumbbell,
   GraduationCap,
+  History,
   Info,
   LayoutDashboard,
   Mail,
@@ -76,6 +77,7 @@ export const adminNavigation: PortalNavItem[] = [
   ...webOnly([{ to: '/admin/subscriptions', label: 'Abonamente', icon: CreditCard }]),
   { to: '/admin/sports', label: 'Sporturi', icon: Dumbbell },
   { to: '/admin/codes', label: 'Coduri invitație', icon: Ticket },
+  { to: '/admin/audit', label: 'Jurnal', icon: History },
 ]
 
 export const publicNavigation: PortalNavItem[] = [

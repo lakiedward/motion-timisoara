@@ -3908,6 +3908,24 @@ enrollment_monthly_packages: {
         }
         Returns: Json
       }
+      admin_audit_log: {
+        Args: {
+          p_before?: string
+          p_before_id?: string
+          p_entity_type?: string
+          p_limit?: number
+        }
+        Returns: {
+          action: string
+          actor_name: string
+          actor_user_id: string
+          columns: string[]
+          created_at: string
+          entity_id: string
+          entity_type: string
+          id: string
+        }[]
+      }
       admin_clubs: {
         Args: never
         Returns: {
@@ -4322,6 +4340,15 @@ enrollment_monthly_packages: {
         Returns: number
       }
       join_club_by_invitation: { Args: { p_code: string }; Returns: Json }
+      log_admin_action_as: {
+        Args: {
+          p_action: string
+          p_actor: string
+          p_entity_id: string
+          p_entity_type: string
+        }
+        Returns: undefined
+      }
       mark_parent_announcements_seen: {
         Args: { p_as_of: string; p_expected_user_id: string }
         Returns: undefined
