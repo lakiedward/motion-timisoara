@@ -2,7 +2,7 @@ export type PushClaim = { deliveryId: string; leaseId: string };
 export type PushData = {
   eventId: string;
   bindingId: string;
-  kind: "announcement" | "attendance" | "course" | "camp";
+  kind: "announcement" | "attendance" | "course" | "camp" | "feedback";
   entityId: string;
   path: string;
   title: string;
@@ -111,6 +111,7 @@ export function parsePushDelivery(
     announcement: "/account/announcements",
     attendance: "/account/attendance",
     course: `/cursuri/${data.entityId}`,
+    feedback: `/account/pareri/${data.entityId}`,
   };
   if (data.kind === "camp") {
     if (

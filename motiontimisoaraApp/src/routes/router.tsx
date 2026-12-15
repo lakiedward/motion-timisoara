@@ -99,6 +99,7 @@ import ChildFormPage from '@/features/account/ChildFormPage'
 import EnrollmentsPage from '@/features/account/EnrollmentsPage'
 import AttendancePage from '@/features/account/AttendancePage'
 import AnnouncementsPage from '@/features/account/AnnouncementsPage'
+import FeedbackFormPage from '@/features/account/feedback/FeedbackFormPage'
 import CoachLocationPage from '@/features/live-location/parent/CoachLocationPage'
 import CheckoutPage from '@/features/account/CheckoutPage'
 import PaymentReturnPage from '@/features/account/PaymentReturnPage'
@@ -189,6 +190,11 @@ export const router = createBrowserRouter([
                     handle: pageTitle('Prezența la intrare'),
                   },
                   { path: '/account/announcements', element: <AnnouncementsPage /> },
+                  {
+                    path: '/account/pareri/:roundId',
+                    element: <FeedbackFormPage />,
+                    handle: pageTitle('Părerea ta'),
+                  },
                   { path: '/account/profile', element: <ParentProfilePage /> },
                   { path: '/account/locatie', element: <CoachLocationPage /> },
                   { path: '/account/checkout', element: <CheckoutPage /> },

@@ -310,9 +310,25 @@ returned). No table, policy or grant on the feedback tables changes. See
 `docs/superpowers/specs/2026-12-15-admin-feedback-list.md`. Isolated test (replays every migration):
 `pwsh -NoProfile -File supabase/tests/admin-feedback-list/run.ps1`.
 
-00175 (`codex/feat-feedback-parent`, PR #527) is held by an open branch. 00176 (`codex/feat-admin-club-rejection`,
-PR #531) is club rejection and approval withdrawal (adds `clubs.rejected_at`, `rejected_by`, `rejection_reason`,
-`rejection_kind`; redefines `approve_club` and `admin_clubs`; does not touch `offer_listed`).
+`00175_feedback_round_push.sql` (branch `codex/feat-feedback-parent`) is NOT applied remotely yet.
+Apply it after 00173 (it does not depend on 00172 or 00174; 00174 touches neither push nor feedback_rounds). Parent feedback, PR 2 of spec
+`docs/superpowers/specs/2026-12-15-camp-course-feedback.md`: one push to the parent when a feedback round
+opens, through the existing outbox (00057/00110). Allows `private.push_events.source_type = 'feedback_round'`;
+new AFTER INSERT trigger `capture_feedback_round_push` on `public.feedback_rounds`
+(`private.capture_feedback_round_push()`) adds one event per round (the job's ON CONFLICT DO NOTHING fires no
+trigger for an existing round, and `push_events_initial_idx` forbids a second event), held until 10:00
+Bucharest when the round opens between 20:00 and 10:00 and expiring after 24 hours or when the round closes.
+New `private.feedback_push_message(...)`; `private.push_message(...)` is replaced with one extra branch that
+delegates to it: the round must belong to the receiver, be open, not dismissed, not answered, and the parent
+still enrolled; otherwise the delivery is skipped. Payload kind `feedback`, `entityId` = round id, path
+`/account/pareri/<round id>`. Only opted-in parent devices receive it (unchanged preference rules). No email,
+no public table or RPC change (types unchanged). Ship with the `dispatch-push` Edge function (accepts the new
+kind), the web app/service worker and an Android build that knows the kind; older Android builds drop the
+payload silently. Isolated test: `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`.
+
+00176 (`codex/feat-admin-club-rejection`, PR #531) is held by an open branch: club rejection and approval withdrawal
+(adds `clubs.rejected_at`, `rejected_by`, `rejection_reason`, `rejection_kind`; redefines `approve_club` and
+`admin_clubs`; does not touch `offer_listed`).
 
 `00176_club_rejection.sql` (branch `codex/feat-admin-club-rejection`) is NOT applied remotely yet. Apply it
 after 00170 (already applied remotely), whose `private.write_admin_audit` it calls. 00174 is in master

@@ -52,6 +52,14 @@ LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
     WHERE r.offer_kind = p_kind AND coalesce(r.camp_id, r.course_id) = public.test_uuid(p_offer)
       AND r.parent_id = public.test_uuid(p_parent) AND r.round_number = p_number
 $$;
+CREATE FUNCTION public.test_push_event(p_round UUID) RETURNS private.push_events
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+    SELECT e FROM private.push_events e WHERE e.source_type = 'feedback_round' AND e.source_id = p_round
+$$;
+CREATE FUNCTION public.test_push_payload(p_round UUID, p_user INTEGER) RETURNS JSONB
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+    SELECT private.push_message(public.test_push_event(p_round), public.test_uuid(p_user))
+$$;
 CREATE FUNCTION public.test_answer(p_kind TEXT, p_offer INTEGER, p_parent INTEGER, p_number INTEGER DEFAULT 1) RETURNS UUID
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
     SELECT a.id FROM public.feedback_answers a WHERE a.round_id = public.test_round(p_kind, p_offer, p_parent, p_number)
@@ -152,6 +160,12 @@ INSERT INTO public.attendance (occurrence_id, child_id, status)
     SELECT public.test_uuid(200200 + v), public.test_uuid(4001), 'PRESENT' FROM generate_series(1, 6) v;
 INSERT INTO public.attendance (occurrence_id, child_id, status)
     SELECT public.test_uuid(200300 + v), public.test_uuid(4004), 'PRESENT' FROM generate_series(1, 6) v;
+-- Push opt-in and one current Android device for P1 (4) and the adult participant (8).
+INSERT INTO auth.sessions (id, user_id) VALUES (public.test_uuid(604), public.test_uuid(4)), (public.test_uuid(608), public.test_uuid(8));
+INSERT INTO public.push_preferences (user_id, enabled) VALUES (public.test_uuid(4), true), (public.test_uuid(8), true);
+INSERT INTO public.push_devices (id, installation_id, user_id, session_id, token, created_at) VALUES
+    (public.test_uuid(704), public.test_uuid(804), public.test_uuid(4), public.test_uuid(604), 'parent-four-token-abcdefghijklmnopqrstuvwxyz', now() - INTERVAL '1 day'),
+    (public.test_uuid(708), public.test_uuid(808), public.test_uuid(8), public.test_uuid(608), 'parent-eight-token-abcdefghijklmnopqrstuvwxyz', now() - INTERVAL '1 day');
 SET session_replication_role = origin;
 
 -- Schema contract -----------------------------------------------------------------------------------
@@ -207,6 +221,41 @@ SELECT public.test_assert(public.test_round('COURSE', 2001, 4) IS NOT NULL, 'job
 SELECT public.test_assert(private.open_due_feedback_rounds() = 0 AND public.test_round('COURSE', 2001, 4, 2) IS NULL,
     'job: no second course round before 3 months');
 
+-- Push when a round opens (00175) -------------------------------------------------------------------
+SELECT public.test_assert((SELECT count(*) FROM private.push_events WHERE source_type = 'feedback_round') = 7
+    AND (SELECT count(DISTINCT source_id) FROM private.push_events WHERE source_type = 'feedback_round') = 7
+    AND NOT EXISTS (SELECT 1 FROM public.feedback_rounds r WHERE (public.test_push_event(r.id)).id IS NULL),
+    'push: exactly one event per round after four job runs (idempotent runs add no duplicate)');
+SELECT public.test_assert((SELECT bool_and((not_before AT TIME ZONE 'Europe/Bucharest')::TIME >= TIME '10:00'
+        AND (not_before AT TIME ZONE 'Europe/Bucharest')::TIME < TIME '20:00'
+        AND expires_at <= not_before + INTERVAL '24 hours' AND expanded_at IS NULL AND cancelled_at IS NULL)
+    FROM private.push_events WHERE source_type = 'feedback_round'), 'push: held to 10:00-20:00 Bucharest and expires within 24 hours');
+SELECT public.test_assert((SELECT count(*) FROM private.push_events WHERE source_type <> 'feedback_round') = 0, 'push: no other push event in this test');
+SELECT public.test_assert((SELECT prosecdef AND proconfig = ARRAY['search_path=""'] FROM pg_proc WHERE oid = 'private.capture_feedback_round_push()'::regprocedure)
+    AND (SELECT prosecdef AND proconfig = ARRAY['search_path=""'] FROM pg_proc WHERE oid = 'private.feedback_push_message(private.push_events, uuid)'::regprocedure)
+    AND NOT has_function_privilege('authenticated', 'private.feedback_push_message(private.push_events, uuid)', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'private.capture_feedback_round_push()', 'EXECUTE'),
+    'push: new functions are SECURITY DEFINER with an empty search_path and not callable by clients');
+UPDATE private.push_events SET not_before = now() - INTERVAL '1 minute', expires_at = now() + INTERVAL '23 hours'
+    WHERE source_type = 'feedback_round';
+SELECT public.test_assert((SELECT p ->> 'kind' = 'feedback' AND p ->> 'entityId' = public.test_round('CAMP', 7003, 4)::TEXT
+        AND p ->> 'path' = '/account/pareri/' || public.test_round('CAMP', 7003, 4)::TEXT
+        AND p ->> 'body' = 'Cum a fost tabăra Tabara independenta? Spune-ne în 1 minut.'
+        AND p::TEXT NOT LIKE '%Ana%' AND p ->> 'expiresAt' ~ '^[0-9]{13}$'
+    FROM public.test_push_payload(public.test_round('CAMP', 7003, 4), 4) p), 'push: camp payload opens the form of that round and names the camp, not the child');
+SELECT public.test_assert((SELECT p ->> 'body' = 'Cum merge cursul Curs independent? Spune-ne în 1 minut.'
+    FROM public.test_push_payload(public.test_round('COURSE', 2002, 4), 4) p), 'push: course payload names the course');
+UPDATE public.camps SET title = repeat(U&'\+01F600', 150)
+    WHERE id = (SELECT camp_id FROM public.feedback_rounds WHERE id = public.test_round('CAMP', 7003, 4));
+SELECT public.test_assert((SELECT char_length(p ->> 'body')
+        + (SELECT count(*) FROM string_to_table(p ->> 'body', NULL) ch WHERE ascii(ch) > 65535) <= 200
+        AND p ->> 'body' = 'Cum a fost tabăra ' || repeat(U&'\+01F600', 60) || '? Spune-ne în 1 minut.'
+    FROM public.test_push_payload(public.test_round('CAMP', 7003, 4), 4) p), 'push: an emoji title is cut so the body fits the 200 UTF-16 units of dispatch-push');
+UPDATE public.camps SET title = 'Tabara independenta'
+    WHERE id = (SELECT camp_id FROM public.feedback_rounds WHERE id = public.test_round('CAMP', 7003, 4));
+SELECT public.test_assert(public.test_push_payload(public.test_round('CAMP', 7003, 4), 7) IS NULL, 'push: a round is never sent to another parent');
+SELECT public.test_assert(public.test_push_payload(public.test_round('CAMP', 7001, 8), 8) IS NOT NULL, 'push: the adult participant is eligible');
+
 -- Parent: open rounds -------------------------------------------------------------------------------
 SET ROLE authenticated;
 SELECT public.test_act_as(4);
@@ -254,6 +303,9 @@ INSERT INTO public.feedback_rounds (id, offer_kind, course_id, parent_id, round_
     (public.test_uuid(9902), 'COURSE', public.test_uuid(2002), public.test_uuid(4), 99, now() - INTERVAL '30 days', now() - INTERVAL '16 days');
 INSERT INTO public.feedback_rounds (id, offer_kind, camp_id, parent_id, round_number, opens_at, closes_at) VALUES
     (public.test_uuid(9903), 'CAMP', public.test_uuid(7001), public.test_uuid(12), 1, now() - INTERVAL '1 hour', now() + INTERVAL '14 days');
+SELECT public.test_assert((public.test_push_event(public.test_uuid(9902))).id IS NULL, 'push: a round that is already closed gets no event');
+SELECT public.test_assert((SELECT not_before >= now() + INTERVAL '1 day' - INTERVAL '1 minute' FROM private.push_events
+    WHERE source_type = 'feedback_round' AND source_id = public.test_uuid(9901)), 'push: a round that opens later is not sent before it opens');
 SET ROLE authenticated;
 SELECT public.test_act_as(4);
 SELECT public.test_assert(public.test_hint(format('SELECT public.submit_feedback_answer(%L, 5)', public.test_uuid(9901))) = 'P0001/feedback_not_open', 'submit: a round that has not opened is refused');
@@ -272,9 +324,24 @@ SELECT public.test_assert(public.test_hint(format('SELECT public.dismiss_feedbac
 SELECT public.test_act_as(4);
 SELECT public.test_assert(public.test_try(format('SELECT public.dismiss_feedback_round(%L)', public.test_round('COURSE', 2002, 4))) = 'OK', 'dismiss: P1 dismisses the personal course round');
 SELECT public.test_assert(public.test_count('SELECT * FROM public.my_open_feedback_rounds()') = 1, 'dismiss: the round does not come back in the same round');
+RESET ROLE;
+SELECT public.test_assert(public.test_push_payload(public.test_round('COURSE', 2002, 4), 4) IS NULL, 'push: a dismissed round is not sent');
+SET ROLE authenticated;
+SELECT public.test_act_as(4);
 SELECT public.test_assert(public.test_try(format('SELECT public.submit_feedback_answer(%L, 4, NULL, %L, %L)', public.test_round('COURSE', 2002, 4), 'orar', 'concursuri')) = 'OK', 'dismiss: a dismissed round can still be answered');
 RESET ROLE;
 SELECT public.test_assert(private.open_due_feedback_rounds() = 0, 'job: dismissing does not create a new round');
+SELECT public.test_assert(public.test_push_payload(public.test_round('CAMP', 7001, 4), 4) IS NULL
+    AND public.test_push_payload(public.test_round('CAMP', 7001, 8), 8) IS NULL, 'push: an answered round is not sent');
+DO $$ DECLARE c JSONB; p JSONB; BEGIN
+    c := public.claim_push_deliveries(50);
+    PERFORM public.test_assert(jsonb_array_length(c) = 1, 'push: one delivery, only for the open, unanswered, not dismissed round');
+    p := public.prepare_push_delivery((c -> 0 ->> 'deliveryId')::UUID, (c -> 0 ->> 'leaseId')::UUID);
+    PERFORM public.test_assert(p -> 'data' ->> 'path' = '/account/pareri/' || public.test_round('CAMP', 7003, 4)::TEXT
+        AND p -> 'data' ->> 'bindingId' = public.test_uuid(704)::TEXT AND p ->> 'platform' = 'android', 'push: the delivery goes to P1''s device with the form path');
+    PERFORM public.finish_push_delivery((c -> 0 ->> 'deliveryId')::UUID, (c -> 0 ->> 'leaseId')::UUID, 'sent', 'FCM_ACCEPTED');
+    PERFORM public.test_assert(jsonb_array_length(public.claim_push_deliveries(50)) = 0, 'push: a sent round is not sent again');
+END $$;
 
 -- Course cadence: round 2 three months after round 1.
 UPDATE public.feedback_rounds SET opens_at = now() - INTERVAL '3 months 1 day', closes_at = now() - INTERVAL '3 months 1 day' + INTERVAL '14 days'
@@ -286,6 +353,15 @@ SELECT public.test_assert(private.open_due_feedback_rounds() = 1, 'job: one roun
 SELECT public.test_assert(public.test_round('COURSE', 2001, 4, 2) IS NOT NULL, 'job: course round 2 opens 3 months after round 1 while enrolled');
 SELECT public.test_assert(public.test_round('COURSE', 2003, 7, 2) IS NULL, 'job: no new course round after the enrollment is cancelled');
 SELECT public.test_assert(private.open_due_feedback_rounds() = 0, 'job: round 2 is idempotent');
+SELECT public.test_assert((SELECT count(*) FROM private.push_events e JOIN public.feedback_rounds r ON r.id = e.source_id
+        WHERE e.source_type = 'feedback_round') = (SELECT count(*) FROM public.feedback_rounds)
+    AND (SELECT count(*) FROM public.feedback_rounds) = 8
+    AND (public.test_push_event(public.test_round('COURSE', 2001, 4, 2))).id IS NOT NULL, 'push: course round 2 gets its own single event');
+UPDATE public.push_preferences SET enabled = false WHERE user_id = public.test_uuid(4);
+UPDATE private.push_events SET not_before = now() - INTERVAL '1 minute', expires_at = now() + INTERVAL '23 hours'
+    WHERE source_type = 'feedback_round' AND source_id = public.test_round('COURSE', 2001, 4, 2);
+SELECT public.test_assert(jsonb_array_length(public.claim_push_deliveries(50)) = 0, 'push: a parent who turned push off gets no delivery');
+UPDATE public.push_preferences SET enabled = true WHERE user_id = public.test_uuid(4);
 SET ROLE authenticated;
 SELECT public.test_act_as(4);
 SELECT public.test_assert(public.test_try(format('SELECT public.submit_feedback_answer(%L, 4, NULL, %L)', public.test_round('COURSE', 2001, 4, 2), 'mai bine')) = 'OK', 'submit: P1 answers course B round 2');
@@ -358,8 +434,10 @@ RESET ROLE;
 CREATE TEMP TABLE test_hidden_snapshot AS
     SELECT hidden_at, hidden_by FROM public.feedback_answers WHERE id = public.test_answer('CAMP', 7001, 8);
 SELECT public.test_assert((SELECT hidden_by = public.test_uuid(2) AND hidden_at IS NOT NULL FROM test_hidden_snapshot), 'the hide records who hid the answer');
+SET ROLE authenticated;
 SELECT public.test_act_as(2);
-SELECT public.test_assert(public.test_try(format('SELECT public.set_feedback_answer_hidden(%L, true)', public.test_answer('CAMP', 7001, 8))) = 'OK', 'hiding again is accepted');
+SELECT public.test_assert(current_user = 'authenticated'
+    AND public.test_try(format('SELECT public.set_feedback_answer_hidden(%L, true)', public.test_answer('CAMP', 7001, 8))) = 'OK', 'hiding again is accepted (as authenticated)');
 RESET ROLE;
 SELECT public.test_assert((SELECT a.hidden_at = s.hidden_at FROM public.feedback_answers a, test_hidden_snapshot s WHERE a.id = public.test_answer('CAMP', 7001, 8)), 'hiding again changes nothing');
 SET ROLE authenticated;

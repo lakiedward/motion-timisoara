@@ -164,6 +164,7 @@ Deno.test("payload validates exact route by kind and UUID, with safe camp list f
       ["course", `/cursuri/${id}`],
       ["camp", "/tabere/--tabara--"],
       ["camp", "/tabere"],
+      ["feedback", `/account/pareri/${id}`],
     ]
   ) {
     assert(parsePushDelivery({ ...p, data: { ...p.data, kind, path } }));
@@ -175,6 +176,7 @@ Deno.test("payload validates exact route by kind and UUID, with safe camp list f
       "/account/announcements#x",
       "/admin",
       "/cursuri/invalid",
+      "/account/pareri/invalid",
     ]
   ) {
     assert(parsePushDelivery({ ...p, data: { ...p.data, path } }) === null);

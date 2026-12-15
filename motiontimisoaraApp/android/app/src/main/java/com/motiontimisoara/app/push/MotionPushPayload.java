@@ -61,6 +61,7 @@ public final class MotionPushPayload {
             case "attendance" -> path.equals("/account/attendance");
             case "course" -> path.equals("/cursuri/" + data.get("entityId"));
             case "camp" -> path.equals("/tabere") || CAMP_PATH.matcher(path).matches();
+            case "feedback" -> path.equals("/account/pareri/" + data.get("entityId"));
             default -> false;
         };
     }
@@ -75,6 +76,7 @@ public final class MotionPushPayload {
             case "attendance" -> "Prezența a fost actualizată.";
             case "course" -> "Un curs nou este disponibil la clubul copilului tău.";
             case "camp" -> "O tabără nouă este disponibilă la clubul copilului tău.";
+            case "feedback" -> "Spune-ne părerea ta în 1 minut.";
             default -> "Ai o actualizare în Motion.";
         };
     }
