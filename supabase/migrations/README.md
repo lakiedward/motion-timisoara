@@ -179,31 +179,43 @@ checkout use the date in Europe/Bucharest and the current limits, including an i
 maximum of 25 when unset. No public type or grant changes. Isolated test:
 `pwsh -NoProfile -File supabase/tests/run-course-package-checkout.ps1`.
 
-`00166_course_activity_age_limit_99.sql` is NOT applied remotely yet. Owner decision 2026-12-15
+`00166_course_activity_age_limit_99.sql` (PR #511) is applied remotely as `20261215104241`. Owner decision 2026-12-15
 reverses the 25-year cap: it drops and re-adds the 00164 range constraints as 0–99 (the order
 constraint stays) and edits only the default maximum in the 00165 save check, so a blank maximum
 means no upper limit while explicit limits still apply. It stops if the deployed
 `save_enrollment_batch` no longer contains the 00165 lines (checked read only on 2026-12-15: match;
 0 courses or activities above 25). Publish `validate-enrollment`, `create-enrollment` and `mcp`
 with it. Isolated tests: both scripts above.
+Applied on 2026-12-15 from master `17f65833` as remote version `20261215104241`
+(`course_activity_age_limit_99`) after the owner's approval. The ledger statement md5 equals the
+blob (`d0293a4d29e50ca3bde289928cb4c3e6`); the four range constraints are 0–99 and validated,
+`save_enrollment_batch` has the new maximum and no `LEAST`, and its grants are unchanged.
+`validate-enrollment`, `create-enrollment`, `mcp` and `moti-guide` were published from the same commit.
 
-`00167_location_country.sql` (PR #514) is NOT applied remotely yet. Apply it after 00166 and before
-00168 (order set by the project lead); it is independent of both. Adds
+`00167_location_country.sql` (PR #514) is applied remotely as `20261215111217`. It was applied after
+00166 and 00168; it is independent of both. Adds
 `locations.country` (ISO 3166-1 alpha-2, NOT NULL, default `RO`, CHECK `^[A-Z]{2}$`), so every
 existing row and every old client stays Romanian. For other countries `county` is the free-text
 region. Grants on `locations` are table-level, so nothing else changes. Checked on an isolated
 PostgreSQL 16: an existing row becomes `RO`, `AT` is accepted, `at`, `AUT` and NULL are refused.
+Applied on 2026-12-15 from master `54148220` as remote version `20261215111217`
+(`location_country`) after the owner's approval. The ledger statement md5 equals the blob
+(`6d4b578dbe024fb96dacb86f4a238eb7`); the column is NOT NULL with default `RO`, the CHECK is
+validated and all 3 existing locations are `RO`. `mcp` and `moti-guide` were published from the same commit.
 
-`00168_preview_club_invitation.sql` (branch `codex/feat-club-invitation-link`) is NOT applied remotely yet.
-00166 (PR #511) and 00167 (PR #514) go into master first. Adds `public.preview_club_invitation(code)`,
+`00168_preview_club_invitation.sql` (PR #513) is applied remotely as `20261215104247`. Adds `public.preview_club_invitation(code)`,
 SECURITY DEFINER, executable by anon and authenticated: it returns only `status`
 (`valid`/`expired`/`used`/`invalid`) and the club name for the `/invitatie/:code` page. Redemption is
 unchanged. Until it is applied, the page works without the club name. Isolated test:
 `pwsh -NoProfile -File supabase/tests/club-invitation-preview/run.ps1`.
+Applied on 2026-12-15 from master `17f65833` as remote version `20261215104247`
+(`preview_club_invitation`) after the owner's approval. The ledger statement md5 equals the blob
+(`c8fe42bc042b75f8eb0ff747a197c4b3`), the installed function body matches the file, and
+SECURITY DEFINER, `search_path = ''` and EXECUTE for anon and authenticated are as in the file.
 
 `00169_club_owned_by_coach.sql` (branch `codex/feat-club-owner-coach-db`) is NOT applied remotely yet.
-It comes after 00166 and 00168 (on master, applied remotely on 2026-12-15) and after 00167, still
-reserved by open PR #514; it does not
+It comes after 00166 and 00168 (on master, applied remotely on 2026-12-15) and after 00167
+(PR #514, applied remotely on 2026-12-15); it does not
 depend on them. A COACH account may own a club through `clubs.owner_user_id`; `profiles.role`
 stays COACH (spec `docs/superpowers/specs/2026-12-15-club-from-coach-account.md`). New
 `private.caller_owns_club(uuid)` (owner and `caller_is_active()`, no client grants). Club rights
