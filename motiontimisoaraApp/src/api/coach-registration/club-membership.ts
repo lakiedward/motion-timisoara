@@ -27,6 +27,31 @@ export async function getMyCoachClubs(): Promise<CoachClub[]> {
     .sort((a, b) => a.name.localeCompare(b.name, 'ro'))
 }
 
+export type ClubInvitationPreview = {
+  status: 'valid' | 'expired' | 'used' | 'invalid'
+  clubName: string | null
+}
+
+const PREVIEW_STATUSES = new Set(['valid', 'expired', 'used', 'invalid'])
+
+export async function previewClubInvitation(code: string): Promise<ClubInvitationPreview> {
+  const { data, error } = await supabase.rpc('preview_club_invitation', { p_code: code.trim() })
+  if (error) throw error
+  const result = data as Record<string, unknown> | null
+  const status = result?.status
+  const clubName = result?.clubName ?? null
+  if (
+    typeof status !== 'string' ||
+    !PREVIEW_STATUSES.has(status) ||
+    (clubName !== null && typeof clubName !== 'string')
+  )
+    throw new Error('Invalid invitation preview')
+  return {
+    status: status as ClubInvitationPreview['status'],
+    clubName: status === 'invalid' ? null : clubName,
+  }
+}
+
 export async function joinClubByInvitation(code: string): Promise<JoinClubResult> {
   try {
     const { data, error } = await supabase.rpc('join_club_by_invitation', { p_code: code.trim() })

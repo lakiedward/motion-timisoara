@@ -87,6 +87,7 @@ import OAuthCallbackPage from '@/features/auth/OAuthCallbackPage'
 import OAuthConsentPage from '@/features/oauth-consent/OAuthConsentPage'
 import PhotoUploadPage from '@/features/photo-upload/PhotoUploadPage'
 import CoachSignupPage from '@/features/auth/CoachSignupPage'
+import ClubInvitationPage from '@/features/auth/invitation/ClubInvitationPage'
 import ClubSignupPage from '@/features/auth/ClubSignupPage'
 import AccountLayout from '@/features/account/AccountLayout'
 import ParentDashboard from '@/features/account/ParentDashboard'
@@ -473,6 +474,11 @@ export const router = createBrowserRouter([
         path: '/register-coach',
         element: <CoachSignupPage />,
         handle: pageTitle('Înregistrare antrenor'),
+      },
+      {
+        path: '/invitatie/:code',
+        element: <ClubInvitationPage />,
+        handle: pageTitle('Invitație de antrenor'),
       },
       {
         path: '/register-club',
