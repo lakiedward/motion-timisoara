@@ -78,7 +78,8 @@ numele copilului sau date despre sănătate."
   closed.
 - Organizer: a badge with new answers in the panel; no email in version 1.
 - Email to parents: not in version 1 (needs a transactional template and an
-  opt-out; the current email path is subscription mail only).
+  opt-out; the only transactional email path, `send-subscription-emails`, is
+  unused since subscriptions were turned off on 2026-12-14).
 
 ## Moderation
 
