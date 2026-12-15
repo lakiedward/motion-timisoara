@@ -36,6 +36,7 @@ import { EditCourseAction, NewCourseButton } from '@/features/admin/courses/Cour
 import AdminSportsPage from '@/features/admin/AdminSportsPage'
 import AdminInviteCodesPage from '@/features/admin/AdminInviteCodesPage'
 import AdminAuditPage from '@/features/admin/audit/AdminAuditPage'
+import AdminFeedbackPage from '@/features/admin/feedback/AdminFeedbackPage'
 import AdminProfilePage from '@/features/admin/AdminProfilePage'
 import ParentProfilePage from '@/features/account/profile/ParentProfilePage'
 import ClubLayout from '@/features/club/ClubLayout'
@@ -413,6 +414,11 @@ export const router = createBrowserRouter([
                 path: '/admin/codes',
                 element: <AdminInviteCodesPage />,
                 handle: pageTitle('Coduri invitație'),
+              },
+              {
+                path: '/admin/feedback',
+                element: <AdminFeedbackPage />,
+                handle: pageTitle('Păreri'),
               },
               {
                 path: '/admin/audit',
