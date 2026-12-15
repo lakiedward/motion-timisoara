@@ -1,5 +1,5 @@
 import { z } from "npm:zod@4.3.6";
-import { defineTool } from "../lib/define.ts";
+import { CLUB_PENDING, defineTool } from "../lib/define.ts";
 import { fromDb, ToolError } from "../lib/errors.ts";
 import { link, panel, requireClubIfClub } from "./shared.ts";
 
@@ -40,7 +40,15 @@ export const accountTools = [
         role: ctx.role,
         name: ctx.name,
         email: ctx.email,
-        club: ctx.role === "CLUB" ? { id: clubId, name: pay?.name ?? null, city: pay?.city ?? null } : null,
+        club: ctx.role === "CLUB"
+          ? {
+            id: clubId,
+            name: pay?.name ?? null,
+            city: pay?.city ?? null,
+            approved: !ctx.clubPending,
+            ...(ctx.clubPending ? { pendingApproval: CLUB_PENDING } : {}),
+          }
+          : null,
         ...(ownedClub ? { ownedClub } : {}),
         account: FREE_ACCOUNT,
         onlinePayments: {
