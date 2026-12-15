@@ -4435,6 +4435,7 @@ enrollment_monthly_packages: {
         Args: { p_prices: Json }
         Returns: boolean
       }
+      preview_club_invitation: { Args: { p_code: string }; Returns: Json }
       raspunde_invitatie_tabara: {
         Args: { p_accept: boolean; p_camp_id: string }
         Returns: {

@@ -361,11 +361,11 @@ test('a course with packages sells only its packages and sends the chosen packag
 test.each(['COURSE', 'ACTIVITY'] as const)(
   'blocks an overage participant in %s checkout and allows an eligible participant',
   async (kind) => {
-    const reason = 'Vârsta maximă pentru Alex este de 25 de ani.'
+    const reason = 'Vârsta maximă pentru Alex este de 12 ani.'
     const year = new Date().getFullYear()
     mocks.children.mockResolvedValue([
-      { id: 'overage', name: 'Alex', birth_date: `${year - 26}-01-01` },
-      { id: 'eligible', name: 'Dana', birth_date: `${year - 25}-01-01` },
+      { id: 'overage', name: 'Alex', birth_date: `${year - 13}-01-01` },
+      { id: 'eligible', name: 'Dana', birth_date: `${year - 12}-01-01` },
     ])
     mocks.validate.mockResolvedValue({
       allowCash: true,

@@ -300,6 +300,14 @@ reorganizing this document; correct obsolete facts with current evidence.
   The checkout shows the server's reason and disables ineligible participants. Migration
   `00165_enrollment_age_at_save.sql` repeats the rule within the save transaction, after
   locking the offer and child, before any enrollment or payment can be committed.
+- 2026-12-15 — Superseded the 25-year cap (owner): course and activity age ranges are 0–99
+  again so organizers can publish adult offers. `MAX_AGE = 99`, the form hint is back to
+  "Lasă gol dacă nu ai limită", the MCP tools accept at most 99, and migration
+  `00166_course_activity_age_limit_99.sql` widens the 00164 CHECK constraints to 0–99 and
+  removes the default maximum from the 00165 save check. A blank maximum means no upper
+  limit; an explicit organizer minimum or maximum is still enforced in both enrollment
+  functions and in the save transaction (Romanian date). Camps (0–25) and competitions
+  (0–120) are unchanged.
 - 2026-12-15 — Locations can be outside Romania (owner). `locations.country` (ISO code,
   default `RO`, migration `00167_location_country.sql`) is chosen in the coach, club and admin
   location form, with România first and preselected; Romanian locations keep the county and
