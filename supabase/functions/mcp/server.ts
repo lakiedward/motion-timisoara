@@ -28,11 +28,12 @@ export function serverInstructions(ctx: Pick<ToolContext, "role" | "ownedClubId"
 
 /**
  * The SDK validates tool arguments with the tool's zod schema, which drops unknown keys.
- * Accounts whose schemas have no `as` (CLUB, coach without a club) would see `as` silently
- * ignored, and a tool could then write for the wrong subject. Check the raw arguments first.
+ * Every schema without `as` (all tools for CLUB and coaches without a club, coach-only tools
+ * for a club owner) would see `as` silently ignored, and a tool could then write for the
+ * wrong subject. Check the raw arguments first, for every account.
  */
 async function refusedAs(req: Request, ctx: ToolContext, tools: ToolDef[]): Promise<Response | null> {
-  if (req.method !== "POST" || ownsClub(ctx)) return null;
+  if (req.method !== "POST") return null;
   let body: unknown;
   try {
     body = await req.clone().json();

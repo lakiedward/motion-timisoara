@@ -497,8 +497,8 @@ Deno.test("tools/list gives a club owner's coach account the club tools with as"
 
 Deno.test("through the MCP server, as is refused for accounts that cannot use it, never ignored", async () => {
   const club: Caller = { ...COACH, role: "CLUB", clubId: OWNED_CLUB };
-  const call = async (caller: Caller, args: Logged) => {
-    const probe = seenBy(["COACH", "CLUB"]);
+  const call = async (caller: Caller, args: Logged, roles: ("COACH" | "CLUB")[] = ["COACH", "CLUB"]) => {
+    const probe = seenBy(roles);
     const response = await handler(() => caller, [probe.tool])(
       rpc({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "probe", arguments: args } }),
     );
@@ -520,6 +520,27 @@ Deno.test("through the MCP server, as is refused for accounts that cannot use it
   assertEquals(ownerDefault.seen, [{ role: "COACH", clubId: null, args: {} }]);
   const coachPlain = await call(COACH, {});
   assertEquals(coachPlain.seen, [{ role: "COACH", clubId: null, args: {} }]);
+
+  // A coach-only tool has no `as` in its schema even for a club owner: as: "club" is refused, not dropped.
+  const ownerCoachOnly = await call(OWNER, { as: "club" }, ["COACH"]);
+  assertEquals([ownerCoachOnly.isError, ownerCoachOnly.body.error, ownerCoachOnly.seen.length], [true, AS_COACH_ONLY, 0]);
+  const ownerCoachOnlyDefault = await call(OWNER, {}, ["COACH"]);
+  assertEquals(ownerCoachOnlyDefault.seen, [{ role: "COACH", clubId: null, args: {} }]);
+  const ownerCoachOnlyAsCoach = await call(OWNER, { as: "coach" }, ["COACH"]);
+  assertEquals(ownerCoachOnlyAsCoach.seen, [{ role: "COACH", clubId: null, args: {} }]);
+});
+
+Deno.test("a club owner's as: club on the real coach-only tools never reaches them", async () => {
+  const coachOnly = (allTools as ToolDef[]).filter((tool) => tool.roles.length === 1 && tool.roles[0] === "COACH");
+  assert(coachOnly.length >= 6, "coach-only tools");
+  for (const tool of coachOnly) {
+    const response = await handler(() => OWNER)(
+      rpc({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: tool.name, arguments: { as: "club" } } }),
+    );
+    const result = (await rpcResult(response)).result as { content: { text: string }[]; isError?: boolean };
+    assertEquals(result.isError, true, tool.name);
+    assertEquals(JSON.parse(result.content[0].text), { error: AS_COACH_ONLY, code: "ROLE" }, tool.name);
+  }
 });
 
 Deno.test("only a club owner's coach account is told about as in the server instructions", async () => {
