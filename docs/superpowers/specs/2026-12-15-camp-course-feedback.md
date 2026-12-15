@@ -1,6 +1,7 @@
 # Parent feedback for camps and courses
 
-Status: proposal for the owner's review. No code, migration or deployment yet.
+Status: accepted by the owner on 2026-12-15 with all recommendations (see
+"Owner decisions"). Implementation follows the delivery plan, one PR at a time.
 Requested by Titi on 2026-12-15.
 
 ## Goal
@@ -131,7 +132,7 @@ customisation by the organizer, MCP tools.
 | 2 | Parent side: in-app card, form, push event | Clip after approval |
 | 3 | Organizer side: "Păreri" list per camp and course, badge | Clip after approval |
 
-## Decisions for the owner
+## Owner decisions (2026-12-15, all recommendations accepted)
 
 1. Private for the organizer in version 1, no public notes. Recommended: yes.
 2. The organizer sees the parent's name next to the answer (not anonymous).
@@ -139,3 +140,8 @@ customisation by the organizer, MCP tools.
 3. Course cadence: after 6 sessions, then every 3 months. Recommended.
 4. Push only, no email in version 1. Recommended: yes.
 5. Retention 24 months. Recommended.
+
+Accepted on 2026-12-15: private feedback for the organizer; the organizer sees
+the parent's name; camps open the day after the end for 14 days; courses open
+after 6 attended sessions, then every 3 months; push and in-app card only, no
+email; answers are kept 24 months.
