@@ -18,8 +18,8 @@
 --     registration, course renewal) is inserted by a checkout RPC; existing
 --     rows are never updated, cancelled or hidden by this migration.
 --
--- Number 00177: 00174 and 00175 are held by open branches and 00176 is
--- reserved for club rejection and approval withdrawal.
+-- Number 00177: 00175 (PR #527) and 00176 (PR #531, club rejection and
+-- approval withdrawal) are held by open branches.
 
 CREATE OR REPLACE FUNCTION private.offer_club_approved(p_club_id UUID)
 RETURNS BOOLEAN
