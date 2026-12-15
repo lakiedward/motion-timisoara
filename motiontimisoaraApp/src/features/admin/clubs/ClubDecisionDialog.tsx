@@ -60,7 +60,7 @@ export function ClubDecisionDialog({
     >
       <div className="grid gap-1.5">
         <label htmlFor={fieldId} className="text-foreground text-sm font-medium">
-          Motivul (îl vede proprietarul)
+          Motivul (îl va vedea proprietarul)
         </label>
         <Textarea
           id={fieldId}

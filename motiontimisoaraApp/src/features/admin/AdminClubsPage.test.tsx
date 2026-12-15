@@ -382,7 +382,7 @@ test('Respinge cere un motiv de cel puțin 10 caractere, apoi respinge clubul', 
   await user.click(screen.getByRole('button', { name: 'Respinge Club Nou' }))
   const dialog = await screen.findByRole('alertdialog', { name: 'Respingi clubul Club Nou?' })
   const confirma = within(dialog).getByRole('button', { name: 'Respinge clubul' })
-  const motiv = within(dialog).getByLabelText('Motivul (îl vede proprietarul)')
+  const motiv = within(dialog).getByLabelText('Motivul (îl va vedea proprietarul)')
   await user.type(motiv, 'scurt')
   expect(confirma).toBeDisabled()
   expect(dialog).toHaveTextContent('Cel puțin 10 caractere (5/500).')
@@ -443,7 +443,7 @@ test('Retrage aprobarea unui club aprobat cere motiv și avertizează despre ofe
   })
   expect(dialog).toHaveTextContent('deja publicate rămân deocamdată vizibile')
   await user.type(
-    within(dialog).getByLabelText('Motivul (îl vede proprietarul)'),
+    within(dialog).getByLabelText('Motivul (îl va vedea proprietarul)'),
     'Firma a fost radiată',
   )
   await user.click(within(dialog).getByRole('button', { name: 'Retrage aprobarea' }))
@@ -453,4 +453,35 @@ test('Retrage aprobarea unui club aprobat cere motiv și avertizează despre ofe
   await waitFor(() =>
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
   )
+})
+
+test('motivul lung se vede pe două rânduri, iar „Mai mult” îl arată întreg', async () => {
+  const user = userEvent.setup()
+  const scroll = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120)
+  const client = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40)
+  mockedClubs.mockResolvedValue([
+    ...listaNesortata(),
+    club({
+      id: 'r',
+      name: 'Club Respins',
+      approved_at: null,
+      rejected_at: '2026-12-10T10:00:00Z',
+      rejection_kind: 'REJECTED',
+      rejection_reason: 'Datele firmei nu se potrivesc cu cele de la ANAF. '.repeat(8).trim(),
+      rejected_by_name: 'Ana Admin',
+    }),
+  ])
+  renderPage()
+  await asteaptaLista()
+  const respinse = screen.getByRole('region', { name: 'Respinse sau cu aprobarea retrasă' })
+  const motiv = within(respinse).getByText(/^Datele firmei/)
+  expect(motiv).toHaveClass('line-clamp-2')
+  await user.click(within(respinse).getByRole('button', { name: 'Mai mult' }))
+  expect(motiv).not.toHaveClass('line-clamp-2')
+  expect(within(respinse).getByRole('button', { name: 'Mai puțin' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  )
+  scroll.mockRestore()
+  client.mockRestore()
 })

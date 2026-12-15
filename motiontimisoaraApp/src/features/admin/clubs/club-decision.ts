@@ -11,14 +11,14 @@ export const DECISION_COPY: Record<
 > = {
   reject: {
     title: 'Respingi clubul',
-    text: 'Clubul rămâne ascuns de pe site. Proprietarul vede motivul în contul lui. Îl poți aproba mai târziu.',
+    text: 'Clubul rămâne ascuns de pe site. Proprietarul va vedea motivul în contul lui. Îl poți aproba mai târziu.',
     confirm: 'Respinge clubul',
     pending: 'Se respinge…',
     done: 'a fost respins',
   },
   withdraw: {
     title: 'Retragi aprobarea clubului',
-    text: 'Clubul dispare de pe site și nu mai poate publica oferte noi. Proprietarul vede motivul în contul lui. Atenție: cursurile, taberele și activitățile lui deja publicate rămân deocamdată vizibile.',
+    text: 'Clubul dispare de pe site și nu mai poate publica oferte noi. Proprietarul va vedea motivul în contul lui. Atenție: cursurile, taberele și activitățile lui deja publicate rămân deocamdată vizibile.',
     confirm: 'Retrage aprobarea',
     pending: 'Se retrage…',
     done: 'nu mai e aprobat',
