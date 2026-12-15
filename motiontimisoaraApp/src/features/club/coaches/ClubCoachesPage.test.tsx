@@ -268,3 +268,50 @@ test('the club marks a coach as founder and can remove the mark', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Scoate marcajul' }))
   await waitFor(() => expect(mocks.setHead).toHaveBeenLastCalledWith('club-1', null))
 })
+
+test('the invite link is created for one use and 14 days and shared with the club name', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-15T10:00:00.000Z'))
+  const share = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'share', { configurable: true, value: share })
+  mocks.getMyClub.mockResolvedValue({ id: 'club-1', name: 'Triatlon Team Timișoara' })
+  try {
+    renderPage()
+    const create = await screen.findByRole('button', { name: 'Creează link de invitație' })
+    await waitFor(() => expect(create).toBeEnabled())
+    fireEvent.click(create)
+    const message = `Ai primit invitație să te înscrii în Motion România ca antrenor la clubul Triatlon Team Timișoara. Deschide linkul: ${window.location.origin}/invitatie/NEWC-0DE2`
+    expect(await screen.findByTestId('club-invite-message')).toHaveTextContent(message)
+    expect(mocks.generate).toHaveBeenCalledWith('club-1', 1, '2026-12-29T10:00:00.000Z')
+    fireEvent.click(screen.getByRole('button', { name: 'Trimite' }))
+    await waitFor(() => expect(share).toHaveBeenCalledWith({ text: message }))
+  } finally {
+    vi.useRealTimers()
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined })
+  }
+})
+
+test('without a share sheet the invite message is copied with a hint', async () => {
+  Object.defineProperty(navigator, 'share', { configurable: true, value: undefined })
+  mocks.getMyClub.mockResolvedValue({ id: 'club-1', name: 'Club Test' })
+  renderPage()
+  const create = await screen.findByRole('button', { name: 'Creează link de invitație' })
+  await waitFor(() => expect(create).toBeEnabled())
+  fireEvent.click(create)
+  fireEvent.click(await screen.findByRole('button', { name: 'Trimite' }))
+  expect(await screen.findByText(/Mesajul a fost copiat. Lipește-l/)).toBeInTheDocument()
+  expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+    expect.stringContaining('/invitatie/NEWC-0DE2'),
+  )
+})
+
+test('a failed invite link creation shows an error and keeps the button', async () => {
+  mocks.getMyClub.mockResolvedValue({ id: 'club-1', name: 'Club Test' })
+  mocks.generate.mockRejectedValueOnce(new Error('rls'))
+  renderPage()
+  const create = await screen.findByRole('button', { name: 'Creează link de invitație' })
+  await waitFor(() => expect(create).toBeEnabled())
+  fireEvent.click(create)
+  expect(await screen.findByText('Nu am putut crea linkul. Încearcă din nou.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Creează link de invitație' })).toBeEnabled()
+})

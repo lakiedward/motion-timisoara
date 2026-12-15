@@ -106,9 +106,9 @@ export async function getClubCodes(clubId: string): Promise<ClubCode[]> {
 }
 function randomCode(): string {
   const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  const part = () =>
-    Array.from({ length: 4 }, () => a[Math.floor(Math.random() * a.length)]).join('')
-  return `${part()}-${part()}`
+  const bytes = crypto.getRandomValues(new Uint8Array(8))
+  const chars = Array.from(bytes, (byte) => a[byte % a.length])
+  return `${chars.slice(0, 4).join('')}-${chars.slice(4).join('')}`
 }
 export async function generateClubCode(
   clubId: string,

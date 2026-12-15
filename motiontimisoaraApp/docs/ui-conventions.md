@@ -16,7 +16,7 @@ moștenește, nu se re-decide. Ce nu e mai jos e chiar nou și merită o întreb
     nu poate fi cum arată o rețea căzută.
 
     canonic  src/features/camps/CampsListPage.tsx
-    plafon   0 ecrane fără ramură de eroare, din 107 — poate doar scădea
+    plafon   0 ecrane fără ramură de eroare, din 108 — poate doar scădea
 
 ## Țintă tactilă  [RESPECTATĂ]
 
@@ -26,7 +26,7 @@ moștenește, nu se re-decide. Ce nu e mai jos e chiar nou și merită o întreb
 
     canonic  src/index.css --touch-target
     plafon   0 valori scrise de mână, în 0 fișiere — poate doar scădea
-    folosit  203 fișiere
+    folosit  205 fișiere
 
 ## Forme de așteptare  [RESPECTATĂ]
 
@@ -34,7 +34,7 @@ moștenește, nu se re-decide. Ce nu e mai jos e chiar nou și merită o întreb
 
     canonic  src/components/ui/skeleton.tsx
     blocat   0 animate-pulse în afara primitivei
-    folosit  83 fișiere
+    folosit  84 fișiere
 
 ## Culorile de brand  [RESPECTATĂ]
 

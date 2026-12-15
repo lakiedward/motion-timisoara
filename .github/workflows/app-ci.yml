@@ -10,6 +10,8 @@ on:
       - 'supabase/migrations/00084_location_reverse_cache.sql'
       - 'supabase/migrations/00085_location_reverse_provider.sql'
       - 'supabase/tests/location-reverse/**'
+      - 'supabase/migrations/00167_preview_club_invitation.sql'
+      - 'supabase/tests/club-invitation-preview/**'
       - 'supabase/functions/moti-guide/**'
       - 'supabase/functions/_shared/moti/**'
       - 'supabase/migrations/00161_moti_guide_budget.sql'
@@ -187,6 +189,9 @@ jobs:
       - name: Verify location reverse SQL
         shell: pwsh
         run: ./supabase/tests/location-reverse/run.ps1
+      - name: Verify club invitation preview SQL
+        shell: pwsh
+        run: ./supabase/tests/club-invitation-preview/run.ps1
       - name: Verify sport deletion
         shell: pwsh
         run: ./supabase/tests/sport-deletion/run.ps1
