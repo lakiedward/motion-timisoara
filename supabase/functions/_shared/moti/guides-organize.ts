@@ -337,6 +337,33 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     path: "/profile",
     label: "Profilul meu",
   }),
+  ...bothPortals((portal) => {
+    const account = portal === "coach" ? "antrenor" : "club";
+    return {
+      key: "parent-account",
+      category: "Profil",
+      screens: ["profile"],
+      title: `Cum trec contul de ${account} pe părinte, ca să-mi înscriu copilul?`,
+      answer: `Un cont Motion are un singur rol, deci nu poți trece contul de ${account} pe părinte. Pentru copilul tău faci un cont de părinte cu alt email.`,
+      phrases: [
+        "schimb profilul din antrenor in parinte",
+        "schimb rolul contului",
+        "trec contul pe parinte",
+        "comut contul pe parinte",
+        "vreau sa fiu parinte",
+        "cont de parinte",
+        "sa mi inscriu copilul din contul meu",
+      ],
+      steps: [
+        "Apasă „Deconectare”: pe site e în meniu (pe telefon, ☰ sus în stânga), iar în aplicație în „Cont”.",
+        "Apasă „Înregistrare” (în aplicație, „Creează cont”) și alege „Părinte”.",
+        `Completează „Creează cont de părinte” cu alt email decât cel de ${account}.`,
+        `Contul de ${account} rămâne neschimbat. Intri în el cu emailul vechi.`,
+      ],
+      path: "/profile",
+      label: portal === "coach" ? "Profilul meu" : "Deschide Profil club",
+    };
+  }),
   portalGuide("coach", {
     key: "profile",
     category: "Profil",
