@@ -431,7 +431,7 @@ test('cluburile respinse apar separat, cu motivul, și pot fi aprobate', async (
   expect(within(respinse).queryByRole('button', { name: /^Respinge/ })).not.toBeInTheDocument()
 })
 
-test('Retrage aprobarea unui club aprobat cere motiv și avertizează despre ofertele publicate', async () => {
+test('Retrage aprobarea unui club aprobat cere motiv și spune că ofertele se închid', async () => {
   const user = userEvent.setup()
   vi.mocked(withdrawClubApproval).mockResolvedValue(undefined)
   mockedClubs.mockResolvedValue(listaNesortata())
@@ -441,7 +441,7 @@ test('Retrage aprobarea unui club aprobat cere motiv și avertizează despre ofe
   const dialog = await screen.findByRole('alertdialog', {
     name: 'Retragi aprobarea clubului Alpha Club?',
   })
-  expect(dialog).toHaveTextContent('deja publicate rămân deocamdată vizibile')
+  expect(dialog).toHaveTextContent('Clubul și ofertele lui dispar de pe site')
   await user.type(
     within(dialog).getByLabelText('Motivul (îl va vedea proprietarul)'),
     'Firma a fost radiată',

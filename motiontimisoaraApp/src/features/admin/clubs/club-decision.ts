@@ -18,7 +18,7 @@ export const DECISION_COPY: Record<
   },
   withdraw: {
     title: 'Retragi aprobarea clubului',
-    text: 'Clubul dispare de pe site și nu mai poate publica oferte noi. Proprietarul va vedea motivul în contul lui. Atenție: cursurile, taberele și activitățile lui deja publicate rămân deocamdată vizibile.',
+    text: 'Clubul și ofertele lui dispar de pe site. Nu mai primește înscrieri, reînnoiri sau plăți noi; cele existente rămân. Proprietarul va vedea motivul în contul lui.',
     confirm: 'Retrage aprobarea',
     pending: 'Se retrage…',
     done: 'nu mai e aprobat',

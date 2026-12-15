@@ -15,10 +15,9 @@ never learns why.
    `approve_club` clears all four columns.
 2. **Withdraw (approved club).** `unapprove_club(club_id, reason)` clears `approved_at` / `approved_by` and stores
    the same four columns with `rejection_kind = 'WITHDRAWN'`. The club leaves the public lists (`clubs_select`
-   requires `approved_at`) and cannot publish new offers (`guard_pending_club_content`). Offers it already
-   published stay visible for now, because `offer_listed` checks the subscription, not approval. The dialog
-   says so. A separate PR (Bianca, migration 00177) makes listing, enrollment and checkout require an approved
-   club; the warning is removed after it lands.
+   requires `approved_at`) and cannot publish new offers (`guard_pending_club_content`). Through 00177 (PR #532,
+   merged) its offers leave the public lists too and take no new enrollment, renewal or payment; existing
+   enrollments and payments stay. The dialog says so.
 3. **Reason.** Required, 10–500 characters after collapsing whitespace (`private.club_rejection_reason`,
    HINT `club_rejection_reason`). The owner reads it through `my_club()` (it returns `SELECT *`); the owner
    banner is Ilinca's separate PR. No email in v1.
@@ -57,4 +56,4 @@ never learns why.
 
 ## Out of scope
 
-Owner banner (Ilinca), `offer_listed` approval check (Bianca), owner email.
+Owner banner (Ilinca), owner email.
