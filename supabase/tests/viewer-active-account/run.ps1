@@ -4,7 +4,7 @@ $migrationRoot = Join-Path $PSScriptRoot '../../migrations'
 $containerName = 'motion-viewer-active-account-' + [Guid]::NewGuid().ToString('N')
 $image = 'supabase/postgres:17.6.1.063@sha256:178f0976b54a39237096bfa310c1a352dbc82fb1b08dda45cdb8acb5d40c1426'
 $database = 'viewer_active_account_test'
-$baselineFailure = 'FAILED: viewer_reads_all_organizers: false for a disabled COACH'
+$baselineFailure = 'FAILED: unapproved club: inactive organizer 11 reads none of its offers'
 
 function Invoke-TestDocker {
     param([string[]] $DockerArguments)

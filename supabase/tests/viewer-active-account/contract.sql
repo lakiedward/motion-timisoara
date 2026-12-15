@@ -5,12 +5,13 @@ SET client_min_messages = warning;
 
 -- Contract for 00178: private.viewer_reads_all_organizers() and
 -- private.viewer_enrolled_offers() only serve active accounts.
--- Since 00163 every organizer has access, which hides the viewer branches of
--- offer_listed(), club_listed() and coach_listed(). To exercise them this
--- contract restores the subscription rule of 00107 (00163 notes that restoring
--- that body brings the rules back) and launches subscriptions 200 days ago, so
--- club X (and its member coach) have no access while club W keeps an active
--- subscription.
+-- Part 1 runs with the rules on master (00163: every organizer has access;
+-- 00177: offers of an unapproved club are not public), so the viewer branches
+-- are the only way to read the offers of the unapproved club U.
+-- Part 2 exercises the subscription gate: it restores the rule of 00107 (00163
+-- notes that restoring that body brings the rules back) and launches
+-- subscriptions 200 days ago, so club X (and its member coach) have no access
+-- while club W keeps an active subscription.
 
 CREATE FUNCTION public.test_uuid(v INTEGER) RETURNS UUID LANGUAGE sql IMMUTABLE AS $$
     SELECT ('00000000-0000-0000-0000-' || lpad(v::TEXT, 12, '0'))::UUID
@@ -62,6 +63,22 @@ BEGIN
     PERFORM public.test_assert(v_seen = 'course=1 camp=1 club=1', p_label || ' (got ' || v_seen || ')');
 END;
 $$;
+-- What the current role and claims read of the unapproved club U.
+CREATE FUNCTION public.test_seen_u() RETURNS TEXT LANGUAGE sql AS $$
+    SELECT concat_ws(' ',
+        'course=' || (SELECT count(*) FROM public.courses WHERE id = public.test_uuid(2101)),
+        'camp=' || (SELECT count(*) FROM public.camps WHERE id = public.test_uuid(7101)),
+        'activity=' || (SELECT count(*) FROM public.activities WHERE id = public.test_uuid(6101)),
+        'competition=' || (SELECT count(*) FROM public.competitions WHERE id = public.test_uuid(8101)))
+$$;
+CREATE FUNCTION public.test_check_u(p_user INTEGER, p_expected TEXT, p_label TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE v_seen TEXT;
+BEGIN
+    PERFORM public.test_act_as(p_user);
+    v_seen := public.test_seen_u();
+    PERFORM public.test_assert(v_seen = p_expected, p_label || ' (expected ' || p_expected || ', got ' || v_seen || ')');
+END;
+$$;
 -- The helpers are private; these wrappers call them as the superuser with the
 -- caller identity of p_user in the JWT claims.
 CREATE FUNCTION public.test_reads_all(p_user INTEGER) RETURNS BOOLEAN LANGUAGE plpgsql AS $$
@@ -81,48 +98,9 @@ $$;
 REVOKE ALL ON FUNCTION public.test_reads_all(INTEGER), public.test_enrolled(INTEGER) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.test_uuid(INTEGER), public.test_assert(BOOLEAN, TEXT), public.test_act_as(INTEGER),
     public.test_seen_x(), public.test_seen_w(), public.test_check(INTEGER, TEXT, TEXT),
-    public.test_check_w(INTEGER, TEXT) TO anon, authenticated;
-
-CREATE OR REPLACE FUNCTION private.subscriber_has_access_at(
-    p_club_id UUID,
-    p_coach_user_id UUID,
-    p_at TIMESTAMPTZ
-)
-RETURNS BOOLEAN
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-    WITH settings AS (
-        SELECT st.launch_at, st.launch_trial_days
-        FROM public.subscription_settings st
-        WHERE st.singleton
-    )
-    SELECT CASE
-        WHEN (p_club_id IS NULL) = (p_coach_user_id IS NULL) THEN false
-        WHEN NOT EXISTS (SELECT 1 FROM settings WHERE launch_at IS NOT NULL) THEN true
-        ELSE COALESCE((
-            SELECT CASE s.status
-                WHEN 'trialing' THEN p_at < COALESCE(
-                    s.trial_end,
-                    st.launch_at + make_interval(days => st.launch_trial_days)
-                )
-                WHEN 'active' THEN p_at < s.current_period_end + interval '1 day'
-                WHEN 'past_due' THEN p_at < s.past_due_since + interval '7 days'
-                WHEN 'canceled' THEN p_at < s.current_period_end
-                ELSE false
-            END
-            FROM public.subscriptions s
-            CROSS JOIN settings st
-            WHERE (p_club_id IS NOT NULL AND s.club_id = p_club_id)
-               OR (p_coach_user_id IS NOT NULL AND s.coach_user_id = p_coach_user_id)
-        ), false)
-    END
-$$;
+    public.test_check_w(INTEGER, TEXT), public.test_seen_u(), public.test_check_u(INTEGER, TEXT, TEXT) TO anon, authenticated;
 
 SET session_replication_role = replica;
-UPDATE public.subscription_settings SET launch_at = now() - INTERVAL '200 days' WHERE singleton;
 INSERT INTO auth.users (id, email)
     SELECT public.test_uuid(v), 'user-' || v || '@local.test'
     FROM unnest(ARRAY[1, 2, 10, 11, 12, 20, 21, 22, 30, 31, 32, 40, 41, 42, 43, 44, 45, 50]) v;
@@ -184,6 +162,97 @@ INSERT INTO public.enrollments (kind, entity_id, child_id, status)
     CROSS JOIN (VALUES ('COURSE', 2001), ('CAMP', 7001), ('ACTIVITY', 6001), ('COMPETITION', 8001)) k(kind, entity);
 INSERT INTO public.enrollments (kind, entity_id, adult_profile_id, status)
     SELECT 'CAMP', public.test_uuid(7001), public.test_uuid(v), 'ACTIVE' FROM unnest(ARRAY[44, 45]) v;
+SET session_replication_role = origin;
+
+-- Part 1: the effect on master today (00163 access rule, no restore).
+-- 00177 keeps the offers of club U (approved_at IS NULL) out of the public
+-- branch of offer_listed(), so only the viewer branches show them.
+SET session_replication_role = replica;
+INSERT INTO auth.users (id, email)
+    SELECT public.test_uuid(v), 'user-' || v || '@local.test' FROM unnest(ARRAY[3, 46, 47, 48]) v;
+INSERT INTO public.profiles (id, email, name, role, enabled, deleted_at) VALUES
+    (public.test_uuid(3), 'user-3@local.test', 'Club U neaprobat', 'CLUB', true, NULL),
+    (public.test_uuid(46), 'user-46@local.test', 'Parinte U activ', 'PARENT', true, NULL),
+    (public.test_uuid(47), 'user-47@local.test', 'Parinte U dezactivat', 'PARENT', false, NULL),
+    (public.test_uuid(48), 'user-48@local.test', 'Parinte U sters', 'PARENT', true, now());
+INSERT INTO public.clubs (id, owner_user_id, name, approved_at) VALUES (public.test_uuid(1101), public.test_uuid(3), 'Club U', NULL);
+INSERT INTO public.courses (id, name, sport_id, coach_id, location_id, club_id, active) VALUES
+    (public.test_uuid(2101), 'Curs U', public.test_uuid(900), public.test_uuid(3), public.test_uuid(950), public.test_uuid(1101), true);
+INSERT INTO public.camps (id, title, slug, period_start, period_end, club_id) VALUES
+    (public.test_uuid(7101), 'Tabara U', 'tabara-u', current_date + 10, current_date + 15, public.test_uuid(1101));
+INSERT INTO public.activities (id, name, sport_id, coach_id, location_id, club_id, activity_date, start_time, end_time) VALUES
+    (public.test_uuid(6101), 'Activitate U', public.test_uuid(900), public.test_uuid(3), public.test_uuid(950), public.test_uuid(1101), current_date + 3, '10:00', '11:00');
+INSERT INTO public.competitions (id, title, slug, description, club_id, start_at, end_at, registration_deadline_at, location_text) VALUES
+    (public.test_uuid(8101), 'Competitie U', 'competitie-u', 'Descriere', public.test_uuid(1101),
+        now() + INTERVAL '20 days', now() + INTERVAL '21 days', now() + INTERVAL '10 days', 'Timisoara');
+INSERT INTO public.children (id, parent_id, name, birth_date)
+    SELECT public.test_uuid(v * 10), public.test_uuid(v), 'Copil ' || v, DATE '2016-01-01' FROM unnest(ARRAY[46, 47, 48]) v;
+INSERT INTO public.enrollments (kind, entity_id, child_id, status)
+    SELECT k.kind, public.test_uuid(k.entity), public.test_uuid(v * 10), 'ACTIVE'
+    FROM unnest(ARRAY[46, 47, 48]) v
+    CROSS JOIN (VALUES ('COURSE', 2101), ('CAMP', 7101), ('ACTIVITY', 6101), ('COMPETITION', 8101)) k(kind, entity);
+SET session_replication_role = origin;
+
+SELECT public.test_assert(public.offer_has_access(public.test_uuid(1101), NULL) AND public.offer_has_access(public.test_uuid(1001), NULL)
+    AND (SELECT approved_at IS NULL FROM public.clubs WHERE id = public.test_uuid(1101)),
+    'unapproved club: 00163 rule in force, club U has access but is not approved');
+SET ROLE authenticated;
+SELECT public.test_check_u(v, 'course=1 camp=1 activity=1 competition=1',
+    format('unapproved club: active organizer %s reads its offers', v)) FROM unnest(ARRAY[10, 20, 30]) v;
+SELECT public.test_check_u(46, 'course=1 camp=1 activity=1 competition=1', 'unapproved club: active enrolled parent reads its offers');
+SELECT public.test_check_u(43, 'course=0 camp=0 activity=0 competition=0', 'unapproved club: active parent without enrollments reads nothing');
+SELECT public.test_check_u(v, 'course=0 camp=0 activity=0 competition=0',
+    format('unapproved club: inactive organizer %s reads none of its offers', v)) FROM unnest(ARRAY[11, 12, 21, 22, 31, 32]) v;
+-- The course stays visible through my_children_course_ids(), see part 2.
+SELECT public.test_check_u(v, 'course=1 camp=0 activity=0 competition=0',
+    format('unapproved club: inactive parent %s loses the enrolled-offer branch', v)) FROM unnest(ARRAY[47, 48]) v;
+RESET ROLE;
+SELECT public.test_act_as(NULL);
+SET ROLE anon;
+SELECT public.test_assert(public.test_seen_u() = 'course=0 camp=0 activity=0 competition=0', 'unapproved club: anon reads none of its offers');
+RESET ROLE;
+
+-- Part 2: organizers without access. Restore the 00107 rule and launch
+-- subscriptions 200 days ago.
+CREATE OR REPLACE FUNCTION private.subscriber_has_access_at(
+    p_club_id UUID,
+    p_coach_user_id UUID,
+    p_at TIMESTAMPTZ
+)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    WITH settings AS (
+        SELECT st.launch_at, st.launch_trial_days
+        FROM public.subscription_settings st
+        WHERE st.singleton
+    )
+    SELECT CASE
+        WHEN (p_club_id IS NULL) = (p_coach_user_id IS NULL) THEN false
+        WHEN NOT EXISTS (SELECT 1 FROM settings WHERE launch_at IS NOT NULL) THEN true
+        ELSE COALESCE((
+            SELECT CASE s.status
+                WHEN 'trialing' THEN p_at < COALESCE(
+                    s.trial_end,
+                    st.launch_at + make_interval(days => st.launch_trial_days)
+                )
+                WHEN 'active' THEN p_at < s.current_period_end + interval '1 day'
+                WHEN 'past_due' THEN p_at < s.past_due_since + interval '7 days'
+                WHEN 'canceled' THEN p_at < s.current_period_end
+                ELSE false
+            END
+            FROM public.subscriptions s
+            CROSS JOIN settings st
+            WHERE (p_club_id IS NOT NULL AND s.club_id = p_club_id)
+               OR (p_coach_user_id IS NOT NULL AND s.coach_user_id = p_coach_user_id)
+        ), false)
+    END
+$$;
+SET session_replication_role = replica;
+UPDATE public.subscription_settings SET launch_at = now() - INTERVAL '200 days' WHERE singleton;
 SET session_replication_role = origin;
 
 SELECT public.test_assert(NOT public.offer_has_access(public.test_uuid(1001), public.test_uuid(2))
