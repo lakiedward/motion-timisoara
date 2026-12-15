@@ -47,6 +47,12 @@ test('labels named actions and generic table writes', () => {
   expect(actionLabel(entry({ action: 'user.disable', entityType: 'profiles' }))).toBe('Cont dezactivat')
   expect(actionLabel(entry({ action: 'courses.update', entityType: 'courses' }))).toBe('Curs modificat')
   expect(actionLabel(entry({ action: 'sports.delete', entityType: 'sports' }))).toBe('Sport șters')
+  expect(actionLabel(entry({ action: 'locations.update', entityType: 'locations' }))).toBe('Locație modificată')
+  expect(actionLabel(entry({ action: 'locations.insert', entityType: 'locations' }))).toBe('Locație adăugată')
+  expect(actionLabel(entry({ action: 'activities.delete', entityType: 'activities' }))).toBe('Activitate ștearsă')
+  expect(actionLabel(entry({ action: 'camps.update', entityType: 'camps' }))).toBe('Tabără modificată')
+  expect(actionLabel(entry({ action: 'coach_profiles.insert', entityType: 'coach_profiles' }))).toBe('Fișă antrenor adăugată')
+  expect(actionLabel(entry({ action: 'competitions.insert', entityType: 'competitions' }))).toBe('Concurs adăugat')
   expect(entityLink(entry())).toBe('/admin/clubs/club-1/edit')
   expect(entityLink(entry({ action: 'courses.delete', entityType: 'courses' }))).toBeNull()
   expect(entityLink(entry({ action: 'sports.update', entityType: 'sports' }))).toBeNull()
@@ -67,13 +73,20 @@ test('shows each action with time, admin, type, changed fields and a link', asyn
   renderPage()
   expect(await screen.findByText('Club aprobat')).toBeInTheDocument()
   expect(screen.getByText('Utilizator modificat')).toBeInTheDocument()
-  expect(screen.getByText('Câmpuri: name, phone')).toBeInTheDocument()
+  expect(screen.getByText('Câmpuri: nume, telefon')).toBeInTheDocument()
   expect(screen.getByText(/Administrator șters/)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Deschide: Club aprobat' })).toHaveAttribute(
     'href',
     '/admin/clubs/club-1/edit',
   )
   expect(screen.queryByRole('button', { name: 'Mai vechi' })).not.toBeInTheDocument()
+})
+
+test('a row whose only change is hidden shows no empty field line', async () => {
+  load.mockResolvedValue([entry({ action: 'locations.update', entityType: 'locations', columns: ['fts'] })])
+  renderPage()
+  expect(await screen.findByText('Locație modificată')).toBeInTheDocument()
+  expect(screen.queryByText(/Câmpuri:/)).not.toBeInTheDocument()
 })
 
 test('loads older entries with the last row as cursor', async () => {

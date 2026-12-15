@@ -20,10 +20,12 @@ const NAMED_ACTIONS: Record<string, string> = {
   'user.disable': 'Cont dezactivat',
 }
 
-const OPERATIONS: Record<string, string> = {
-  insert: 'adăugat',
-  update: 'modificat',
-  delete: 'șters',
+const FEMININE = new Set(['coach_profiles', 'activities', 'camps', 'locations'])
+
+const OPERATIONS: Record<string, { masculine: string; feminine: string }> = {
+  insert: { masculine: 'adăugat', feminine: 'adăugată' },
+  update: { masculine: 'modificat', feminine: 'modificată' },
+  delete: { masculine: 'șters', feminine: 'ștearsă' },
 }
 
 const EDIT_PATHS: Record<string, string> = {
@@ -49,7 +51,9 @@ export function actionLabel(entry: Pick<AdminAuditEntry, 'action' | 'entityType'
   const named = NAMED_ACTIONS[entry.action]
   if (named) return named
   const operation = OPERATIONS[entry.action.split('.').pop() ?? '']
-  return operation ? `${entityLabel(entry.entityType)} ${operation}` : entry.action
+  if (!operation) return entry.action
+  const form = FEMININE.has(entry.entityType) ? operation.feminine : operation.masculine
+  return `${entityLabel(entry.entityType)} ${form}`
 }
 
 export function entityLink(entry: Pick<AdminAuditEntry, 'action' | 'entityType' | 'entityId'>) {
