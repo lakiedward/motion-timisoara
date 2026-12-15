@@ -54,7 +54,7 @@ const lista = (): AdminCourse[] => [
     price_per_session: 4000,
     club_id: 'club-audit',
     location: { name: 'Bazin Audit Motion' },
-    club: { name: 'Club Audit Motion' },
+    club: { name: 'Club Audit Motion', approved_at: '2026-09-01T00:00:00Z' },
   }),
   curs({ id: '2', name: 'Înot — audit UI', price_per_session: 6000 }),
   curs({
@@ -217,7 +217,9 @@ test('coloana Înscriși arata ocuparea fata de capacitate', async () => {
   renderPage()
   await asteaptaLista()
 
-  expect(within(rand('Audit Antrenor', 'Înot — audit UI')).getByText('3/12 înscriși')).toBeInTheDocument()
+  expect(
+    within(rand('Audit Antrenor', 'Înot — audit UI')).getByText('3/12 înscriși'),
+  ).toBeInTheDocument()
 })
 
 test('cautarea merge si dupa club, deschide cardul pliat si marcheaza potrivirea', async () => {
@@ -408,4 +410,21 @@ test('pe telefon sportul se alege dintr-o lista, iar starile stau pe un singur r
   await userEvent.click(await screen.findByRole('menuitemradio', { name: /^Alergare/ }))
   expect(screen.queryByText('Înot — audit UI')).not.toBeInTheDocument()
   expect(pastila(/^Alergare/)).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('clubul neaprobat e marcat în antetul grupului, cel aprobat nu', async () => {
+  mockedCourses.mockResolvedValue([
+    ...lista(),
+    curs({
+      id: '4',
+      name: 'Înot — club nou',
+      club_id: 'club-nou',
+      club: { name: 'Club Nou', approved_at: null },
+    }),
+  ])
+  renderPage()
+  await asteaptaLista()
+  expect(card('Club Nou')).toHaveTextContent('Club neaprobat · înscrieri oprite')
+  expect(card('Club Audit Motion')).not.toHaveTextContent('Club neaprobat')
+  expect(card('Audit Antrenor')).not.toHaveTextContent('Club neaprobat')
 })

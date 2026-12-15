@@ -357,7 +357,7 @@ export type AdminCourse = Tables<'courses'> & {
   sport: Pick<Tables<'sports'>, 'name'> | null
   coach: Pick<Tables<'profiles'>, 'name'> | null
   location: Pick<Tables<'locations'>, 'name'> | null
-  club: Pick<Tables<'clubs'>, 'name'> | null
+  club: Pick<Tables<'clubs'>, 'name' | 'approved_at'> | null
   enrollments: CourseEnrollmentCounts
 }
 
@@ -393,7 +393,7 @@ export async function getAllCourses(): Promise<AdminCourse[]> {
     supabase
       .from('courses')
       .select(
-        '*, sport:sports(name), coach:profiles(name), location:locations(name), club:clubs(name)',
+        '*, sport:sports(name), coach:profiles(name), location:locations(name), club:clubs(name,approved_at)',
       )
       .order('name')
       .order('price_per_session')

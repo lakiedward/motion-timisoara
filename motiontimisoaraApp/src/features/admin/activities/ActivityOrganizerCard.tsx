@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 
+import { ClosedClubNote } from '@/features/admin/clubs/ClosedClubNote'
 import type { AdminActivity } from '@/api/activities/admin-activities'
 import { ActivityListRow } from '@/components/panel-list/ActivityListRow'
 import { Highlight } from '@/features/admin/courses/CourseParts'
@@ -61,6 +62,7 @@ export function ActivityOrganizerCard({
             <span className="font-display text-foreground block font-semibold">
               <Highlight text={group.name} query={query} />
             </span>
+            <ClosedClubNote closed={group.closed} />
             <span className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
               <span>
                 <strong className="text-foreground tabular-nums">{group.upcomingCount}</strong>{' '}
