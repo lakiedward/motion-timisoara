@@ -161,18 +161,27 @@ depend on `subscription_settings.launch_at`, a plan or a Checkout hold. Tables, 
 stay. Isolated test: `pwsh -NoProfile -File supabase/tests/run-free-organizer-accounts.ps1`.
 Remote state on 2026-12-14 (read only): `launch_at` NULL, so the rules were already dormant.
 
-`00164_course_activity_age_limit.sql` (branch `codex/feat-feature-age-limit-25`) is NOT applied remotely yet.
+`00164_course_activity_age_limit.sql` (PR #508) — applied as `20261214165453` (`course_activity_age_limit`).
 CHECK constraints on `courses` and `activities`: `age_from` and `age_to` are NULL or 0–25, and the
 minimum is not above the maximum (owner decision 2026-12-14; camps already stop at 25, competitions
 keep 0–120). Remote state on 2026-12-14 (read only): 0 courses and 0 activities, so nothing violates
 them. Recount rows with an age above 25 or a reversed range right before applying.
 Isolated test: `pwsh -NoProfile -File supabase/tests/run-course-activity-age-limit.ps1`.
 
-`00165_enrollment_age_at_save.sql` (PR #508) is pending deployment. It replaces the age check in
+`00165_enrollment_age_at_save.sql` (PR #508) — applied as `20261214165454` (`enrollment_age_at_save`).
+It replaces the age check in
 `save_enrollment_batch` under the existing offer and child row locks. Course and activity
 checkout use the date in Europe/Bucharest and the current limits, including an inclusive
 maximum of 25 when unset. No public type or grant changes. Isolated test:
 `pwsh -NoProfile -File supabase/tests/run-course-package-checkout.ps1`.
+
+`00166_course_activity_age_limit_99.sql` is NOT applied remotely yet. Owner decision 2026-12-15
+reverses the 25-year cap: it drops and re-adds the 00164 range constraints as 0–99 (the order
+constraint stays) and edits only the default maximum in the 00165 save check, so a blank maximum
+means no upper limit while explicit limits still apply. It stops if the deployed
+`save_enrollment_batch` no longer contains the 00165 lines (checked read only on 2026-12-15: match;
+0 courses or activities above 25). Publish `validate-enrollment`, `create-enrollment` and `mcp`
+with it. Isolated tests: both scripts above.
 
 `00168_preview_club_invitation.sql` (branch `codex/feat-club-invitation-link`) is NOT applied remotely yet.
 00166 (PR #511) and 00167 (PR #514) go into master first. Adds `public.preview_club_invitation(code)`,
