@@ -140,6 +140,8 @@ on:
       - 'supabase/tests/club-owned-by-coach/**'
       - 'supabase/migrations/00173_camp_course_feedback.sql'
       - 'supabase/tests/camp-course-feedback/**'
+      - 'supabase/migrations/00174_admin_feedback_list.sql'
+      - 'supabase/tests/admin-feedback-list/**'
   workflow_dispatch:
 
 concurrency:
@@ -351,6 +353,10 @@ jobs:
       - name: Verify parent feedback for camps and courses SQL
         shell: pwsh
         run: ./supabase/tests/camp-course-feedback/run.ps1
+
+      - name: Verify admin feedback list SQL
+        shell: pwsh
+        run: ./supabase/tests/admin-feedback-list/run.ps1
 
   build:
     runs-on: ubuntu-latest
