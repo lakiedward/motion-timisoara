@@ -2598,6 +2598,7 @@ enrollment_monthly_packages: {
           change_text: string | null
           created_at: string
           hidden_at: string | null
+          hidden_by: string | null
           id: string
           liked_text: string | null
           parent_id: string
@@ -2610,6 +2611,7 @@ enrollment_monthly_packages: {
           change_text?: string | null
           created_at?: string
           hidden_at?: string | null
+          hidden_by?: string | null
           id?: string
           liked_text?: string | null
           parent_id: string
@@ -2622,6 +2624,7 @@ enrollment_monthly_packages: {
           change_text?: string | null
           created_at?: string
           hidden_at?: string | null
+          hidden_by?: string | null
           id?: string
           liked_text?: string | null
           parent_id?: string

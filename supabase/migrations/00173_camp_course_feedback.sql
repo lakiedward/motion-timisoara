@@ -12,7 +12,7 @@
 --                     cascades from camps/courses are real foreign keys. dismissed_at records "Nu acum".
 --   feedback_answers  at most one answer per round and parent (unique), score 1-5, three optional texts
 --                     (500 characters each, trimmed, empty becomes NULL), would_recommend for camps,
---                     hidden_at for the organizer's soft hide. No child id is stored; the enrollment only
+--                     hidden_at + hidden_by for the soft hide (owner or admin). No child id is stored; the enrollment only
 --                     proves eligibility. A composite foreign key keeps answer.parent_id = round.parent_id.
 --   Field use: camp  -> liked_text ("Ce a fost cel mai bine?"), change_text ("Ce ai schimba?"),
 --                       would_recommend YES / NO / UNSURE ("Da / Nu / Nu știu");
@@ -94,6 +94,8 @@ CREATE TABLE public.feedback_answers (
     would_recommend TEXT CHECK (would_recommend IN ('YES', 'NO', 'UNSURE')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     hidden_at TIMESTAMPTZ,
+    hidden_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    CONSTRAINT feedback_answers_hidden_by_check CHECK (hidden_by IS NULL OR hidden_at IS NOT NULL),
     CONSTRAINT feedback_answers_round_parent_key UNIQUE (round_id, parent_id),
     CONSTRAINT feedback_answers_round_fkey FOREIGN KEY (round_id, parent_id)
         REFERENCES public.feedback_rounds (id, parent_id) ON DELETE CASCADE
@@ -457,11 +459,15 @@ SET search_path = ''
 AS $$
 DECLARE
     v_round public.feedback_rounds;
+    v_hidden_at TIMESTAMPTZ;
     v_access TEXT;
 BEGIN
     IF p_answer_id IS NULL OR p_hidden IS NULL THEN
         RAISE EXCEPTION 'Cererea nu este validă.' USING ERRCODE = '22023', HINT = 'invalid_request';
     END IF;
+    SELECT a.hidden_at INTO v_hidden_at FROM public.feedback_answers a
+     WHERE a.id = p_answer_id
+       FOR UPDATE;
     SELECT r.* INTO v_round FROM public.feedback_answers a
       JOIN public.feedback_rounds r ON r.id = a.round_id
      WHERE a.id = p_answer_id;
@@ -474,13 +480,20 @@ BEGIN
         RAISE EXCEPTION 'Doar organizatorul poate ascunde o părere.'
             USING ERRCODE = '42501', HINT = 'feedback_forbidden';
     END IF;
+    IF p_hidden = (v_hidden_at IS NOT NULL) THEN
+        RETURN;
+    END IF;
     UPDATE public.feedback_answers
-       SET hidden_at = CASE WHEN p_hidden THEN coalesce(hidden_at, now()) ELSE NULL END
+       SET hidden_at = CASE WHEN p_hidden THEN now() ELSE NULL END,
+           hidden_by = CASE WHEN p_hidden THEN auth.uid() ELSE NULL END
      WHERE id = p_answer_id;
     IF v_access = 'ADMIN' THEN
         PERFORM private.write_admin_audit(auth.uid(),
             CASE WHEN p_hidden THEN 'feedback_answer.hide' ELSE 'feedback_answer.unhide' END,
-            'feedback_answers', p_answer_id);
+            'feedback_answers', p_answer_id,
+            jsonb_build_object('offer_kind', v_round.offer_kind,
+                               'offer_id', coalesce(v_round.camp_id, v_round.course_id),
+                               'round_id', v_round.id));
     END IF;
 END;
 $$;
@@ -491,17 +504,25 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
+DECLARE
+    v_round public.feedback_rounds;
 BEGIN
     IF NOT (SELECT private.caller_is_active_admin()) THEN
         RAISE EXCEPTION 'Doar administratorii pot șterge o părere.'
             USING ERRCODE = '42501', HINT = 'feedback_forbidden';
     END IF;
+    SELECT r.* INTO v_round FROM public.feedback_answers a
+      JOIN public.feedback_rounds r ON r.id = a.round_id
+     WHERE a.id = p_answer_id;
     DELETE FROM public.feedback_answers WHERE id = p_answer_id;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Nu am găsit această părere.'
             USING ERRCODE = 'P0002', HINT = 'feedback_answer_not_found';
     END IF;
-    PERFORM private.write_admin_audit(auth.uid(), 'feedback_answer.delete', 'feedback_answers', p_answer_id);
+    PERFORM private.write_admin_audit(auth.uid(), 'feedback_answer.delete', 'feedback_answers', p_answer_id,
+        jsonb_build_object('offer_kind', v_round.offer_kind,
+                           'offer_id', coalesce(v_round.camp_id, v_round.course_id),
+                           'round_id', v_round.id));
 END;
 $$;
 

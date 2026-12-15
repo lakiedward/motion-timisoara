@@ -354,6 +354,15 @@ SELECT public.test_act_as(1);
 SELECT public.test_assert(public.test_hint(format('SELECT public.set_feedback_answer_hidden(%L, true)', public.test_answer('CAMP', 7001, 8))) = '42501/feedback_forbidden', 'another club cannot hide');
 SELECT public.test_act_as(2);
 SELECT public.test_assert(public.test_try(format('SELECT public.set_feedback_answer_hidden(%L, true)', public.test_answer('CAMP', 7001, 8))) = 'OK', 'club owner hides an answer');
+RESET ROLE;
+CREATE TEMP TABLE test_hidden_snapshot AS
+    SELECT hidden_at, hidden_by FROM public.feedback_answers WHERE id = public.test_answer('CAMP', 7001, 8);
+SELECT public.test_assert((SELECT hidden_by = public.test_uuid(2) AND hidden_at IS NOT NULL FROM test_hidden_snapshot), 'the hide records who hid the answer');
+SELECT public.test_act_as(2);
+SELECT public.test_assert(public.test_try(format('SELECT public.set_feedback_answer_hidden(%L, true)', public.test_answer('CAMP', 7001, 8))) = 'OK', 'hiding again is accepted');
+RESET ROLE;
+SELECT public.test_assert((SELECT a.hidden_at = s.hidden_at FROM public.feedback_answers a, test_hidden_snapshot s WHERE a.id = public.test_answer('CAMP', 7001, 8)), 'hiding again changes nothing');
+SELECT public.test_act_as(2);
 SELECT public.test_assert((SELECT count(*) = 1 AND bool_and(offer_answer_count = 1) AND bool_and(offer_average_score = 5.00) FROM public.list_offer_feedback('CAMP', public.test_uuid(7001))), 'hidden answer leaves the list and the average');
 SELECT public.test_assert((SELECT count(*) = 2 AND count(hidden_at) = 1 FROM public.list_offer_feedback('CAMP', public.test_uuid(7001), true)), 'the owner can list hidden answers');
 SELECT public.test_act_as(10);
@@ -367,12 +376,18 @@ SELECT public.test_act_as(1);
 SELECT public.test_assert(public.test_hint(format('SELECT public.admin_delete_feedback_answer(%L)', public.test_answer('CAMP', 7002, 7))) = '42501/feedback_forbidden', 'an organizer cannot delete');
 SELECT public.test_act_as(5);
 SELECT public.test_assert(public.test_try(format('SELECT public.set_feedback_answer_hidden(%L, true)', public.test_answer('COURSE', 2003, 7))) = 'OK', 'admin hides an answer');
+SELECT public.test_assert(public.test_try(format('SELECT public.set_feedback_answer_hidden(%L, true)', public.test_answer('COURSE', 2003, 7))) = 'OK', 'admin hiding again is accepted');
+SELECT public.test_assert(public.test_try(format('SELECT public.set_feedback_answer_hidden(%L, false)', public.test_answer('CAMP', 7001, 8))) = 'OK', 'admin showing a visible answer is accepted');
 SELECT public.test_assert(public.test_try(format('SELECT public.admin_delete_feedback_answer(%L)', public.test_answer('CAMP', 7002, 7))) = 'OK', 'admin deletes an answer');
 SELECT public.test_assert(public.test_hint(format('SELECT public.admin_delete_feedback_answer(%L)', public.test_uuid(1))) = 'P0002/feedback_answer_not_found', 'deleting an unknown answer reports not found');
 RESET ROLE;
 SELECT public.test_assert(public.test_answer('CAMP', 7002, 7) IS NULL AND public.test_round('CAMP', 7002, 7) IS NOT NULL, 'the delete removes the answer, not the round');
 SELECT public.test_assert((SELECT count(*) FROM public.audit_logs WHERE action IN ('feedback_answer.hide', 'feedback_answer.delete')
     AND actor_user_id = public.test_uuid(5) AND target_entity_type = 'feedback_answers') = 2, 'admin moderation is written to the audit log');
+SELECT public.test_assert(NOT EXISTS (SELECT 1 FROM public.audit_logs WHERE action = 'feedback_answer.unhide'), 'no-op moderation is not written to the audit log');
+SELECT public.test_assert((SELECT bool_and(metadata ->> 'offer_id' IS NOT NULL AND metadata ->> 'round_id' IS NOT NULL AND metadata ->> 'offer_kind' IN ('CAMP', 'COURSE'))
+    FROM public.audit_logs WHERE action IN ('feedback_answer.hide', 'feedback_answer.delete')), 'audit entries keep the offer and round, not the text');
+SELECT public.test_assert((SELECT hidden_by = public.test_uuid(5) FROM public.feedback_answers WHERE id = public.test_answer('COURSE', 2003, 7)), 'the admin hide records the admin');
 SELECT public.test_assert(NOT EXISTS (SELECT 1 FROM public.audit_logs WHERE actor_user_id = public.test_uuid(2)), 'organizer hides are not admin audit entries');
 
 SELECT set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claims', '', false);
