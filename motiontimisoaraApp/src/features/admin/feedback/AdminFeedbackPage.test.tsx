@@ -144,6 +144,18 @@ test('delete asks first, has a distinct cancel, and reports errors', async () =>
   await userEvent.click(screen.getByRole('button', { name: 'Șterge părerea' }))
   await waitFor(() => expect(toasts.success).toHaveBeenCalledWith('Părerea a fost ștearsă.'))
   expect(remove).toHaveBeenCalledWith('a-1')
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+})
+
+test('the delete dialog names the answer it was opened for until it closes', async () => {
+  load.mockResolvedValue([answer()])
+  renderPage()
+  await userEvent.click(within(await screen.findByRole('list', { name: 'Păreri primite' })).getAllByRole('button', { expanded: false })[0])
+  await userEvent.click(screen.getByRole('button', { name: 'Șterge' }))
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('Părerea lui Ioana Pop despre Tabăra de vară')
+  await userEvent.click(screen.getByRole('button', { name: 'Renunță' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  expect(remove).not.toHaveBeenCalled()
 })
 
 test('filters and search reload the list', async () => {

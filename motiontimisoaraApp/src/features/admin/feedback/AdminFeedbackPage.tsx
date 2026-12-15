@@ -28,6 +28,7 @@ export default function AdminFeedbackPage() {
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
   const [target, setTarget] = useState<AdminFeedbackAnswer | null>(null)
+  const [confirmOpen, setConfirmOpen] = useState(false)
 
   useEffect(() => {
     const timer = window.setTimeout(() => setQuery(search.trim()), 300)
@@ -59,7 +60,7 @@ export default function AdminFeedbackPage() {
     mutationFn: (answer: AdminFeedbackAnswer) => deleteAdminFeedbackAnswer(answer.id),
     onSuccess: () => {
       toast.success('Părerea a fost ștearsă.')
-      setTarget(null)
+      setConfirmOpen(false)
       refresh()
     },
     onError: (error) => toast.error(error.message),
@@ -115,7 +116,10 @@ export default function AdminFeedbackPage() {
                 answer={answer}
                 busy={hide.isPending || remove.isPending}
                 onToggleHidden={(item) => hide.mutate(item)}
-                onDelete={setTarget}
+                onDelete={(item) => {
+                  setTarget(item)
+                  setConfirmOpen(true)
+                }}
               />
             ))}
           </ul>
@@ -133,8 +137,8 @@ export default function AdminFeedbackPage() {
         </>
       )}
       <ConfirmDialog
-        open={!!target}
-        onOpenChange={(open) => !open && setTarget(null)}
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
         title="Ștergi părerea?"
         description={`Părerea lui ${target?.parentName ?? ''} despre ${target?.offerTitle ?? 'această ofertă'} dispare definitiv, inclusiv pentru organizator. Ștergerea rămâne în jurnal.`}
         confirmLabel={remove.isPending ? 'Se șterge…' : 'Șterge părerea'}
