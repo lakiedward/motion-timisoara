@@ -17,8 +17,8 @@ export function enrollmentAgeReason(
   const years = Number(today.slice(0, 4)) - Number(birthDate.slice(0, 4));
   const age = today.slice(5) < birthDate.slice(5) ? years - 1 : years;
   const min = range.age_from ?? 0;
-  const max = Math.min(range.age_to ?? 25, 25);
+  const max = range.age_to;
   if (age < min) return `Vârsta minimă pentru ${participant.name} este de ${min} ${min >= 20 ? "de ani" : "ani"}.`;
-  if (age > max) return `Vârsta maximă pentru ${participant.name} este de ${max} ${max >= 20 ? "de ani" : "ani"}.`;
+  if (max != null && age > max) return `Vârsta maximă pentru ${participant.name} este de ${max} ${max >= 20 ? "de ani" : "ani"}.`;
   return null;
 }

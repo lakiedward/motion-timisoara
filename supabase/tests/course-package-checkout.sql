@@ -75,6 +75,7 @@ CREATE FUNCTION public.pot_administra_curs(p_course_id UUID) RETURNS BOOLEAN LAN
 \i /tmp/migrations/00149_course_package_checkout.sql
 \i /tmp/migrations/00164_course_activity_age_limit.sql
 \i /tmp/migrations/00165_enrollment_age_at_save.sql
+\i /tmp/migrations/00166_course_activity_age_limit_99.sql
 
 
 CREATE FUNCTION public.test_uuid(v INTEGER) RETURNS UUID LANGUAGE sql IMMUTABLE AS $$
@@ -299,7 +300,8 @@ BEGIN
         (public.test_uuid(803),public.test_uuid(1),make_date(v_year-19,1,1)),
         (public.test_uuid(804),public.test_uuid(1),(v_today - make_interval(years => v_birthday_age))::DATE),
         (public.test_uuid(805),public.test_uuid(1),'infinity'),
-        (public.test_uuid(806),public.test_uuid(1),v_today + 1);
+        (public.test_uuid(806),public.test_uuid(1),v_today + 1),
+        (public.test_uuid(807),public.test_uuid(1),make_date(v_year-60,1,1));
 
     PERFORM set_config('TimeZone', 'Pacific/Kiritimati', true);
     IF current_date = v_today THEN
@@ -311,7 +313,9 @@ BEGIN
         PERFORM public.test_assert(public.test_age_checkout(v_kind,110,'CASH',
             jsonb_build_array(public.test_age_quote(v_kind,110,800))) = 'OK', v_kind || ': 25 is accepted with no maximum');
         PERFORM public.test_assert(public.test_age_checkout(v_kind,110,'CARD',
-            jsonb_build_array(public.test_age_quote(v_kind,110,801))) = '23514:ENROLLMENT_AGE', v_kind || ': 26 is refused with no maximum');
+            jsonb_build_array(public.test_age_quote(v_kind,110,801))) = 'OK', v_kind || ': 26 is accepted with no maximum');
+        PERFORM public.test_assert(public.test_age_checkout(v_kind,110,'CASH',
+            jsonb_build_array(public.test_age_quote(v_kind,110,807))) = 'OK', v_kind || ': 60 is accepted with no maximum');
         PERFORM public.test_assert(public.test_age_checkout(v_kind,110,'CASH',
             jsonb_build_array(public.test_age_quote(v_kind,110,805))) = '23514:ENROLLMENT_AGE', v_kind || ': nonfinite birthday is refused');
         PERFORM public.test_assert(public.test_age_checkout(v_kind,110,'CASH',
