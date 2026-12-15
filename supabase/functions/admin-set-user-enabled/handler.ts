@@ -82,8 +82,11 @@ export function adminSetEnabledHandler(services: AdminSetEnabledServices) {
 
     try {
       await services.recordAudit(admin.id, request.userId, request.enabled);
-    } catch {
-      console.error("admin-set-user-enabled: audit log write failed");
+    } catch (error) {
+      console.error(
+        "admin-set-user-enabled: audit log write failed",
+        error instanceof Error ? error.message : "unknown error",
+      );
     }
 
     return enrollmentJson({ userId: request.userId, enabled: request.enabled });

@@ -39,7 +39,7 @@ moderation) need one shared way to record who did what.
   p_limit)` (ADMIN only, 1–100 rows, newest first, keyset on
   `(timestamp, id)`, admin rows only, with the actor's name).
 - **Screen:** `/admin/audit` ("Jurnal", last item in the admin menu): read-only
-  list, filter by type, "Mai vechi" for the next page, link to the edited
+  list of 25 rows per page, filter by type, "Mai vechi" for the next page, link to the edited
   record where an admin edit page exists.
 
 ## Out of scope

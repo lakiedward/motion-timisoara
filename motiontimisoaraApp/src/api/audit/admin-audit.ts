@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase'
 
 export const ADMIN_AUDIT_QUERY_KEY = ['admin-audit-log'] as const
-export const ADMIN_AUDIT_PAGE_SIZE = 50
+export const ADMIN_AUDIT_PAGE_SIZE = 25
 
 export type AdminAuditEntry = {
   id: string
