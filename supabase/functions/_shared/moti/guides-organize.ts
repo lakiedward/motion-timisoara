@@ -337,6 +337,35 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     path: "/profile",
     label: "Profilul meu",
   }),
+  ...bothPortals((portal) => {
+    const account = portal === "coach" ? "antrenor" : "club";
+    return {
+      key: "parent-account",
+      category: "Profil",
+      screens: ["profile"],
+      title: "Pot fi și părinte în Motion, nu doar organizator?",
+      answer: `Un cont Motion are un singur rol, deci nu poți trece contul de ${account} pe părinte. Pentru copilul tău faci un cont de părinte cu alt email.`,
+      // Every phrase that names a parent has at least three words, so "părinte" alone
+      // (for example "Cum adaug un părinte?") never opens this guide. No phrase uses
+      // "profil", which belongs to the profile guide.
+      phrases: [
+        `schimb din ${account} in parinte`,
+        "schimb rolul in parinte",
+        "trec pe rol de parinte",
+        "comut pe rol de parinte",
+        "as vrea sa fiu parinte",
+        "sa mi inscriu copilul din contul meu",
+      ],
+      steps: [
+        "Apasă „Deconectare”: pe site e în meniu (pe telefon, ☰ sus în stânga), iar în aplicație în „Cont”.",
+        "Apasă „Înregistrare” (în aplicație, „Creează cont”) și alege „Părinte”.",
+        `Completează „Creează cont de părinte” cu alt email decât cel de ${account}.`,
+        `Contul de ${account} rămâne neschimbat. Intri în el cu emailul vechi.`,
+      ],
+      path: "/profile",
+      label: portal === "coach" ? "Profilul meu" : "Deschide Profil club",
+    };
+  }),
   portalGuide("coach", {
     key: "profile",
     category: "Profil",
