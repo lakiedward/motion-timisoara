@@ -3,6 +3,7 @@ import { getEnrollmentAdultPrice, getEnrollmentChildPrices, validChildIds, type 
 import type { PriceSnapshot } from "../_shared/price-snapshot.ts";
 import { type CourseChoice, resolveCourseChoice, sessionsChoice } from "../_shared/course-package.ts";
 import { offerAcceptsEnrollments, SUBSCRIPTION_INACTIVE_MESSAGE } from "../_shared/subscription-access.ts";
+import { requireOfferClubApproved } from "../_shared/club-approval.ts";
 import { validateRenewal } from "./renewal.ts";
 
 interface ValidateRequest {
@@ -121,6 +122,12 @@ export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRol
       ageRange = activity;
       capacity = activity.capacity;
       offer = activity;
+    }
+    try {
+      await requireOfferClubApproved(supabaseAdmin, kind, entityId);
+    } catch (response) {
+      if (response instanceof Response) return response;
+      throw response;
     }
     let acceptsNew: boolean;
     try {

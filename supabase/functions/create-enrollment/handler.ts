@@ -4,6 +4,7 @@ import { completedEnrollmentPrices, notifyCashEnrollments, saveEnrollmentBatch }
 import { type CourseChoice, resolveCourseChoice, sessionsChoice } from "../_shared/course-package.ts";
 import { buildCheckoutAcceptance, type ClientAcceptance } from "../_shared/checkout-acceptance.ts";
 import { offerAcceptsEnrollments, subscriptionInactiveBody } from "../_shared/subscription-access.ts";
+import { requireOfferClubApproved } from "../_shared/club-approval.ts";
 import { createRenewal } from "./renewal.ts";
 
 interface EnrollmentRequest {
@@ -274,6 +275,12 @@ export function createEnrollmentHandler({ db: supabaseAdmin, getUser, getUserRol
       }
     }
 
+    try {
+      await requireOfferClubApproved(supabaseAdmin, kind, entityId);
+    } catch (response) {
+      if (response instanceof Response) return response;
+      throw response;
+    }
     if (newEnrollmentCount > 0) {
       let accepts: boolean;
       try {

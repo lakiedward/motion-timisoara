@@ -41,6 +41,7 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string } |
 
 class FakeDb {
   access = true;
+  clubApproved = true;
   rpcCalls: { name: string; args: Row }[] = [];
   rpcError: { code: string; message: string; details?: string } | null = null;
   broadcasts: unknown[] = [];
@@ -64,6 +65,7 @@ class FakeDb {
   removeChannel() { return Promise.resolve("ok"); }
   rpc(name: string, args: Row) {
     this.rpcCalls.push({ name, args: structuredClone(args) });
+    if (name === "enrollment_offer_club_approved") return Promise.resolve({ data: this.clubApproved, error: null });
     if (name === "enrollment_offer_has_access") return Promise.resolve({ data: this.access, error: null });
     if (this.rpcError) return Promise.resolve({ data: null, error: this.rpcError });
     return Promise.resolve({
@@ -190,6 +192,29 @@ Deno.test("an offer without platform access and database refusals keep their cod
   const raw = await create(body);
   equal(raw.status, 409, "Unknown refusal status");
   equal(await raw.json(), { error: "Nu am putut salva cumpărarea. Reîncearcă." }, "Database text stays on the server");
+});
+
+Deno.test("a renewal for a course of a club that is not approved is refused before any write", async () => {
+  const { create, validate, db } = setup();
+  const quote = (await (await validate({ renewEnrollmentId: UUIDS["enr-active"], sessionPackageSize: 5 })).json()).renewal;
+  db.clubApproved = false;
+  const closed = await (await validate({ renewEnrollmentId: UUIDS["enr-active"], sessionPackageSize: 5 })).json();
+  equal([closed.renewal.eligible, closed.renewal.code, closed.renewal.reason],
+    [false, "CLUB_NOT_APPROVED", "Clubul organizator nu este aprobat momentan. Înscrierile sunt oprite."], "Quote shows the club gate");
+  for (const paymentMethod of ["CASH", "CARD"]) {
+    const refused = await create({ renewEnrollmentId: UUIDS["enr-active"], sessionPackageSize: 5, paymentMethod, billingDetails: billing,
+      priceVersion: quote.priceVersion, acceptance: { termsVersion: TERMS_VERSION, rulesFingerprint: "none" } });
+    equal(refused.status, 409, "Club gate status");
+    equal(await refused.json(), { error: "Clubul organizator nu este aprobat momentan. Înscrierile sunt oprite.", code: "CLUB_NOT_APPROVED" },
+      "Club gate body");
+  }
+  equal(db.rpcCalls.some((call) => call.name === "start_course_renewal"), false, "No renewal written");
+  db.clubApproved = true;
+  db.rpcError = { code: "23514", message: "Clubul organizator nu este aprobat momentan. Înscrierile sunt oprite.", details: "CLUB_NOT_APPROVED" };
+  const raced = await create({ renewEnrollmentId: UUIDS["enr-active"], sessionPackageSize: 5, paymentMethod: "CASH",
+    priceVersion: quote.priceVersion, acceptance: { termsVersion: TERMS_VERSION, rulesFingerprint: "none" } });
+  equal(raced.status, 409, "Database gate status");
+  equal((await raced.json()).code, "CLUB_NOT_APPROVED", "Database gate code");
 });
 
 Deno.test("more than 100 sessions at once is refused before any write", async () => {

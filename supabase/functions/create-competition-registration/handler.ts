@@ -117,6 +117,9 @@ export function createCompetitionRegistrationHandler({
           ...(error.details === "SUBSCRIPTION_INACTIVE"
             ? { code: "SUBSCRIPTION_INACTIVE" }
             : {}),
+          ...(error.details === "CLUB_NOT_APPROVED"
+            ? { code: "CLUB_NOT_APPROVED" }
+            : {}),
         },
         status,
       );

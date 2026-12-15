@@ -301,6 +301,27 @@ months and rounds closed more than 24 months ago are deleted. A trigger erases a
 `profiles.deleted_at` is set (soft account deletion). No push is enqueued yet (PR 2). Isolated test (replays
 every migration): `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`.
 
+00174 (`codex/feat-admin-feedback-list`) and 00175 (`codex/feat-feedback-parent`) are held by open branches.
+00176 is reserved for club rejection and approval withdrawal (adds `clubs.rejected_at`, `rejected_by`,
+`rejection_reason`, `rejection_kind`; redefines `approve_club` and `admin_clubs`; does not touch `offer_listed`).
+
+`00177_club_approval_gate.sql` (branch `codex/fix-unapproved-club-offers`) is NOT applied remotely yet.
+Independent of 00174–00176. Offers of a club with `approved_at IS NULL` (pending, or approval withdrawn) are
+no longer public and take no new enrollment or checkout; offers with `club_id IS NULL` are unchanged.
+Adds `private.offer_club_approved(uuid)` (not executable by clients). Replaces `public.offer_listed` (00116;
+same signature, SECURITY DEFINER, `search_path`, grants) so its public branch also needs an approved club; the
+COACH/CLUB/ADMIN branch and the parent's own-enrollment branch stay, so organizer panels, admin and the parent's
+existing enrollments and payments read as before. Adds `public.enrollment_offer_club_approved(kind, entity_id)`
+(service_role only), used by `validate-enrollment`, `create-enrollment` (including renewals and packages),
+`validate-`/`create-competition-registration`, `create-payment-intent` and `create-checkout-session`, which answer
+409 `{ code: "CLUB_NOT_APPROVED", error: "Clubul organizator nu este aprobat momentan. Înscrierile sunt oprite." }`.
+New BEFORE INSERT triggers `enforce_enrollment_club_approved` on `enrollments` and
+`enforce_payment_club_approved` on `payments` raise 23514 with DETAIL `CLUB_NOT_APPROVED`, so every checkout RPC
+(enrollment batch, competition registration, course renewal) refuses new rows; existing rows are never updated.
+Deploy those six Edge functions after the migration. Isolated test (replays every migration):
+`pwsh -NoProfile -File supabase/tests/club-approval-gate/run.ps1` (`-Baseline` replays without 00177 and
+expects the contract to fail).
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
