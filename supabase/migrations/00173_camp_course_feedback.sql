@@ -155,6 +155,23 @@ AS $$
         OR private.caller_feedback_access(p_offer_kind, p_offer_id) IS NOT NULL
 $$;
 
+-- A hidden answer stays readable for its parent, the offer owner and admin; assigned coaches lose it.
+CREATE FUNCTION private.feedback_answer_visible(p_parent_id UUID, p_offer_kind TEXT, p_offer_id UUID, p_hidden BOOLEAN)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    SELECT (p_parent_id = (SELECT auth.uid()) AND (SELECT private.caller_is_active()))
+        OR CASE private.caller_feedback_access(p_offer_kind, p_offer_id)
+               WHEN 'OWNER' THEN true
+               WHEN 'ADMIN' THEN true
+               WHEN 'COACH' THEN NOT coalesce(p_hidden, false)
+               ELSE false
+           END
+$$;
+
 CREATE FUNCTION private.feedback_parent_enrolled(p_parent_id UUID, p_offer_kind TEXT, p_offer_id UUID)
 RETURNS BOOLEAN
 LANGUAGE sql
@@ -204,7 +221,8 @@ CREATE POLICY feedback_answers_select ON public.feedback_answers
     USING (EXISTS (
         SELECT 1 FROM public.feedback_rounds r
         WHERE r.id = round_id
-          AND private.feedback_row_visible(r.parent_id, r.offer_kind, coalesce(r.camp_id, r.course_id))
+          AND private.feedback_answer_visible(r.parent_id, r.offer_kind, coalesce(r.camp_id, r.course_id),
+                                              feedback_answers.hidden_at IS NOT NULL)
     ));
 
 -- Parent RPCs ----------------------------------------------------------------------------------------
@@ -639,6 +657,7 @@ CREATE TRIGGER profiles_erase_feedback
 
 REVOKE ALL ON FUNCTION private.caller_feedback_access(TEXT, UUID),
     private.feedback_row_visible(UUID, TEXT, UUID),
+    private.feedback_answer_visible(UUID, TEXT, UUID, BOOLEAN),
     private.feedback_parent_enrolled(UUID, TEXT, UUID),
     private.require_feedback_parent(),
     private.open_due_feedback_rounds(),
@@ -647,6 +666,7 @@ REVOKE ALL ON FUNCTION private.caller_feedback_access(TEXT, UUID),
     private.erase_feedback_of_deleted_profile()
     FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.feedback_row_visible(UUID, TEXT, UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.feedback_answer_visible(UUID, TEXT, UUID, BOOLEAN) TO authenticated;
 GRANT EXECUTE ON FUNCTION private.run_daily_feedback_jobs() TO service_role;
 
 REVOKE ALL ON FUNCTION public.my_open_feedback_rounds(),
