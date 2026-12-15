@@ -10,7 +10,7 @@ GRANT USAGE ON SCHEMA public, auth TO anon, authenticated, service_role;
 \i /tmp/migrations/00001_schema.sql
 ALTER TABLE public.club_invitation_codes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.clubs ENABLE ROW LEVEL SECURITY;
-\i /tmp/migrations/00167_preview_club_invitation.sql
+\i /tmp/migrations/00168_preview_club_invitation.sql
 
 CREATE FUNCTION public.test_uuid(v INTEGER) RETURNS UUID LANGUAGE sql IMMUTABLE AS $$
     SELECT ('00000000-0000-0000-0000-' || lpad(v::TEXT,12,'0'))::UUID

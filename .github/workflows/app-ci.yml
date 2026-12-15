@@ -10,7 +10,7 @@ on:
       - 'supabase/migrations/00084_location_reverse_cache.sql'
       - 'supabase/migrations/00085_location_reverse_provider.sql'
       - 'supabase/tests/location-reverse/**'
-      - 'supabase/migrations/00167_preview_club_invitation.sql'
+      - 'supabase/migrations/00168_preview_club_invitation.sql'
       - 'supabase/tests/club-invitation-preview/**'
       - 'supabase/functions/moti-guide/**'
       - 'supabase/functions/_shared/moti/**'
