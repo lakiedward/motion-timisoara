@@ -197,6 +197,28 @@ SECURITY DEFINER, executable by anon and authenticated: it returns only `status`
 unchanged. Until it is applied, the page works without the club name. Isolated test:
 `pwsh -NoProfile -File supabase/tests/club-invitation-preview/run.ps1`.
 
+`00169_club_owned_by_coach.sql` (branch `codex/feat-club-owner-coach-db`) is NOT applied remotely yet.
+It comes after 00166 and 00168 (on master, applied remotely on 2026-12-15) and after 00167, still
+reserved by open PR #514; it does not
+depend on them. A COACH account may own a club through `clubs.owner_user_id`; `profiles.role`
+stays COACH (spec `docs/superpowers/specs/2026-12-15-club-from-coach-account.md`). New
+`private.caller_owns_club(uuid)` (owner and `caller_is_active()`, no client grants). Club rights
+now follow ownership instead of the CLUB role in `camps_insert`, `competitions_insert`, the four
+`camp_templates` policies, `save_camp_template`, `activity_attendance_roster` (the activity's coach,
+or the owner of an approved club), `get_cash_payments`, `record_attendance_transaction` (a coach
+owner records manual attendance on his club's other courses, never QR there; his own courses keep
+QR), `private.is_camp_location_staff`, `private.location_session_audience` and the read/status
+branch of `private.coach_live_location_transaction`. A coach who is only a member gains nothing;
+CLUB accounts are unchanged. The `club_announcements` policies and `private.list_coach_live_locations`
+already worked by ownership and are not redefined. `clubs_insert` (00011) is tightened to ADMIN
+only: before, any signed-in user could insert a club owned by himself, which with ownership-based
+rights would have given a PARENT or COACH club rights on a self-made club; clubs are created only by
+`register-club` and `create_own_club` (service role). New `public.create_own_club(...)`, service_role
+only: a COACH with a coach profile and no club gets a club pending approval, its sports and a
+`club_coaches` row; no role change. Isolated test (replays every migration):
+`pwsh -NoProfile -File supabase/tests/club-owned-by-coach/run.ps1`; add `-Baseline` to replay
+without 00169 and check that CLUB, member and coach results were the same before.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
