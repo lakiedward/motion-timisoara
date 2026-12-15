@@ -69,8 +69,11 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
   if (
     find('own-club') &&
     (/\bclub\w* propri\w*\b/.test(q) ||
-      /\b(fac|creez|deschid|infiintez|pornesc)\w* (si )?(un |o )?club(ul)?\b/.test(q) ||
-      (/\b(comut\w*|trec\w*|schimb\w*)\b/.test(q) && /\bantrenor\b/.test(q) && /\bclub\b/.test(q)))
+      /\b(fac|creez|deschid|infiintez|pornesc)\w* (si )?(un |o )?(cont (de |pentru )?)?club(ul)?\b/.test(q) ||
+      (/\b(comut\w*|trec\w*|schimb\w*)\b/.test(q) &&
+        /\b(intre|panou\w*)\b/.test(q) &&
+        /\bantrenor\b/.test(q) &&
+        /\bclub\b/.test(q)))
   )
     return open('own-club')
   if (

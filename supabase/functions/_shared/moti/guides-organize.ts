@@ -212,7 +212,7 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
       "primesc bani online",
       "plata online",
       "contul bancar pentru incasari",
-      ...(portal === "coach" ? ["stripe pentru club", "plati cu cardul la club"] : []),
+      ...(portal === "coach" ? ["stripe pentru club"] : []),
     ],
     steps: [
       "Deschide „Panou” din meniu.",
@@ -366,7 +366,7 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
       "am primit un link de la club",
     ],
     steps: [
-      "Link: deschide linkul primit și apasă „Intră în club”. Merge o singură dată, timp de 14 zile.",
+      "Link: deschide linkul primit și apasă „Intră în club”. Dacă nu ești conectat, apasă întâi „Am deja cont”. Merge o singură dată, timp de 14 zile.",
       "Cod: deschide „Profilul meu” și, la „Cluburile mele”, completează „Cod de club”.",
       "Apasă „Alătură-te clubului”. Linkul sau codul îl face clubul din pagina Antrenori.",
     ],
@@ -391,7 +391,7 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
       "cui verificat la anaf",
     ],
     steps: [
-      "Deschide „Panou” și, la „Adaugă”, apasă „Creează clubul propriu”.",
+      "Deschide „Panou” și, la „Adaugă”, apasă „Creează clubul propriu”. Dacă ai deja club, butonul nu mai apare: treci pe „Club” din comutator.",
       "Completează „Nume club”, „CUI”, „Telefon club”, „Oraș (opțional)” și sporturile. CUI-ul îl verificăm la ANAF.",
       "Apasă „Creează clubul”. Până îl aprobă un administrator Motion vezi „Clubul tău așteaptă aprobarea” și poți completa profilul clubului.",
       "Treci între panouri cu comutatorul „Antrenor | Club” din capul panoului.",

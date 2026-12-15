@@ -143,6 +143,22 @@ describe('December 15 guides', () => {
     expect(await ask(role, question)).toMatchObject({ kind: 'guide', guide: { id } })
   })
 
+  test.each([
+    ['COACH', 'Cum îmi fac cont de club?', 'coach.own-club'],
+    ['COACH', 'Cum trec între panoul de antrenor și cel de club?', 'coach.own-club'],
+  ] as const)('%s: %s → %s', async (role, question, id) => {
+    expect(await ask(role, question)).toMatchObject({ kind: 'guide', guide: { id } })
+  })
+
+  test.each([
+    ['CLUB', 'Cum schimb un antrenor în club?'],
+    ['CLUB', 'Cum trec un antrenor din curs în altul la club?'],
+    ['COACH', 'Cum schimb un antrenor în club?'],
+  ] as const)('%s: %s does not open the own club guide', async (role, question) => {
+    const answer = await ask(role, question)
+    expect(answer.kind === 'guide' ? answer.guide.id : answer.kind).not.toBe('coach.own-club')
+  })
+
   test('a club account asking for its own club gets no coach guide', async () => {
     const answer = await ask('CLUB', 'Cum îmi fac un club?')
     expect(JSON.stringify(answer)).not.toContain('own-club')
