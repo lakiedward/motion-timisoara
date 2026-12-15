@@ -314,6 +314,22 @@ returned). No table, policy or grant on the feedback tables changes. See
 PR #531) is club rejection and approval withdrawal (adds `clubs.rejected_at`, `rejected_by`, `rejection_reason`,
 `rejection_kind`; redefines `approve_club` and `admin_clubs`; does not touch `offer_listed`).
 
+`00176_club_rejection.sql` (branch `codex/feat-admin-club-rejection`) is NOT applied remotely yet. Apply it
+after 00170 (already applied remotely), whose `private.write_admin_audit` it calls. 00174 is in master
+and 00175 is taken by PR #527; the three are independent. Adds `clubs.rejected_at`, `rejected_by` (`ON DELETE SET NULL`
+to `profiles`), `rejection_reason` (10–500 characters) and `rejection_kind` (`REJECTED` or `WITHDRAWN`), with
+checks that the four are set together and never on an approved club. SELECT on the four columns is revoked
+from anon and authenticated; the owner reads them through `my_club()`, the admin through `admin_clubs()`
+(recreated with `rejected_at`, `rejection_kind`, `rejection_reason`, `rejected_by_name`). `guard_club_approval`
+also protects the new columns. New ADMIN-only RPCs (EXECUTE for authenticated): `reject_club(uuid, text)` for a
+pending club (HINT `club_already_approved` otherwise) and `unapprove_club(uuid, text)` for an approved one
+(clears the approval, HINT `club_not_approved` otherwise); a bad reason gets HINT `club_rejection_reason`.
+Both write `club.reject` / `club.unapprove` to the audit log; `approve_club` clears the rejection. After a
+withdrawal the club's offers close through 00177 (`offer_listed` and the enrollment/payment triggers); apply
+00177 with or before 00176.
+See `docs/superpowers/specs/2026-12-15-admin-club-rejection.md`. Isolated test:
+`pwsh -NoProfile -File supabase/tests/admin-club-rejection/run.ps1`.
+
 `00177_club_approval_gate.sql` (branch `codex/fix-unapproved-club-offers`) is NOT applied remotely yet.
 Independent of 00174–00176. Offers of a club with `approved_at IS NULL` (pending, or approval withdrawn) are
 no longer public and take no new enrollment or checkout; offers with `club_id IS NULL` are unchanged.

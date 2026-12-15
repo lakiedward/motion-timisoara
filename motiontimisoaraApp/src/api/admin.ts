@@ -338,7 +338,11 @@ export type AdminClub = Pick<
   | 'company_address'
   | 'company_reg_number'
   | 'approved_at'
->
+  | 'rejected_at'
+  | 'rejection_reason'
+> & { rejection_kind: ClubRejectionKind | null; rejected_by_name: string | null }
+
+export type ClubRejectionKind = 'REJECTED' | 'WITHDRAWN'
 
 export async function getAllClubs(): Promise<AdminClub[]> {
   const { data, error } = await supabase.rpc('admin_clubs')
@@ -349,6 +353,31 @@ export async function getAllClubs(): Promise<AdminClub[]> {
 export async function approveClub(id: string) {
   const { error } = await supabase.rpc('approve_club', { p_club_id: id })
   if (error) throw error
+}
+
+const CLUB_DECISION_ERRORS: Record<string, string> = {
+  club_rejection_reason: 'Scrie un motiv între 10 și 500 de caractere.',
+  club_already_approved: 'Clubul a fost aprobat între timp. Reîncarcă lista.',
+  club_not_approved: 'Clubul nu mai e aprobat. Reîncarcă lista.',
+}
+
+async function decideClub(rpc: 'reject_club' | 'unapprove_club', id: string, reason: string) {
+  const { error } = await supabase.rpc(rpc, { p_club_id: id, p_reason: reason.trim() })
+  if (error) {
+    const known = error.hint ? CLUB_DECISION_ERRORS[error.hint] : undefined
+    throw new Error(
+      known ?? (rpc === 'reject_club' ? 'Nu am putut respinge clubul.' : 'Nu am putut retrage aprobarea.'),
+      { cause: error },
+    )
+  }
+}
+
+export function rejectClub(id: string, reason: string) {
+  return decideClub('reject_club', id, reason)
+}
+
+export function withdrawClubApproval(id: string, reason: string) {
+  return decideClub('unapprove_club', id, reason)
 }
 
 export type CourseEnrollmentCounts = { active: number; pending: number }

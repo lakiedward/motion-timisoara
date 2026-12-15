@@ -8,6 +8,8 @@ import AdminClubsPage from './AdminClubsPage'
 import {
   approveClub,
   getAllClubs,
+  rejectClub,
+  withdrawClubApproval,
   getAllCourses,
   type AdminClub,
   type AdminCourse,
@@ -16,6 +18,8 @@ import {
 vi.mock('@/api/admin', () => ({
   approveClub: vi.fn(),
   getAllClubs: vi.fn(),
+  rejectClub: vi.fn(),
+  withdrawClubApproval: vi.fn(),
   getAllCourses: vi.fn(),
 }))
 
@@ -48,6 +52,10 @@ function club(over: Partial<AdminClub> & { id: string; name: string }): AdminClu
     company_address: null,
     company_reg_number: null,
     approved_at: '2026-09-01T00:00:00Z',
+    rejected_at: null,
+    rejection_kind: null,
+    rejection_reason: null,
+    rejected_by_name: null,
     ...over,
   }
 }
@@ -354,10 +362,126 @@ test('Aprobă cere confirmare, apoi aprobă clubul și reîncarcă lista', async
   ])
   renderPage()
   await asteaptaLista()
-  await user.click(screen.getByRole('button', { name: 'Aprobă' }))
+  await user.click(screen.getByRole('button', { name: 'Aprobă Club Nou' }))
   const dialog = await screen.findByRole('alertdialog', { name: 'Aprobi clubul Club Nou?' })
   expect(approveClub).not.toHaveBeenCalled()
   await user.click(within(dialog).getByRole('button', { name: 'Aprobă clubul' }))
   await waitFor(() => expect(approveClub).toHaveBeenCalledWith('n'))
   await waitFor(() => expect(mockedClubs).toHaveBeenCalledTimes(2))
+})
+
+test('Respinge cere un motiv de cel puțin 10 caractere, apoi respinge clubul', async () => {
+  const user = userEvent.setup()
+  vi.mocked(rejectClub).mockResolvedValue(undefined)
+  mockedClubs.mockResolvedValue([
+    ...listaNesortata(),
+    club({ id: 'n', name: 'Club Nou', approved_at: null }),
+  ])
+  renderPage()
+  await asteaptaLista()
+  await user.click(screen.getByRole('button', { name: 'Respinge Club Nou' }))
+  const dialog = await screen.findByRole('alertdialog', { name: 'Respingi clubul Club Nou?' })
+  const confirma = within(dialog).getByRole('button', { name: 'Respinge clubul' })
+  const motiv = within(dialog).getByLabelText('Motivul (îl va vedea proprietarul)')
+  await user.type(motiv, 'scurt')
+  expect(confirma).toBeDisabled()
+  expect(dialog).toHaveTextContent('Cel puțin 10 caractere (5/500).')
+  await user.type(motiv, ' dar acum e destul')
+  expect(confirma).toBeEnabled()
+  await user.click(confirma)
+  await waitFor(() =>
+    expect(rejectClub).toHaveBeenCalledWith('n', 'scurt dar acum e destul'),
+  )
+  await waitFor(() => expect(mockedClubs).toHaveBeenCalledTimes(2))
+})
+
+test('cluburile respinse apar separat, cu motivul, și pot fi aprobate', async () => {
+  mockedClubs.mockResolvedValue([
+    ...listaNesortata(),
+    club({ id: 'n', name: 'Club Nou', approved_at: null }),
+    club({
+      id: 'r',
+      name: 'Club Respins',
+      approved_at: null,
+      rejected_at: '2026-12-10T10:00:00Z',
+      rejection_kind: 'REJECTED',
+      rejection_reason: 'Datele firmei nu se potrivesc',
+      rejected_by_name: 'Ana Admin',
+    }),
+    club({
+      id: 'w',
+      name: 'Club Retras',
+      approved_at: null,
+      rejected_at: '2026-12-11T10:00:00Z',
+      rejection_kind: 'WITHDRAWN',
+      rejection_reason: 'Reclamații repetate de la părinți',
+      rejected_by_name: null,
+    }),
+  ])
+  renderPage()
+  await asteaptaLista()
+  const deAprobat = screen.getByRole('region', { name: 'De aprobat' })
+  expect(within(deAprobat).queryByText('Club Respins')).not.toBeInTheDocument()
+  const respinse = screen.getByRole('region', { name: 'Respinse sau cu aprobarea retrasă' })
+  expect(within(respinse).getByText('Respins')).toBeInTheDocument()
+  expect(within(respinse).getByText('Aprobare retrasă')).toBeInTheDocument()
+  expect(respinse).toHaveTextContent('Datele firmei nu se potrivesc')
+  expect(respinse).toHaveTextContent('de Ana Admin')
+  expect(within(respinse).getByRole('button', { name: 'Aprobă Club Respins' })).toBeInTheDocument()
+  expect(within(respinse).queryByRole('button', { name: /^Respinge/ })).not.toBeInTheDocument()
+})
+
+test('Retrage aprobarea unui club aprobat cere motiv și spune că ofertele se închid', async () => {
+  const user = userEvent.setup()
+  vi.mocked(withdrawClubApproval).mockResolvedValue(undefined)
+  mockedClubs.mockResolvedValue(listaNesortata())
+  renderPage()
+  await asteaptaLista()
+  await user.click(screen.getByRole('button', { name: 'Retrage aprobarea pentru Alpha Club' }))
+  const dialog = await screen.findByRole('alertdialog', {
+    name: 'Retragi aprobarea clubului Alpha Club?',
+  })
+  expect(dialog).toHaveTextContent('Clubul și ofertele lui dispar de pe site')
+  await user.type(
+    within(dialog).getByLabelText('Motivul (îl va vedea proprietarul)'),
+    'Firma a fost radiată',
+  )
+  await user.click(within(dialog).getByRole('button', { name: 'Retrage aprobarea' }))
+  await waitFor(() =>
+    expect(withdrawClubApproval).toHaveBeenCalledWith('a', 'Firma a fost radiată'),
+  )
+  await waitFor(() =>
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+  )
+})
+
+test('motivul lung se vede pe două rânduri, iar „Mai mult” îl arată întreg', async () => {
+  const user = userEvent.setup()
+  const scroll = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120)
+  const client = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40)
+  mockedClubs.mockResolvedValue([
+    ...listaNesortata(),
+    club({
+      id: 'r',
+      name: 'Club Respins',
+      approved_at: null,
+      rejected_at: '2026-12-10T10:00:00Z',
+      rejection_kind: 'REJECTED',
+      rejection_reason: 'Datele firmei nu se potrivesc cu cele de la ANAF. '.repeat(8).trim(),
+      rejected_by_name: 'Ana Admin',
+    }),
+  ])
+  renderPage()
+  await asteaptaLista()
+  const respinse = screen.getByRole('region', { name: 'Respinse sau cu aprobarea retrasă' })
+  const motiv = within(respinse).getByText(/^Datele firmei/)
+  expect(motiv).toHaveClass('line-clamp-2')
+  await user.click(within(respinse).getByRole('button', { name: 'Mai mult' }))
+  expect(motiv).not.toHaveClass('line-clamp-2')
+  expect(within(respinse).getByRole('button', { name: 'Mai puțin' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  )
+  scroll.mockRestore()
+  client.mockRestore()
 })
