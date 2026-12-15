@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils'
 import type { PortalNavItem } from '@/layout/navigation'
 import { usesNativeNavigation } from '@/layout/native/native-runtime'
 import { MotiButton } from '@/features/moti/MotiButton'
+import { PortalViewSwitch } from '@/features/own-club/PortalViewSwitch'
 
 export type { PortalNavItem } from '@/layout/navigation'
 
@@ -253,6 +254,7 @@ export function PortalLayout({
   if (usesNativeNavigation()) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-6">
+        <PortalViewSwitch />
         <Outlet />
       </div>
     )
@@ -335,6 +337,7 @@ export function PortalLayout({
       </header>
 
       <main className="mx-auto max-w-6xl p-6">
+        <PortalViewSwitch />
         <Outlet />
       </main>
     </div>

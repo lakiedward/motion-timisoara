@@ -5,8 +5,14 @@ import { vi } from 'vitest'
 import CoreLayout from './CoreLayout'
 import { isFabAccountVisible } from './fab-account'
 
-const auth = vi.hoisted(() => ({ user: null as null | { name: string; email: string; role: string } }))
+const auth = vi.hoisted(() => ({
+  user: null as null | { name: string; email: string; role: string },
+}))
 
+vi.mock(
+  '@/features/own-club/use-acting-as',
+  async () => (await import('@/test/own-club')).withoutOwnedClub,
+)
 vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({ user: auth.user, loading: false, profileError: null, refresh: vi.fn() }),
 }))
@@ -39,7 +45,13 @@ test('signed-in user gets a 48px account shortcut and bottom room for the last c
   const { container } = renderAt('/despre')
   const fab = screen.getByRole('link', { name: 'Contul meu' })
   expect(fab).toHaveAttribute('href', '/account')
-  expect(fab).toHaveClass('size-12', 'rounded-full', 'bg-primary', 'lg:hidden', 'focus-visible:outline-2')
+  expect(fab).toHaveClass(
+    'size-12',
+    'rounded-full',
+    'bg-primary',
+    'lg:hidden',
+    'focus-visible:outline-2',
+  )
   expect(fab).not.toHaveClass('size-touch-target')
   expect(container.firstElementChild).toHaveClass('pb-20', 'lg:pb-0')
 })

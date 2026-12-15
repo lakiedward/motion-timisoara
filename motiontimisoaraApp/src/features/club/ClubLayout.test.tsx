@@ -5,6 +5,10 @@ import { vi } from 'vitest'
 
 import ClubLayout from './ClubLayout'
 
+vi.mock(
+  '@/features/own-club/use-acting-as',
+  async () => (await import('@/test/own-club')).withoutOwnedClub,
+)
 vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({
     user: {
@@ -97,7 +101,9 @@ test('menu, logout and close meet the 44px tap class; CLUB label is in chrome', 
   const user = userEvent.setup()
   renderLayout()
   expect(screen.getByRole('button', { name: 'Meniu' }).className).toMatch(/size-touch-target/)
-  expect(screen.getByRole('button', { name: 'Deconectare' }).className).toMatch(/min-h-touch-target/)
+  expect(screen.getByRole('button', { name: 'Deconectare' }).className).toMatch(
+    /min-h-touch-target/,
+  )
   expect(screen.getByRole('button', { name: 'Deconectare' }).className).toMatch(
     /focus-visible:outline-ring/,
   )

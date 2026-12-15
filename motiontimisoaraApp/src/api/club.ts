@@ -55,6 +55,7 @@ export interface CreateManagedCoachInput {
   phone?: string
   bio?: string
   sportIds?: string[]
+  as?: 'club'
 }
 export interface CreateManagedCoachResult {
   userId: string
@@ -64,7 +65,9 @@ export interface CreateManagedCoachResult {
 export async function createManagedCoach(
   input: CreateManagedCoachInput,
 ): Promise<CreateManagedCoachResult> {
-  const { data, error } = await supabase.functions.invoke('create-managed-coach', { body: input })
+  const { as, ...fields } = input
+  const body = as ? { ...fields, as } : fields
+  const { data, error } = await supabase.functions.invoke('create-managed-coach', { body })
   if (error) {
     let msg = 'Nu am putut crea antrenorul.'
     const ctx = (

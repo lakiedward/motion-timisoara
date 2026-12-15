@@ -1,8 +1,10 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 
 import { useAuth } from '@/lib/auth-context'
-import type { Role } from '@/api/auth'
+import { roleHome, type Role } from '@/api/auth'
 import { Button } from '@/components/ui/button'
+import { useOwnedClub } from '@/features/own-club/use-acting-as'
+import { ClubActingContext } from '@/features/own-club/club-acting'
 
 function FullScreenLoader() {
   return (
@@ -25,7 +27,6 @@ function ProfileLoadError({ message, onRetry }: { message: string; onRetry: () =
   )
 }
 
-/** Gate: requires an authenticated user; otherwise redirects to /login with returnUrl. */
 export function RequireAuth() {
   const { user, loading, profileError, refresh } = useAuth()
   const location = useLocation()
@@ -39,7 +40,6 @@ export function RequireAuth() {
   return <Outlet />
 }
 
-/** Gate: requires the user's role to be in `roles`; otherwise redirects home. */
 export function RequireRole({ roles }: { roles: Role[] }) {
   const { user, loading, profileError, refresh } = useAuth()
   const location = useLocation()
@@ -52,4 +52,28 @@ export function RequireRole({ roles }: { roles: Role[] }) {
   }
   if (!roles.includes(user.role)) return <Navigate to="/" replace />
   return <Outlet />
+}
+
+export function RequireClubAccess() {
+  const { user, loading, profileError, refresh } = useAuth()
+  const owned = useOwnedClub()
+  const location = useLocation()
+  if (loading) return <FullScreenLoader />
+  if (profileError)
+    return <ProfileLoadError message={profileError} onRetry={() => void refresh()} />
+  if (!user) {
+    const returnUrl = encodeURIComponent(location.pathname + location.search)
+    return <Navigate to={`/login?returnUrl=${returnUrl}`} replace />
+  }
+  if (user.role === 'CLUB') return <Outlet />
+  if (user.role !== 'COACH') return <Navigate to="/" replace />
+  if (owned.loading) return <FullScreenLoader />
+  if (owned.error)
+    return <ProfileLoadError message="Nu am putut verifica clubul tău." onRetry={owned.refetch} />
+  if (!owned.ownedClub) return <Navigate to={roleHome(user.role)} replace />
+  return (
+    <ClubActingContext.Provider value="club">
+      <Outlet />
+    </ClubActingContext.Provider>
+  )
 }

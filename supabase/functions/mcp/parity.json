@@ -36,6 +36,7 @@
     "ratings.ts",
     "coach-registration/index.ts",
     "coach-registration/club-membership.ts",
+    "coach-registration/own-club.ts",
     "stripe-connect.ts",
     "subscriptions/billing.ts",
     "live-location/discovery.ts",
@@ -943,6 +944,9 @@
     },
     "coach-registration/club-membership.ts#previewClubInvitation": {
       "excluded": "Public preview for the /invitatie link page, read before sign-in; an assistant has no invitation link to open."
+    },
+    "coach-registration/own-club.ts#createOwnClub": {
+      "excluded": "Account onboarding flow, done in the app: the coach checks the club's CUI with ANAF and the club then waits for admin approval."
     },
     "stripe-connect.ts#isStripeUnavailable": {
       "excluded": "UI helper for Stripe errors; Stripe flows are outside v1."

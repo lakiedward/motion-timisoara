@@ -10,9 +10,12 @@ import { usesNativeNavigation } from '@/layout/native/native-runtime'
 import { useAuth } from '@/lib/auth-context'
 import { useRouteTitle } from '@/lib/page-title'
 import { MotiProvider } from '@/features/moti/MotiProvider'
+import { useActingAs } from '@/features/own-club/use-acting-as'
 
 export default function RootLayout() {
   const { user } = useAuth()
+  const { view } = useActingAs()
+  const navRole = user?.role === 'COACH' && view === 'club' ? 'CLUB' : (user?.role ?? null)
   useRouteTitle()
   return (
     <MotiProvider>
@@ -20,7 +23,7 @@ export default function RootLayout() {
       <PushListener />
       <NativePaymentListener />
       {usesNativeNavigation() ? (
-        <NativeAppShell role={user?.role ?? null}>
+        <NativeAppShell role={navRole}>
           <Outlet />
         </NativeAppShell>
       ) : (

@@ -10,6 +10,7 @@ import { AuthFields } from './AuthFields'
 import { GoogleSignInButton } from './GoogleSignInButton'
 import { loginErrorMessage } from './login-error'
 import { loginDestination, useReturnUrl, withReturnUrl } from './return-url'
+import { portalHome } from '@/features/own-club/portal-view'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { signInWithPassword } from '@/api/auth'
@@ -47,7 +48,8 @@ export default function LoginPage() {
   }
 
   if (!isSubmitting) {
-    if (user) return <Navigate to={loginDestination(user.role, returnUrl)} replace />
+    if (user)
+      return <Navigate to={loginDestination(user.role, returnUrl, portalHome(user))} replace />
     if (loading) {
       return (
         <div role="status" aria-label="Se încarcă" className="grid min-h-dvh place-items-center">
