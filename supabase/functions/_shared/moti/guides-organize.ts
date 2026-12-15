@@ -334,7 +334,7 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     screens: ["profile"],
     title: "Cum ajung la panoul meu de antrenor?",
     answer:
-      "Dacă ți-ai făcut clubul din contul de antrenor, revii cu comutatorul „Antrenor | Club” din capul panoului.",
+      "Comutatorul „Antrenor | Club” există doar într-un cont de antrenor care are club. Un cont făcut direct ca club nu poate comuta.",
     phrases: [
       "panoul de antrenor",
       "panoul meu de antrenor",

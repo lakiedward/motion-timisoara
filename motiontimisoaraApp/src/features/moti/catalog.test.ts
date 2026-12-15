@@ -197,8 +197,19 @@ describe('December 15 guides', () => {
   })
 
   test.each([
+    'Cum comut între antrenor și club?',
+    'Cum trec între club și antrenor?',
+    'Cum schimb între panoul de club și cel de antrenor?',
+  ])('CLUB: %s opens the switch guide, which says a club-only account cannot switch', async (question) => {
+    const answer = await ask('CLUB', question)
+    expect(answer).toMatchObject({ kind: 'guide', guide: { id: 'club.coach-view' } })
+    if (answer.kind === 'guide') expect(answer.guide.answer).toContain('nu poate comuta')
+  })
+
+  test.each([
     'Cum dau înapoi accesul unui antrenor?',
     'Cum revine un antrenor eliminat?',
+    'Cum trec un antrenor de la un curs la altul?',
   ])('CLUB: %s does not open the way back to the coach panel', async (question) => {
     const answer = await ask('CLUB', question)
     expect(answer.kind === 'guide' ? answer.guide.id : answer.kind).not.toBe('club.coach-view')

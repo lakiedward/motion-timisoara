@@ -95,7 +95,11 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
     return open('own-club')
   if (
     find('coach-view') &&
-    /\b(panou\w* (de )?antrenor|(revin|inapoi|comut\w*) (la|pe) antrenor)\b/.test(q)
+    (/\b(panou\w* (de )?antrenor|(revin|inapoi|comut\w*) (la|pe) antrenor)\b/.test(q) ||
+      (/\b(comut\w*|trec\w*|schimb\w*)\b/.test(q) &&
+        /\bintre\b/.test(q) &&
+        /\bantrenor\b/.test(q) &&
+        /\bclub\w*\b/.test(q)))
   )
     return open('coach-view')
   if (
