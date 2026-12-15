@@ -91,6 +91,19 @@ test('revoking asks first, then cancels the code and reloads the list', async ()
   await waitFor(() => expect(revoke).toHaveBeenCalledWith('code-1'))
   expect(toasts.success).toHaveBeenCalledWith('Codul ABCD-EFGH a fost anulat.')
   await waitFor(() => expect(load).toHaveBeenCalledTimes(2))
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+})
+
+test('the dialog keeps naming the code it was opened for, also when it is reopened', async () => {
+  load.mockResolvedValue([invitation(), invitation({ id: 'code-2', code: 'WXYZ-2345', clubName: 'Alt Club' })])
+  renderSection()
+  await userEvent.click(await screen.findByRole('button', { name: /Anulează codul ABCD-EFGH/ }))
+  expect(screen.getByRole('alertdialog', { name: 'Anulezi codul ABCD-EFGH?' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Renunță' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  await userEvent.click(screen.getByRole('button', { name: /Anulează codul WXYZ-2345/ }))
+  expect(screen.getByRole('alertdialog', { name: 'Anulezi codul WXYZ-2345?' })).toBeInTheDocument()
+  expect(revoke).not.toHaveBeenCalled()
 })
 
 test('a code that ran out meanwhile is reported, and errors are shown', async () => {
