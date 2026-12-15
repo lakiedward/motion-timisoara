@@ -75,6 +75,10 @@ beforeEach(() => {
       company_address: null,
       company_reg_number: null,
       approved_at: '2026-09-01T00:00:00Z',
+      rejected_at: null,
+      rejection_kind: null,
+      rejection_reason: null,
+      rejected_by_name: null,
     },
   ])
   vi.mocked(getClubRosterForSelect).mockResolvedValue([

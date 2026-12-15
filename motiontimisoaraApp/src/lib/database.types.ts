@@ -1240,6 +1240,10 @@ export type Database = {
           phone: string | null
           public_email: string | null
           public_email_consent: boolean
+          rejected_at: string | null
+          rejected_by: string | null
+          rejection_kind: string | null
+          rejection_reason: string | null
           stripe_account_id: string | null
           stripe_charges_enabled: boolean
           stripe_onboarding_complete: boolean
@@ -1274,6 +1278,10 @@ export type Database = {
           phone?: string | null
           public_email?: string | null
           public_email_consent?: boolean
+          rejected_at?: string | null
+          rejected_by?: string | null
+          rejection_kind?: string | null
+          rejection_reason?: string | null
           stripe_account_id?: string | null
           stripe_charges_enabled?: boolean
           stripe_onboarding_complete?: boolean
@@ -1308,6 +1316,10 @@ export type Database = {
           phone?: string | null
           public_email?: string | null
           public_email_consent?: boolean
+          rejected_at?: string | null
+          rejected_by?: string | null
+          rejection_kind?: string | null
+          rejection_reason?: string | null
           stripe_account_id?: string | null
           stripe_charges_enabled?: boolean
           stripe_onboarding_complete?: boolean
@@ -1326,6 +1338,13 @@ export type Database = {
             foreignKeyName: "clubs_owner_user_id_fkey"
             columns: ["owner_user_id"]
             isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clubs_rejected_by_fkey"
+            columns: ["rejected_by"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -4073,6 +4092,10 @@ enrollment_monthly_packages: {
           id: string
           name: string
           phone: string
+          rejected_at: string
+          rejected_by_name: string
+          rejection_kind: string
+          rejection_reason: string
         }[]
       }
       admin_delete_feedback_answer: {
@@ -4570,6 +4593,10 @@ enrollment_monthly_packages: {
           phone: string | null
           public_email: string | null
           public_email_consent: boolean
+          rejected_at: string | null
+          rejected_by: string | null
+          rejection_kind: string | null
+          rejection_reason: string | null
           stripe_account_id: string | null
           stripe_charges_enabled: boolean
           stripe_onboarding_complete: boolean
@@ -4737,6 +4764,10 @@ enrollment_monthly_packages: {
           p_platform?: string
           p_token: string
         }
+        Returns: undefined
+      }
+      reject_club: {
+        Args: { p_club_id: string; p_reason: string }
         Returns: undefined
       }
       respond_to_competition_invitation: {
@@ -4949,6 +4980,10 @@ enrollment_monthly_packages: {
       suma_componentelor_categoriei: {
         Args: { p_components: Json }
         Returns: number
+      }
+      unapprove_club: {
+        Args: { p_club_id: string; p_reason: string }
+        Returns: undefined
       }
       valid_competition_price_snapshot: {
         Args: { p_amount: number; p_currency: string; p_snapshot: Json }

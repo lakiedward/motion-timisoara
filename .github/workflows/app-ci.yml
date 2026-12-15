@@ -16,6 +16,8 @@ on:
       - 'supabase/tests/admin-audit-log/**'
       - 'supabase/migrations/00172_admin_club_invitations.sql'
       - 'supabase/tests/admin-club-invitations/**'
+      - 'supabase/migrations/00176_club_rejection.sql'
+      - 'supabase/tests/admin-club-rejection/**'
       - 'supabase/functions/admin-set-user-enabled/**'
       - 'supabase/functions/moti-guide/**'
       - 'supabase/functions/_shared/moti/**'
@@ -219,6 +221,9 @@ jobs:
       - name: Verify admin club invitation codes SQL
         shell: pwsh
         run: ./supabase/tests/admin-club-invitations/run.ps1
+      - name: Verify admin club rejection SQL
+        shell: pwsh
+        run: ./supabase/tests/admin-club-rejection/run.ps1
       - name: Verify admin account activation contract
         run: deno test --no-lock --node-modules-dir=none supabase/functions/admin-set-user-enabled/contract.test.ts
       - name: Type-check admin account activation function
