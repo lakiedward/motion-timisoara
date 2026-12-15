@@ -106,7 +106,7 @@ installed sources matched the merge, and a request without a token returned 401.
 Netlify published `a90eaf0` at 09:32 UTC. The public attendance page serves the
 updated bundle. Course and camp behavior were verified with isolated data.
 
-`00158_mcp_action_log.sql` and `00159_delete_unused_location.sql` (branch `feat/mcp-server`) are NOT applied remotely yet.
+`00158_mcp_action_log.sql` and `00159_delete_unused_location.sql` (branch `feat/mcp-server`) are applied remotely as `20261210100023` and `20261210100027`.
 00158 adds `public.mcp_action_log`, the journal of changes made by AI assistants
 through the `mcp` Edge Function: user, OAuth client, tool, target id, outcome.
 Users insert and read only their own rows (ADMIN reads all); there is no update
@@ -116,7 +116,7 @@ used by the MCP tool `delete_location`: it locks the location and refuses it whi
 a camp or competition still uses it. Applying them is a live step that needs the
 owner's approval; see `docs/superpowers/specs/2026-12-09-mcp-server-antrenori-cluburi.md`.
 
-`00160_photo_upload_links.sql` (branch `feat/mcp-photos`) is NOT applied remotely yet.
+`00160_photo_upload_links.sql` (branch `feat/mcp-photos`) is applied remotely as `20261211140211`.
 It does three things. First, `activity_photos` gallery paths may end in `.jpg`, `.png`
 or `.webp`. Second, a trigger caps every course, camp and activity gallery at 12 photos
 in the database (SQLSTATE 23514, HINT `gallery_full`); the parent row is locked, so
@@ -132,7 +132,7 @@ gallery in one transaction. All three are SECURITY INVOKER, so the table policie
 the gate.
 Applying it is a live step; see `docs/superpowers/specs/2026-12-10-mcp-poze.md`.
 
-`00161_moti_guide_budget.sql` (branch `feat/moti-guide-backend`) is NOT applied remotely yet.
+`00161_moti_guide_budget.sql` (branch `feat/moti-guide-backend`) is applied remotely as `20261214090352`.
 It backs the `moti-guide` Edge Function (AI help for coaches and clubs).
 `public.moti_budget_months` holds the global monthly AI budget in micro-USD (cap 5 USD,
 CHECK forbids a higher cap), the 80 % alert time and `overrun_at`, which stops the month if a real cost ever passes its reservation. `public.moti_pilot` starts one active pilot stop: 40 model calls or 0.26 USD of cumulative reservations. `public.moti_rate_limits` holds
@@ -144,7 +144,7 @@ the cap; `moti_settle(date, bigint, bigint)` replaces a reservation with the rea
 All three are SECURITY DEFINER with `search_path = ''`, EXECUTE only for `service_role`.
 Applying it is a live step; see `docs/superpowers/specs/2026-12-12-moti-guide-backend.md`.
 
-`00162_moti_unconfirmed_calls.sql` (local branch `feat/moti-unconfirmed-calls`, after 00161) is NOT applied remotely yet.
+`00162_moti_unconfirmed_calls.sql` (local branch `feat/moti-unconfirmed-calls`, after 00161) is applied remotely as `20261214090402`.
 It adds `public.moti_calls` (month, amounts, state, times; no user or text): `moti_reserve` writes each
 model call as `pending` in the same transaction as its reservation and allows one pending call at a
 time, so a call whose confirmation never arrives blocks every instance (`busy`, then `unconfirmed`
@@ -213,7 +213,7 @@ Applied on 2026-12-15 from master `17f65833` as remote version `20261215104247`
 (`c8fe42bc042b75f8eb0ff747a197c4b3`), the installed function body matches the file, and
 SECURITY DEFINER, `search_path = ''` and EXECUTE for anon and authenticated are as in the file.
 
-`00169_club_owned_by_coach.sql` (branch `codex/feat-club-owner-coach-db`) is NOT applied remotely yet.
+`00169_club_owned_by_coach.sql` (branch `codex/feat-club-owner-coach-db`) is applied remotely as `20261215132900`.
 It comes after 00166 and 00168 (on master, applied remotely on 2026-12-15) and after 00167
 (PR #514, applied remotely on 2026-12-15); it does not
 depend on them. A COACH account may own a club through `clubs.owner_user_id`; `profiles.role`
@@ -235,7 +235,7 @@ only: a COACH with a coach profile and no club gets a club pending approval, its
 `pwsh -NoProfile -File supabase/tests/club-owned-by-coach/run.ps1`; add `-Baseline` to replay
 without 00169 and check that CLUB, member and coach results were the same before.
 
-`00170_admin_audit_log.sql` (branch `codex/feat-admin-audit-log`) is NOT applied remotely yet.
+`00170_admin_audit_log.sql` (branch `codex/feat-admin-audit-log`) is applied remotely as `20261215132904`.
 It comes after 00167 (PR #514) and 00169 (PR #515), both on master. Makes `public.audit_logs`
 append-only for clients (drops the ADMIN insert/update/delete policies and revokes those
 privileges from anon and authenticated; SELECT for ADMIN stays; service-role writes such as
@@ -246,7 +246,7 @@ column names only), `public.log_admin_action_as` (service_role only) and
 Deploy `admin-set-user-enabled` after it. See `docs/superpowers/specs/2026-12-15-admin-audit-log.md`.
 Isolated test: `pwsh -NoProfile -File supabase/tests/admin-audit-log/run.ps1`.
 
-`00171_club_anaf_state.sql` (branch `codex/feat-club-owner-coach-edge`) is NOT applied remotely yet.
+`00171_club_anaf_state.sql` (branch `codex/feat-club-owner-coach-edge`) is applied remotely as `20261215132905`.
 Apply it after 00169 and 00170 (it does not depend on 00170). Adds
 `clubs.anaf_verified_at` (timestamptz) and `clubs.anaf_checked_name` (text, at most 300 characters),
 written only by the server after the ANAF lookup: `register-club` and the new `create-own-club`
@@ -257,8 +257,8 @@ extended by the admin pair PR. New BEFORE INSERT/UPDATE trigger `clubs_anaf_stat
 columns (INSERT clears them, UPDATE raises 42501); service role and SECURITY DEFINER paths pass.
 Replaces `public.create_own_club` from 00169 with an 11-argument version that takes
 `p_anaf_checked_name` (NULL when ANAF was unreachable) before `p_sport_ids` and sets
-`anaf_verified_at = now()` only when the name is given; the 10-argument signature is dropped (00169 was
-not applied remotely), EXECUTE stays service_role only. Replaces `get_card_payments_month()` with
+`anaf_verified_at = now()` only when the name is given; the 10-argument signature from 00169 is dropped
+(on live, 00169 and 00171 were applied together, so only the 11-argument version exists), EXECUTE stays service_role only. Replaces `get_card_payments_month()` with
 `get_card_payments_month(p_as text DEFAULT NULL)`: NULL keeps the old rule by role, `'club'` for a
 COACH reads the Stripe account of the club he owns (42501 when he owns none), `'coach'` for a CLUB
 is refused (42501), any other value raises `INVALID_REQUEST` (22023); EXECUTE stays authenticated
