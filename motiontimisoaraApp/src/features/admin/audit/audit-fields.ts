@@ -24,6 +24,9 @@ const FIELD_LABELS: Record<string, string> = {
   company_name: 'nume firmă',
   company_reg_number: 'nr. Registrul Comerțului',
   country: 'țară',
+  created_at: 'data creării',
+  created_by_admin_id: 'creat de admin',
+  created_by_user_id: 'creat de',
   county: 'județ sau regiune',
   currency: 'monedă',
   current_uses: 'utilizări',
@@ -50,6 +53,8 @@ const FIELD_LABELS: Record<string, string> = {
   max_uses: 'utilizări maxime',
   name: 'nume',
   notes: 'note',
+  oauth_provider: 'cont Google/Apple',
+  oauth_provider_id: 'cont Google/Apple',
   owner_user_id: 'proprietar',
   package_options: 'pachete',
   payment_recipient: 'cine încasează',
@@ -90,6 +95,8 @@ export function fieldLabel(column: string) {
   return FIELD_LABELS[column] ?? column
 }
 
+const HIDDEN = new Set(['fts'])
+
 export function fieldList(columns: readonly string[]) {
-  return [...new Set(columns.map(fieldLabel))].join(', ')
+  return [...new Set(columns.filter((column) => !HIDDEN.has(column)).map(fieldLabel))].join(', ')
 }

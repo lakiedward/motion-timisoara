@@ -16,4 +16,6 @@ test('an unknown column keeps its technical name', () => {
 test('the list joins labels and drops repeats', () => {
   expect(fieldList(['lat', 'lng', 'name'])).toBe('coordonate, nume')
   expect(fieldList(['rules_file_name', 'rules_file_size_bytes', 'x_y'])).toBe('fișier regulament, x_y')
+  expect(fieldList(['address', 'city', 'fts'])).toBe('adresă, oraș')
+  expect(fieldList(['created_by_user_id', 'oauth_provider'])).toBe('creat de, cont Google/Apple')
 })
