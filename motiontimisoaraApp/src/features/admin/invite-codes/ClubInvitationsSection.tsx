@@ -94,6 +94,7 @@ export default function ClubInvitationsSection() {
   const [scope, setScope] = useState('active')
   const [query, setQuery] = useState('')
   const [target, setTarget] = useState<AdminClubInvitation | null>(null)
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const includeInactive = scope === 'all'
 
   const list = useQuery({
@@ -105,13 +106,18 @@ export default function ClubInvitationsSection() {
     [list.data, query],
   )
 
+  const openConfirm = (invitation: AdminClubInvitation) => {
+    setTarget(invitation)
+    setConfirmOpen(true)
+  }
+
   const revoke = useMutation({
     mutationFn: (invitation: AdminClubInvitation) => revokeClubInvitation(invitation.id),
     onSuccess: (changed, invitation) => {
       toast.success(
         changed ? `Codul ${invitation.code} a fost anulat.` : 'Codul nu mai era activ.',
       )
-      setTarget(null)
+      setConfirmOpen(false)
       void qc.invalidateQueries({ queryKey: ADMIN_CLUB_INVITATIONS_QUERY_KEY })
     },
     onError: (error) => toast.error(error.message),
@@ -162,15 +168,15 @@ export default function ClubInvitationsSection() {
           ) : (
             <ul className="divide-y rounded-xl border" aria-label="Coduri de club">
               {visible.map((invitation) => (
-                <InvitationRow key={invitation.id} invitation={invitation} onRevoke={setTarget} />
+                <InvitationRow key={invitation.id} invitation={invitation} onRevoke={openConfirm} />
               ))}
             </ul>
           )}
         </CardContent>
       </Card>
       <ConfirmDialog
-        open={!!target}
-        onOpenChange={(open) => !open && setTarget(null)}
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
         title={`Anulezi codul ${target?.code ?? ''}?`}
         description={`Codul clubului ${target?.clubName ?? ''} nu mai poate fi folosit, nici prin link. Antrenorii deja intrați în club rămân.`}
         confirmLabel={revoke.isPending ? 'Se anulează…' : 'Anulează codul'}
