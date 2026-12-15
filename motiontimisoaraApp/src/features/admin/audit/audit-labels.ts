@@ -12,6 +12,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   competitions: 'Concurs',
   locations: 'Locație',
   sports: 'Sport',
+  feedback_answers: 'Părere',
 }
 
 const NAMED_ACTIONS: Record<string, string> = {
@@ -19,9 +20,12 @@ const NAMED_ACTIONS: Record<string, string> = {
   'club_invitation.revoke': 'Cod de club anulat',
   'user.enable': 'Cont activat',
   'user.disable': 'Cont dezactivat',
+  'feedback_answer.hide': 'Părere ascunsă',
+  'feedback_answer.unhide': 'Părere afișată din nou',
+  'feedback_answer.delete': 'Părere ștearsă',
 }
 
-const FEMININE = new Set(['coach_profiles', 'activities', 'camps', 'locations'])
+const FEMININE = new Set(['coach_profiles', 'activities', 'camps', 'locations', 'feedback_answers'])
 
 const OPERATIONS: Record<string, { masculine: string; feminine: string }> = {
   insert: { masculine: 'adăugat', feminine: 'adăugată' },

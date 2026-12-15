@@ -301,6 +301,15 @@ months and rounds closed more than 24 months ago are deleted. A trigger erases a
 `profiles.deleted_at` is set (soft account deletion). No push is enqueued yet (PR 2). Isolated test (replays
 every migration): `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`.
 
+`00174_admin_feedback_list.sql` (branch `codex/feat-admin-feedback-list`) is NOT applied remotely yet. Apply it
+after 00173 (it reads `feedback_answers.hidden_by` and `feedback_rounds`), in the same release as the feedback
+feature. Adds `public.admin_feedback_answers(query, offer_kind, hidden_only, max_score, before, before_id, limit)`:
+ADMIN only (EXECUTE for authenticated, not anon), read only, newest first with keyset paging on
+`(created_at, id)`; search over offer title, club name and the parent's name or email (the email is never
+returned). No table, policy or grant on the feedback tables changes. See
+`docs/superpowers/specs/2026-12-15-admin-feedback-list.md`. Isolated test (replays every migration):
+`pwsh -NoProfile -File supabase/tests/admin-feedback-list/run.ps1`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

@@ -4079,6 +4079,37 @@ enrollment_monthly_packages: {
         Args: { p_answer_id: string }
         Returns: undefined
       }
+      admin_feedback_answers: {
+        Args: {
+          p_before?: string
+          p_before_id?: string
+          p_hidden_only?: boolean
+          p_limit?: number
+          p_max_score?: number
+          p_offer_kind?: string
+          p_query?: string
+        }
+        Returns: {
+          answer_id: string
+          change_text: string
+          club_id: string
+          club_name: string
+          created_at: string
+          hidden_at: string
+          hidden_by_name: string
+          liked_text: string
+          offer_id: string
+          offer_kind: string
+          offer_title: string
+          parent_id: string
+          parent_name: string
+          round_id: string
+          round_number: number
+          score: number
+          value_text: string
+          would_recommend: string
+        }[]
+      }
       admin_revoke_club_invitation: { Args: { p_id: string }; Returns: boolean }
       admin_stats: {
         Args: never
