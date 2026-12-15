@@ -310,8 +310,26 @@ returned). No table, policy or grant on the feedback tables changes. See
 `docs/superpowers/specs/2026-12-15-admin-feedback-list.md`. Isolated test (replays every migration):
 `pwsh -NoProfile -File supabase/tests/admin-feedback-list/run.ps1`.
 
-00175, 00176 and 00177 are held by open branches (`codex/feat-feedback-parent` PR #527,
-`codex/feat-admin-club-rejection` PR #531, `codex/fix-unapproved-club-offers` PR #532) and are not on master yet.
+00175 (`codex/feat-feedback-parent`, PR #527) is held by an open branch. 00176 (`codex/feat-admin-club-rejection`,
+PR #531) is club rejection and approval withdrawal (adds `clubs.rejected_at`, `rejected_by`, `rejection_reason`,
+`rejection_kind`; redefines `approve_club` and `admin_clubs`; does not touch `offer_listed`).
+
+`00177_club_approval_gate.sql` (branch `codex/fix-unapproved-club-offers`) is NOT applied remotely yet.
+Independent of 00174–00176. Offers of a club with `approved_at IS NULL` (pending, or approval withdrawn) are
+no longer public and take no new enrollment or checkout; offers with `club_id IS NULL` are unchanged.
+Adds `private.offer_club_approved(uuid)` (not executable by clients). Replaces `public.offer_listed` (00116;
+same signature, SECURITY DEFINER, `search_path`, grants) so its public branch also needs an approved club; the
+COACH/CLUB/ADMIN branch and the parent's own-enrollment branch stay, so organizer panels, admin and the parent's
+existing enrollments and payments read as before. Adds `public.enrollment_offer_club_approved(kind, entity_id)`
+(service_role only), used by `validate-enrollment`, `create-enrollment` (including renewals and packages),
+`validate-`/`create-competition-registration`, `create-payment-intent` and `create-checkout-session`, which answer
+409 `{ code: "CLUB_NOT_APPROVED", error: "Clubul organizator nu este aprobat momentan. Înscrierile sunt oprite." }`.
+New BEFORE INSERT triggers `enforce_enrollment_club_approved` on `enrollments` and
+`enforce_payment_club_approved` on `payments` raise 23514 with DETAIL `CLUB_NOT_APPROVED`, so every checkout RPC
+(enrollment batch, competition registration, course renewal) refuses new rows; existing rows are never updated.
+Deploy those six Edge functions after the migration. Isolated test (replays every migration):
+`pwsh -NoProfile -File supabase/tests/club-approval-gate/run.ps1` (`-Baseline` replays without 00177 and
+expects the contract to fail).
 
 `00178_viewer_helpers_active_account.sql` (branch `codex/fix-viewer-active-account`) is NOT applied remotely yet.
 Apply it after 00116 (which created the two helpers) and 00129 (`private.caller_is_active`). It is independent of
@@ -319,7 +337,7 @@ Apply it after 00116 (which created the two helpers) and 00129 (`private.caller_
 `private.viewer_reads_all_organizers()` and `private.viewer_enrolled_offers()` so both also require
 `private.caller_is_active()`: a disabled (`enabled = false`) or soft-deleted (`deleted_at` set) COACH, CLUB or ADMIN
 no longer reads offers, clubs and coach profiles of organizers without access through `offer_listed`,
-`club_listed` and `coach_listed`, and such a parent no longer reads them through his enrollments. Signatures,
+`club_listed` and `coach_listed`, and such a parent no longer reads them through their enrollments. Signatures,
 SECURITY DEFINER, `search_path = ''` and privileges (no EXECUTE for PUBLIC, anon, authenticated) are unchanged;
 the `*_listed` functions, policies and owner branches are not redefined. While every organizer has access (00163)
 the hidden rows come only from the other gate of `offer_listed` (with 00177: offers of unapproved clubs); it also

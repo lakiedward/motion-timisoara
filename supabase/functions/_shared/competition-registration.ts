@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { enrollmentJson } from "./enrollment-pricing.ts";
 import { offerAcceptsEnrollments, subscriptionInactiveBody } from "./subscription-access.ts";
+import { requireOfferClubApproved } from "./club-approval.ts";
 import {
   createCompetitionPriceSnapshot,
   type PriceSnapshot,
@@ -107,6 +108,7 @@ export async function quoteCompetitionRegistration(
   if (competitionError || !competition) {
     throw enrollmentJson({ error: "Concursul nu a fost găsit." }, 404);
   }
+  await requireOfferClubApproved(db, "COMPETITION", competitionId);
   let acceptsNew: boolean;
   try {
     acceptsNew = await offerAcceptsEnrollments(db, "COMPETITION", competitionId);
