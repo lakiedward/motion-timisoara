@@ -289,7 +289,9 @@ test('getClubRosterForSelect sare peste profilurile lipsă și completează nume
 })
 
 test('createClubLocation adaugă clubul, autorul și starea activă', async () => {
-  const intrare = { name: 'Sala', county: 'Timiș' } as unknown as Parameters<typeof createClubLocation>[1]
+  const intrare = { name: 'Sala', county: 'Timiș' } as unknown as Parameters<
+    typeof createClubLocation
+  >[1]
   await createClubLocation('club-1', intrare)
   expect(apelPe('locations', 'insert')[0].argumente[0]).toEqual({
     name: 'Sala',
@@ -392,4 +394,16 @@ test('createClubActivity îi fixează clubul ca destinatar al plății și o act
     payment_recipient: 'CLUB',
     active: true,
   })
+})
+
+test('createManagedCoach trimite as=club doar când contul lucrează ca club', async () => {
+  invokeRaspuns = ok({ userId: 'u', email: 'a@test.ro', tempPassword: 'tmp' })
+  await createManagedCoach({ email: 'a@test.ro', name: 'Ana', as: 'club' })
+  await createManagedCoach({ email: 'b@test.ro', name: 'Bia', as: undefined })
+  const corpuri = invokeApeluri.slice(-2).map((apel) => (apel.optiuni as { body: object }).body)
+  expect(corpuri).toEqual([
+    { email: 'a@test.ro', name: 'Ana', as: 'club' },
+    { email: 'b@test.ro', name: 'Bia' },
+  ])
+  expect(Object.keys(corpuri[1])).not.toContain('as')
 })

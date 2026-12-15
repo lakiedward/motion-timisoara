@@ -140,6 +140,8 @@ on:
       - 'supabase/functions/create-own-club-contract.test.ts'
       - 'supabase/functions/_shared/acting-as.ts'
       - 'supabase/tests/club-owned-by-coach/**'
+      - 'supabase/migrations/00173_camp_course_feedback.sql'
+      - 'supabase/tests/camp-course-feedback/**'
   workflow_dispatch:
 
 concurrency:
@@ -351,6 +353,9 @@ jobs:
       - name: Verify a coach who owns a club gets club rights only on that club
         shell: pwsh
         run: ./supabase/tests/club-owned-by-coach/run.ps1
+      - name: Verify parent feedback for camps and courses SQL
+        shell: pwsh
+        run: ./supabase/tests/camp-course-feedback/run.ps1
 
   build:
     runs-on: ubuntu-latest

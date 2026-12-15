@@ -8,11 +8,13 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/lib/auth-context'
 import { MotiButton } from '@/features/moti/MotiButton'
+import { useActingAs } from '@/features/own-club/use-acting-as'
 import { accountGroups, informationNavigation } from './navigation-model'
 import { NativeLinkGroup } from './NativeLinkGroup'
 
 export default function NativeAccountPage() {
   const { user, loading, profileError, refresh } = useAuth()
+  const { canSwitch } = useActingAs()
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -54,7 +56,7 @@ export default function NativeAccountPage() {
               </div>
             </CardContent>
           </Card>
-          {accountGroups(user.role).map((group) => (
+          {accountGroups(user.role, canSwitch).map((group) => (
             <NativeLinkGroup key={group.title} {...group} />
           ))}
         </>

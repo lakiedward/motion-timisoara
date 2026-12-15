@@ -7,6 +7,10 @@ import { vi } from 'vitest'
 import { PortalLayout, type PortalNavItem } from './PortalLayout'
 import { coachNavigation } from './navigation'
 
+vi.mock(
+  '@/features/own-club/use-acting-as',
+  async () => (await import('@/test/own-club')).withoutOwnedClub,
+)
 vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({
     user: {
@@ -132,7 +136,9 @@ test('menu button, logout and close control meet the 44px tap class', async () =
   const user = userEvent.setup()
   renderLayout()
   expect(screen.getByRole('button', { name: 'Meniu' }).className).toMatch(/size-touch-target/)
-  expect(screen.getByRole('button', { name: 'Deconectare' }).className).toMatch(/min-h-touch-target/)
+  expect(screen.getByRole('button', { name: 'Deconectare' }).className).toMatch(
+    /min-h-touch-target/,
+  )
   expect(screen.getByRole('button', { name: 'Deconectare' }).className).toMatch(
     /focus-visible:outline-ring/,
   )

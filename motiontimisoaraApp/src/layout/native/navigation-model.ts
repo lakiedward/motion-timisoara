@@ -64,7 +64,7 @@ export function bottomNavigation(role: Role | null): PortalNavItem[] {
   return [...choices[1].flatMap((to) => choices[0].filter((item) => item.to === to)), account]
 }
 
-export function accountGroups(role: Role) {
+export function accountGroups(role: Role, ownsClub = false) {
   const groups: { title: string; items: PortalNavItem[] }[] = []
   if (role === 'ADMIN')
     groups.push({
@@ -83,7 +83,7 @@ export function accountGroups(role: Role) {
         { to: '/coach/stripe', label: 'Încasări', icon: CreditCard },
       ],
     })
-  if (role === 'CLUB')
+  if (role === 'CLUB' || ownsClub)
     groups.push({
       title: 'Club',
       items: [...clubNavigation, { to: '/club/stripe', label: 'Încasări', icon: CreditCard }],
@@ -92,7 +92,10 @@ export function accountGroups(role: Role) {
     title: 'Familia mea',
     items:
       role === 'PARENT'
-        ? [...personalNavigation, { to: '/account/profile', label: 'Profilul meu', icon: UserRound }]
+        ? [
+            ...personalNavigation,
+            { to: '/account/profile', label: 'Profilul meu', icon: UserRound },
+          ]
         : personalNavigation,
   })
   return groups
@@ -144,6 +147,7 @@ const secondaryScreens = [
   ['/account/profile', 'Profilul meu', '/cont'],
   ['/admin/profile', 'Profil administrator', '/admin'],
   ['/coach/profile', 'Profil antrenor', '/cont'],
+  ['/coach/club-nou', 'Club nou', '/coach'],
   ['/coach/stripe', 'Încasări', '/cont'],
   ['/club/stripe', 'Încasări', '/cont'],
   ['/stripe/onboarding/:state', 'Configurare încasări', '/coach/stripe'],

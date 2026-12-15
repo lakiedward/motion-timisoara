@@ -26,6 +26,7 @@ import { signOut, type Role } from '@/api/auth'
 import { cn } from '@/lib/utils'
 import { publicNavigation } from '@/layout/navigation'
 import { ThemeToggle } from '@/components/theme/ThemeToggle'
+import { useActingAs } from '@/features/own-club/use-acting-as'
 
 function initials(name: string) {
   return name
@@ -37,16 +38,17 @@ function initials(name: string) {
     .toUpperCase()
 }
 
-function roleLinks(role: Role) {
+function roleLinks(role: Role, ownsClub: boolean) {
   const links: { to: string; label: string }[] = [{ to: '/account', label: 'Contul meu' }]
   if (role === 'COACH' || role === 'ADMIN') links.push({ to: '/coach', label: 'Panou antrenor' })
-  if (role === 'CLUB') links.push({ to: '/club', label: 'Panou club' })
+  if (role === 'CLUB' || ownsClub) links.push({ to: '/club', label: 'Panou club' })
   if (role === 'ADMIN') links.push({ to: '/admin', label: 'Administrare' })
   return links
 }
 
 export function Header() {
   const { user } = useAuth()
+  const { canSwitch } = useActingAs()
   const navigate = useNavigate()
   const [scrolled, setScrolled] = React.useState(
     () => typeof window !== 'undefined' && window.scrollY > 8,
@@ -112,7 +114,9 @@ export function Header() {
                   <span className="bg-primary grid size-8 place-items-center rounded-full text-xs font-bold text-white">
                     {initials(user.name)}
                   </span>
-                  <span className="max-w-24 truncate text-sm font-medium">{user.name.split(' ')[0]}</span>
+                  <span className="max-w-24 truncate text-sm font-medium">
+                    {user.name.split(' ')[0]}
+                  </span>
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
@@ -123,7 +127,7 @@ export function Header() {
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {roleLinks(user.role).map((l) => (
+                {roleLinks(user.role, canSwitch).map((l) => (
                   <DropdownMenuItem key={l.to} asChild>
                     <Link to={l.to}>
                       {l.to === '/account' ? <UserRound /> : <LayoutDashboard />}
@@ -199,7 +203,7 @@ export function Header() {
             <div className="mt-auto flex flex-col gap-2 p-4">
               {user ? (
                 <>
-                  {roleLinks(user.role).map((l) => (
+                  {roleLinks(user.role, canSwitch).map((l) => (
                     <SheetClose asChild key={l.to}>
                       <Button variant="outline" asChild>
                         <Link to={l.to}>{l.label}</Link>

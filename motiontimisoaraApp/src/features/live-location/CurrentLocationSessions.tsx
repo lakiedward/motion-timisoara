@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusView } from '@/components/ui/status-view'
 import { useAuth } from '@/lib/auth-context'
+import { useClubAs } from '@/features/own-club/club-acting'
 import { LocationViewer } from './LocationViewer'
 import { SessionRowItem } from './SessionRowItem'
 import { VISIBLE_SESSIONS, buildSessionRows, type CourseInfo } from './current-sessions'
@@ -22,7 +23,8 @@ export function CurrentLocationSessions({
   const [selection, setSelection] = useState<{ actor: string; occurrence: string } | null>(null)
   const [showAll, setShowAll] = useState(false)
   const ids = [...new Set(courses.map((course) => course.id))].sort()
-  const club = user?.role === 'CLUB'
+  const clubAs = useClubAs()
+  const club = user?.role === 'CLUB' || clubAs === 'club'
   const ready = club && ids.length > 0 && !courseSource.isLoading && !courseSource.isError
   const occurrences = useQuery({
     queryKey: ['live-location-occurrences', user?.id, ids],
@@ -39,7 +41,7 @@ export function CurrentLocationSessions({
     retry: false,
     refetchInterval: 15_000,
   })
-  if (!club) return null
+  if (!club || !user) return null
   if (!courseSource.isLoading && !courseSource.isError && ids.length === 0) return null
   const selected = selection?.actor === user.id ? selection.occurrence : null
   const loading =

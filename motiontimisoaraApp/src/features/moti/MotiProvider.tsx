@@ -16,17 +16,20 @@ import { answerQuestion, type MotiContext } from './answer'
 import { MotiStateContext, type MotiExchange, type MotiState } from './moti-context'
 import { MotiPanel } from './MotiPanel'
 import { screenForPath } from './screen'
+import { useActingAs } from '@/features/own-club/use-acting-as'
 
 const KEPT = 6
 let nextExchangeId = 1
 
-function motiRole(role: string | undefined): MotiRole | null {
+function motiRole(role: string | undefined, clubAs: 'club' | undefined): MotiRole | null {
+  if (clubAs) return 'CLUB'
   return role === 'COACH' || role === 'CLUB' ? role : null
 }
 
 export function MotiProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
-  const role = motiRole(user?.role)
+  const { clubAs } = useActingAs()
+  const role = motiRole(user?.role, clubAs)
   const location = useLocation()
   const navigate = useNavigate()
   const owner = role && user ? user.id : null
@@ -67,9 +70,10 @@ export function MotiProvider({ children }: { children: ReactNode }) {
             role,
             platform: NATIVE_BUILD || isNative() ? 'native' : 'web',
             screen: screenForPath(location.pathname),
+            ...(clubAs ? { as: clubAs } : {}),
           }
         : null,
-    [role, location.pathname],
+    [role, clubAs, location.pathname],
   )
 
   const record = useCallback(
