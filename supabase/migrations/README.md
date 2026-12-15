@@ -310,6 +310,24 @@ returned). No table, policy or grant on the feedback tables changes. See
 `docs/superpowers/specs/2026-12-15-admin-feedback-list.md`. Isolated test (replays every migration):
 `pwsh -NoProfile -File supabase/tests/admin-feedback-list/run.ps1`.
 
+00175, 00176 and 00177 are held by open branches (`codex/feat-feedback-parent` PR #527,
+`codex/feat-admin-club-rejection` PR #531, `codex/fix-unapproved-club-offers` PR #532) and are not on master yet.
+
+`00178_viewer_helpers_active_account.sql` (branch `codex/fix-viewer-active-account`) is NOT applied remotely yet.
+Apply it after 00116 (which created the two helpers) and 00129 (`private.caller_is_active`). It is independent of
+00175–00177: 00177 redefines `offer_listed` but keeps calling the helpers, so either order works. Replaces
+`private.viewer_reads_all_organizers()` and `private.viewer_enrolled_offers()` so both also require
+`private.caller_is_active()`: a disabled (`enabled = false`) or soft-deleted (`deleted_at` set) COACH, CLUB or ADMIN
+no longer reads offers, clubs and coach profiles of organizers without access through `offer_listed`,
+`club_listed` and `coach_listed`, and such a parent no longer reads them through his enrollments. Signatures,
+SECURITY DEFINER, `search_path = ''` and privileges (no EXECUTE for PUBLIC, anon, authenticated) are unchanged;
+the `*_listed` functions, policies and owner branches are not redefined. While every organizer has access (00163)
+the hidden rows come only from the other gate of `offer_listed` (with 00177: offers of unapproved clubs); it also
+closes the hole for a return of the subscription rules. Isolated test
+(replays every migration and restores the 00107 access rule to create an organizer without access):
+`pwsh -NoProfile -File supabase/tests/viewer-active-account/run.ps1`; `-Baseline` replays without 00178 and
+expects the first failure `viewer_reads_all_organizers: false for a disabled COACH`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

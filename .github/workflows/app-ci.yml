@@ -144,6 +144,8 @@ on:
       - 'supabase/tests/camp-course-feedback/**'
       - 'supabase/migrations/00174_admin_feedback_list.sql'
       - 'supabase/tests/admin-feedback-list/**'
+      - 'supabase/migrations/00178_viewer_helpers_active_account.sql'
+      - 'supabase/tests/viewer-active-account/**'
   workflow_dispatch:
 
 concurrency:
@@ -362,6 +364,9 @@ jobs:
       - name: Verify admin feedback list SQL
         shell: pwsh
         run: ./supabase/tests/admin-feedback-list/run.ps1
+      - name: Verify viewer helpers serve only active accounts
+        shell: pwsh
+        run: ./supabase/tests/viewer-active-account/run.ps1
 
   build:
     runs-on: ubuntu-latest
