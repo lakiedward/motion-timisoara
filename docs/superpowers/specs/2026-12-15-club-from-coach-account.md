@@ -146,9 +146,14 @@ invites other coaches (Marcel Rădădean) with a link they can open on the phone
   sheet with:
   "Ai primit invitație să te înscrii în Motion România ca antrenor la clubul
   {club}. Deschide linkul: https://{domain}/invitatie/{code}"
-- `/invitatie/:code` (public route, native deep link included):
+- `/invitatie/:code` (public web route). The link opens the website; the
+  native apps have no https App Links / Universal Links yet (that needs the
+  public domain and its association files), so opening it in the app is later.
   1. Shows the club name from a new RPC `preview_club_invitation(code)`, which
-     returns only the club name and validity (no ids, no counts); rate limited.
+     returns only the club name and the state (no ids, counts or dates). No
+     separate rate limit: codes carry 40 random bits, so guessing one is
+     impractical, and an unknown code reveals nothing. If the preview fails,
+     the page still works without the club name.
   2. Logged out: "Creează cont de antrenor" (CoachSignupPage with the code
      prefilled through the existing invitation draft) or "Am deja cont".
   3. Logged in as COACH: one button "Intră în club", which calls the existing
