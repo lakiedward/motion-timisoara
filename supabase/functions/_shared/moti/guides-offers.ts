@@ -64,6 +64,31 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
     label: "Deschide Cursuri",
   })),
   ...bothPortals(() => ({
+    key: "offer-age",
+    category: "Cursuri",
+    screens: ["course-form", "activity-form"],
+    title: "Cum pun limita de vârstă la curs sau activitate?",
+    answer:
+      "La „Copii și locuri” completezi „Vârstă minimă” și „Vârstă maximă”, între 0 și 99 de ani. Câmpul gol înseamnă fără limită.",
+    phrases: [
+      "limita de varsta",
+      "varsta minima",
+      "varsta maxima",
+      "curs pentru adulti",
+      "activitate pentru adulti",
+      "nicio limita de varsta",
+      "pana la ce varsta",
+    ],
+    steps: [
+      "Deschide „Cursuri” sau „Activități” și apasă „Editează” (sau „Curs nou” / „Activitate nouă”).",
+      "La „Copii și locuri” completează „Vârstă minimă” și „Vârstă maximă”, între 0 și 99 de ani.",
+      "Lasă gol dacă nu ai limită. Fără vârstă maximă se pot înscrie și adulți.",
+      "Apasă „Salvează”. La tabere, vârstele de pe categorii merg doar până la 25 de ani.",
+    ],
+    path: "/courses",
+    label: "Deschide Cursuri",
+  })),
+  ...bothPortals(() => ({
     key: "course-packages",
     category: "Cursuri",
     screens: ["course-form", "courses"],

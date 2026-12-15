@@ -13,6 +13,7 @@ import {
   suggestionsFor,
   visibleGuides,
 } from '../../../../supabase/functions/_shared/moti/catalog'
+import { answerWith } from './answer'
 import { matchLocally } from './match'
 
 const routesSource = ['src/routes/router.tsx', 'src/routes/subscription-routes.tsx']
@@ -117,3 +118,56 @@ test.each(['COACH', 'CLUB'] as const)(
     }
   },
 )
+
+describe('December 15 guides', () => {
+  const offline = async () => ({ status: 'unavailable' as const })
+  const ask = (role: 'COACH' | 'CLUB', question: string) =>
+    answerWith(question, { role, platform: 'web', screen: 'dashboard' }, offline)
+
+  test.each([
+    ['COACH', 'Cum îmi fac un club?', 'coach.own-club'],
+    ['COACH', 'Vreau să creez clubul propriu', 'coach.own-club'],
+    ['COACH', 'Cum comut între antrenor și club?', 'coach.own-club'],
+    ['COACH', 'Unde e Stripe pentru club?', 'coach.card-payments'],
+    ['COACH', 'Am primit un link de la club', 'coach.join-club'],
+    ['CLUB', 'Cum trimit un link de invitație unui antrenor?', 'club.coach-add'],
+    ['COACH', 'Pot face un curs pentru adulți?', 'coach.offer-age'],
+    ['CLUB', 'Unde pun vârsta maximă?', 'club.offer-age'],
+    ['CLUB', 'Care e limita de vârstă la activitate?', 'club.offer-age'],
+  ] as const)('%s: %s → %s', async (role, question, id) => {
+    expect(await ask(role, question)).toMatchObject({ kind: 'guide', guide: { id } })
+  })
+
+  test('a club account asking for its own club gets no coach guide', async () => {
+    const answer = await ask('CLUB', 'Cum îmi fac un club?')
+    expect(JSON.stringify(answer)).not.toContain('own-club')
+  })
+
+  test('own club guide is only for coaches and opens the form', () => {
+    expect(allowedGuide('coach.own-club', 'COACH', 'native')?.destination.path).toBe(
+      '/coach/club-nou',
+    )
+    expect(allowedGuide('coach.own-club', 'CLUB', 'web')).toBeUndefined()
+  })
+
+  test('the club guide names the invitation link rules', () => {
+    const steps = allowedGuide('club.coach-add', 'CLUB', 'web')?.steps.join(' ') ?? ''
+    expect(steps).toContain('„Creează link de invitație”')
+    expect(steps).toContain('o singură dată, timp de 14 zile')
+  })
+
+  test('the age guide states 0–99, empty maximum and the camp limit', () => {
+    for (const id of ['coach.offer-age', 'club.offer-age']) {
+      const text = JSON.stringify(allowedGuide(id, id.startsWith('coach') ? 'COACH' : 'CLUB', 'web'))
+      expect(text).toContain('între 0 și 99')
+      expect(text).toContain('fără limită')
+      expect(text).toContain('25 de ani')
+    }
+  })
+
+  test('no guide mentions a Motion subscription in its answer or steps', () => {
+    for (const guide of MOTI_GUIDES) {
+      expect(`${guide.answer} ${guide.steps.join(' ')}`, guide.id).not.toMatch(/abonament/i)
+    }
+  })
+})

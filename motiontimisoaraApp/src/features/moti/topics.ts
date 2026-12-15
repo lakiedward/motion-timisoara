@@ -67,6 +67,13 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
   }
 
   if (
+    find('own-club') &&
+    (/\bclub\w* propri\w*\b/.test(q) ||
+      /\b(fac|creez|deschid|infiintez|pornesc)\w* (si )?(un |o )?club(ul)?\b/.test(q) ||
+      (/\b(comut\w*|trec\w*|schimb\w*)\b/.test(q) && /\bantrenor\b/.test(q) && /\bclub\b/.test(q)))
+  )
+    return open('own-club')
+  if (
     /\bcoleg\w*\b/.test(q) &&
     /\b(acces\w*|intr[aeu]\w*|cont(ul|uri)?|cod\w*|invit\w*|adaug\w*)\b/.test(q)
   ) {
