@@ -13,6 +13,10 @@ const state = vi.hoisted(() => ({
   signOut: vi.fn(),
 }))
 
+vi.mock(
+  '@/features/own-club/use-acting-as',
+  async () => (await import('@/test/own-club')).withoutOwnedClub,
+)
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => state }))
 vi.mock('@/api/auth', () => ({ signOut: () => state.signOut() }))
 

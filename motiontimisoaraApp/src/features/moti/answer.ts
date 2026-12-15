@@ -20,6 +20,7 @@ export interface MotiContext {
   role: MotiRole
   platform: MotiPlatform
   screen: MotiScreen
+  as?: 'club'
 }
 
 export type ChoiceReason = 'unsure' | 'vague' | 'category' | 'rate' | 'duration'
@@ -37,7 +38,7 @@ function fallback(local: ReturnType<typeof matchLocally>, reason: ChoiceReason):
   return { kind: 'choices', guides: [], reason }
 }
 
-type Ask = (question: string, screen: MotiScreen) => Promise<MotiReply>
+type Ask = (question: string, screen: MotiScreen, as?: 'club') => Promise<MotiReply>
 
 export async function answerWith(
   text: string,
@@ -54,7 +55,9 @@ export async function answerWith(
   if (topic) return topic
   const local = matchLocally(question, guides)
   if (local.kind === 'match') return { kind: 'guide', guide: local.guide }
-  const reply = await ask(question, context.screen)
+  const reply = context.as
+    ? await ask(question, context.screen, context.as)
+    : await ask(question, context.screen)
   if (reply.status === 'sensitive') return { kind: 'sensitive', source: 'server' }
   if (reply.status === 'match' && reply.guideId) {
     const guide = allowedGuide(reply.guideId, context.role, context.platform)

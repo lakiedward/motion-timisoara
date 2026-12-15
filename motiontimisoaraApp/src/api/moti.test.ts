@@ -63,3 +63,14 @@ describe('askMoti', () => {
     expect(invoke).toHaveBeenCalledTimes(1)
   })
 })
+
+test('askMoti adds as=club only for a coach acting as his club', async () => {
+  vi.stubEnv('VITE_MOTI_AI', '1')
+  invoke.mockResolvedValue({ data: { status: 'none' }, error: null } as never)
+  await askMoti('ceva', 'other', 'club')
+  await askMoti('ceva', 'other')
+  expect(invoke.mock.calls.map(([, options]) => options)).toEqual([
+    { body: { question: 'ceva', screen: 'other', as: 'club' } },
+    { body: { question: 'ceva', screen: 'other' } },
+  ])
+})

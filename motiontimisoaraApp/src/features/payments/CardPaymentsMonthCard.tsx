@@ -5,6 +5,7 @@ import {
   CARD_PAYMENTS_MONTH_QUERY_KEY,
   getCardPaymentsMonth,
 } from '@/api/payments/card-payments-month'
+import { useClubAs } from '@/features/own-club/club-acting'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusView } from '@/components/ui/status-view'
 import { formatRon } from '@/lib/money'
@@ -39,9 +40,10 @@ export function CardPaymentsMonthCard({
   offersLabel: string
   netLabel: string
 }) {
+  const clubAs = useClubAs()
   const query = useQuery({
-    queryKey: CARD_PAYMENTS_MONTH_QUERY_KEY,
-    queryFn: getCardPaymentsMonth,
+    queryKey: [...CARD_PAYMENTS_MONTH_QUERY_KEY, clubAs ?? 'self'],
+    queryFn: () => getCardPaymentsMonth(clubAs),
     enabled,
     retry: false,
   })

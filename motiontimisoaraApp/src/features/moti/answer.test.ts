@@ -111,3 +111,15 @@ describe('vague questions', () => {
     expect(ask).not.toHaveBeenCalled()
   })
 })
+
+describe('acting as club', () => {
+  test('a coach in his club view asks the server with as=club, others without it', async () => {
+    const ask = vi.fn(async () => ({ status: 'none' as const }))
+    await answerWith('xyzzy plugh', { ...club, as: 'club' }, ask)
+    await answerWith('xyzzy plugh', club, ask)
+    expect(ask.mock.calls).toEqual([
+      ['xyzzy plugh', 'dashboard', 'club'],
+      ['xyzzy plugh', 'dashboard'],
+    ])
+  })
+})

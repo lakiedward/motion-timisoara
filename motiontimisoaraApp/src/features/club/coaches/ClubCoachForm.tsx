@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useClubAs } from '@/features/own-club/club-acting'
 import CopyAccountDetailsButton from './CopyAccountDetailsButton'
 
 const coachSchema = z.object({
@@ -28,6 +29,7 @@ function accountDetailsText(created: CreateManagedCoachResult) {
 
 export default function ClubCoachForm({ clubId }: { clubId: string | undefined }) {
   const qc = useQueryClient()
+  const clubAs = useClubAs()
   const pending = useRef(false)
   const toggleButton = useRef<HTMLButtonElement>(null)
   const [isCreating, setIsCreating] = useState(false)
@@ -55,6 +57,7 @@ export default function ClubCoachForm({ clubId }: { clubId: string | undefined }
         name: `${values.firstName} ${values.lastName}`,
         email: values.email,
         phone: values.phone || undefined,
+        as: clubAs,
       })
       setCreated(result)
       reset()

@@ -9,6 +9,10 @@ const authState = vi.hoisted(() => ({
   user: null as null | { name: string; email: string; role: string },
 }))
 
+vi.mock(
+  '@/features/own-club/use-acting-as',
+  async () => (await import('@/test/own-club')).withoutOwnedClub,
+)
 vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({ user: authState.user, loading: false, profileError: null, refresh: vi.fn() }),
 }))

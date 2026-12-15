@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getMyClub } from '@/api/club'
 import type { CompetitionOwner } from '@/api/competition/competitions'
 import { useAuth } from '@/lib/auth-context'
+import { useClubAs } from '@/features/own-club/club-acting'
 
 export function useCompetitionOwner(): {
   owner: CompetitionOwner
@@ -11,9 +12,10 @@ export function useCompetitionOwner(): {
   reincearca: () => void
 } {
   const { user } = useAuth()
-  const eClub = user?.role === 'CLUB'
+  const clubAs = useClubAs()
+  const eClub = user?.role === 'CLUB' || clubAs === 'club'
   const eAdmin = user?.role === 'ADMIN'
-  const eAntrenor = user?.role === 'COACH'
+  const eAntrenor = user?.role === 'COACH' && !eClub
 
   const {
     data: club,

@@ -12,6 +12,10 @@ const mocks = vi.hoisted(() => ({
   role: 'ADMIN',
 }))
 
+vi.mock(
+  '@/features/own-club/use-acting-as',
+  async () => (await import('@/test/own-club')).withoutOwnedClub,
+)
 vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({ user: { name: 'Audit Admin', role: mocks.role } }),
 }))

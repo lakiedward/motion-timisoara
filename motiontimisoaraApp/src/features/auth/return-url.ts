@@ -12,8 +12,11 @@ export function withReturnUrl(path: string, returnUrl: string | undefined): stri
   return returnUrl ? `${path}?returnUrl=${encodeURIComponent(returnUrl)}` : path
 }
 
-export function loginDestination(role: Role, returnUrl: string | undefined): string {
-  const home = roleHome(role)
+export function loginDestination(
+  role: Role,
+  returnUrl: string | undefined,
+  home: string = roleHome(role),
+): string {
   const destination = validReturnPath(returnUrl)
   if (!destination) return home
   if (isCoachContinuation(destination)) return destination
@@ -26,7 +29,7 @@ export function loginDestination(role: Role, returnUrl: string | undefined): str
 
   const [, portal] = pathname.split('/')
   if (portal === 'admin' && role !== 'ADMIN') return home
-  if (portal === 'club' && role !== 'CLUB') return home
+  if (portal === 'club' && role !== 'CLUB' && role !== 'COACH') return home
   if ((portal === 'coach' || portal === 'stripe') && role !== 'COACH' && role !== 'ADMIN')
     return home
 

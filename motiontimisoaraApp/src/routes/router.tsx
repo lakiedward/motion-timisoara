@@ -1,7 +1,7 @@
 import { createBrowserRouter } from 'react-router-dom'
 import RootLayout from '@/routes/RootLayout'
 import CoreLayout from '@/layout/CoreLayout'
-import { RequireAuth, RequireRole } from '@/routes/guards'
+import { RequireAuth, RequireClubAccess, RequireRole } from '@/routes/guards'
 import {
   ADMIN_SUBSCRIPTION_ROUTES,
   clubSubscriptionRoutes,
@@ -20,6 +20,7 @@ import CoachLocationsPage from '@/features/coach/CoachLocationsPage'
 import CoachAttendancePage from '@/features/coach/CoachAttendancePage'
 import CoachOwnProfilePage from '@/features/coach/CoachOwnProfilePage'
 import CoachAnnouncementsPage from '@/features/coach/announcements/CoachAnnouncementsPage'
+import CreateOwnClubPage from '@/features/own-club/CreateOwnClubPage'
 import AdminLayout from '@/features/admin/AdminLayout'
 import AdminDashboard from '@/features/admin/AdminDashboard'
 import AdminUsersPage from '@/features/admin/AdminUsersPage'
@@ -252,6 +253,7 @@ export const router = createBrowserRouter([
                 element: <ChildQrPage inapoi="/coach/attendance" eticheta="Prezență" />,
               },
               { path: '/coach/profile', element: <CoachOwnProfilePage /> },
+              { path: '/coach/club-nou', element: <CreateOwnClubPage /> },
               { path: '/coach/stripe', element: <CoachStripePage /> },
               ...(NATIVE_BUILD ? [] : coachSubscriptionRoutes()),
               { path: '/stripe/onboarding/complete', element: <CoachStripePage /> },
@@ -410,7 +412,7 @@ export const router = createBrowserRouter([
         ],
       },
       {
-        element: <RequireRole roles={['CLUB']} />,
+        element: <RequireClubAccess />,
         children: [
           {
             element: <ClubLayout />,
@@ -460,7 +462,10 @@ export const router = createBrowserRouter([
                     path: '/club/camps/:id/enrolled',
                     element: <CampEnrolledPage baza="/club/camps" />,
                   },
-                  { path: '/club/children/:id/qr', element: <ChildQrPage inapoi="/club/camps" eticheta="Taberele clubului" /> },
+                  {
+                    path: '/club/children/:id/qr',
+                    element: <ChildQrPage inapoi="/club/camps" eticheta="Taberele clubului" />,
+                  },
                 ],
               },
             ],
