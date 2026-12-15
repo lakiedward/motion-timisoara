@@ -398,6 +398,22 @@ SELECT public.test_act_as(6);
 SET ROLE authenticated;
 SELECT public.test_assert(public.test_error(format($$INSERT INTO public.camps (title, slug, period_start, period_end, club_id) VALUES ('N1', 'n1', current_date, current_date, %L)$$,
     :'new_club_id')) LIKE 'Clubul%/42501', 'the pending club cannot add offers yet');
+SELECT public.test_assert(public.test_try(format('SELECT public.approve_club(%L)', :'new_club_id')) = '42501', 'the coach owner cannot approve his own club');
+SELECT public.test_assert(public.test_try('SELECT * FROM public.admin_clubs()') = '42501', 'the coach owner cannot read the admin club list');
+RESET ROLE;
+SELECT public.test_act_as(5);
+SET ROLE authenticated;
+SELECT public.test_assert((SELECT approved_at IS NULL AND name = 'Triatlon Team' AND company_cui = 'RO123456'
+    FROM public.admin_clubs() WHERE id = :'new_club_id'), 'admin_clubs lists the coach-owned club as pending with its company');
+SELECT public.test_assert(public.test_try(format('SELECT public.approve_club(%L)', :'new_club_id')) = 'OK', 'an admin approves the coach-owned club');
+SELECT public.test_assert((SELECT approved_at IS NOT NULL FROM public.admin_clubs() WHERE id = :'new_club_id'), 'admin_clubs shows the coach-owned club as approved');
+RESET ROLE;
+SELECT public.test_assert((SELECT approved_by = public.test_uuid(5) FROM public.clubs WHERE id = :'new_club_id'), 'the approval records the admin');
+SELECT public.test_assert((SELECT role = 'COACH' FROM public.profiles WHERE id = public.test_uuid(6)), 'approval keeps the owner COACH');
+SELECT public.test_act_as(6);
+SET ROLE authenticated;
+SELECT public.test_assert(public.test_try(format($$INSERT INTO public.camps (title, slug, period_start, period_end, club_id) VALUES ('N2', 'n2', current_date, current_date, %L)$$,
+    :'new_club_id')) = 'OK', 'after approval the coach owner adds a club camp');
 RESET ROLE;
 SELECT set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claims', '', false);
 \endif
