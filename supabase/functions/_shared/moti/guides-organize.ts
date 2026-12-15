@@ -320,7 +320,7 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     steps: [
       "Deschide „Antrenori” din meniu.",
       "Link: la „Invită un antrenor” apasă „Creează link de invitație”. Linkul merge o singură dată, timp de 14 zile.",
-      "„Trimite” deschide partajarea telefonului, pentru WhatsApp, SMS sau email. Pe calculator copiezi mesajul cu butonul de copiere și îl lipești unde vrei.",
+      "„Trimite” deschide partajarea telefonului, unde există; altfel mesajul se copiază și îl lipești în WhatsApp, SMS sau email. Poți și să-l copiezi cu butonul de copiere.",
       "Cont direct: la „Adaugă antrenor direct” apasă „Adaugă antrenor”, completează și apasă „Creează antrenor”.",
       "Cod: la „Coduri de invitație” apasă „Cod nou”, apoi „Generează cod” și trimite-i codul.",
       "Pentru scoatere apasă „Elimină” pe rândul antrenorului.",
@@ -332,14 +332,12 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     key: "coach-view",
     category: "Profil",
     screens: ["profile"],
-    title: "Cum revin la panoul de antrenor?",
+    title: "Cum ajung din club la panoul de antrenor?",
     answer:
       "Dacă ți-ai făcut clubul din contul de antrenor, revii cu comutatorul „Antrenor | Club” din capul panoului.",
     phrases: [
-      "revin la antrenor",
       "panoul de antrenor",
-      "inapoi la antrenor",
-      "comut pe antrenor",
+      "panoul meu de antrenor",
       "ies din panoul clubului",
     ],
     steps: [
@@ -385,8 +383,8 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
       "imi fac un club",
       "deschid un club",
       "club propriu",
-      "trec pe panoul de club",
-      "comut intre antrenor si club",
+      "panoul de club",
+      "comutatorul de panouri",
       "club asteapta aprobarea",
       "cui verificat la anaf",
     ],

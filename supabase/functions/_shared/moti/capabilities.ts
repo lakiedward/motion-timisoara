@@ -91,17 +91,6 @@ export const MOTI_MISSING_CAPABILITIES: readonly MotiMissingCapability[] = [
   },
 ];
 
-const SHARED_BY_USER = new Set([
-  "link",
-  "linkul",
-  "linkuri",
-  "linkurile",
-  "invitatie",
-  "invitatia",
-  "invitatii",
-  "invitatiei",
-]);
-
 const TURNS = new Set(["dar", "ci", "insa", "doar", "numai"]);
 const MEANS = new Set(["prin", "pe", "in", "cu", "folosind"]);
 
@@ -139,9 +128,6 @@ function requested(
     (word, index) => capability.words.includes(word) && !negated(words, index),
   );
   if (!asked) return false;
-  if (capability.id !== "export" && words.some((word) => SHARED_BY_USER.has(word))) {
-    return false;
-  }
   if (words.some((word) => capability.actions.includes(word))) return true;
   return (
     !words.some((word) => OBSERVE.has(word)) &&

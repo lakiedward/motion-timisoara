@@ -176,12 +176,31 @@ describe('December 15 guides', () => {
     expect(steps).toContain('„Creează link de invitație”')
     expect(steps).toContain('o singură dată, timp de 14 zile')
     expect(steps).toContain('WhatsApp, SMS sau email')
+    expect(steps).toContain('unde există; altfel mesajul se copiază')
   })
 
-  test('sending by WhatsApp or SMS without a link is still a missing feature', async () => {
-    for (const question of ['Trimit un anunț pe WhatsApp', 'Pot trimite SMS părinților?']) {
-      expect(await ask('CLUB', question), question).toMatchObject({ kind: 'none' })
-    }
+  test.each([
+    ['CLUB', 'Trimit un anunț pe WhatsApp'],
+    ['CLUB', 'Pot trimite SMS părinților?'],
+    ['CLUB', 'Pot trimite linkul cursului pe WhatsApp părinților?'],
+    ['COACH', 'Pot trimite linkul cursului pe WhatsApp părinților?'],
+    ['COACH', 'Trimit invitația prin SMS'],
+    ['COACH', 'Cum trimit linkul pe WhatsApp?'],
+  ] as const)('%s: %s is still a missing feature', async (role, question) => {
+    expect(await ask(role, question)).toMatchObject({ kind: 'none', missing: {} })
+  })
+
+  test.each([
+    'Cum dau înapoi accesul unui antrenor?',
+    'Cum revine un antrenor eliminat?',
+  ])('CLUB: %s does not open the way back to the coach panel', async (question) => {
+    const answer = await ask('CLUB', question)
+    expect(answer.kind === 'guide' ? answer.guide.id : answer.kind).not.toBe('club.coach-view')
+  })
+
+  test('COACH: moving a coach between courses does not open the own club guide', async () => {
+    const answer = await ask('COACH', 'Cum trec un antrenor din curs în altul la club?')
+    expect(answer.kind === 'guide' ? answer.guide.id : answer.kind).not.toBe('coach.own-club')
   })
 
   test('only club accounts get the way back to the coach panel', () => {
