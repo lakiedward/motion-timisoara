@@ -11,7 +11,8 @@ export function parsePushPayload(value: unknown, now = Date.now()): PushPayload 
     item.kind !== 'announcement' &&
     item.kind !== 'attendance' &&
     item.kind !== 'course' &&
-    item.kind !== 'camp'
+    item.kind !== 'camp' &&
+    item.kind !== 'feedback'
   )
     return null
   const expiry = /^\d{13}$/.test(item.expiresAt) ? Number(item.expiresAt) : NaN
@@ -20,6 +21,7 @@ export function parsePushPayload(value: unknown, now = Date.now()): PushPayload 
     (item.kind === 'announcement' && item.path === '/account/announcements') ||
     (item.kind === 'attendance' && item.path === '/account/attendance') ||
     (item.kind === 'course' && item.path === `/cursuri/${item.entityId}`) ||
+    (item.kind === 'feedback' && item.path === `/account/pareri/${item.entityId}`) ||
     (item.kind === 'camp' &&
       (item.path === '/tabere' || /^\/tabere\/[a-z0-9-]{3,2000}$/.test(item.path)))
   if (!validPath) return null

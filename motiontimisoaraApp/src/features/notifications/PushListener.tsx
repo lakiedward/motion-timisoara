@@ -29,6 +29,7 @@ const affectedQueries = new Set([
   'course-spots',
   'tabere-publice',
   'camp-detail',
+  'feedback-rounds',
 ])
 
 export function PushListener() {

@@ -293,6 +293,24 @@ months and rounds closed more than 24 months ago are deleted. A trigger erases a
 `profiles.deleted_at` is set (soft account deletion). No push is enqueued yet (PR 2). Isolated test (replays
 every migration): `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`.
 
+`00174` is reserved for the admin feedback list (teammate branch); it is not in this checkout yet.
+
+`00175_feedback_round_push.sql` (branch `codex/feat-feedback-parent`) is NOT applied remotely yet.
+Apply it after 00173 (it does not depend on 00172 or 00174). Parent feedback, PR 2 of spec
+`docs/superpowers/specs/2026-12-15-camp-course-feedback.md`: one push to the parent when a feedback round
+opens, through the existing outbox (00057/00110). Allows `private.push_events.source_type = 'feedback_round'`;
+new AFTER INSERT trigger `capture_feedback_round_push` on `public.feedback_rounds`
+(`private.capture_feedback_round_push()`) adds one event per round (the job's ON CONFLICT DO NOTHING fires no
+trigger for an existing round, and `push_events_initial_idx` forbids a second event), held until 10:00
+Bucharest when the round opens between 20:00 and 10:00 and expiring after 24 hours or when the round closes.
+New `private.feedback_push_message(...)`; `private.push_message(...)` is replaced with one extra branch that
+delegates to it: the round must belong to the receiver, be open, not dismissed, not answered, and the parent
+still enrolled; otherwise the delivery is skipped. Payload kind `feedback`, `entityId` = round id, path
+`/account/pareri/<round id>`. Only opted-in parent devices receive it (unchanged preference rules). No email,
+no public table or RPC change (types unchanged). Ship with the `dispatch-push` Edge function (accepts the new
+kind), the web app/service worker and an Android build that knows the kind; older Android builds drop the
+payload silently. Isolated test: `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

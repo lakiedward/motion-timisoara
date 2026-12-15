@@ -13,6 +13,13 @@ vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({ user: { id: 'parent-520', name: '  Ana   Popescu ' } }),
 }))
 
+vi.mock('@/api/feedback/parent', () => ({
+  getMyOpenFeedbackRounds: async () => [],
+  dismissFeedbackRound: async () => undefined,
+  feedbackErrorCode: () => 'unknown',
+  feedbackErrorMessage: () => '',
+}))
+
 vi.mock('@/api/account', () => ({
   getMyChildren: vi.fn(),
   getMyEnrollments: vi.fn(),

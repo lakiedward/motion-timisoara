@@ -37,6 +37,7 @@ public class MotionPushPayloadTest {
         assertNotNull(MotionPushPayload.parse(data("course", "/cursuri/" + ENTITY), BINDING, NOW));
         assertNotNull(MotionPushPayload.parse(data("camp", "/tabere/inot--2026-"), BINDING, NOW));
         assertNotNull(MotionPushPayload.parse(data("camp", "/tabere"), BINDING, NOW));
+        assertNotNull(MotionPushPayload.parse(data("feedback", "/account/pareri/" + ENTITY), BINDING, NOW));
     }
 
     @Test
@@ -80,6 +81,8 @@ public class MotionPushPayloadTest {
         assertNull(MotionPushPayload.parse(data("camp", "/tabere/../admin"), BINDING, NOW));
         assertNull(MotionPushPayload.parse(data("camp", "/tabere/camp%2Fadmin"), BINDING, NOW));
         assertNull(MotionPushPayload.parse(data("payment", "/account"), BINDING, NOW));
+        assertNull(MotionPushPayload.parse(data("feedback", "/account/pareri/" + EVENT), BINDING, NOW));
+        assertNull(MotionPushPayload.parse(data("feedback", "/account/pareri"), BINDING, NOW));
     }
 
     @Test

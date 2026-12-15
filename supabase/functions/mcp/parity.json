@@ -43,7 +43,8 @@
     "live-location/index.ts",
     "live-location/target.ts",
     "live-location/transport.ts",
-    "moti.ts"
+    "moti.ts",
+    "feedback/parent.ts"
   ],
   "toolsWithoutSiteFunction": {
     "delete_location": "The site only deactivates locations. RLS policy locations_delete, the FK restrictions and the shared-location guard already allow deleting an unused own location."
@@ -1010,6 +1011,24 @@
     },
     "moti.ts#motiAiEnabled": {
       "excluded": "Moti is in-app help that opens the app's own screens; an assistant connected through MCP works on the data with its own tools and has no screens to open."
+    },
+    "feedback/parent.ts#feedbackErrorCode": {
+      "excluded": "Error message helper for the parent feedback form, without data access."
+    },
+    "feedback/parent.ts#feedbackErrorMessage": {
+      "excluded": "Error message helper for the parent feedback form, without data access."
+    },
+    "feedback/parent.ts#getMyOpenFeedbackRounds": {
+      "excluded": "Parent only: the parent answers the feedback form in the app. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
+    },
+    "feedback/parent.ts#getMyFeedbackAnswers": {
+      "excluded": "Parent only: the parent answers the feedback form in the app. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
+    },
+    "feedback/parent.ts#submitFeedbackAnswer": {
+      "excluded": "Parent only: the parent answers the feedback form in the app. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
+    },
+    "feedback/parent.ts#dismissFeedbackRound": {
+      "excluded": "Parent only: the parent answers the feedback form in the app. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
     }
   }
 }
