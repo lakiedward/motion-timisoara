@@ -62,7 +62,7 @@ export function FeedbackForm({ round, pending, error, onSubmit }: FeedbackFormPr
         event.preventDefault()
         submit()
       }}
-      className="space-y-4"
+      className="space-y-3"
     >
       <fieldset
         aria-describedby={scoreMissing ? 'feedback-score-error' : undefined}
@@ -153,8 +153,6 @@ export function FeedbackForm({ round, pending, error, onSubmit }: FeedbackFormPr
         </fieldset>
       ) : null}
 
-      <p className="text-muted-foreground text-xs">{FEEDBACK_PRIVACY_NOTE}</p>
-
       {error ? (
         <p
           role="alert"
@@ -168,6 +166,8 @@ export function FeedbackForm({ round, pending, error, onSubmit }: FeedbackFormPr
       <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
         {pending ? 'Se trimite…' : 'Trimite părerea'}
       </Button>
+
+      <p className="text-muted-foreground text-xs">{FEEDBACK_PRIVACY_NOTE}</p>
     </form>
   )
 }

@@ -24,7 +24,9 @@
 --   Payload: kind 'feedback', entityId = round id, path '/account/pareri/<round id>' (the parent
 --   form). The Edge sender, the service worker, the web app and the Android app accept this kind
 --   only with that exact path. The body names the offer, as the spec asks ("Cum a fost tabăra
---   {nume}? Spune-ne în 1 minut."); it never names a child. Android shows its own fixed text.
+--   {nume}? Spune-ne în 1 minut."); it never names a child. The name is cut to 60 characters so the
+--   body stays within the 200 UTF-16 units that dispatch-push accepts, even for emoji. Android shows
+--   its own fixed text.
 -- No email. No change to public tables or RPCs, so src/lib/database.types.ts does not change.
 
 ALTER TABLE private.push_events DROP CONSTRAINT push_events_source_type_check;
@@ -47,7 +49,7 @@ BEGIN
     ELSE
         SELECT co.name INTO v_title FROM public.courses co WHERE co.id = v_round.course_id;
     END IF;
-    v_title := left(btrim(coalesce(v_title, '')), 120);
+    v_title := left(btrim(coalesce(v_title, '')), 60);
     RETURN jsonb_build_object('eventId', p_event.id::TEXT, 'kind', 'feedback', 'entityId', v_round.id::TEXT,
         'path', '/account/pareri/' || v_round.id::TEXT,
         'title', 'Spune-ne părerea',

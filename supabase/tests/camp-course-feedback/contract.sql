@@ -245,6 +245,14 @@ SELECT public.test_assert((SELECT p ->> 'kind' = 'feedback' AND p ->> 'entityId'
     FROM public.test_push_payload(public.test_round('CAMP', 7003, 4), 4) p), 'push: camp payload opens the form of that round and names the camp, not the child');
 SELECT public.test_assert((SELECT p ->> 'body' = 'Cum merge cursul Curs independent? Spune-ne în 1 minut.'
     FROM public.test_push_payload(public.test_round('COURSE', 2002, 4), 4) p), 'push: course payload names the course');
+UPDATE public.camps SET title = repeat(U&'\+01F600', 150)
+    WHERE id = (SELECT camp_id FROM public.feedback_rounds WHERE id = public.test_round('CAMP', 7003, 4));
+SELECT public.test_assert((SELECT char_length(p ->> 'body')
+        + (SELECT count(*) FROM string_to_table(p ->> 'body', NULL) ch WHERE ascii(ch) > 65535) <= 200
+        AND p ->> 'body' = 'Cum a fost tabăra ' || repeat(U&'\+01F600', 60) || '? Spune-ne în 1 minut.'
+    FROM public.test_push_payload(public.test_round('CAMP', 7003, 4), 4) p), 'push: an emoji title is cut so the body fits the 200 UTF-16 units of dispatch-push');
+UPDATE public.camps SET title = 'Tabara independenta'
+    WHERE id = (SELECT camp_id FROM public.feedback_rounds WHERE id = public.test_round('CAMP', 7003, 4));
 SELECT public.test_assert(public.test_push_payload(public.test_round('CAMP', 7003, 4), 7) IS NULL, 'push: a round is never sent to another parent');
 SELECT public.test_assert(public.test_push_payload(public.test_round('CAMP', 7001, 8), 8) IS NOT NULL, 'push: the adult participant is eligible');
 

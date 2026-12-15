@@ -113,11 +113,13 @@ export default function FeedbackFormPage() {
   else if (round)
     content = (
       <>
-        <div className="mb-4">
-          <h1 className="font-display text-xl font-extrabold leading-tight">
+        <div className="mb-3">
+          <h1 className="font-display line-clamp-2 text-lg font-extrabold leading-tight">
             {feedbackPromptTitle(round)}
           </h1>
-          <p className="text-muted-foreground mt-1 text-sm">{feedbackPromptDetails(round)}</p>
+          <p className="text-muted-foreground mt-0.5 truncate text-sm">
+            {feedbackPromptDetails(round)}
+          </p>
         </div>
         <FeedbackForm
           key={round.roundId}
@@ -141,7 +143,7 @@ export default function FeedbackFormPage() {
   else if (answers.data?.some((answer) => answer.roundId === roundId)) content = <ThankYou again />
   else
     content = (
-      <Unavailable text="Perioada pentru această părere s-a încheiat sau ai ales „Nu acum”." />
+      <Unavailable text="Această părere nu mai poate fi trimisă din contul tău." />
     )
 
   return (
