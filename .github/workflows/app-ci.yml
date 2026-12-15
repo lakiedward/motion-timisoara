@@ -131,6 +131,8 @@ on:
       - 'supabase/functions/register-club-contract.test.ts'
       - 'supabase/functions/_shared/company-cui.ts'
       - 'supabase/migrations/00109_admin_clubs_company.sql'
+      - 'supabase/migrations/00169_club_owned_by_coach.sql'
+      - 'supabase/tests/club-owned-by-coach/**'
   workflow_dispatch:
 
 concurrency:
@@ -330,6 +332,9 @@ jobs:
       - name: Verify course and activity age limit
         shell: pwsh
         run: ./supabase/tests/run-course-activity-age-limit.ps1
+      - name: Verify a coach who owns a club gets club rights only on that club
+        shell: pwsh
+        run: ./supabase/tests/club-owned-by-coach/run.ps1
 
   build:
     runs-on: ubuntu-latest

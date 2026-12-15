@@ -2715,6 +2715,7 @@ enrollment_monthly_packages: {
           capacity: number | null
           city: string | null
           club_id: string | null
+          country: string
           county: string | null
           created_by_user_id: string | null
           description: string | null
@@ -2731,6 +2732,7 @@ enrollment_monthly_packages: {
           capacity?: number | null
           city?: string | null
           club_id?: string | null
+          country?: string
           county?: string | null
           created_by_user_id?: string | null
           description?: string | null
@@ -2747,6 +2749,7 @@ enrollment_monthly_packages: {
           capacity?: number | null
           city?: string | null
           club_id?: string | null
+          country?: string
           county?: string | null
           created_by_user_id?: string | null
           description?: string | null
@@ -4103,6 +4106,21 @@ enrollment_monthly_packages: {
         Returns: number
       }
       course_spots_remaining: { Args: { p_course_id: string }; Returns: number }
+      create_own_club: {
+        Args: {
+          p_city: string
+          p_company_address: string
+          p_company_cui: string
+          p_company_name: string
+          p_company_reg_number: string
+          p_email: string
+          p_name: string
+          p_phone: string
+          p_sport_ids?: string[]
+          p_user_id: string
+        }
+        Returns: Json
+      }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
       delete_my_account: { Args: never; Returns: Json }
       delete_unused_location: { Args: { p_location_id: string }; Returns: string }

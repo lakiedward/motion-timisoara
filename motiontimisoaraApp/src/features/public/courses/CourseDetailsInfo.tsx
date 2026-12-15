@@ -1,4 +1,5 @@
 import { CalendarDays, MapPin, Users } from 'lucide-react'
+import { locationHint } from '@/lib/geography/countries'
 
 import { COURSE_RULES_FILE_BUCKET, rulesFileAfisabil } from '@/api/camp-rules-file'
 import { galeriePublica } from '@/api/photo-gallery'
@@ -49,7 +50,7 @@ export function CourseDetailsInfo({
           icon={<MapPin className="size-4" />}
           label="Locație"
           value={course.location?.name ?? '—'}
-          hint={course.location?.address?.trim() || undefined}
+          hint={locationHint(course.location)}
           to={course.location_id ? `/harta?location=${course.location_id}` : undefined}
         />
         <InfoTile

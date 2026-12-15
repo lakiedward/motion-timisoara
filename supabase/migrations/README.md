@@ -183,6 +183,13 @@ means no upper limit while explicit limits still apply. It stops if the deployed
 0 courses or activities above 25). Publish `validate-enrollment`, `create-enrollment` and `mcp`
 with it. Isolated tests: both scripts above.
 
+`00167_location_country.sql` (PR #514) is NOT applied remotely yet. Apply it after 00166 and before
+00168 (order set by the project lead); it is independent of both. Adds
+`locations.country` (ISO 3166-1 alpha-2, NOT NULL, default `RO`, CHECK `^[A-Z]{2}$`), so every
+existing row and every old client stays Romanian. For other countries `county` is the free-text
+region. Grants on `locations` are table-level, so nothing else changes. Checked on an isolated
+PostgreSQL 16: an existing row becomes `RO`, `AT` is accepted, `at`, `AUT` and NULL are refused.
+
 `00168_preview_club_invitation.sql` (branch `codex/feat-club-invitation-link`) is NOT applied remotely yet.
 00166 (PR #511) and 00167 (PR #514) go into master first. Adds `public.preview_club_invitation(code)`,
 SECURITY DEFINER, executable by anon and authenticated: it returns only `status`
@@ -190,8 +197,30 @@ SECURITY DEFINER, executable by anon and authenticated: it returns only `status`
 unchanged. Until it is applied, the page works without the club name. Isolated test:
 `pwsh -NoProfile -File supabase/tests/club-invitation-preview/run.ps1`.
 
+`00169_club_owned_by_coach.sql` (branch `codex/feat-club-owner-coach-db`) is NOT applied remotely yet.
+It comes after 00166 and 00168 (on master, applied remotely on 2026-12-15) and after 00167, still
+reserved by open PR #514; it does not
+depend on them. A COACH account may own a club through `clubs.owner_user_id`; `profiles.role`
+stays COACH (spec `docs/superpowers/specs/2026-12-15-club-from-coach-account.md`). New
+`private.caller_owns_club(uuid)` (owner and `caller_is_active()`, no client grants). Club rights
+now follow ownership instead of the CLUB role in `camps_insert`, `competitions_insert`, the four
+`camp_templates` policies, `save_camp_template`, `activity_attendance_roster` (the activity's coach,
+or the owner of an approved club), `get_cash_payments`, `record_attendance_transaction` (a coach
+owner records manual attendance on his club's other courses, never QR there; his own courses keep
+QR), `private.is_camp_location_staff`, `private.location_session_audience` and the read/status
+branch of `private.coach_live_location_transaction`. A coach who is only a member gains nothing;
+CLUB accounts are unchanged. The `club_announcements` policies and `private.list_coach_live_locations`
+already worked by ownership and are not redefined. `clubs_insert` (00011) is tightened to ADMIN
+only: before, any signed-in user could insert a club owned by himself, which with ownership-based
+rights would have given a PARENT or COACH club rights on a self-made club; clubs are created only by
+`register-club` and `create_own_club` (service role). New `public.create_own_club(...)`, service_role
+only: a COACH with a coach profile and no club gets a club pending approval, its sports and a
+`club_coaches` row; no role change. Isolated test (replays every migration):
+`pwsh -NoProfile -File supabase/tests/club-owned-by-coach/run.ps1`; add `-Baseline` to replay
+without 00169 and check that CLUB, member and coach results were the same before.
+
 `00170_admin_audit_log.sql` (branch `codex/feat-admin-audit-log`) is NOT applied remotely yet.
-00167 (PR #514) and 00169 (PR #515) are reserved by open PRs. Makes `public.audit_logs`
+It comes after 00167 (PR #514) and 00169 (PR #515), both on master. Makes `public.audit_logs`
 append-only for clients (drops the ADMIN insert/update/delete policies and revokes those
 privileges from anon and authenticated; SELECT for ADMIN stays; service-role writes such as
 `contact-form` keep working). Adds `private.write_admin_audit`, the trigger

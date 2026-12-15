@@ -101,3 +101,19 @@ describe('hide and delete guides open the list of the same offer', () => {
     if (result.kind === 'match') expect(result.guide.destination.path).toBe(path)
   })
 })
+
+test.each(['COACH', 'CLUB'] as const)(
+  '%s: a location abroad opens the new location guide',
+  (role) => {
+    for (const question of [
+      'Cum adaug o locație în străinătate?',
+      'Vreau o locație în altă țară',
+    ]) {
+      const result = matchLocally(question, visibleGuides(role, 'web'))
+      expect(result).toMatchObject({
+        kind: 'match',
+        guide: { id: `${role.toLowerCase()}.location-new` },
+      })
+    }
+  },
+)

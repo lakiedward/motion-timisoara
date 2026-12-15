@@ -69,6 +69,7 @@ vi.mock('react-leaflet', () => ({
 }))
 
 const place: LocationRow = {
+  country: 'RO',
   id: 'place-1',
   name: 'Bazin Test',
   type: 'POOL',

@@ -82,6 +82,7 @@ test('copying another club location fills exact source data and saves for the cu
       address: nearbySource.address,
       city: nearbySource.city,
       county: 'Timiș',
+      country: 'RO',
       description: null,
       lat: nearbySource.lat,
       lng: nearbySource.lng,

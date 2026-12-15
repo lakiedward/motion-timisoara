@@ -8,6 +8,7 @@ const latitudeAtMeters = (meters: number) => (meters / 6_371_000) * (180 / Math.
 
 function location(id: string, overrides: Partial<LocationRow> = {}): LocationRow {
   return {
+    country: 'RO',
     id,
     name: id,
     type: 'POOL',

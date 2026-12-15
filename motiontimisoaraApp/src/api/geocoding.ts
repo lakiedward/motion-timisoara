@@ -1,4 +1,5 @@
 import { countyForCity, normalizeCounty } from '@/lib/geography/romanian-places'
+import { countryFromGeocoder } from '@/lib/geography/countries'
 import { geocodingRequest } from './geocoding/request'
 import { reverseFallback } from './geocoding/fallback'
 import { createReverseCache } from './geocoding/cache'
@@ -15,6 +16,7 @@ export type GeoPlace = {
   address: string | null
   city: string | null
   county?: string | null
+  country?: string | null
   lat: number
   lng: number
 }
@@ -76,6 +78,7 @@ function toPlace(feature: PhotonFeature, index: number): GeoPlace | null {
     address,
     city,
     county,
+    country: countryFromGeocoder(p.countrycode),
     lat,
     lng,
   }

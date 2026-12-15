@@ -443,6 +443,9 @@ export type ActivitateDetaliu = {
     id: string
     name: string
     address: string | null
+    city?: string | null
+    county?: string | null
+    country?: string | null
     lat: number | null
     lng: number | null
   } | null
@@ -478,6 +481,9 @@ type ActivitateDetaliuBruta = {
     id: string
     name: string
     address: string | null
+    city?: string | null
+    county?: string | null
+    country?: string | null
     lat: number | null
     lng: number | null
   } | null
@@ -519,7 +525,7 @@ export async function getActivitateDetaliu(id: string): Promise<ActivitateDetali
   const { data, error } = await supabase
     .from('activities')
     .select(
-      'id, name, description, activity_date, start_time, end_time, price, currency, eur_ron_rate_micros, hero_photo_storage_path, rules_file_storage_path, rules_file_name, rules_file_content_type, rules_file_size_bytes, sport:sports(id, code, name, default_photo_storage_path), location:locations(id, name, address, lat, lng), club:clubs(id, name, logo_storage_path), coach:profiles(id, name, avatar_url), activity_photos(storage_path, display_order, caption)',
+      'id, name, description, activity_date, start_time, end_time, price, currency, eur_ron_rate_micros, hero_photo_storage_path, rules_file_storage_path, rules_file_name, rules_file_content_type, rules_file_size_bytes, sport:sports(id, code, name, default_photo_storage_path), location:locations(id, name, address, city, county, country, lat, lng), club:clubs(id, name, logo_storage_path), coach:profiles(id, name, avatar_url), activity_photos(storage_path, display_order, caption)',
     )
     .eq('id', id)
     .maybeSingle()
