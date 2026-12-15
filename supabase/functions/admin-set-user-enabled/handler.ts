@@ -15,6 +15,7 @@ export interface AdminSetEnabledServices {
   getTarget(userId: string): Promise<TargetAccount | null>;
   setAuthBan(userId: string, banned: boolean): Promise<void>;
   setProfileEnabled(userId: string, enabled: boolean): Promise<void>;
+  recordAudit(adminId: string, userId: string, enabled: boolean): Promise<void>;
 }
 
 export const AUTH_BAN_DURATION = "876000h";
@@ -77,6 +78,12 @@ export function adminSetEnabledHandler(services: AdminSetEnabledServices) {
           ? "Blocarea din Auth a fost scoasă, dar profilul a rămas dezactivat. Apasă din nou Activează."
           : "Contul e blocat în Auth, dar profilul a rămas activ. Apasă din nou Dezactivează.",
       }, 503);
+    }
+
+    try {
+      await services.recordAudit(admin.id, request.userId, request.enabled);
+    } catch {
+      console.error("admin-set-user-enabled: audit log write failed");
     }
 
     return enrollmentJson({ userId: request.userId, enabled: request.enabled });

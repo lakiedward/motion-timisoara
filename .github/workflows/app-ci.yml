@@ -12,6 +12,9 @@ on:
       - 'supabase/tests/location-reverse/**'
       - 'supabase/migrations/00168_preview_club_invitation.sql'
       - 'supabase/tests/club-invitation-preview/**'
+      - 'supabase/migrations/00170_admin_audit_log.sql'
+      - 'supabase/tests/admin-audit-log/**'
+      - 'supabase/functions/admin-set-user-enabled/**'
       - 'supabase/functions/moti-guide/**'
       - 'supabase/functions/_shared/moti/**'
       - 'supabase/migrations/00161_moti_guide_budget.sql'
@@ -193,6 +196,13 @@ jobs:
       - name: Verify club invitation preview SQL
         shell: pwsh
         run: ./supabase/tests/club-invitation-preview/run.ps1
+      - name: Verify admin audit log SQL
+        shell: pwsh
+        run: ./supabase/tests/admin-audit-log/run.ps1
+      - name: Verify admin account activation contract
+        run: deno test --no-lock --node-modules-dir=none supabase/functions/admin-set-user-enabled/contract.test.ts
+      - name: Type-check admin account activation function
+        run: deno check --no-lock --node-modules-dir=none supabase/functions/admin-set-user-enabled/index.ts
       - name: Verify sport deletion
         shell: pwsh
         run: ./supabase/tests/sport-deletion/run.ps1

@@ -190,6 +190,17 @@ SECURITY DEFINER, executable by anon and authenticated: it returns only `status`
 unchanged. Until it is applied, the page works without the club name. Isolated test:
 `pwsh -NoProfile -File supabase/tests/club-invitation-preview/run.ps1`.
 
+`00170_admin_audit_log.sql` (branch `codex/feat-admin-audit-log`) is NOT applied remotely yet.
+00167 (PR #514) and 00169 (PR #515) are reserved by open PRs. Makes `public.audit_logs`
+append-only for clients (drops the ADMIN insert/update/delete policies and revokes those
+privileges from anon and authenticated; SELECT for ADMIN stays; service-role writes such as
+`contact-form` keep working). Adds `private.write_admin_audit`, the trigger
+`audit_admin_write` on eleven admin-edited tables (records active-ADMIN writes with changed
+column names only), `public.log_admin_action_as` (service_role only) and
+`public.admin_audit_log` (ADMIN only). Replaces `approve_club` so it records `club.approve`.
+Deploy `admin-set-user-enabled` after it. See `docs/superpowers/specs/2026-12-15-admin-audit-log.md`.
+Isolated test: `pwsh -NoProfile -File supabase/tests/admin-audit-log/run.ps1`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

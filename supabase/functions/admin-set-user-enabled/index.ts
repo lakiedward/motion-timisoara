@@ -30,4 +30,13 @@ serve(withCors(adminSetEnabledHandler({
       .single();
     if (error) throw new Error("Profile could not be updated");
   },
+  recordAudit: async (adminId, userId, enabled) => {
+    const { error } = await supabaseAdmin.rpc("log_admin_action_as", {
+      p_actor: adminId,
+      p_action: enabled ? "user.enable" : "user.disable",
+      p_entity_type: "profiles",
+      p_entity_id: userId,
+    });
+    if (error) throw new Error("Audit log could not be written");
+  },
 })));
