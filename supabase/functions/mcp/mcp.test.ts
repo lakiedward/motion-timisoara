@@ -495,6 +495,48 @@ Deno.test("tools/list gives a club owner's coach account the club tools with as"
   assertEquals(owner.length, new Set([...coach, ...club].map((t) => t.name)).size);
 });
 
+Deno.test("through the MCP server, as is refused for accounts that cannot use it, never ignored", async () => {
+  const club: Caller = { ...COACH, role: "CLUB", clubId: OWNED_CLUB };
+  const call = async (caller: Caller, args: Logged) => {
+    const probe = seenBy(["COACH", "CLUB"]);
+    const response = await handler(() => caller, [probe.tool])(
+      rpc({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "probe", arguments: args } }),
+    );
+    assertEquals(response.status, 200);
+    const result = (await rpcResult(response)).result as { content: { text: string }[]; isError?: boolean };
+    return { body: JSON.parse(result.content[0].text) as Logged, isError: result.isError, seen: probe.seen };
+  };
+
+  const stranger = await call(COACH, { as: "club" });
+  assertEquals([stranger.isError, stranger.body.error, stranger.seen.length], [true, AS_NOT_OWNER, 0]);
+  const clubAsCoach = await call(club, { as: "coach" });
+  assertEquals([clubAsCoach.isError, clubAsCoach.body.code, clubAsCoach.seen.length], [true, "INVALID", 0]);
+
+  const clubAsClub = await call(club, { as: "club" });
+  assertEquals(clubAsClub.seen, [{ role: "CLUB", clubId: OWNED_CLUB, args: {} }]);
+  const ownerAsClub = await call(OWNER, { as: "club" });
+  assertEquals(ownerAsClub.seen, [{ role: "CLUB", clubId: OWNED_CLUB, args: {} }]);
+  const ownerDefault = await call(OWNER, {});
+  assertEquals(ownerDefault.seen, [{ role: "COACH", clubId: null, args: {} }]);
+  const coachPlain = await call(COACH, {});
+  assertEquals(coachPlain.seen, [{ role: "COACH", clubId: null, args: {} }]);
+});
+
+Deno.test("only a club owner's coach account is told about as in the server instructions", async () => {
+  const instructionsFor = async (caller: Caller) => {
+    const response = await handler(() => caller)(rpc({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } },
+    }));
+    return ((await rpcResult(response)).result as { instructions: string }).instructions;
+  };
+  assertMatch(await instructionsFor(OWNER), /as: "club"/);
+  assert(!/as:/.test(await instructionsFor(COACH)));
+  assert(!/as:/.test(await instructionsFor({ ...COACH, role: "CLUB", clubId: OWNED_CLUB })));
+});
+
 Deno.test("card payments ask for the chosen Stripe account only when a coach owns a club", async () => {
   const tool = paymentTools.find((t) => t.name === "get_card_payments_month")! as unknown as ToolDef;
   const calls: unknown[][] = [];
