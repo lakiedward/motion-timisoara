@@ -43,7 +43,7 @@ export default function LocationAddressFields({
           />
           {abroad && (
             <p id="country-hint" className="text-muted-foreground text-xs">
-              Scrie regiunea și orașul sau caută locul la „Adresă”, mai jos.
+              Sau caută locul la „Adresă”, mai jos.
             </p>
           )}
         </div>
