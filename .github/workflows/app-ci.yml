@@ -151,6 +151,8 @@ on:
       - 'supabase/functions/club-approval-contract.test.ts'
       - 'supabase/functions/create-competition-registration/**'
       - 'supabase/functions/validate-competition-registration/**'
+      - 'supabase/migrations/00178_viewer_helpers_active_account.sql'
+      - 'supabase/tests/viewer-active-account/**'
   workflow_dispatch:
 
 concurrency:
@@ -372,6 +374,9 @@ jobs:
       - name: Verify admin feedback list SQL
         shell: pwsh
         run: ./supabase/tests/admin-feedback-list/run.ps1
+      - name: Verify viewer helpers serve only active accounts
+        shell: pwsh
+        run: ./supabase/tests/viewer-active-account/run.ps1
 
   build:
     runs-on: ubuntu-latest

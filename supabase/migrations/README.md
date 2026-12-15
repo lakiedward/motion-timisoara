@@ -331,6 +331,24 @@ Deploy those six Edge functions after the migration. Isolated test (replays ever
 `pwsh -NoProfile -File supabase/tests/club-approval-gate/run.ps1` (`-Baseline` replays without 00177 and
 expects the contract to fail).
 
+`00178_viewer_helpers_active_account.sql` (branch `codex/fix-viewer-active-account`) is NOT applied remotely yet.
+Apply it after 00116 (which created the two helpers) and 00129 (`private.caller_is_active`). It is independent of
+00175–00177: 00177 redefines `offer_listed` but keeps calling the helpers, so either order works. Replaces
+`private.viewer_reads_all_organizers()` and `private.viewer_enrolled_offers()` so both also require
+`private.caller_is_active()`: a disabled (`enabled = false`) or soft-deleted (`deleted_at` set) COACH, CLUB or ADMIN
+no longer reads offers, clubs and coach profiles of organizers without access through `offer_listed`,
+`club_listed` and `coach_listed`, and such a parent no longer reads them through their enrollments. Signatures,
+SECURITY DEFINER, `search_path = ''` and privileges (no EXECUTE for PUBLIC, anon, authenticated) are unchanged;
+the `*_listed` functions, policies and owner branches are not redefined. Real effect today: every organizer has
+access (00163), and with 00177 on master the offers of an unapproved club (`approved_at IS NULL`) are visible
+only through these two branches, so the fix hides those courses, camps, activities and competitions from disabled
+or soft-deleted organizers and parents (a parent's enrolled course stays visible through
+`my_children_course_ids()`, which does not check the account). It also closes the hole for a return of the
+subscription rules. Isolated test (replays every migration; part 1 checks the unapproved club with the master
+rules, part 2 restores the 00107 access rule to create an organizer without access):
+`pwsh -NoProfile -File supabase/tests/viewer-active-account/run.ps1`; `-Baseline` replays without 00178 and
+expects the first failure `unapproved club: inactive organizer 11 reads none of its offers`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
