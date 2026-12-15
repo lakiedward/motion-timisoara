@@ -275,3 +275,44 @@ reorganizing this document; correct obsolete facts with current evidence.
   and verifies the new webhook and stores its secret before deleting the old one.
   `stripe-inventory.mjs` accepts only restricted `rk_` keys — the cloud Stripe key is LIVE
   and the 13.11 launch rehearsal found no safety net before 20.11 (To-Do #504).
+- 2026-12-14 — Supersedes the subscription entries above (owner, 2026-12-14). Coach and club
+  accounts are free and no feature depends on a subscription. The app hides the subscription
+  pages (`/coach/abonament`, `/club/abonament` and `/preturi` redirect to the panel or home),
+  the menu entries, the coach banner and every request to pay one
+  (`SUBSCRIPTIONS_OFFERED = false` in `src/lib/store-compliance.ts`). The subscription
+  sections of `/termeni` need a terms version bump released together with `create-enrollment`
+  (see `docs/superpowers/specs/2026-12-14-free-organizer-accounts.md`). Migration
+  `00163_free_organizer_accounts.sql` opens the SQL access rules and the club coach limit for
+  good. Subscription code (`create-subscription-checkout`, `billing-portal`,
+  `subscription-billing`, tables and the admin page) stays in the repo, unused by organizers,
+  for a possible return. Parent card payments are unchanged: destination charge to the
+  organizer's Express account with an application fee equal to the Stripe processing fee
+  (ceiling plus refund in `stripe-webhook`). Without subscriptions the platform earns nothing
+  on payments, and Motion keeps paying Connect's per-account and payout fees.
+- 2026-12-14 — Course and activity age ranges are 0–25 years (owner), like camp age
+  categories; competitions keep 0–120. `MAX_AGE = 25` in `src/lib/age-range/age-range.ts`
+  drives the coach, club and admin forms, the MCP course and activity tools accept at most
+  25, and migration `00164_course_activity_age_limit.sql` adds CHECK constraints on
+  `courses` and `activities` (each end 0–25 or NULL, minimum not above maximum). The product
+  database had no course or activity rows when the constraints were written.
+  New enrollments use the participant's birth date in Romania on the day of signup.
+  Both enrollment functions use 25 as the default maximum and honor a smaller offer maximum.
+  The checkout shows the server's reason and disables ineligible participants. Migration
+  `00165_enrollment_age_at_save.sql` repeats the rule within the save transaction, after
+  locking the offer and child, before any enrollment or payment can be committed.
+- 2026-12-15 — Superseded the 25-year cap (owner): course and activity age ranges are 0–99
+  again so organizers can publish adult offers. `MAX_AGE = 99`, the form hint is back to
+  "Lasă gol dacă nu ai limită", the MCP tools accept at most 99, and migration
+  `00166_course_activity_age_limit_99.sql` widens the 00164 CHECK constraints to 0–99 and
+  removes the default maximum from the 00165 save check. A blank maximum means no upper
+  limit; an explicit organizer minimum or maximum is still enforced in both enrollment
+  functions and in the save transaction (Romanian date). Camps (0–25) and competitions
+  (0–120) are unchanged.
+- 2026-12-15 — Locations can be outside Romania (owner). `locations.country` (ISO code,
+  default `RO`, migration `00167_location_country.sql`) is chosen in the coach, club and admin
+  location form, with România first and preselected; Romanian locations keep the county and
+  city lists unchanged. For another country the region and city are free text, and the address
+  search (Photon, already used, no new key) fills country, region, city and the point, for
+  example "Radstadt" → Austria, Salzburg. Course, activity and camp details and the map popup
+  add "city, region, country" only for locations abroad. The MCP location tools accept
+  `country`.

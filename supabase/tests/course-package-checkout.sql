@@ -3,11 +3,11 @@ BEGIN;
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
 CREATE TABLE public.profiles(id UUID PRIMARY KEY, role TEXT NOT NULL, name TEXT NOT NULL DEFAULT 'Părinte');
 CREATE TABLE public.clubs(id UUID PRIMARY KEY, owner_user_id UUID);
-CREATE TABLE public.children(id UUID PRIMARY KEY, parent_id UUID NOT NULL REFERENCES public.profiles(id), birth_date DATE NOT NULL);
+CREATE TABLE public.children(id UUID PRIMARY KEY, parent_id UUID NOT NULL REFERENCES public.profiles(id), birth_date DATE NOT NULL, name TEXT NOT NULL DEFAULT 'Participant');
 CREATE TABLE public.courses(id UUID PRIMARY KEY, currency TEXT NOT NULL, price_per_session BIGINT NOT NULL,
     active BOOLEAN NOT NULL DEFAULT true, capacity INTEGER, age_from INTEGER, age_to INTEGER, club_id UUID, coach_id UUID);
 CREATE TABLE public.activities(id UUID PRIMARY KEY, currency TEXT NOT NULL, price BIGINT NOT NULL,
-    active BOOLEAN NOT NULL DEFAULT true, capacity INTEGER, coach_id UUID);
+    active BOOLEAN NOT NULL DEFAULT true, capacity INTEGER, coach_id UUID, age_from INTEGER, age_to INTEGER);
 CREATE TABLE public.camps(id UUID PRIMARY KEY, currency TEXT NOT NULL, price BIGINT NOT NULL,
     capacity INTEGER, allow_cash BOOLEAN NOT NULL DEFAULT true, pricing_mode TEXT NOT NULL DEFAULT 'by_age');
 CREATE TABLE public.enrollments(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), kind TEXT NOT NULL,
@@ -73,6 +73,9 @@ GRANT EXECUTE ON FUNCTION public.enrollment_offer_has_access(TEXT, UUID) TO serv
 CREATE FUNCTION public.pot_administra_curs(p_course_id UUID) RETURNS BOOLEAN LANGUAGE sql STABLE AS $$ SELECT true $$;
 \i /tmp/migrations/00148_course_packages.sql
 \i /tmp/migrations/00149_course_package_checkout.sql
+\i /tmp/migrations/00164_course_activity_age_limit.sql
+\i /tmp/migrations/00165_enrollment_age_at_save.sql
+\i /tmp/migrations/00166_course_activity_age_limit_99.sql
 
 
 CREATE FUNCTION public.test_uuid(v INTEGER) RETURNS UUID LANGUAGE sql IMMUTABLE AS $$
@@ -138,7 +141,7 @@ $$;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO service_role;
 
 INSERT INTO public.profiles VALUES(public.test_uuid(1),'PARENT','Ana Părinte');
-INSERT INTO public.children VALUES(public.test_uuid(200),public.test_uuid(1),'2018-01-01'),
+INSERT INTO public.children(id,parent_id,birth_date) VALUES(public.test_uuid(200),public.test_uuid(1),'2018-01-01'),
     (public.test_uuid(201),public.test_uuid(1),'2018-01-01'),(public.test_uuid(202),public.test_uuid(1),'2018-01-01'),
     (public.test_uuid(203),public.test_uuid(1),'2018-01-01');
 INSERT INTO public.courses(id,currency,price_per_session) VALUES(public.test_uuid(100),'RON',1000),
@@ -253,6 +256,93 @@ DELETE FROM public.course_packages WHERE course_id = public.test_uuid(100);
 SET LOCAL ROLE service_role;
 SELECT public.test_assert(public.test_try_save(100,'CASH',public.test_session_quote(200,5,100)) = 'OK',
     'when the coach removes every package the course is per-session again');
+
+RESET ROLE;
+INSERT INTO public.courses(id,currency,price_per_session,age_to) VALUES
+    (public.test_uuid(110),'RON',1000,NULL),(public.test_uuid(111),'RON',1000,25),(public.test_uuid(112),'RON',1000,25);
+INSERT INTO public.activities(id,currency,price,age_to) VALUES
+    (public.test_uuid(110),'RON',1000,NULL),(public.test_uuid(111),'RON',1000,25),(public.test_uuid(112),'RON',1000,25);
+
+CREATE FUNCTION public.test_age_checkout(v_kind TEXT, v_offer INTEGER, v_method TEXT, v_quotes JSONB)
+RETURNS TEXT LANGUAGE plpgsql SECURITY INVOKER AS $$
+DECLARE v_detail TEXT;
+BEGIN
+    PERFORM public.save_enrollment_batch_with_acceptance(
+        public.test_uuid(1), v_kind, public.test_uuid(v_offer), v_method, v_quotes,
+        CASE WHEN v_method = 'CARD' THEN public.test_billing() END, public.test_acceptance());
+    RETURN 'OK';
+EXCEPTION WHEN check_violation THEN
+    GET STACKED DIAGNOSTICS v_detail = PG_EXCEPTION_DETAIL;
+    RETURN SQLSTATE || ':' || v_detail;
+END;
+$$;
+
+CREATE FUNCTION public.test_age_quote(v_kind TEXT, v_offer INTEGER, v_child INTEGER)
+RETURNS JSONB LANGUAGE sql IMMUTABLE AS $$
+    SELECT jsonb_set(public.test_session_quote(v_child, 1, v_offer), '{snapshot,kind}', to_jsonb(v_kind))
+$$;
+
+SET LOCAL ROLE service_role;
+DO $ages$
+DECLARE
+    v_kind TEXT;
+    v_method TEXT;
+    v_today DATE := (statement_timestamp() AT TIME ZONE 'Europe/Bucharest')::DATE;
+    v_year INTEGER := extract(year FROM v_today);
+    v_birthday_age INTEGER := CASE WHEN to_char(v_today,'MM-DD') = '02-29' THEN 20 ELSE 18 END;
+    v_group JSONB;
+    v_payments BIGINT;
+BEGIN
+    INSERT INTO public.children(id,parent_id,birth_date) VALUES
+        (public.test_uuid(800),public.test_uuid(1),make_date(v_year-25,1,1)),
+        (public.test_uuid(801),public.test_uuid(1),make_date(v_year-26,1,1)),
+        (public.test_uuid(802),public.test_uuid(1),make_date(v_year-18,1,1)),
+        (public.test_uuid(803),public.test_uuid(1),make_date(v_year-19,1,1)),
+        (public.test_uuid(804),public.test_uuid(1),(v_today - make_interval(years => v_birthday_age))::DATE),
+        (public.test_uuid(805),public.test_uuid(1),'infinity'),
+        (public.test_uuid(806),public.test_uuid(1),v_today + 1),
+        (public.test_uuid(807),public.test_uuid(1),make_date(v_year-60,1,1));
+
+    PERFORM set_config('TimeZone', 'Pacific/Kiritimati', true);
+    IF current_date = v_today THEN
+        PERFORM set_config('TimeZone', 'Pacific/Pago_Pago', true);
+    END IF;
+    PERFORM public.test_assert(current_date <> v_today, 'the SQL session must see a different calendar day');
+
+    FOREACH v_kind IN ARRAY ARRAY['COURSE','ACTIVITY'] LOOP
+        PERFORM public.test_assert(public.test_age_checkout(v_kind,110,'CASH',
+            jsonb_build_array(public.test_age_quote(v_kind,110,800))) = 'OK', v_kind || ': 25 is accepted with no maximum');
+        PERFORM public.test_assert(public.test_age_checkout(v_kind,110,'CARD',
+            jsonb_build_array(public.test_age_quote(v_kind,110,801))) = 'OK', v_kind || ': 26 is accepted with no maximum');
+        PERFORM public.test_assert(public.test_age_checkout(v_kind,110,'CASH',
+            jsonb_build_array(public.test_age_quote(v_kind,110,807))) = 'OK', v_kind || ': 60 is accepted with no maximum');
+        PERFORM public.test_assert(public.test_age_checkout(v_kind,110,'CASH',
+            jsonb_build_array(public.test_age_quote(v_kind,110,805))) = '23514:ENROLLMENT_AGE', v_kind || ': nonfinite birthday is refused');
+        PERFORM public.test_assert(public.test_age_checkout(v_kind,110,'CASH',
+            jsonb_build_array(public.test_age_quote(v_kind,110,806))) = '23514:ENROLLMENT_AGE', v_kind || ': future birthday is refused');
+
+        v_group := jsonb_build_array(public.test_age_quote(v_kind,111,802), public.test_age_quote(v_kind,111,803));
+        IF v_kind = 'COURSE' THEN
+            UPDATE public.courses SET age_to = 18 WHERE id = public.test_uuid(111);
+            UPDATE public.courses SET age_from = v_birthday_age, age_to = v_birthday_age WHERE id = public.test_uuid(112);
+        ELSE
+            UPDATE public.activities SET age_to = 18 WHERE id = public.test_uuid(111);
+            UPDATE public.activities SET age_from = v_birthday_age, age_to = v_birthday_age WHERE id = public.test_uuid(112);
+        END IF;
+        SELECT count(*) INTO v_payments FROM public.payments;
+        FOREACH v_method IN ARRAY ARRAY['CARD','CASH'] LOOP
+            PERFORM public.test_assert(public.test_age_checkout(v_kind,111,v_method,v_group) = '23514:ENROLLMENT_AGE',
+                v_kind || ': the new maximum wins over the previous checkout');
+            PERFORM public.test_assert(NOT EXISTS (SELECT 1 FROM public.enrollments WHERE kind=v_kind AND entity_id=public.test_uuid(111))
+                AND NOT EXISTS (SELECT 1 FROM public.checkout_acceptances WHERE kind=v_kind AND entity_id=public.test_uuid(111))
+                AND (SELECT count(*) FROM public.payments) = v_payments,
+                v_kind || ': the mixed group writes no enrollments, acceptances or payments');
+        END LOOP;
+        PERFORM public.test_assert(public.test_age_checkout(v_kind,112,'CASH',
+            jsonb_build_array(public.test_age_quote(v_kind,112,804))) = 'OK', v_kind || ': the exact birthday uses the Romanian date');
+    END LOOP;
+END;
+$ages$;
 
 RESET ROLE;
 ROLLBACK;

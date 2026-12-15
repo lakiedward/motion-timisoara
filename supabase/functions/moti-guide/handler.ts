@@ -1,5 +1,11 @@
 import { MOTI_QUESTION_MAX } from "../_shared/moti/privacy.ts";
 import {
+  ACTING_AS_MESSAGES,
+  type ActingAs,
+  actingSubject,
+  readActingAs,
+} from "../_shared/acting-as.ts";
+import {
   buildModelRequest,
   callModel,
   type GuideForModel,
@@ -14,6 +20,7 @@ import {
 export const MAX_QUESTION_LENGTH = MOTI_QUESTION_MAX;
 export const MAX_BODY_BYTES = 4_000;
 export const MODEL_TIMEOUT_MS = 8_000;
+const INPUT_KEYS = ["question", "screen", "as"];
 
 export type MotiStatus = "match" | "clarify" | "none" | "sensitive" | "unavailable";
 
@@ -35,6 +42,7 @@ export type MotiLogEvent = Record<string, string | number | boolean>;
 export type MotiDeps = {
   authenticate(req: Request): Promise<string | null>;
   activeRole(userId: string): Promise<string | null>;
+  ownsClub(userId: string): Promise<boolean>;
   isScreen(key: string): boolean;
   guidesForRole(role: "COACH" | "CLUB"): readonly GuideForModel[];
   looksSensitive(text: string): boolean;
@@ -58,7 +66,7 @@ function json(status: number, body: Record<string, unknown>): Response {
 async function readInput(
   req: Request,
   isScreen: (key: string) => boolean,
-): Promise<{ question: string; screen: string } | null> {
+): Promise<{ question: string; screen: string; as?: ActingAs } | null> {
   const raw = await req.text().catch(() => null);
   if (raw === null || new TextEncoder().encode(raw).length > MAX_BODY_BYTES) {
     return null;
@@ -70,16 +78,21 @@ async function readInput(
     return null;
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
-  const keys = Object.keys(body).sort();
-  if (keys.length !== 2 || keys[0] !== "question" || keys[1] !== "screen") {
+  const keys = Object.keys(body);
+  if (
+    keys.some((key) => !INPUT_KEYS.includes(key)) ||
+    !keys.includes("question") || !keys.includes("screen")
+  ) {
     return null;
   }
   const { question, screen } = body as Record<string, unknown>;
+  const as = readActingAs((body as Record<string, unknown>).as);
+  if (as === null) return null;
   if (typeof question !== "string" || typeof screen !== "string") return null;
   const trimmed = question.trim();
   if (trimmed.length === 0 || trimmed.length > MAX_QUESTION_LENGTH) return null;
   if (!isScreen(screen)) return null;
-  return { question: trimmed, screen };
+  return as ? { question: trimmed, screen, as } : { question: trimmed, screen };
 }
 
 export function createMotiHandler(deps: MotiDeps) {
@@ -90,12 +103,29 @@ export function createMotiHandler(deps: MotiDeps) {
     }
     const userId = await deps.authenticate(req);
     if (!userId) return json(401, { error: "unauthorized" });
-    const role = await deps.activeRole(userId);
-    if (role !== "COACH" && role !== "CLUB") {
+    const accountRole = await deps.activeRole(userId);
+    if (accountRole !== "COACH" && accountRole !== "CLUB") {
       return json(403, { error: "forbidden" });
     }
     const input = await readInput(req, deps.isScreen);
     if (!input) return json(400, { error: "invalid_input" });
+    const subject = actingSubject(accountRole, input.as);
+    if (subject === "forbidden") {
+      return json(403, {
+        error: "forbidden",
+        message: ACTING_AS_MESSAGES.CLUB_CANNOT_ACT_AS_COACH,
+      });
+    }
+    if (
+      subject === "club" && accountRole === "COACH" &&
+      !await deps.ownsClub(userId)
+    ) {
+      return json(403, {
+        error: "club_not_owned",
+        message: ACTING_AS_MESSAGES.CLUB_NOT_OWNED,
+      });
+    }
+    const role: "COACH" | "CLUB" = subject === "club" ? "CLUB" : "COACH";
 
     const answer = (status: MotiStatus, outcome: string, guideId?: string) => {
       deps.log({ event: "moti_guide", outcome, role });

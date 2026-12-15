@@ -1,5 +1,20 @@
+import {
+  ACTING_AS_MESSAGES,
+  type ActingAs,
+  actingSubject,
+  readActingAs,
+} from "../_shared/acting-as.ts";
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const payloadKeys = ["email", "name", "phone", "bio", "sportIds", "clubId"];
+const payloadKeys = [
+  "email",
+  "name",
+  "phone",
+  "bio",
+  "sportIds",
+  "clubId",
+  "as",
+];
 
 export type ManagedCoachRequest = {
   email: string;
@@ -8,6 +23,7 @@ export type ManagedCoachRequest = {
   bio?: string;
   sportIds: string[];
   clubId?: string;
+  as?: ActingAs;
 };
 
 const failures = {
@@ -15,6 +31,8 @@ const failures = {
   FORBIDDEN: [403, "Nu ai permisiunea de a crea conturi de antrenor."],
   INVALID_REQUEST: [400, "Verifică datele pentru contul de antrenor."],
   CLUB_NOT_FOUND: [400, "Clubul nu este disponibil. Verifică selecția."],
+  CLUB_NOT_OWNED: [403, ACTING_AS_MESSAGES.CLUB_NOT_OWNED],
+  CLUB_CANNOT_ACT_AS_COACH: [403, ACTING_AS_MESSAGES.CLUB_CANNOT_ACT_AS_COACH],
   ACCOUNT_EXISTS: [409, "Există deja un cont cu acest email."],
   AUTH_CREATION_FAILED: [500, "Nu am putut crea contul de antrenor."],
   ROLE_SETUP_FAILED: [500, "Nu am putut activa rolul de antrenor."],
@@ -68,7 +86,9 @@ export type ManagedCoachDependencies = {
 export function parseManagedCoach(value: unknown): ManagedCoachRequest | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const input = value as Record<string, unknown>;
+  const as = readActingAs(input.as);
   if (
+    as === null ||
     Object.keys(input).some((key) => !payloadKeys.includes(key)) ||
     typeof input.email !== "string" ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim()) ||
@@ -88,6 +108,7 @@ export function parseManagedCoach(value: unknown): ManagedCoachRequest | null {
     bio: input.bio as string | undefined,
     sportIds: [...new Set((input.sportIds as string[] | undefined) ?? [])],
     clubId: input.clubId as string | undefined,
+    ...(as ? { as } : {}),
   };
 }
 
@@ -120,7 +141,7 @@ export function managedCoachHandler(dependencies: ManagedCoachDependencies) {
       if (!token) return failure("UNAUTHORIZED");
       const caller = await dependencies.getCaller(token);
       if (!caller) return failure("UNAUTHORIZED");
-      if (caller.role !== "ADMIN" && caller.role !== "CLUB") {
+      if (!["ADMIN", "CLUB", "COACH"].includes(caller.role ?? "")) {
         return failure("FORBIDDEN");
       }
       let value: unknown;
@@ -131,10 +152,23 @@ export function managedCoachHandler(dependencies: ManagedCoachDependencies) {
       }
       const payload = parseManagedCoach(value);
       if (!payload) return failure("INVALID_REQUEST");
+      const subject = caller.role === "ADMIN"
+        ? "admin"
+        : actingSubject(caller.role, payload.as);
+      if (subject === "forbidden") {
+        return failure(
+          caller.role === "CLUB" ? "CLUB_CANNOT_ACT_AS_COACH" : "FORBIDDEN",
+        );
+      }
+      if (subject === "coach") return failure("FORBIDDEN");
       let targetClubId: string | null = null;
-      if (caller.role === "CLUB") {
+      if (subject === "club") {
         targetClubId = await dependencies.findOwnedClub(caller.id);
-        if (!targetClubId) return failure("CLUB_NOT_FOUND");
+        if (!targetClubId) {
+          return failure(
+            caller.role === "CLUB" ? "CLUB_NOT_FOUND" : "CLUB_NOT_OWNED",
+          );
+        }
       } else if (payload.clubId) {
         if (!await dependencies.clubExists(payload.clubId)) {
           return failure("CLUB_NOT_FOUND");

@@ -46,9 +46,18 @@ test('formularul acceptă intervale valide și câmpuri goale', () => {
 })
 
 test('formularul refuză vârste negative, zecimale sau inversate', () => {
-  expect(issues('8', '-19')).toEqual(['age_to: Vârsta trebuie să fie între 0 și 99 ani.'])
+  expect(issues('8', '-19')).toEqual(['age_to: Vârsta trebuie să fie între 0 și 99 de ani.'])
   expect(issues('6.5', '')).toEqual(['age_from: Scrie vârsta ca număr întreg.'])
   expect(issues('12', '6')).toEqual([
     'age_to: Vârsta maximă nu poate fi mai mică decât cea minimă.',
   ])
+})
+
+test('cursurile și activitățile acceptă vârste între 0 și 99 de ani, inclusiv adulți', () => {
+  expect(issues('0', '99')).toEqual([])
+  expect(issues('18', '40')).toEqual([])
+  expect(issues('40', '')).toEqual([])
+  expect(issues('6', '100')).toEqual(['age_to: Vârsta trebuie să fie între 0 și 99 de ani.'])
+  expect(issues('100', '')).toEqual(['age_from: Vârsta trebuie să fie între 0 și 99 de ani.'])
+  expect(formatAgeRange(18, 40)).toBe('18–40 ani')
 })

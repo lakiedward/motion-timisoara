@@ -130,6 +130,7 @@ test('keyboard suggestion selection uses one address and searches around the sel
     address: place.address,
     city: place.city,
     county: place.county,
+    country: null,
     resolved: true,
   })
 })

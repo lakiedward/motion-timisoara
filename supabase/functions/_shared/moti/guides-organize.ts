@@ -22,12 +22,15 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
       "teren nou",
       "bazin nou",
       "adresa noua de antrenament",
+      "locatie in strainatate",
+      "locatie in alta tara",
     ],
     steps: [
       "Deschide „Locații” din meniu.",
       "Apasă „Locație nouă”.",
       "Completează „Despre locație”: „Nume”, „Tip”, „Descriere”.",
-      "La „Unde se află” completează „Județ / regiune”, „Oraș”, „Adresă” și pune pinul pe hartă.",
+      "La „Unde se află” alege „Țară” (implicit România), apoi „Județ / regiune” și „Oraș”. Sau caută locul la „Adresă”, chiar și în altă țară, și se completează singur.",
+      "Pune pinul pe hartă, dacă nu s-a pus singur.",
       "Apasă „Salvează”. Butonul se activează după verificarea locațiilor apropiate.",
     ],
     path: "/locations/new",
@@ -220,26 +223,25 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
   ...bothPortals(() => ({
     key: "plan",
     category: "Plăți",
-    screens: ["dashboard", "subscription"],
-    title: "Unde văd planul contului și cum cer factura Motion?",
+    screens: ["dashboard", "stripe"],
+    title: "Cât plătesc pentru contul Motion și primesc factură de la Motion?",
     answer:
-      "În „Abonament” vezi planul. Nu poți descărca factura fiscală direct de aici. Cere-o operatorului Motion. Chitanța Stripe nu este factură fiscală.",
+      "Contul tău pe Motion este gratuit, deci nu primești factură de la Motion pentru el. Chitanța Stripe nu este factură fiscală.",
     phrases: [
       "plan cont",
       "abonament",
       "factura abonamentului Motion",
       "document fiscal pentru abonamentul la platforma",
-      "schimb planul",
+      "cat costa contul",
       "plata catre motion",
     ],
     steps: [
-      "Deschide „Abonament” din meniu. Acolo vezi planul și opțiunile de schimbare.",
-      "Dacă vezi butonul de gestionare, acesta deschide portalul Stripe.",
-      "Pentru factura fiscală a abonamentului, contactează operatorul Motion.",
+      "Contul de antrenor sau de club nu are cost și nicio funcție nu cere plată către Motion.",
+      "Costul Stripe reținut din plățile cu cardul îl vezi în „Panou”, în secțiunea „Plăți online” a lunii curente.",
+      "Pentru încasările online, deschide „Plăți cu cardul” și configurează Stripe.",
     ],
-    path: "/abonament",
-    label: "Deschide Abonament",
-    webOnly: true,
+    path: "/stripe",
+    label: "Plăți cu cardul",
   })),
   portalGuide("coach", {
     key: "announcement-new",
@@ -337,6 +339,35 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     ],
     path: "/profile",
     label: "Profilul meu",
+  }),
+  ...bothPortals((portal) => {
+    const account = portal === "coach" ? "antrenor" : "club";
+    return {
+      key: "parent-account",
+      category: "Profil",
+      screens: ["profile"],
+      title: "Pot fi și părinte în Motion, nu doar organizator?",
+      answer: `Un cont Motion are un singur rol, deci nu poți trece contul de ${account} pe părinte. Pentru copilul tău faci un cont de părinte cu alt email.`,
+      // Every phrase that names a parent has at least three words, so "părinte" alone
+      // (for example "Cum adaug un părinte?") never opens this guide. No phrase uses
+      // "profil", which belongs to the profile guide.
+      phrases: [
+        `schimb din ${account} in parinte`,
+        "schimb rolul in parinte",
+        "trec pe rol de parinte",
+        "comut pe rol de parinte",
+        "as vrea sa fiu parinte",
+        "sa mi inscriu copilul din contul meu",
+      ],
+      steps: [
+        "Apasă „Deconectare”: pe site e în meniu (pe telefon, ☰ sus în stânga), iar în aplicație în „Cont”.",
+        "Apasă „Înregistrare” (în aplicație, „Creează cont”) și alege „Părinte”.",
+        `Completează „Creează cont de părinte” cu alt email decât cel de ${account}.`,
+        `Contul de ${account} rămâne neschimbat. Intri în el cu emailul vechi.`,
+      ],
+      path: "/profile",
+      label: portal === "coach" ? "Profilul meu" : "Deschide Profil club",
+    };
   }),
   portalGuide("coach", {
     key: "profile",

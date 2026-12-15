@@ -1,4 +1,5 @@
 import { CalendarDays, Clock, MapPin } from 'lucide-react'
+import { locationHint } from '@/lib/geography/countries'
 
 import type { ActivitateDetaliu } from '@/api/public'
 import { InfoBand, InfoTile } from '@/features/public/components/InfoTile'
@@ -20,7 +21,7 @@ export function ActivityInfoBand({ activity }: { activity: ActivitateDetaliu }) 
           icon={<MapPin className="size-4" />}
           label="Loc"
           value={location.name}
-          hint={location.address?.trim() || undefined}
+          hint={locationHint(location)}
           to={activityMapLink(location)}
         />
       )}

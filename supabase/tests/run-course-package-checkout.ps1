@@ -18,6 +18,8 @@ try {
     }
     if (-not $ready) { throw 'Isolated PostgreSQL did not become ready within 30 seconds.' }
     Invoke-CoursePackageCheckoutDocker @('cp', (Join-Path $PSScriptRoot '../migrations'), "${containerName}:/tmp/migrations")
+    Invoke-CoursePackageCheckoutDocker @('exec', $containerName, 'sed', '-i', 's/\r$//', `
+        '/tmp/migrations/00068_camp_adult_enrollment.sql', '/tmp/migrations/00147_course_session_renewal.sql')
     Invoke-CoursePackageCheckoutDocker @('cp', (Join-Path $PSScriptRoot 'course-package-checkout.sql'), "${containerName}:/tmp/test.sql")
     Invoke-CoursePackageCheckoutDocker @('exec', $containerName, 'psql', '-X', '-U', 'supabase_admin', '-d', 'course_package_checkout_test', '-v', 'ON_ERROR_STOP=1', '-f', '/tmp/test.sql')
 } finally {

@@ -67,7 +67,8 @@ describe.each(['COACH', 'CLUB'] as const)('Moti web %s', (role) => {
     expect(invoke).not.toHaveBeenCalled()
     expect(await answerWith(question, ctx, wrong)).toEqual(answer)
     if (answer.kind === 'guide' && key === 'plan') {
-      expect(answer.guide.answer).toContain('Nu poți descărca')
+      expect(answer.guide.answer).toContain('este gratuit')
+      expect(answer.guide.answer).toContain('nu primești factură de la Motion')
       expect(answer.guide.answer).toContain('Chitanța Stripe nu este factură fiscală')
     }
   })
@@ -162,9 +163,12 @@ describe.each(['COACH', 'CLUB'] as const)('Moti web %s', (role) => {
     expect(resolveTopic(question, visibleGuides(role, 'web'))).toBeUndefined()
   })
 
-  test('the subscription cannot open on native', async () => {
-    expect(await answerWith('Factura Motion', { ...ctx, platform: 'native' }, wrong)).toEqual({
-      kind: 'none',
+  test('the free account answer also opens on native', async () => {
+    expect(
+      await answerWith('Factura Motion', { ...ctx, platform: 'native' }, wrong),
+    ).toMatchObject({
+      kind: 'guide',
+      guide: { id: prefix + 'plan', destination: { path: `/${role.toLowerCase()}/stripe` } },
     })
   })
   test('a new object without a subject cannot imply a new course', () => {
@@ -211,4 +215,53 @@ describe.each(['COACH', 'CLUB'] as const)('Moti web %s', (role) => {
   ])('%s has no path', async (q) => {
     expect((await answerWith(q, ctx, wrong)).kind).toBe('none')
   })
+})
+
+describe.each(['COACH', 'CLUB'] as const)('Moti %s: one role per account', (role) => {
+  const ctx: MotiContext = { role, screen: 'dashboard', platform: 'web' }
+  const prefix = role.toLowerCase() + '.'
+  const id = prefix + 'parent-account'
+  const account = role === 'COACH' ? 'antrenor' : 'club'
+
+  test.each([
+    `Cum schimb profilul din ${account} în părinte?`,
+    'Cum îmi schimb rolul în părinte?',
+    'Pot să trec contul pe părinte?',
+    'Cum comut contul pe părinte?',
+    'Vreau să fiu părinte',
+    'Vreau să-mi înscriu copilul din contul meu',
+  ])('%s → separate parent account', async (question) => {
+    vi.stubEnv('VITE_MOTI_AI', '0')
+    const answer = await answerQuestion(question, ctx)
+    expect(answer).toMatchObject({ kind: 'guide', guide: { id } })
+    if (answer.kind === 'guide') {
+      expect(answer.guide.answer).toContain('un singur rol')
+      expect(answer.guide.answer).toContain('alt email')
+      expect(answer.guide.steps.join(' ')).toContain('„Deconectare”')
+      expect(answer.guide.steps.join(' ')).toContain('„Creează cont de părinte”')
+    }
+  })
+
+  test.each([
+    'Cum îmi schimb profilul?',
+    'Cum îmi schimb poza de profil?',
+    'Cum trec contul de antrenor pe club?',
+    'Cum își face un părinte cont?',
+    'Un părinte nu are cont, ce face?',
+    'Cum adaug un părinte?',
+    'Cum văd ce vede un părinte?',
+  ])('%s → never the parent account answer', (question) => {
+    const result = matchLocally(question, visibleGuides(role, 'web'))
+    expect(result.kind === 'match' ? result.guide.id : null).not.toBe(id)
+  })
+
+  if (role === 'COACH') {
+    test.each(['Cum îmi schimb profilul?', 'Cum îmi schimb poza de profil?'])(
+      '%s → still the coach profile guide',
+      (question) => {
+        const result = matchLocally(question, visibleGuides(role, 'web'))
+        expect(result).toMatchObject({ kind: 'match', guide: { id: 'coach.profile' } })
+      },
+    )
+  }
 })

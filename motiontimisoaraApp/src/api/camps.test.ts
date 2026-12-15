@@ -471,7 +471,7 @@ test('public camps expose the associated location while preserving arrival instr
   })
   expect(
     cereri.camps.some((request) =>
-      request.replace(/\s+/g, '').includes('location:locations(id,name,lat,lng,address,city)'),
+      request.replace(/\s+/g, '').includes('location:locations(id,name,lat,lng,address,city,county,country)'),
     ),
   ).toBe(true)
   expect(await getTaberePublice(new Date(2026, 8, 19))).toEqual([])
@@ -491,7 +491,7 @@ test('camp detail exposes its location separately from the camp database row', a
   expect(detail?.tabara).not.toHaveProperty('location')
   expect(
     cereri.camps.some((request) =>
-      request.replace(/\s+/g, '').includes('location:locations(id,name,lat,lng,address,city)'),
+      request.replace(/\s+/g, '').includes('location:locations(id,name,lat,lng,address,city,county,country)'),
     ),
   ).toBe(true)
 })

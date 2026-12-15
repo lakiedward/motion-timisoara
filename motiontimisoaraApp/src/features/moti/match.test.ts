@@ -47,10 +47,17 @@ describe('local Moti search', () => {
     expect(confident.length).toBeGreaterThanOrEqual(28)
   })
 
-  test('a guide of the other role or of native-hidden pages is never offered', () => {
+  test('a guide of the other role is never offered', () => {
     expect(localIds('cum adaug un antrenor', 'COACH').ids).not.toContain('club.coach-add')
     const native = matchLocally('abonament plan cont', visibleGuides('CLUB', 'native'))
-    expect(native.kind === 'match' && native.guide.id === 'club.plan').toBe(false)
+    expect(native.kind === 'match' && native.guide.id === 'coach.plan').toBe(false)
+  })
+
+  test('the free account answer is offered on web and native', () => {
+    for (const platform of ['web', 'native'] as const) {
+      const found = matchLocally('cat costa contul', visibleGuides('COACH', platform))
+      expect(found.kind === 'match' && found.guide.id).toBe('coach.plan')
+    }
   })
 
   test('an empty or meaningless question has no answer', () => {

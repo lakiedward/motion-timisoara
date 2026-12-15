@@ -13,7 +13,12 @@ function equal(actual: unknown, expected: unknown) {
   }
 }
 
-function database(kind = "COURSE", role = "COACH", own = true) {
+function database(
+  kind = "COURSE",
+  role = "COACH",
+  own = true,
+  clubOwner = own ? "actor" : "foreign",
+) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
   const payment = {
     id: "payment",
@@ -28,7 +33,7 @@ function database(kind = "COURSE", role = "COACH", own = true) {
     activities: { coach_id: own ? "actor" : "foreign", club_id: "club" },
     camps: { coach_id: own ? "actor" : "foreign", club_id: "club" },
     competitions: { coach_id: own ? "actor" : "foreign", club_id: "club" },
-    clubs: { owner_user_id: own ? "actor" : "foreign" },
+    clubs: { owner_user_id: clubOwner },
     enrollments: null,
   };
   let failedTable: string | null = null;
@@ -126,6 +131,32 @@ for (const role of ["COACH", "CLUB", "ADMIN"]) {
     }
   }
 }
+
+for (const kind of ["COURSE", "ACTIVITY", "CAMP", "COMPETITION"]) {
+  Deno.test(
+    `cash confirmation: a COACH who owns the club confirms another coach's club ${kind}`,
+    async () => {
+      const services = database(kind, "COACH", false, "actor");
+      equal((await cashPaymentHandler(services)(cashRequest())).status, 200);
+      equal(services.calls.length, 1);
+    },
+  );
+}
+
+Deno.test("cash confirmation: a CLUB keeps confirming by club ownership only", async () => {
+  const services = database("COURSE", "CLUB", false, "actor");
+  equal((await cashPaymentHandler(services)(cashRequest())).status, 200);
+  const coachOfOffer = database("COURSE", "CLUB", true, "foreign");
+  equal((await cashPaymentHandler(coachOfOffer)(cashRequest())).status, 403);
+  equal(coachOfOffer.calls.length, 0);
+});
+
+Deno.test("cash confirmation: a club owner lookup failure is not a pass", async () => {
+  const services = database("COURSE", "COACH", false, "actor");
+  services.failTable("clubs");
+  equal((await cashPaymentHandler(services)(cashRequest())).status, 503);
+  equal(services.calls.length, 0);
+});
 
 Deno.test("parent cannot use cash confirmation", async () => {
   const services = database("COURSE", "PARENT");

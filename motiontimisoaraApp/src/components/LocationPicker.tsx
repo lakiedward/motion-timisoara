@@ -29,6 +29,8 @@ export type PickedPoint = {
   address: string | null
   city: string | null
   county?: string | null
+  /** ISO code reported by the geocoder; null when it is unknown. */
+  country?: string | null
   resolved: boolean
 }
 
@@ -145,6 +147,7 @@ export default function LocationPicker({
       address: loc.address,
       city: loc.city,
       county: loc.county,
+      country: loc.country ?? null,
       resolved: true,
     })
   }
@@ -167,6 +170,7 @@ export default function LocationPicker({
         address: loc?.address ?? null,
         city: loc?.city ?? null,
         county: loc?.county ?? null,
+        country: loc?.country ?? null,
         resolved: true,
       })
       setMissingAddress(!loc?.address)

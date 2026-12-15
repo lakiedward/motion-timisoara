@@ -84,6 +84,8 @@ export async function completeazaDetalii(user: ReturnType<typeof userEvent.setup
   fireEvent.change(screen.getByLabelText('Poza din capul paginii', { selector: 'input' }), {
     target: { files: [imageFile('hero.jpg')] },
   })
+  // The photo is accepted after an async signature check; "Continuă" before that sees no photo.
+  await screen.findByText('Schimbă poza')
 }
 
 export async function laCosturi(user: ReturnType<typeof userEvent.setup>) {

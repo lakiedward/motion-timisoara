@@ -8,19 +8,20 @@ export type DbError = { code?: string; message?: string; details?: string | null
 
 export const NOT_FOUND = "Nu am găsit elementul sau nu ai acces la el.";
 export const GENERIC = "Operația nu a reușit. Încearcă din nou.";
+// Accounts are free since 2026-12-14 (migration 00163): the database no longer raises these two
+// codes. The texts stay neutral, without plans or subscriptions, in case an older database answers.
+export const COACH_LIMIT = "Clubul nu poate adăuga acum antrenori.";
+export const ACCESS_INACTIVE = "Contul nu are acces acum la această acțiune. Încearcă din nou mai târziu.";
 
 export function fromDb(error: DbError | null | undefined, fallback = GENERIC): ToolError {
   if (!error) return new ToolError(fallback);
   const code = error.code ?? "";
   const text = `${error.message ?? ""} ${error.details ?? ""}`;
   if (text.includes("COACH_LIMIT_REACHED")) {
-    return new ToolError(
-      "Clubul a atins numărul maxim de antrenori din pachetul ales. Clubul trebuie să aleagă un pachet mai mare.",
-      "COACH_LIMIT_REACHED",
-    );
+    return new ToolError(COACH_LIMIT, "COACH_LIMIT_REACHED");
   }
   if (text.includes("SUBSCRIPTION_INACTIVE")) {
-    return new ToolError("Abonamentul nu este activ pentru această acțiune.", "SUBSCRIPTION_INACTIVE");
+    return new ToolError(ACCESS_INACTIVE, "SUBSCRIPTION_INACTIVE");
   }
   if (["42501", "P0001", "23514", "22023"].includes(code) && isRomanian(error.message)) {
     return new ToolError(error.message!.trim(), error.hint && /^[a-z_]+$/.test(error.hint) ? error.hint.toUpperCase() : "RULE");

@@ -1214,6 +1214,8 @@ export type Database = {
       clubs: {
         Row: {
           address: string | null
+          anaf_checked_name: string | null
+          anaf_verified_at: string | null
           approved_at: string | null
           approved_by: string | null
           bank_account: string | null
@@ -1246,6 +1248,8 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          anaf_checked_name?: string | null
+          anaf_verified_at?: string | null
           approved_at?: string | null
           approved_by?: string | null
           bank_account?: string | null
@@ -1278,6 +1282,8 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          anaf_checked_name?: string | null
+          anaf_verified_at?: string | null
           approved_at?: string | null
           approved_by?: string | null
           bank_account?: string | null
@@ -2715,6 +2721,7 @@ enrollment_monthly_packages: {
           capacity: number | null
           city: string | null
           club_id: string | null
+          country: string
           county: string | null
           created_by_user_id: string | null
           description: string | null
@@ -2731,6 +2738,7 @@ enrollment_monthly_packages: {
           capacity?: number | null
           city?: string | null
           club_id?: string | null
+          country?: string
           county?: string | null
           created_by_user_id?: string | null
           description?: string | null
@@ -2747,6 +2755,7 @@ enrollment_monthly_packages: {
           capacity?: number | null
           city?: string | null
           club_id?: string | null
+          country?: string
           county?: string | null
           created_by_user_id?: string | null
           description?: string | null
@@ -4085,6 +4094,22 @@ enrollment_monthly_packages: {
         Returns: number
       }
       course_spots_remaining: { Args: { p_course_id: string }; Returns: number }
+      create_own_club: {
+        Args: {
+          p_anaf_checked_name: string
+          p_city: string
+          p_company_address: string
+          p_company_cui: string
+          p_company_name: string
+          p_company_reg_number: string
+          p_email: string
+          p_name: string
+          p_phone: string
+          p_sport_ids?: string[]
+          p_user_id: string
+        }
+        Returns: Json
+      }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
       delete_my_account: { Args: never; Returns: Json }
       delete_unused_location: { Args: { p_location_id: string }; Returns: string }
@@ -4180,7 +4205,7 @@ enrollment_monthly_packages: {
         }[]
       }
       get_card_payments_month: {
-        Args: never
+        Args: { p_as?: string }
         Returns: {
           collected: number
           month_start: string
@@ -4325,6 +4350,8 @@ enrollment_monthly_packages: {
         Args: never
         Returns: {
           address: string | null
+          anaf_checked_name: string | null
+          anaf_verified_at: string | null
           approved_at: string | null
           approved_by: string | null
           bank_account: string | null
@@ -4432,6 +4459,7 @@ enrollment_monthly_packages: {
         Args: { p_prices: Json }
         Returns: boolean
       }
+      preview_club_invitation: { Args: { p_code: string }; Returns: Json }
       raspunde_invitatie_tabara: {
         Args: { p_accept: boolean; p_camp_id: string }
         Returns: {

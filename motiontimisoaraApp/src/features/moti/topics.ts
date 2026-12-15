@@ -62,7 +62,7 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
       )
     if (/\b(motion|platform\w*|plan\w*|contului)\b/.test(q)) return open('plan')
     return notice(
-      'Te referi la o factură pentru o familie sau la factura abonamentului Motion? Precizează pentru cine este factura.',
+      'Te referi la o factură pentru o familie sau la una de la Motion? Precizează pentru cine este factura.',
     )
   }
 

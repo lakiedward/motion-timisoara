@@ -13,6 +13,7 @@ import {
 
 function loc(p: Partial<AdminLocation> & { id: string; name: string }): AdminLocation {
   return {
+    country: 'RO',
     address: 'Str. Paris 3',
     city: 'Timișoara',
     county: 'Timiș',
@@ -78,4 +79,20 @@ test('status counts and helpers', () => {
   expect(hasLocationFilters(NO_LOCATION_FILTERS)).toBe(true)
   expect(countLocations(1)).toBe('1 locație')
   expect(countLocations(21)).toBe('21 de locații')
+})
+
+test('search finds a location abroad by country and region', () => {
+  const radstadt = loc({
+    id: 'at',
+    name: 'Sala Radstadt',
+    city: 'Radstadt',
+    county: 'Salzburg',
+    country: 'AT',
+  })
+  const timis = loc({ id: 'ro', name: 'Bazin', city: 'Timișoara', county: 'Timiș' })
+  const ids = (query: string) =>
+    filterLocations([radstadt, timis], { status: 'all', query }).map((l) => l.id)
+  expect(ids('Austria')).toEqual(['at'])
+  expect(ids('salzburg')).toEqual(['at'])
+  expect(ids('Timiș')).toEqual(['ro'])
 })

@@ -1,3 +1,4 @@
+import { enrollmentAgeReason, type EnrollmentAgeRange } from "../_shared/enrollment-age.ts";
 import { getEnrollmentAdultPrice, getEnrollmentChildPrices, validChildIds, type EnrollmentServices, type EnrollmentOffer, type ExistingEnrollment } from "../_shared/enrollment-pricing.ts";
 import type { PriceSnapshot } from "../_shared/price-snapshot.ts";
 import { type CourseChoice, resolveCourseChoice, sessionsChoice } from "../_shared/course-package.ts";
@@ -8,6 +9,7 @@ interface ValidateRequest {
   kind: "COURSE" | "CAMP" | "ACTIVITY";
   entityId: string;
   childIds: string[];
+  includeSelf?: boolean;
   sessionPackageSize?: number;
   coursePackageId?: string;
   packageMonth?: string;
@@ -46,16 +48,6 @@ function json(body: unknown, status = 200) {
   });
 }
 
-
-function ageOf(birthDate: string): number {
-  const d = new Date(birthDate);
-  const now = new Date();
-  let age = now.getFullYear() - d.getFullYear();
-  const m = now.getMonth() - d.getMonth();
-  if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
-  return age;
-}
-
 export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRole }: EnrollmentServices) {
   return async (req: Request) => {
     if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -68,12 +60,12 @@ export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRol
 
     const body = await req.json();
     if (body?.renewEnrollmentId !== undefined) return await validateRenewal(supabaseAdmin, user.id, body);
-    const { kind, entityId, childIds = [] }: ValidateRequest = body;
+    const { kind, entityId, childIds = [], includeSelf }: ValidateRequest = body;
     if (!["CAMP", "COURSE", "ACTIVITY"].includes(String(kind)) || typeof entityId !== "string" || !entityId ||
       !validChildIds(childIds)) {
       return json({ error: "kind, entityId and childIds are required" }, 400);
     }
-    if (kind !== "CAMP" && childIds.length === 0) {
+    if (kind !== "CAMP" && (childIds.length === 0 || includeSelf === true)) {
       return json({ error: "kind, entityId and childIds are required" }, 400);
     }
     if (kind !== "COURSE" && (body.coursePackageId !== undefined || body.packageMonth !== undefined ||
@@ -82,7 +74,7 @@ export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRol
     }
     let choice: CourseChoice = sessionsChoice(1);
 
-    let children: { id: string; name: string; birth_date: string; parent_id: string }[] = [];
+    let children: { id: string; name: string; birth_date: string | null; parent_id: string }[] = [];
     if (childIds.length) {
       const { data, error: childErr } = await supabaseAdmin
         .from("children")
@@ -91,8 +83,7 @@ export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRol
       if (childErr) return json({ error: "Failed to load children" }, 500);
       children = data ?? [];
     }
-    let ageFrom: number | null = null;
-    let ageTo: number | null = null;
+    let ageRange: EnrollmentAgeRange | null = null;
     let capacity: number | null = null;
     let offer: EnrollmentOffer;
     let allowCash = kind !== "CAMP";
@@ -105,8 +96,7 @@ export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRol
         .single();
       if (!course) return json({ error: "Course not found" }, 404);
       if (!course.active) return json({ error: "Course is not active" }, 400);
-      ageFrom = course.age_from;
-      ageTo = course.age_to;
+      ageRange = course;
       capacity = course.capacity;
       offer = course;
       choice = await resolveCourseChoice(supabaseAdmin, entityId, body);
@@ -123,11 +113,12 @@ export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRol
     } else {
       const { data: activity } = await supabaseAdmin
         .from("activities")
-        .select("capacity, active, price, currency, eur_ron_rate_micros")
+        .select("capacity, active, age_from, age_to, price, currency, eur_ron_rate_micros")
         .eq("id", entityId)
         .single();
       if (!activity) return json({ error: "Activity not found" }, 404);
       if (!activity.active) return json({ error: "Activity is not active" }, 400);
+      ageRange = activity;
       capacity = activity.capacity;
       offer = activity;
     }
@@ -180,29 +171,13 @@ export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRol
         return { childId, name: "—", eligible: false, severity: "error", reason: "Copilul nu îți aparține" };
       }
 
+      const ageReason = ageRange && enrollmentAgeReason(ageRange, child);
+      if (ageReason) return { childId, name: child.name, eligible: false, severity: "error", reason: ageReason };
+
       const quote = childPrices.find((price) => price.childId === childId);
       if (quote?.reason) return { childId, name: child.name, eligible: false, severity: "error", reason: quote.reason };
       const priceFields = quote ? { amount: quote.amount, currency: quote.currency, priceVersion: quote.priceVersion,
         pricingSnapshot: quote.snapshot } : {};
-      const age = ageOf(child.birth_date);
-      if (ageFrom !== null && age < ageFrom) {
-        return {
-          childId,
-          name: child.name,
-          eligible: false,
-          severity: "error",
-          reason: `Vârsta minimă este ${ageFrom} ani (${child.name} are ${age})`,
-        };
-      }
-      if (ageTo !== null && age > ageTo) {
-        return {
-          childId,
-          name: child.name,
-          eligible: false,
-          severity: "error",
-          reason: `Vârsta maximă este ${ageTo} ani (${child.name} are ${age})`,
-        };
-      }
 
       const statuses = byChild.get(childId) ?? [];
       if (statuses.includes("ACTIVE")) {

@@ -153,6 +153,96 @@ after 30 s). `moti_settle(uuid, bigint)` replaces the month-based version and re
 bigint)` is the manual reconciliation of an unconfirmed call. All SECURITY DEFINER, service_role only.
 See `docs/superpowers/specs/2026-12-12-moti-unconfirmed-calls.md`.
 
+`00163_free_organizer_accounts.sql` (branch `codex/feat-free-accounts-no-subscriptions`) is NOT applied remotely yet.
+Coach and club accounts are free (owner decision 2026-12-14). `private.subscriber_has_access_at`
+returns true for every well formed subscriber and `private.club_coach_limit` returns NULL, so
+visibility, new enrollments, course renewals, package checkout and the club coach limit no longer
+depend on `subscription_settings.launch_at`, a plan or a Checkout hold. Tables, triggers and rows
+stay. Isolated test: `pwsh -NoProfile -File supabase/tests/run-free-organizer-accounts.ps1`.
+Remote state on 2026-12-14 (read only): `launch_at` NULL, so the rules were already dormant.
+
+`00164_course_activity_age_limit.sql` (PR #508) — applied as `20261214165453` (`course_activity_age_limit`).
+CHECK constraints on `courses` and `activities`: `age_from` and `age_to` are NULL or 0–25, and the
+minimum is not above the maximum (owner decision 2026-12-14; camps already stop at 25, competitions
+keep 0–120). Remote state on 2026-12-14 (read only): 0 courses and 0 activities, so nothing violates
+them. Recount rows with an age above 25 or a reversed range right before applying.
+Isolated test: `pwsh -NoProfile -File supabase/tests/run-course-activity-age-limit.ps1`.
+
+`00165_enrollment_age_at_save.sql` (PR #508) — applied as `20261214165454` (`enrollment_age_at_save`).
+It replaces the age check in
+`save_enrollment_batch` under the existing offer and child row locks. Course and activity
+checkout use the date in Europe/Bucharest and the current limits, including an inclusive
+maximum of 25 when unset. No public type or grant changes. Isolated test:
+`pwsh -NoProfile -File supabase/tests/run-course-package-checkout.ps1`.
+
+`00166_course_activity_age_limit_99.sql` is NOT applied remotely yet. Owner decision 2026-12-15
+reverses the 25-year cap: it drops and re-adds the 00164 range constraints as 0–99 (the order
+constraint stays) and edits only the default maximum in the 00165 save check, so a blank maximum
+means no upper limit while explicit limits still apply. It stops if the deployed
+`save_enrollment_batch` no longer contains the 00165 lines (checked read only on 2026-12-15: match;
+0 courses or activities above 25). Publish `validate-enrollment`, `create-enrollment` and `mcp`
+with it. Isolated tests: both scripts above.
+
+`00167_location_country.sql` (PR #514) is NOT applied remotely yet. Apply it after 00166 and before
+00168 (order set by the project lead); it is independent of both. Adds
+`locations.country` (ISO 3166-1 alpha-2, NOT NULL, default `RO`, CHECK `^[A-Z]{2}$`), so every
+existing row and every old client stays Romanian. For other countries `county` is the free-text
+region. Grants on `locations` are table-level, so nothing else changes. Checked on an isolated
+PostgreSQL 16: an existing row becomes `RO`, `AT` is accepted, `at`, `AUT` and NULL are refused.
+
+`00168_preview_club_invitation.sql` (branch `codex/feat-club-invitation-link`) is NOT applied remotely yet.
+00166 (PR #511) and 00167 (PR #514) go into master first. Adds `public.preview_club_invitation(code)`,
+SECURITY DEFINER, executable by anon and authenticated: it returns only `status`
+(`valid`/`expired`/`used`/`invalid`) and the club name for the `/invitatie/:code` page. Redemption is
+unchanged. Until it is applied, the page works without the club name. Isolated test:
+`pwsh -NoProfile -File supabase/tests/club-invitation-preview/run.ps1`.
+
+`00169_club_owned_by_coach.sql` (branch `codex/feat-club-owner-coach-db`) is NOT applied remotely yet.
+It comes after 00166 and 00168 (on master, applied remotely on 2026-12-15) and after 00167, still
+reserved by open PR #514; it does not
+depend on them. A COACH account may own a club through `clubs.owner_user_id`; `profiles.role`
+stays COACH (spec `docs/superpowers/specs/2026-12-15-club-from-coach-account.md`). New
+`private.caller_owns_club(uuid)` (owner and `caller_is_active()`, no client grants). Club rights
+now follow ownership instead of the CLUB role in `camps_insert`, `competitions_insert`, the four
+`camp_templates` policies, `save_camp_template`, `activity_attendance_roster` (the activity's coach,
+or the owner of an approved club), `get_cash_payments`, `record_attendance_transaction` (a coach
+owner records manual attendance on his club's other courses, never QR there; his own courses keep
+QR), `private.is_camp_location_staff`, `private.location_session_audience` and the read/status
+branch of `private.coach_live_location_transaction`. A coach who is only a member gains nothing;
+CLUB accounts are unchanged. The `club_announcements` policies and `private.list_coach_live_locations`
+already worked by ownership and are not redefined. `clubs_insert` (00011) is tightened to ADMIN
+only: before, any signed-in user could insert a club owned by himself, which with ownership-based
+rights would have given a PARENT or COACH club rights on a self-made club; clubs are created only by
+`register-club` and `create_own_club` (service role). New `public.create_own_club(...)`, service_role
+only: a COACH with a coach profile and no club gets a club pending approval, its sports and a
+`club_coaches` row; no role change. Isolated test (replays every migration):
+`pwsh -NoProfile -File supabase/tests/club-owned-by-coach/run.ps1`; add `-Baseline` to replay
+without 00169 and check that CLUB, member and coach results were the same before.
+
+`00170` is reserved for the admin audit log (teammate branch); it is not in this checkout yet.
+
+`00171_club_anaf_state.sql` (branch `codex/feat-club-owner-coach-edge`) is NOT applied remotely yet.
+Apply it after 00169 (and after 00170 when that lands; it does not depend on 00170). Adds
+`clubs.anaf_verified_at` (timestamptz) and `clubs.anaf_checked_name` (text, at most 300 characters),
+written only by the server after the ANAF lookup: `register-club` and the new `create-own-club`
+Edge function. Like the `company_*` columns (00035) they have no column SELECT grant for anon or
+authenticated; the owner reads them through `my_club()`, and the admin list (`admin_clubs()`) is
+extended by the admin pair PR. New BEFORE INSERT/UPDATE trigger `clubs_anaf_state_guard`
+(`public.guard_club_anaf_state()`): a client that is not an active ADMIN cannot set or change the two
+columns (INSERT clears them, UPDATE raises 42501); service role and SECURITY DEFINER paths pass.
+Replaces `public.create_own_club` from 00169 with an 11-argument version that takes
+`p_anaf_checked_name` (NULL when ANAF was unreachable) before `p_sport_ids` and sets
+`anaf_verified_at = now()` only when the name is given; the 10-argument signature is dropped (00169 was
+not applied remotely), EXECUTE stays service_role only. Replaces `get_card_payments_month()` with
+`get_card_payments_month(p_as text DEFAULT NULL)`: NULL keeps the old rule by role, `'club'` for a
+COACH reads the Stripe account of the club he owns (42501 when he owns none), `'coach'` for a CLUB
+is refused (42501), any other value raises `INVALID_REQUEST` (22023); EXECUTE stays authenticated
+only, and calls without arguments keep working. Publish `register-club`, `create-own-club`,
+`stripe-connect`, `create-managed-coach`, `mark-cash-paid` and `moti-guide` with it (`register-club`
+writes the new columns, so it must not be deployed before this migration). Isolated test:
+`pwsh -NoProfile -File supabase/tests/club-owned-by-coach/run.ps1` (the `-Baseline` run removes 00169
+and 00171).
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
