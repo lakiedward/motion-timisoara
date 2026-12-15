@@ -134,6 +134,11 @@ describe('December 15 guides', () => {
     ['COACH', 'Pot face un curs pentru adulți?', 'coach.offer-age'],
     ['CLUB', 'Unde pun vârsta maximă?', 'club.offer-age'],
     ['CLUB', 'Care e limita de vârstă la activitate?', 'club.offer-age'],
+    ['CLUB', 'Cum trimit linkul pe WhatsApp?', 'club.coach-add'],
+    ['CLUB', 'Pot trimite invitația prin SMS unui antrenor?', 'club.coach-add'],
+    ['CLUB', 'Cum revin la antrenor?', 'club.coach-view'],
+    ['CLUB', 'Unde e panoul de antrenor?', 'club.coach-view'],
+    ['CLUB', 'Cum comut înapoi pe antrenor?', 'club.coach-view'],
   ] as const)('%s: %s → %s', async (role, question, id) => {
     expect(await ask(role, question)).toMatchObject({ kind: 'guide', guide: { id } })
   })
@@ -154,6 +159,18 @@ describe('December 15 guides', () => {
     const steps = allowedGuide('club.coach-add', 'CLUB', 'web')?.steps.join(' ') ?? ''
     expect(steps).toContain('„Creează link de invitație”')
     expect(steps).toContain('o singură dată, timp de 14 zile')
+    expect(steps).toContain('WhatsApp, SMS sau email')
+  })
+
+  test('sending by WhatsApp or SMS without a link is still a missing feature', async () => {
+    for (const question of ['Trimit un anunț pe WhatsApp', 'Pot trimite SMS părinților?']) {
+      expect(await ask('CLUB', question), question).toMatchObject({ kind: 'none' })
+    }
+  })
+
+  test('only club accounts get the way back to the coach panel', () => {
+    expect(allowedGuide('club.coach-view', 'CLUB', 'web')?.destination.path).toBe('/club')
+    expect(allowedGuide('club.coach-view', 'COACH', 'web')).toBeUndefined()
   })
 
   test('the age guide states 0–99, empty maximum and the camp limit', () => {

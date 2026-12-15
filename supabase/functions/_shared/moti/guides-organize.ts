@@ -319,13 +319,36 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     ],
     steps: [
       "Deschide „Antrenori” din meniu.",
-      "Link: la „Invită un antrenor” apasă „Creează link de invitație”, apoi „Trimite” sau copiază mesajul. Linkul merge o singură dată, timp de 14 zile.",
+      "Link: la „Invită un antrenor” apasă „Creează link de invitație”. Linkul merge o singură dată, timp de 14 zile.",
+      "„Trimite” deschide partajarea telefonului, pentru WhatsApp, SMS sau email. Pe calculator copiezi mesajul cu butonul de copiere și îl lipești unde vrei.",
       "Cont direct: la „Adaugă antrenor direct” apasă „Adaugă antrenor”, completează și apasă „Creează antrenor”.",
       "Cod: la „Coduri de invitație” apasă „Cod nou”, apoi „Generează cod” și trimite-i codul.",
       "Pentru scoatere apasă „Elimină” pe rândul antrenorului.",
     ],
     path: "/coaches",
     label: "Deschide Antrenori",
+  }),
+  portalGuide("club", {
+    key: "coach-view",
+    category: "Profil",
+    screens: ["profile"],
+    title: "Cum revin la panoul de antrenor?",
+    answer:
+      "Dacă ți-ai făcut clubul din contul de antrenor, revii cu comutatorul „Antrenor | Club” din capul panoului.",
+    phrases: [
+      "revin la antrenor",
+      "panoul de antrenor",
+      "inapoi la antrenor",
+      "comut pe antrenor",
+      "ies din panoul clubului",
+    ],
+    steps: [
+      "În capul panoului apasă „Antrenor” în comutatorul „Antrenor | Club”.",
+      "Pentru club apeși „Club”. Aplicația ține minte ultima alegere pe acest dispozitiv.",
+      "Un cont făcut direct ca club nu are panou de antrenor, deci nu vede comutatorul.",
+    ],
+    path: "",
+    label: "Panou club",
   }),
   portalGuide("coach", {
     key: "join-club",
