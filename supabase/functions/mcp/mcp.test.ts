@@ -9,7 +9,15 @@ import {
   ROLE_REFUSED,
   type ToolContext,
 } from "./context.ts";
-import { AS_CLUB_ONLY, AS_COACH_ONLY, AS_NOT_OWNER, defineTool, runTool, type ToolDef } from "./lib/define.ts";
+import {
+  AS_CLUB_ONLY,
+  AS_COACH_ONLY,
+  AS_NOT_OWNER,
+  CLUB_PENDING,
+  defineTool,
+  runTool,
+  type ToolDef,
+} from "./lib/define.ts";
 import { paymentTools } from "./tools/payments.ts";
 import { fromDb, NOT_FOUND, ToolError } from "./lib/errors.ts";
 import {
@@ -159,7 +167,14 @@ Deno.test("a parent account is refused with 403 and a Romanian message", async (
 });
 
 function authDb(
-  options: { sessionAlive: boolean; role?: string; enabled?: boolean; clientId?: string; ownClub?: string },
+  options: {
+    sessionAlive: boolean;
+    role?: string;
+    enabled?: boolean;
+    clientId?: string;
+    ownClub?: string;
+    clubApprovedAt?: string | null;
+  },
 ) {
   const sub = COACH.userId;
   return {
@@ -181,7 +196,13 @@ function authDb(
             error: null,
           }
           : name === "my_club" && options.ownClub
-          ? { data: [{ id: options.ownClub }], error: null }
+          ? {
+            data: [{
+              id: options.ownClub,
+              approved_at: options.clubApprovedAt === undefined ? "2026-12-01T00:00:00Z" : options.clubApprovedAt,
+            }],
+            error: null,
+          }
           : { data: [], error: null },
       ),
   } as unknown as SupabaseClient;
@@ -556,6 +577,78 @@ Deno.test("only a club owner's coach account is told about as in the server inst
   assertMatch(await instructionsFor(OWNER), /as: "club"/);
   assert(!/as:/.test(await instructionsFor(COACH)));
   assert(!/as:/.test(await instructionsFor({ ...COACH, role: "CLUB", clubId: OWNED_CLUB })));
+});
+
+Deno.test("my_club's approved_at marks a pending club for CLUB accounts and coach owners", async () => {
+  const pendingClub = await resolveCaller(
+    authDb({ sessionAlive: true, role: "CLUB", ownClub: OWNED_CLUB, clubApprovedAt: null }),
+    "t",
+  ) as Caller;
+  assertEquals(pendingClub.clubPending, true);
+  const pendingOwner = await resolveCaller(authDb({ sessionAlive: true, ownClub: OWNED_CLUB, clubApprovedAt: null }), "t") as Caller;
+  assertEquals([pendingOwner.ownedClubId, pendingOwner.clubPending], [OWNED_CLUB, true]);
+  const approved = await resolveCaller(authDb({ sessionAlive: true, role: "CLUB", ownClub: OWNED_CLUB }), "t") as Caller;
+  assertEquals(approved.clubPending, false);
+  const noClub = await resolveCaller(authDb({ sessionAlive: true }), "t") as Caller;
+  assertEquals(noClub.clubPending, false);
+});
+
+Deno.test("a pending club gets only the profile and image tools, like the site's approval gate", async () => {
+  const named = (name: string) => {
+    const seen: string[] = [];
+    const tool = defineTool({
+      name,
+      title: name,
+      description: "test",
+      input: z.object({}),
+      kind: "write",
+      roles: ["COACH", "CLUB"],
+      run: (_args, ctx) => (seen.push(ctx.role), Promise.resolve({ ok: true })),
+    }) as unknown as ToolDef;
+    return { tool, seen };
+  };
+  const pendingClub = { ...context("CLUB"), clubPending: true };
+  const pendingOwner = { ...ownerContext(), clubPending: true };
+
+  for (const name of ["list_courses", "create_course", "create_club_invitation_code", "list_cash_payments", "list_photos"]) {
+    const probe = named(name);
+    assertEquals(errorOf(await runTool(probe.tool, {}, pendingClub)), { error: CLUB_PENDING, code: "CLUB_PENDING_APPROVAL" }, name);
+    assertEquals(errorOf(await runTool(probe.tool, { as: "club" }, pendingOwner)).code, "CLUB_PENDING_APPROVAL", name);
+    await runTool(probe.tool, {}, pendingOwner);
+    await runTool(probe.tool, {}, context("CLUB"));
+    assertEquals(probe.seen, ["COACH", "CLUB"], `${name}: coach side and approved clubs stay open`);
+  }
+  for (const name of ["get_my_account", "update_club_profile", "set_club_image_from_url", "clear_club_image"]) {
+    const probe = named(name);
+    await runTool(probe.tool, {}, pendingClub);
+    await runTool(probe.tool, { as: "club" }, pendingOwner);
+    assertEquals(probe.seen, ["CLUB", "CLUB"], name);
+  }
+  const upload = named("create_photo_upload_link");
+  await runTool(upload.tool, { place: "club_logo" }, pendingClub);
+  await runTool(upload.tool, { place: "club_hero", as: "club" }, pendingOwner);
+  assertEquals(upload.seen, ["CLUB", "CLUB"]);
+  assertEquals(errorOf(await runTool(upload.tool, { place: "course_gallery" }, pendingClub)).code, "CLUB_PENDING_APPROVAL");
+});
+
+Deno.test("through the MCP server a pending club is refused with the approval message", async () => {
+  const response = await handler(() => ({ ...COACH, role: "CLUB", clubId: OWNED_CLUB, clubPending: true }))(
+    rpc({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "list_courses", arguments: {} } }),
+  );
+  const result = (await rpcResult(response)).result as { content: { text: string }[]; isError?: boolean };
+  assertEquals(result.isError, true);
+  assertEquals(JSON.parse(result.content[0].text), { error: CLUB_PENDING, code: "CLUB_PENDING_APPROVAL" });
+  assertMatch(CLUB_PENDING, /așteaptă aprobarea/);
+
+  const account = accountTools.find((t) => t.name === "get_my_account")! as unknown as ToolDef;
+  const query = {
+    select: () => query,
+    eq: () => query,
+    maybeSingle: () => Promise.resolve({ data: { name: "Club Nou", city: "Arad", stripe_onboarding_complete: false }, error: null }),
+  };
+  const ctx = { ...context("CLUB"), clubPending: true, db: { from: () => query } } as unknown as ToolContext;
+  const club = JSON.parse((await runTool(account, {}, ctx)).content[0].text).club as Logged;
+  assertEquals([club.approved, club.pendingApproval], [false, CLUB_PENDING]);
 });
 
 Deno.test("card payments ask for the chosen Stripe account only when a coach owns a club", async () => {
