@@ -1,5 +1,6 @@
 import { Building2, ChevronDown, CircleAlert, UserRound } from 'lucide-react'
 
+import { ClosedClubNote } from '@/features/admin/clubs/ClosedClubNote'
 import { CourseListRow } from '@/components/panel-list/CourseListRow'
 import { cn } from '@/lib/utils'
 import { attentionReason, countCourses, type OrganizerGroup } from './course-overview'
@@ -81,6 +82,7 @@ export function OrganizerCard({
             <span className="font-display text-foreground block font-semibold">
               <Highlight text={group.name} query={query} />
             </span>
+            <ClosedClubNote closed={group.closed} />
             <OrganizerSummary group={group} />
           </span>
           <ChevronDown

@@ -1,5 +1,6 @@
 import { Building2, ChevronDown, UserRound } from 'lucide-react'
 
+import { ClosedClubNote } from '@/features/admin/clubs/ClosedClubNote'
 import { Highlight } from '@/features/admin/courses/CourseParts'
 import { PREVIEW_LIMIT } from '@/features/admin/courses/OrganizerCard'
 import { CampRow } from '@/features/camps/list/CampRows'
@@ -52,6 +53,7 @@ export function CampOrganizerCard({
             <span className="font-display text-foreground block font-semibold">
               <Highlight text={group.name} query={query} />
             </span>
+            <ClosedClubNote closed={group.closed} />
             <span className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
               <span>
                 <strong className="text-foreground tabular-nums">{group.openCount}</strong> active

@@ -104,14 +104,14 @@ export async function getTaberelemele(p: Proprietar): Promise<TabaraDinLista[]> 
 }
 
 export type TabaraAdmin = TabaraDinLista & {
-  club: { name: string } | null
+  club: { name: string; approved_at: string | null } | null
   coach: { name: string } | null
 }
 
 export async function getToateTaberele(): Promise<TabaraAdmin[]> {
   const { data, error } = await supabase
     .from('camps')
-    .select('*, club:clubs(name), coach:profiles!camps_coach_id_fkey(name)')
+    .select('*, club:clubs(name,approved_at), coach:profiles!camps_coach_id_fkey(name)')
     .order('period_start', { ascending: false })
   if (error) throw error
   return completeazaTaberele(data ?? [])

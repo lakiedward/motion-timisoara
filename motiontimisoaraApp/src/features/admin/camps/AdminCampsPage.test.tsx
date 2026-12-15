@@ -26,7 +26,7 @@ const tabara = (id: string, p: Partial<TabaraAdmin> = {}) =>
     pricing_mode: 'single',
     club_id: 'c1',
     coach_id: null,
-    club: { name: 'Clubul Delfinii' },
+    club: { name: 'Clubul Delfinii', approved_at: '2026-09-01T00:00:00Z' },
     coach: null,
     locuriOcupate: 0,
     categorii: 0,
@@ -54,7 +54,10 @@ beforeEach(() => {
 test('taberele se grupează pe club și antrenor, cu primul card din fiecare deschis', async () => {
   vi.mocked(getToateTaberele).mockResolvedValue([
     tabara('vara'),
-    tabara('munte', { club_id: 'c2', club: { name: 'Clubul Vulturii' } }),
+    tabara('munte', {
+      club_id: 'c2',
+      club: { name: 'Clubul Vulturii', approved_at: '2026-09-01T00:00:00Z' },
+    }),
     tabara('schi', { club_id: null, coach_id: 'u1', club: null, coach: { name: 'Ana Ionescu' } }),
   ])
   deseneaza()
@@ -79,7 +82,10 @@ test('căutarea după organizator lasă doar taberele lui și deschide grupul', 
   const user = userEvent.setup()
   vi.mocked(getToateTaberele).mockResolvedValue([
     tabara('vara'),
-    tabara('munte', { club_id: 'c2', club: { name: 'Clubul Vulturii' } }),
+    tabara('munte', {
+      club_id: 'c2',
+      club: { name: 'Clubul Vulturii', approved_at: '2026-09-01T00:00:00Z' },
+    }),
   ])
   deseneaza()
   await screen.findByRole('region', { name: 'Cluburi' })
