@@ -141,10 +141,7 @@ export default function FeedbackFormPage() {
       />
     )
   else if (answers.data?.some((answer) => answer.roundId === roundId)) content = <ThankYou again />
-  else
-    content = (
-      <Unavailable text="Această părere nu mai poate fi trimisă din contul tău." />
-    )
+  else content = <Unavailable text="Această părere nu mai poate fi trimisă din contul tău." />
 
   return (
     <div className="mx-auto max-w-xl">
