@@ -4044,6 +4044,22 @@ enrollment_monthly_packages: {
           id: string
         }[]
       }
+      admin_club_invitations: {
+        Args: { p_include_inactive?: boolean }
+        Returns: {
+          club_id: string
+          club_name: string
+          code: string
+          created_at: string
+          created_by_name: string
+          current_uses: number
+          expires_at: string
+          id: string
+          max_uses: number
+          revoked_at: string
+          status: string
+        }[]
+      }
       admin_clubs: {
         Args: never
         Returns: {
@@ -4063,6 +4079,7 @@ enrollment_monthly_packages: {
         Args: { p_answer_id: string }
         Returns: undefined
       }
+      admin_revoke_club_invitation: { Args: { p_id: string }; Returns: boolean }
       admin_stats: {
         Args: never
         Returns: {
