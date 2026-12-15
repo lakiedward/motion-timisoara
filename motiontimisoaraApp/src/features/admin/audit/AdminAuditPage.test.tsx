@@ -1,0 +1,103 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, expect, test, vi } from 'vitest'
+
+import AdminAuditPage from './AdminAuditPage'
+import { actionLabel, entityLink } from './audit-labels'
+import { ADMIN_AUDIT_PAGE_SIZE, getAdminAuditLog, type AdminAuditEntry } from '@/api/audit/admin-audit'
+
+vi.mock('@/api/audit/admin-audit', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/audit/admin-audit')>()),
+  getAdminAuditLog: vi.fn(),
+}))
+
+const load = vi.mocked(getAdminAuditLog)
+
+function entry(overrides: Partial<AdminAuditEntry> = {}): AdminAuditEntry {
+  return {
+    id: 'log-1',
+    createdAt: '2026-12-15T10:00:00Z',
+    actorId: 'admin-1',
+    actorName: 'Admin Unu',
+    action: 'club.approve',
+    entityType: 'clubs',
+    entityId: 'club-1',
+    columns: [],
+    ...overrides,
+  }
+}
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <AdminAuditPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+beforeEach(() => load.mockReset())
+
+test('labels named actions and generic table writes', () => {
+  expect(actionLabel(entry())).toBe('Club aprobat')
+  expect(actionLabel(entry({ action: 'user.disable', entityType: 'profiles' }))).toBe('Cont dezactivat')
+  expect(actionLabel(entry({ action: 'courses.update', entityType: 'courses' }))).toBe('Curs modificat')
+  expect(actionLabel(entry({ action: 'sports.delete', entityType: 'sports' }))).toBe('Sport șters')
+  expect(entityLink(entry())).toBe('/admin/clubs/club-1/edit')
+  expect(entityLink(entry({ action: 'courses.delete', entityType: 'courses' }))).toBeNull()
+  expect(entityLink(entry({ action: 'sports.update', entityType: 'sports' }))).toBeNull()
+})
+
+test('shows each action with time, admin, type, changed fields and a link', async () => {
+  load.mockResolvedValue([
+    entry(),
+    entry({
+      id: 'log-2',
+      action: 'profiles.update',
+      entityType: 'profiles',
+      entityId: 'user-3',
+      columns: ['name', 'phone'],
+      actorName: null,
+    }),
+  ])
+  renderPage()
+  expect(await screen.findByText('Club aprobat')).toBeInTheDocument()
+  expect(screen.getByText('Utilizator modificat')).toBeInTheDocument()
+  expect(screen.getByText('Câmpuri: name, phone')).toBeInTheDocument()
+  expect(screen.getByText(/Administrator șters/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Deschide: Club aprobat' })).toHaveAttribute(
+    'href',
+    '/admin/clubs/club-1/edit',
+  )
+  expect(screen.queryByRole('button', { name: 'Mai vechi' })).not.toBeInTheDocument()
+})
+
+test('loads older entries with the last row as cursor', async () => {
+  const page = Array.from({ length: ADMIN_AUDIT_PAGE_SIZE }, (_, i) =>
+    entry({ id: `log-${i}`, createdAt: `2026-12-15T10:${String(59 - i).padStart(2, '0')}:00Z` }),
+  )
+  load.mockResolvedValueOnce(page).mockResolvedValueOnce([entry({ id: 'old', action: 'user.enable' })])
+  renderPage()
+  await userEvent.click(await screen.findByRole('button', { name: 'Mai vechi' }))
+  expect(await screen.findByText('Cont activat')).toBeInTheDocument()
+  expect(load).toHaveBeenLastCalledWith({
+    before: { createdAt: page[page.length - 1].createdAt, id: page[page.length - 1].id },
+    entityType: null,
+  })
+})
+
+test('shows empty and error states', async () => {
+  load.mockResolvedValueOnce([])
+  const { unmount } = renderPage()
+  expect(await screen.findByText('Nicio acțiune înregistrată.')).toBeInTheDocument()
+  unmount()
+  load.mockRejectedValueOnce(new Error('Nu am putut încărca jurnalul.')).mockResolvedValueOnce([])
+  renderPage()
+  expect(await screen.findByText('Nu am putut încărca jurnalul.')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Reîncearcă' }))
+  await waitFor(() => expect(load).toHaveBeenCalledTimes(3))
+})
