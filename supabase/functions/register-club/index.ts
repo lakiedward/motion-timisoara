@@ -3,7 +3,7 @@ import { supabaseAdmin } from "../_shared/supabase.ts";
 import { withCors } from "../_shared/cors.ts";
 import { getStripe } from "../_shared/stripe.ts";
 import { lookupAnafCompany } from "../_shared/company-cui.ts";
-import { registerClubHandler } from "./contract.ts";
+import { clubInsertRow, registerClubHandler } from "./contract.ts";
 
 serve(withCors(registerClubHandler({
   lookupCompany: async (cui) => {
@@ -45,18 +45,9 @@ serve(withCors(registerClubHandler({
     if (error) console.error("register-club: role elevation failed:", error);
     return !error;
   },
-  insertClub: async ({ ownerUserId, payload, company }) => {
-    const { data, error } = await supabaseAdmin.from("clubs").insert({
-      owner_user_id: ownerUserId,
-      name: payload.clubName,
-      city: payload.clubCity,
-      phone: payload.phone,
-      email: payload.email,
-      company_cui: payload.companyCui,
-      company_name: company?.name ?? null,
-      company_address: company?.address ?? null,
-      company_reg_number: company?.regNumber ?? null,
-    }).select("id").single();
+  insertClub: async (record) => {
+    const { data, error } = await supabaseAdmin.from("clubs")
+      .insert(clubInsertRow(record, new Date())).select("id").single();
     if (error) console.error("register-club: club insert failed:", error);
     return data?.id ?? null;
   },

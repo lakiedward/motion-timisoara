@@ -87,6 +87,8 @@ function club(overrides: Partial<Club> = {}): Club {
     approved_by: null,
     city: 'Timișoara',
     address: null,
+    anaf_checked_name: null,
+    anaf_verified_at: null,
     bank_account: null,
     bank_name: null,
     company_address: null,

@@ -93,6 +93,23 @@ export type ClubRecord = {
   company: AnafCompany | null;
 };
 
+export function clubInsertRow(record: ClubRecord, checkedAt: Date) {
+  const { ownerUserId, payload, company } = record;
+  return {
+    owner_user_id: ownerUserId,
+    name: payload.clubName,
+    city: payload.clubCity,
+    phone: payload.phone,
+    email: payload.email,
+    company_cui: payload.companyCui,
+    company_name: company?.name ?? null,
+    company_address: company?.address ?? null,
+    company_reg_number: company?.regNumber ?? null,
+    anaf_verified_at: company ? checkedAt.toISOString() : null,
+    anaf_checked_name: company?.name ?? null,
+  };
+}
+
 export type RegisterClubDependencies = {
   lookupCompany: (cui: string) => Promise<CompanyLookup>;
   createUser: (
