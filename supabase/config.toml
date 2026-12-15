@@ -63,7 +63,8 @@ inspector_port = 8083
 # false does NOT mean unauthenticated: register-*, contact-form and
 # create-managed-coach are called by anonymous or not-yet-existing users and do
 # their own authorization inside the handler (create-managed-coach reads the
-# Authorization header itself and requires role CLUB or ADMIN), while the two
+# Authorization header itself and requires role CLUB or ADMIN, or a COACH who
+# owns a club and sends as: "club"), while the two
 # webhooks authenticate by verifying Stripe's signature.
 #
 # mcp must answer 401 with a WWW-Authenticate challenge (and serve its OAuth
@@ -86,6 +87,9 @@ verify_jwt = false
 
 [functions.create-managed-coach]
 verify_jwt = false
+
+[functions.create-own-club]
+verify_jwt = true
 
 [functions.stripe-webhook]
 verify_jwt = false

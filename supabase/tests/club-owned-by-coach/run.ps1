@@ -26,7 +26,7 @@ try {
     }
     $contractArguments = @('exec', $containerName, 'psql', '-X', '-U', 'supabase_admin', '-d', $database, '-v', 'ON_ERROR_STOP=1', '-f', '/tmp/contract.sql')
     if ($Baseline) {
-        Invoke-TestDocker -DockerArguments @('exec', $containerName, 'rm', '/tmp/migrations/00169_club_owned_by_coach.sql')
+        Invoke-TestDocker -DockerArguments @('exec', $containerName, 'rm', '/tmp/migrations/00169_club_owned_by_coach.sql', '/tmp/migrations/00171_club_anaf_state.sql')
         $contractArguments = @('exec', $containerName, 'psql', '-X', '-U', 'supabase_admin', '-d', $database, '-v', 'ON_ERROR_STOP=1', '-v', 'baseline=1', '-f', '/tmp/contract.sql')
     }
     Invoke-TestDocker -DockerArguments @('exec', $containerName, 'sh', '/tmp/replay.sh', $database)

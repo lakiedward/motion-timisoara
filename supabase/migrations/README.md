@@ -230,6 +230,28 @@ column names only), `public.log_admin_action_as` (service_role only) and
 Deploy `admin-set-user-enabled` after it. See `docs/superpowers/specs/2026-12-15-admin-audit-log.md`.
 Isolated test: `pwsh -NoProfile -File supabase/tests/admin-audit-log/run.ps1`.
 
+`00171_club_anaf_state.sql` (branch `codex/feat-club-owner-coach-edge`) is NOT applied remotely yet.
+Apply it after 00169 and 00170 (it does not depend on 00170). Adds
+`clubs.anaf_verified_at` (timestamptz) and `clubs.anaf_checked_name` (text, at most 300 characters),
+written only by the server after the ANAF lookup: `register-club` and the new `create-own-club`
+Edge function. Like the `company_*` columns (00035) they have no column SELECT grant for anon or
+authenticated; the owner reads them through `my_club()`, and the admin list (`admin_clubs()`) is
+extended by the admin pair PR. New BEFORE INSERT/UPDATE trigger `clubs_anaf_state_guard`
+(`public.guard_club_anaf_state()`): a client that is not an active ADMIN cannot set or change the two
+columns (INSERT clears them, UPDATE raises 42501); service role and SECURITY DEFINER paths pass.
+Replaces `public.create_own_club` from 00169 with an 11-argument version that takes
+`p_anaf_checked_name` (NULL when ANAF was unreachable) before `p_sport_ids` and sets
+`anaf_verified_at = now()` only when the name is given; the 10-argument signature is dropped (00169 was
+not applied remotely), EXECUTE stays service_role only. Replaces `get_card_payments_month()` with
+`get_card_payments_month(p_as text DEFAULT NULL)`: NULL keeps the old rule by role, `'club'` for a
+COACH reads the Stripe account of the club he owns (42501 when he owns none), `'coach'` for a CLUB
+is refused (42501), any other value raises `INVALID_REQUEST` (22023); EXECUTE stays authenticated
+only, and calls without arguments keep working. Publish `register-club`, `create-own-club`,
+`stripe-connect`, `create-managed-coach`, `mark-cash-paid` and `moti-guide` with it (`register-club`
+writes the new columns, so it must not be deployed before this migration). Isolated test:
+`pwsh -NoProfile -File supabase/tests/club-owned-by-coach/run.ps1` (the `-Baseline` run removes 00169
+and 00171).
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

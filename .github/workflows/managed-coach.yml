@@ -6,6 +6,7 @@ on:
       - 'supabase/functions/create-managed-coach/**'
       - 'supabase/functions/_shared/cors.ts'
       - 'supabase/functions/_shared/supabase.ts'
+      - 'supabase/functions/_shared/acting-as.ts'
       - 'supabase/migrations/00079_atomic_coach_invitation.sql'
       - 'supabase/tests/coach-invitation/**'
       - '.github/workflows/managed-coach.yml'
@@ -25,7 +26,7 @@ jobs:
         with:
           deno-version: v2.9.6
       - name: Verify coach creation and partial failure compensation
-        run: deno test --no-lock supabase/functions/create-managed-coach/contract.test.ts
+        run: deno test --no-lock supabase/functions/create-managed-coach/contract.test.ts supabase/functions/create-managed-coach/acting-as.test.ts
       - name: Typecheck the coach creation entrypoint
         run: deno check --no-lock --node-modules-dir=none supabase/functions/create-managed-coach/index.ts
       - name: Verify invitation expiry and concurrent use limits

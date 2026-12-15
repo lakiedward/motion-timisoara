@@ -64,6 +64,7 @@ function setup(overrides: Partial<MotiDeps> & { role?: string | null; reply?: ()
   const deps: MotiDeps = {
     authenticate: (req) => Promise.resolve(req.headers.get("Authorization") ? "user-1" : null),
     activeRole: () => Promise.resolve(overrides.role === undefined ? "CLUB" : overrides.role),
+    ownsClub: () => Promise.resolve(false),
     isScreen: (key) => ["locations", "courses", "other"].includes(key),
     guidesForRole: (role) => role === "CLUB" ? clubGuides : coachGuides,
     looksSensitive: (text) => /\d{13}|@/.test(text),
@@ -529,4 +530,70 @@ Deno.test("a failed keep is logged and the answer still goes back", async () => 
   const { handler, logs } = setup({ keep: () => Promise.reject(new Error("db")), reply: () => new Response("{}", { status: 500 }) });
   assertEquals(await (await handler(post(question))).json(), { status: "unavailable" });
   assert(logs.some((event) => event.outcome === "keep_failed"));
+});
+
+Deno.test("a CLUB keeps the club guides by default and with as club", async () => {
+  for (const body of [question, { ...question, as: "club" }]) {
+    const { handler, calls, logs } = setup();
+    const response = await handler(post(body));
+    assertEquals(response.status, 200);
+    assert(JSON.stringify(calls[0].body.input).includes("club-location-new"));
+    assertEquals(logs, [{ event: "moti_guide", outcome: "match", role: "CLUB" }]);
+  }
+});
+
+Deno.test("a COACH owner acting as club gets the club guide catalog", async () => {
+  const owners: string[] = [];
+  const { handler, calls, logs } = setup({
+    role: "COACH",
+    ownsClub: (userId) => {
+      owners.push(userId);
+      return Promise.resolve(true);
+    },
+  });
+  const response = await handler(post({ ...question, as: "club" }));
+  assertEquals(response.status, 200);
+  assertEquals(owners, ["user-1"]);
+  assert(JSON.stringify(calls[0].body.input).includes("club-location-new"));
+  assertEquals(logs, [{ event: "moti_guide", outcome: "match", role: "CLUB" }]);
+});
+
+Deno.test("a COACH keeps the coach catalog by default, even when he owns a club", async () => {
+  for (const body of [question, { ...question, as: "coach" }]) {
+    const owners: string[] = [];
+    const { handler, calls } = setup({
+      role: "COACH",
+      ownsClub: () => {
+        owners.push("asked");
+        return Promise.resolve(true);
+      },
+      reply: () => modelAnswer(JSON.stringify({ status: "match", guideId: "coach-course-new" })),
+    });
+    const response = await handler(post(body));
+    assertEquals(await response.json(), { status: "match", guideId: "coach-course-new" });
+    assertEquals(owners, []);
+    assert(!JSON.stringify(calls[0].body.input).includes("club-location-new"));
+  }
+});
+
+Deno.test("a COACH who owns no club cannot ask as club", async () => {
+  const { handler, calls, reserves } = setup({ role: "COACH" });
+  const response = await handler(post({ ...question, as: "club" }));
+  assertEquals(response.status, 403);
+  assertEquals((await response.json()).error, "club_not_owned");
+  assertEquals(calls.length + reserves.length, 0);
+});
+
+Deno.test("a CLUB cannot ask as coach and an invalid subject is refused", async () => {
+  const club = setup();
+  const response = await club.handler(post({ ...question, as: "coach" }));
+  assertEquals(response.status, 403);
+  assertEquals((await response.json()).error, "forbidden");
+  assertEquals(club.calls.length + club.reserves.length, 0);
+  for (const as of ["CLUB", "", null, 1]) {
+    const state = setup({ role: "COACH", ownsClub: () => Promise.resolve(true) });
+    const invalid = await state.handler(post({ ...question, as }));
+    assertEquals(invalid.status, 400);
+    assertEquals(state.calls.length + state.reserves.length, 0);
+  }
 });

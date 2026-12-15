@@ -132,6 +132,10 @@ on:
       - 'supabase/functions/_shared/company-cui.ts'
       - 'supabase/migrations/00109_admin_clubs_company.sql'
       - 'supabase/migrations/00169_club_owned_by_coach.sql'
+      - 'supabase/migrations/00171_club_anaf_state.sql'
+      - 'supabase/functions/create-own-club/**'
+      - 'supabase/functions/create-own-club-contract.test.ts'
+      - 'supabase/functions/_shared/acting-as.ts'
       - 'supabase/tests/club-owned-by-coach/**'
   workflow_dispatch:
 
@@ -192,6 +196,12 @@ jobs:
         run: deno test --no-lock supabase/functions/register-club-contract.test.ts
       - name: Type-check club registration function
         run: deno check --no-lock supabase/functions/register-club/index.ts
+      - name: Verify own club creation for a logged-in coach
+        run: deno test --no-lock supabase/functions/create-own-club-contract.test.ts
+      - name: Type-check own club creation function
+        run: deno check --no-lock supabase/functions/create-own-club/index.ts
+      - name: Verify Stripe Connect acting subject contract
+        run: deno test --no-lock supabase/functions/stripe-connect/contract.test.ts
       - name: Verify location reverse SQL
         shell: pwsh
         run: ./supabase/tests/location-reverse/run.ps1

@@ -67,7 +67,7 @@ export function cashPaymentHandler({
         );
       }
       let owned = role === "COACH" && offer?.coach_id === user.id;
-      if (role === "CLUB" && offer?.club_id) {
+      if (!owned && offer?.club_id) {
         const { data: club, error: clubError } = await db
           .from("clubs")
           .select("owner_user_id")

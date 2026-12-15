@@ -14,6 +14,12 @@ const handler = createMotiHandler({
     return error || !data.user ? null : data.user.id;
   },
   activeRole: getActiveUserRole,
+  async ownsClub(userId) {
+    const { data, error } = await supabaseAdmin.from("clubs").select("id")
+      .eq("owner_user_id", userId).maybeSingle();
+    if (error) throw error;
+    return data !== null;
+  },
   isScreen: isMotiScreen,
   guidesForRole,
   looksSensitive: isSensitiveQuestion,

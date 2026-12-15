@@ -1214,6 +1214,8 @@ export type Database = {
       clubs: {
         Row: {
           address: string | null
+          anaf_checked_name: string | null
+          anaf_verified_at: string | null
           approved_at: string | null
           approved_by: string | null
           bank_account: string | null
@@ -1246,6 +1248,8 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          anaf_checked_name?: string | null
+          anaf_verified_at?: string | null
           approved_at?: string | null
           approved_by?: string | null
           bank_account?: string | null
@@ -1278,6 +1282,8 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          anaf_checked_name?: string | null
+          anaf_verified_at?: string | null
           approved_at?: string | null
           approved_by?: string | null
           bank_account?: string | null
@@ -4108,6 +4114,7 @@ enrollment_monthly_packages: {
       course_spots_remaining: { Args: { p_course_id: string }; Returns: number }
       create_own_club: {
         Args: {
+          p_anaf_checked_name: string
           p_city: string
           p_company_address: string
           p_company_cui: string
@@ -4216,7 +4223,7 @@ enrollment_monthly_packages: {
         }[]
       }
       get_card_payments_month: {
-        Args: never
+        Args: { p_as?: string }
         Returns: {
           collected: number
           month_start: string
@@ -4370,6 +4377,8 @@ enrollment_monthly_packages: {
         Args: never
         Returns: {
           address: string | null
+          anaf_checked_name: string | null
+          anaf_verified_at: string | null
           approved_at: string | null
           approved_by: string | null
           bank_account: string | null
