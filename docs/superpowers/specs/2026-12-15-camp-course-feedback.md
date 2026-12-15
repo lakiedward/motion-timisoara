@@ -105,10 +105,17 @@ numele copilului sau date despre sănătate."
 
 ## Data model (version 1)
 
-- `feedback_rounds`: id, offer kind (`CAMP` | `COURSE`), offer id, opens_at,
-  closes_at, round number. Created by a daily job (camp end, course cadence).
+- `feedback_rounds`: one round per parent and offer: id, offer kind
+  (`CAMP` | `COURSE`), camp id or course id, parent profile id, round number,
+  opens_at, closes_at, dismissed_at. Created by a daily job (camp end, course
+  cadence). Rounds are per parent because the course cadence starts at each
+  parent's own 6th attended session (implemented in 00173, PR #523).
 - `feedback_answers`: id, round id, parent profile id, score 1–5, text fields,
-  would_recommend, created_at, hidden_at. Unique (round id, parent id).
+  would_recommend, created_at, hidden_at. One answer per round; the answer's
+  parent must be the round's parent.
+- Organizer screens read only through `list_offer_feedback`, which leaves out
+  hidden answers by default. The table SELECT policy does not filter
+  `hidden_at`, so PR 3 must not read `feedback_answers` directly.
 - RLS: insert only through an RPC that checks enrollment and the open window;
   select for the parent (own), the offer's owner (coach or club owner), the
   assigned coaches, and admin. No update by the parent after sending in
