@@ -103,6 +103,14 @@ invites other coaches (Marcel Rădădean) with a link they can open on the phone
 - `create-managed-coach`, `mark-cash-paid`, `location-reverse`: accept a COACH
   who owns the club in question.
 - `moti-guide`: in the club view the coach owner gets the club guide catalog.
+- Camp participation and live location: after 00169,
+  `private.is_camp_location_staff` accepts the coach owner of the camp's club.
+  That gives him participants/arrive/depart in `camp_participation_transaction`
+  like a CLUB owner. The Edge functions in front of it (`coach-live-location` and
+  the camp participation path) must not filter on the CLUB role.
+- Admin rule (admin pair PR): a club owner may only be a CLUB or COACH profile.
+  An admin must not assign a PARENT as owner, because owner rights now follow
+  ownership.
 - Subscription functions are dormant (2026-12-14) and are not changed. If
   subscriptions return, a coach who owns a club needs its own design then.
 
