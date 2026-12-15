@@ -174,6 +174,13 @@ checkout use the date in Europe/Bucharest and the current limits, including an i
 maximum of 25 when unset. No public type or grant changes. Isolated test:
 `pwsh -NoProfile -File supabase/tests/run-course-package-checkout.ps1`.
 
+`00168_preview_club_invitation.sql` (branch `codex/feat-club-invitation-link`) is NOT applied remotely yet.
+00166 (PR #511) and 00167 (PR #514) go into master first. Adds `public.preview_club_invitation(code)`,
+SECURITY DEFINER, executable by anon and authenticated: it returns only `status`
+(`valid`/`expired`/`used`/`invalid`) and the club name for the `/invitatie/:code` page. Redemption is
+unchanged. Until it is applied, the page works without the club name. Isolated test:
+`pwsh -NoProfile -File supabase/tests/club-invitation-preview/run.ps1`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

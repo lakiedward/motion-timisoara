@@ -5,6 +5,7 @@ import { StatusView } from '@/components/ui/status-view'
 import InviteCodesSection from '@/components/invite-codes/InviteCodesSection'
 import ClubCoachForm from './ClubCoachForm'
 import ClubCoachList from './ClubCoachList'
+import ClubInviteLinkCard from './ClubInviteLinkCard'
 
 export default function ClubCoachesPage() {
   const clubQuery = useQuery({ queryKey: ['my-club'], queryFn: getMyClub })
@@ -34,6 +35,7 @@ export default function ClubCoachesPage() {
         </h1>
         <ClubCoachList clubId={clubId} />
       </section>
+      <ClubInviteLinkCard clubId={clubId} clubName={clubQuery.data?.name} />
       <ClubCoachForm clubId={clubId} />
       <InviteCodesSection
         source={{
