@@ -94,4 +94,5 @@ export const nearbySource = {
   club_id: 'other-club',
   created_by_user_id: 'other-owner',
   fts: null,
+  country: 'RO',
 } satisfies LocationRow

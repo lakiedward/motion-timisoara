@@ -1,4 +1,5 @@
 import { CalendarDays, MapPin, Users } from 'lucide-react'
+import { locationHint as addressHint } from '@/lib/geography/countries'
 
 import { formatZi, type TabaraDetaliu } from '@/api/camps'
 import { plural } from '@/lib/plural'
@@ -9,9 +10,7 @@ export function CampInfoBand({ data, ended }: { data: TabaraDetaliu; ended: bool
   const details = tabara.location_text?.trim() || null
   const locationName = location?.name ?? details
   const locationHint =
-    location && details && details !== location.name
-      ? details
-      : location?.address?.trim() || undefined
+    location && details && details !== location.name ? details : addressHint(location)
   const mapLink =
     location && location.lat != null && location.lng != null
       ? `/harta?location=${encodeURIComponent(location.id)}`

@@ -183,6 +183,13 @@ means no upper limit while explicit limits still apply. It stops if the deployed
 0 courses or activities above 25). Publish `validate-enrollment`, `create-enrollment` and `mcp`
 with it. Isolated tests: both scripts above.
 
+`00167_location_country.sql` (PR #514) is NOT applied remotely yet. Apply it after 00166 and before
+00168 (order set by the project lead); it is independent of both. Adds
+`locations.country` (ISO 3166-1 alpha-2, NOT NULL, default `RO`, CHECK `^[A-Z]{2}$`), so every
+existing row and every old client stays Romanian. For other countries `county` is the free-text
+region. Grants on `locations` are table-level, so nothing else changes. Checked on an isolated
+PostgreSQL 16: an existing row becomes `RO`, `AT` is accepted, `at`, `AUT` and NULL are refused.
+
 `00168_preview_club_invitation.sql` (branch `codex/feat-club-invitation-link`) is NOT applied remotely yet.
 00166 (PR #511) and 00167 (PR #514) go into master first. Adds `public.preview_club_invitation(code)`,
 SECURITY DEFINER, executable by anon and authenticated: it returns only `status`

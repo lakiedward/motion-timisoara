@@ -23,6 +23,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { FormSelectMenu } from '@/components/ui/form-select-menu'
 import { locationTypeGroups } from '@/lib/geography/location-types'
 import { cityForCounty, countyForCity, normalizeCounty } from '@/lib/geography/romanian-places'
+import { ROMANIA } from '@/lib/geography/countries'
 import NearbyLocations from './location-form/NearbyLocations'
 import LocationAddressFields from './location-form/LocationAddressFields'
 import {
@@ -47,6 +48,7 @@ const schema = z
     address: z.string().optional(),
     city: z.string().optional(),
     county: z.string().optional(),
+    country: z.string().regex(/^[A-Z]{2}$/, 'Alege țara'),
     description: z.string().optional(),
     lat: z.number().nullable(),
     lng: z.number().nullable(),
@@ -56,6 +58,23 @@ const schema = z
     path: ['lat'],
   })
 type Values = z.infer<typeof schema>
+
+/** Romanian places use the county list; places abroad keep the geocoder's free text. */
+function placeFields(
+  country: string,
+  county: string | null | undefined,
+  city: string | null | undefined,
+  matchCity = true,
+) {
+  if (country !== ROMANIA)
+    return { country, county: county?.trim() ?? '', city: city?.trim() ?? '' }
+  const romanianCounty = normalizeCounty(county) ?? county ?? countyForCity(city) ?? ''
+  return {
+    country,
+    county: romanianCounty,
+    city: city ? (matchCity ? cityForCounty(city, romanianCounty) : city) : '',
+  }
+}
 
 export default function ClubLocationFormPage({ portal = 'club' }: { portal?: LocationFormPortal }) {
   const { id } = useParams()
@@ -88,18 +107,19 @@ export default function ClubLocationFormPage({ portal = 'club' }: { portal?: Loc
     formState: { errors, isSubmitting },
   } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { type: 'POOL', lat: null, lng: null },
+    defaultValues: { type: 'POOL', country: ROMANIA, lat: null, lng: null },
   })
 
   useEffect(() => {
     if (existing) {
+      const place = placeFields(existing.country ?? ROMANIA, existing.county, existing.city, false)
       reset({
         name: existing.name,
         type: existing.type,
         address: existing.address ?? '',
-        city: existing.city ?? '',
-        county:
-          normalizeCounty(existing.county) ?? existing.county ?? countyForCity(existing.city) ?? '',
+        city: place.city,
+        county: place.county,
+        country: place.country,
         description: existing.description ?? '',
         lat: existing.lat,
         lng: existing.lng,
@@ -111,6 +131,7 @@ export default function ClubLocationFormPage({ portal = 'club' }: { portal?: Loc
   const address = useWatch({ control, name: 'address' }) ?? ''
   const county = useWatch({ control, name: 'county' }) ?? ''
   const city = useWatch({ control, name: 'city' }) ?? ''
+  const country = useWatch({ control, name: 'country' }) ?? ROMANIA
   const punct = typeof lat === 'number' && typeof lng === 'number' ? { lat, lng } : null
   const nearbyQuery = useNearbyLocations(punct, ownerScope, !isEdit)
   const nearbyLocations = nearbyQuery.data ?? []
@@ -131,13 +152,11 @@ export default function ClubLocationFormPage({ portal = 'club' }: { portal?: Loc
     setPickerVersion(activePickerVersion.current)
     setValue('name', location.name, { shouldDirty: true })
     setValue('type', location.type, { shouldDirty: true })
+    const place = placeFields(location.country ?? ROMANIA, location.county, location.city, false)
     setValue('address', location.address ?? '', { shouldDirty: true })
-    setValue('city', location.city ?? '', { shouldDirty: true })
-    setValue(
-      'county',
-      normalizeCounty(location.county) ?? location.county ?? countyForCity(location.city) ?? '',
-      { shouldDirty: true },
-    )
+    setValue('country', place.country, { shouldDirty: true })
+    setValue('city', place.city, { shouldDirty: true })
+    setValue('county', place.county, { shouldDirty: true })
     setValue('lat', location.lat, { shouldDirty: true })
     setValue('lng', location.lng, { shouldDirty: true })
     void trigger()
@@ -161,8 +180,9 @@ export default function ClubLocationFormPage({ portal = 'club' }: { portal?: Loc
       name: v.name,
       type: v.type,
       address: v.address || null,
-      city: v.city || null,
-      county: v.county || null,
+      city: v.city?.trim() || null,
+      county: v.county?.trim() || null,
+      country: v.country,
       description: v.description || null,
       lat: v.lat,
       lng: v.lng,
@@ -307,15 +327,41 @@ export default function ClubLocationFormPage({ portal = 'club' }: { portal?: Loc
           </CardHeader>
           <CardContent className="space-y-4">
             <LocationAddressFields
+              country={country}
               county={county}
               city={city}
+              onCountryChange={(nextCountry) => {
+                if (nextCountry === getValues('country')) return
+                activePickerVersion.current += 1
+                setPickerVersion(activePickerVersion.current)
+                setValue('country', nextCountry, { shouldDirty: true })
+                setValue('county', '', { shouldDirty: true })
+                setValue('city', '', { shouldDirty: true })
+              }}
               onCountyChange={(nextCounty) => {
+                // Abroad both fields are free text: typing must not clear the city.
+                if (country !== ROMANIA) {
+                  if (isResolvingAddress) {
+                    activePickerVersion.current += 1
+                    setPickerVersion(activePickerVersion.current)
+                  }
+                  setValue('county', nextCounty, { shouldDirty: true })
+                  return
+                }
                 activePickerVersion.current += 1
                 setPickerVersion(activePickerVersion.current)
                 setValue('county', nextCounty, { shouldDirty: true })
                 setValue('city', '', { shouldDirty: true })
               }}
               onCityChange={(nextCity) => {
+                if (country !== ROMANIA) {
+                  if (isResolvingAddress) {
+                    activePickerVersion.current += 1
+                    setPickerVersion(activePickerVersion.current)
+                  }
+                  setValue('city', nextCity, { shouldDirty: true })
+                  return
+                }
                 activePickerVersion.current += 1
                 setPickerVersion(activePickerVersion.current)
                 setValue('city', nextCity, { shouldDirty: true })
@@ -348,12 +394,14 @@ export default function ClubLocationFormPage({ portal = 'club' }: { portal?: Loc
                 setValue('lng', p.lng)
                 void trigger('lat')
                 if (p.resolved) {
-                  const nextCounty =
-                    normalizeCounty(p.county) ?? p.county ?? countyForCity(p.city) ?? ''
-                  setValue('county', nextCounty, { shouldDirty: true })
-                  setValue('city', p.city ? cityForCounty(p.city, nextCounty) : '', {
-                    shouldDirty: true,
-                  })
+                  const place = placeFields(
+                    p.country ?? getValues('country') ?? ROMANIA,
+                    p.county,
+                    p.city,
+                  )
+                  setValue('country', place.country, { shouldDirty: true })
+                  setValue('county', place.county, { shouldDirty: true })
+                  setValue('city', place.city, { shouldDirty: true })
                   setValue('address', p.address ?? '', { shouldDirty: true })
                 }
               }}

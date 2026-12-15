@@ -308,3 +308,11 @@ reorganizing this document; correct obsolete facts with current evidence.
   limit; an explicit organizer minimum or maximum is still enforced in both enrollment
   functions and in the save transaction (Romanian date). Camps (0–25) and competitions
   (0–120) are unchanged.
+- 2026-12-15 — Locations can be outside Romania (owner). `locations.country` (ISO code,
+  default `RO`, migration `00167_location_country.sql`) is chosen in the coach, club and admin
+  location form, with România first and preselected; Romanian locations keep the county and
+  city lists unchanged. For another country the region and city are free text, and the address
+  search (Photon, already used, no new key) fills country, region, city and the point, for
+  example "Radstadt" → Austria, Salzburg. Course, activity and camp details and the map popup
+  add "city, region, country" only for locations abroad. The MCP location tools accept
+  `country`.

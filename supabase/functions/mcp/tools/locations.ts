@@ -11,13 +11,14 @@ const fields = {
   type: z.enum(LOCATION_TYPES).describe("Tipul locației (ex. POOL = bazin, GYM = sală de sport, OTHER = alt tip)."),
   address: z.string().trim().max(300).nullable().optional().describe("Strada și numărul."),
   city: z.string().trim().max(120).nullable().optional().describe("Orașul."),
-  county: z.string().trim().max(120).nullable().optional().describe("Județul."),
+  county: z.string().trim().max(120).nullable().optional().describe("Județul (în România) sau regiunea (în altă țară)."),
+  country: z.string().regex(/^[A-Z]{2}$/).optional().describe("Țara, cod ISO din două litere majuscule (RO = România, AT = Austria). Implicit RO."),
   lat: z.number().min(-90).max(90).nullable().optional().describe("Latitudine, pentru hartă."),
   lng: z.number().min(-180).max(180).nullable().optional().describe("Longitudine, pentru hartă."),
   description: z.string().trim().max(2000).nullable().optional().describe("Detalii pentru părinți (acces, parcare)."),
 };
 
-const COLUMNS = "id, name, type, address, city, county, lat, lng, description, is_active, club_id, created_by_user_id";
+const COLUMNS = "id, name, type, address, city, county, country, lat, lng, description, is_active, club_id, created_by_user_id";
 
 function ownerFilter(ctx: ToolContext) {
   const clubId = requireClubIfClub(ctx);

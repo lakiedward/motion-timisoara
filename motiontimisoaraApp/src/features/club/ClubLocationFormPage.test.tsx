@@ -2,6 +2,7 @@ import { vi } from 'vitest'
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { pickSelectMenuValue } from '@/test/select-menu'
 import { geocoding } from '@/api/geocoding'
 import {
   clickSave,
@@ -258,3 +259,83 @@ test('Reîncearcă cere din nou locația și, dacă merge, arată formularul', a
   expect(await screen.findByDisplayValue('Bazin Audit')).toBeInTheDocument()
 })
 
+
+test('căutarea „Radstadt” trece locația în Austria, cu regiunea și orașul completate', async () => {
+  const user = userEvent.setup()
+  mockedCautare.mockResolvedValue([
+    {
+      id: 'N196540588-0',
+      label: 'Radstadt',
+      detail: 'Radstadt, Salzburg, 5550, Österreich',
+      address: null,
+      city: 'Radstadt',
+      county: 'Salzburg',
+      country: 'AT',
+      lat: 47.3846705,
+      lng: 13.4627822,
+    },
+  ])
+
+  renderForm()
+  await screen.findByDisplayValue('Bazin Audit')
+  expect(screen.getByRole('button', { name: 'Țară' })).toHaveAttribute('data-value', 'RO')
+  await user.clear(screen.getByLabelText('Adresă'))
+  await user.type(screen.getByLabelText('Adresă'), 'Radstadt')
+  await user.click(await screen.findByRole('option', { name: /Radstadt/ }, { timeout: 5000 }))
+
+  expect(screen.getByRole('button', { name: 'Țară' })).toHaveAttribute('data-value', 'AT')
+  expect(screen.getByLabelText('Regiune')).toHaveValue('Salzburg')
+  expect(screen.getByLabelText('Oraș')).toHaveValue('Radstadt')
+
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  await waitFor(() =>
+    expect(mockedActualizare).toHaveBeenCalledWith(
+      'loc-1',
+      expect.objectContaining({
+        country: 'AT',
+        county: 'Salzburg',
+        city: 'Radstadt',
+        lat: 47.3846705,
+        lng: 13.4627822,
+      }),
+    ),
+  )
+})
+
+test('altă țară aleasă de mână are regiunea și orașul scrise liber; România rămâne implicită', async () => {
+  const user = userEvent.setup()
+  renderForm()
+  await screen.findByDisplayValue('Bazin Audit')
+  expect(screen.getByRole('button', { name: 'Județ / regiune' })).toHaveAttribute('data-value', 'Timiș')
+
+  await pickSelectMenuValue(screen.getByRole('button', { name: 'Țară' }), 'AT')
+  const region = screen.getByLabelText('Regiune')
+  const city = screen.getByLabelText('Oraș')
+  expect(region).toHaveValue('')
+  expect(city).toHaveValue('')
+  await user.type(region, 'Salzburg')
+  await user.type(city, 'Radstadt')
+  expect(region).toHaveValue('Salzburg')
+  expect(city).toHaveValue('Radstadt')
+
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  await waitFor(() =>
+    expect(mockedActualizare).toHaveBeenCalledWith(
+      'loc-1',
+      expect.objectContaining({ country: 'AT', county: 'Salzburg', city: 'Radstadt' }),
+    ),
+  )
+})
+
+test('o locație din România se salvează tot cu țara RO', async () => {
+  const user = userEvent.setup()
+  renderForm()
+  await screen.findByDisplayValue('Bazin Audit')
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  await waitFor(() =>
+    expect(mockedActualizare).toHaveBeenCalledWith(
+      'loc-1',
+      expect.objectContaining({ country: 'RO', county: 'Timiș', city: 'Timișoara' }),
+    ),
+  )
+})

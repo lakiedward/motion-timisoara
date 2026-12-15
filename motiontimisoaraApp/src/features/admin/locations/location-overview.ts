@@ -1,6 +1,7 @@
 import type { AdminLocation } from '@/api/locations/admin-locations'
 import { fold } from '@/features/admin/courses/course-overview'
 import { plural } from '@/lib/plural'
+import { countryName } from '@/lib/geography/countries'
 
 export type OrganizerKind = 'club' | 'coach' | 'shared'
 export type LocationStatus = 'active' | 'inactive' | 'all'
@@ -40,7 +41,7 @@ function matchesQuery(l: AdminLocation, query: string) {
   const needle = fold(query.trim())
   if (!needle) return true
   return fold(
-    `${l.name} ${l.address ?? ''} ${l.city ?? ''} ${organizerOf(l).name} ${l.usedBy.join(' ')}`,
+    `${l.name} ${l.address ?? ''} ${l.city ?? ''} ${l.county ?? ''} ${countryName(l.country)} ${organizerOf(l).name} ${l.usedBy.join(' ')}`,
   ).includes(needle)
 }
 
