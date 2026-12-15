@@ -29,7 +29,8 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
       "Deschide „Locații” din meniu.",
       "Apasă „Locație nouă”.",
       "Completează „Despre locație”: „Nume”, „Tip”, „Descriere”.",
-      "La „Unde se află” alege „Țară” (implicit România), apoi „Județ / regiune” și „Oraș”. Sau caută locul la „Adresă”, chiar și în altă țară, și se completează singur.",
+      "La „Unde se află” alege „Țară” (implicit România), apoi „Județ / regiune” și „Oraș”. Pentru altă țară scrii „Regiune” și „Oraș”.",
+      "Sau caută locul la „Adresă”, chiar și în altă țară: țara, regiunea și orașul se completează singure.",
       "Pune pinul pe hartă, dacă nu s-a pus singur.",
       "Apasă „Salvează”. Butonul se activează după verificarea locațiilor apropiate.",
     ],
@@ -198,7 +199,7 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     path: "/payments",
     label: "Deschide Încasări cash",
   })),
-  ...bothPortals(() => ({
+  ...bothPortals((portal) => ({
     key: "card-payments",
     category: "Plăți",
     screens: ["dashboard", "stripe", "payments"],
@@ -211,11 +212,15 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
       "primesc bani online",
       "plata online",
       "contul bancar pentru incasari",
+      ...(portal === "coach" ? ["stripe pentru club"] : []),
     ],
     steps: [
       "Deschide „Panou” din meniu.",
       "Apasă „Plăți cu cardul”.",
       "Apasă „Configurează Stripe” (sau „Continuă configurarea”) și urmează pașii Stripe.",
+      ...(portal === "coach"
+        ? ["Dacă ai și club, clubul are Stripe separat: treci pe „Club” și configurezi acolo „Plăți cu cardul”."]
+        : []),
     ],
     path: "/stripe",
     label: "Plăți cu cardul",
@@ -300,18 +305,22 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     screens: ["dashboard", "coaches"],
     title: "Cum adaug un antrenor în club?",
     answer:
-      "În Antrenori ai două căi: îi creezi contul direct sau îi dai un cod de invitație.",
+      "În Antrenori îi trimiți un link de invitație, îi creezi contul direct sau îi dai un cod de invitație.",
     phrases: [
       "adaug un antrenor",
       "antrenor nou in club",
       "cont pentru antrenor",
       "cod de invitatie",
       "invit un antrenor",
+      "link de invitatie",
+      "trimit link antrenorului",
       "acces coleg antrenor",
       "scot un antrenor",
     ],
     steps: [
       "Deschide „Antrenori” din meniu.",
+      "Link: la „Invită un antrenor” apasă „Creează link de invitație”. Linkul merge o singură dată, timp de 14 zile.",
+      "„Trimite” deschide partajarea telefonului, unde există; altfel mesajul se copiază și îl lipești în WhatsApp, SMS sau email. Poți și să-l copiezi cu butonul de copiere.",
       "Cont direct: la „Adaugă antrenor direct” apasă „Adaugă antrenor”, completează și apasă „Creează antrenor”.",
       "Cod: la „Coduri de invitație” apasă „Cod nou”, apoi „Generează cod” și trimite-i codul.",
       "Pentru scoatere apasă „Elimină” pe rândul antrenorului.",
@@ -319,26 +328,75 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     path: "/coaches",
     label: "Deschide Antrenori",
   }),
+  portalGuide("club", {
+    key: "coach-view",
+    category: "Profil",
+    screens: ["profile"],
+    title: "Cum ajung la panoul meu de antrenor?",
+    answer:
+      "Dacă ți-ai făcut clubul din contul de antrenor, revii cu comutatorul „Antrenor | Club” din capul panoului.",
+    phrases: [
+      "panoul de antrenor",
+      "panoul meu de antrenor",
+      "ies din panoul clubului",
+    ],
+    steps: [
+      "În capul panoului apasă „Antrenor” în comutatorul „Antrenor | Club”.",
+      "Pentru club apeși „Club”. Aplicația ține minte ultima alegere pe acest dispozitiv.",
+      "Un cont făcut direct ca club nu are panou de antrenor, deci nu vede comutatorul.",
+    ],
+    path: "",
+    label: "Panou club",
+  }),
   portalGuide("coach", {
     key: "join-club",
     category: "Profil",
     screens: ["profile", "dashboard"],
     title: "Cum intru în echipa unui club?",
     answer:
-      "În profilul tău, la „Cluburile mele”, pui codul primit de la club.",
+      "Deschizi linkul de invitație primit de la club, sau pui codul în profil, la „Cluburile mele”.",
     phrases: [
       "intru intr un club",
       "cod de club",
       "ma alatur clubului",
       "lucrez pentru un club",
+      "link de invitatie de la club",
+      "am primit un link de la club",
     ],
     steps: [
-      "Deschide „Profilul meu”.",
-      "La „Cluburile mele” completează „Cod de club”.",
-      "Apasă „Alătură-te clubului”. Codul îl generează clubul din pagina Antrenori.",
+      "Link: deschide linkul primit și apasă „Intră în club”. Dacă nu ești conectat, apasă întâi „Am deja cont”. Merge o singură dată, timp de 14 zile.",
+      "Cod: deschide „Profilul meu” și, la „Cluburile mele”, completează „Cod de club”.",
+      "Apasă „Alătură-te clubului”. Linkul sau codul îl face clubul din pagina Antrenori.",
     ],
     path: "/profile",
     label: "Profilul meu",
+  }),
+  portalGuide("coach", {
+    key: "own-club",
+    category: "Profil",
+    screens: ["dashboard"],
+    title: "Cum îmi fac clubul meu din contul de antrenor?",
+    answer:
+      "În Panou, la „Adaugă”, apeși „Creează clubul propriu”. Rămâi antrenor și conduci clubul din același cont.",
+    phrases: [
+      "creez clubul propriu",
+      "imi fac un club",
+      "deschid un club",
+      "club propriu",
+      "panoul de club",
+      "comutatorul de panouri",
+      "club asteapta aprobarea",
+      "cui verificat la anaf",
+    ],
+    steps: [
+      "Deschide „Panou” și, la „Adaugă”, apasă „Creează clubul propriu”. Dacă ai deja club, butonul nu mai apare: treci pe „Club” din comutator.",
+      "Completează „Nume club”, „CUI”, „Telefon club”, „Oraș (opțional)” și sporturile. CUI-ul îl verificăm la ANAF.",
+      "Apasă „Creează clubul”. Până îl aprobă un administrator Motion vezi „Clubul tău așteaptă aprobarea” și poți completa profilul clubului.",
+      "Treci între panouri cu comutatorul „Antrenor | Club” din capul panoului.",
+      "După aprobare, clubul are plățile cu cardul separat: în panoul „Club” deschizi „Plăți cu cardul” și configurezi Stripe pentru club.",
+    ],
+    path: "/club-nou",
+    label: "Creează clubul propriu",
   }),
   ...bothPortals((portal) => {
     const account = portal === "coach" ? "antrenor" : "club";
@@ -347,10 +405,7 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
       category: "Profil",
       screens: ["profile"],
       title: "Pot fi și părinte în Motion, nu doar organizator?",
-      answer: `Un cont Motion are un singur rol, deci nu poți trece contul de ${account} pe părinte. Pentru copilul tău faci un cont de părinte cu alt email.`,
-      // Every phrase that names a parent has at least three words, so "părinte" alone
-      // (for example "Cum adaug un părinte?") never opens this guide. No phrase uses
-      // "profil", which belongs to the profile guide.
+      answer: `Contul de ${account} nu poate fi trecut pe părinte. Pentru copilul tău faci un cont de părinte separat, cu alt email.`,
       phrases: [
         `schimb din ${account} in parinte`,
         "schimb rolul in parinte",

@@ -14,7 +14,7 @@ import {
   MOTI_QUESTION_MAX,
 } from '../../../../supabase/functions/_shared/moti/privacy'
 import { matchLocally } from './match'
-import { resolveTopic } from './topics'
+import { coachInviteShare, resolveTopic } from './topics'
 
 export interface MotiContext {
   role: MotiRole
@@ -48,9 +48,12 @@ export async function answerWith(
   const question = text.trim().slice(0, MOTI_QUESTION_MAX)
   if (!question) return { kind: 'none' }
   if (looksSensitive(question)) return { kind: 'sensitive', source: 'local' }
-  const capability = missingCapability(question)
-  if (capability) return { kind: 'none', missing: capability }
   const guides = visibleGuides(context.role, context.platform)
+  const capability = missingCapability(question)
+  if (capability) {
+    const invite = capability.id === 'export' ? undefined : coachInviteShare(question, guides)
+    return invite ?? { kind: 'none', missing: capability }
+  }
   const topic = resolveTopic(question, guides)
   if (topic) return topic
   const local = matchLocally(question, guides)
