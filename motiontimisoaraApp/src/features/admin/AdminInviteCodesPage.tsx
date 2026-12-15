@@ -2,6 +2,7 @@ import { deleteInviteCode, generateCoachInviteCode, getCoachInviteCodes } from '
 import InviteCodesSection, {
   type InviteCodesSource,
 } from '@/components/invite-codes/InviteCodesSection'
+import ClubInvitationsSection from './invite-codes/ClubInvitationsSection'
 import CreateCoachForm from './invite-codes/CreateCoachForm'
 
 const adminCodes: InviteCodesSource = {
@@ -22,6 +23,7 @@ export default function AdminInviteCodesPage() {
         description="Trimite codul unui antrenor ca să își creeze singur contul."
         layout="grouped"
       />
+      <ClubInvitationsSection />
     </div>
   )
 }

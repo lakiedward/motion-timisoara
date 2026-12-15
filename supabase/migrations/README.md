@@ -268,6 +268,14 @@ writes the new columns, so it must not be deployed before this migration). Isola
 `pwsh -NoProfile -File supabase/tests/club-owned-by-coach/run.ps1` (the `-Baseline` run removes 00169
 and 00171).
 
+`00172_admin_club_invitations.sql` (branch `codex/feat-admin-club-invitations`, stacked on PR #516) is NOT
+applied remotely yet. Apply it after 00170, whose `private.write_admin_audit` it calls. Adds
+`public.admin_club_invitations(boolean)` and `public.admin_revoke_club_invitation(uuid)`, both ADMIN only
+(EXECUTE for authenticated). Revocation sets `expires_at = now()` and records `club_invitation.revoke`;
+no table, policy or redemption function changes. See
+`docs/superpowers/specs/2026-12-15-admin-club-invitations.md`. Isolated test:
+`pwsh -NoProfile -File supabase/tests/admin-club-invitations/run.ps1`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
