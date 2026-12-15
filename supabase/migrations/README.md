@@ -268,6 +268,31 @@ writes the new columns, so it must not be deployed before this migration). Isola
 `pwsh -NoProfile -File supabase/tests/club-owned-by-coach/run.ps1` (the `-Baseline` run removes 00169
 and 00171).
 
+`00173_camp_course_feedback.sql` (branch `codex/feat-camp-course-feedback-db`) is NOT applied remotely yet.
+00172 is taken by `codex/feat-admin-club-invitations` (PR #522); the two are independent. Apply it after
+00169 (`private.caller_owns_club`) and 00170 (`private.write_admin_audit`). Parent feedback, PR 1 of spec
+`docs/superpowers/specs/2026-12-15-camp-course-feedback.md`. Adds `public.feedback_rounds` (one round per
+parent per offer: `offer_kind` CAMP/COURSE with `camp_id` or `course_id`, `round_number`, `opens_at`,
+`closes_at`, `dismissed_at`) and `public.feedback_answers` (score 1–5, `liked_text`/`change_text`/`value_text`
+at most 500 characters, `would_recommend` YES/NO/UNSURE, `hidden_at`; unique per round and parent). RLS:
+SELECT only, for the parent (own rows), the offer's organizer and active ADMIN; no client writes.
+RPCs (EXECUTE for authenticated, not anon): parent `my_open_feedback_rounds()`, `submit_feedback_answer(...)`,
+`dismiss_feedback_round(uuid)`, `my_feedback_answers()`; organizer `list_offer_feedback(kind, id, include_hidden)`
+(owner = club owner, including a COACH who owns the club, or the coach of an offer without a club; assigned
+coach = `courses.coach_id` or an accepted `camp_coaches` row, read only; ADMIN) with parent name and averages
+per offer and per round number; `set_feedback_answer_hidden(uuid, boolean)` (owner or ADMIN) and
+`admin_delete_feedback_answer(uuid)` (ADMIN, both admin actions go to the audit log). Errors carry a Romanian
+message and a stable `HINT` (`feedback_parent_only`, `feedback_round_not_found`, `feedback_already_sent`,
+`feedback_not_open`, `feedback_closed`, `feedback_not_enrolled`, `feedback_invalid_score`,
+`feedback_text_too_long`, `feedback_invalid_field`, `feedback_forbidden`, `feedback_answer_not_found`,
+`invalid_request`). pg_cron job `feedback-rounds-daily` (`15 22 * * *` UTC) runs
+`private.run_daily_feedback_jobs()`: camp rounds open at 00:00 Bucharest the day after `period_end` for 14
+days; a course round opens once the parent's children with an ACTIVE enrollment were PRESENT at 6 distinct
+started sessions of the course, then every 3 months while enrolled, each for 14 days; answers older than 24
+months and rounds closed more than 24 months ago are deleted. A trigger erases a parent's feedback when
+`profiles.deleted_at` is set (soft account deletion). No push is enqueued yet (PR 2). Isolated test (replays
+every migration): `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
