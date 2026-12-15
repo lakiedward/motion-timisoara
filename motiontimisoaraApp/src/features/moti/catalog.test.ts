@@ -134,8 +134,9 @@ describe('December 15 guides', () => {
     ['COACH', 'Pot face un curs pentru adulți?', 'coach.offer-age'],
     ['CLUB', 'Unde pun vârsta maximă?', 'club.offer-age'],
     ['CLUB', 'Care e limita de vârstă la activitate?', 'club.offer-age'],
-    ['CLUB', 'Cum trimit linkul pe WhatsApp?', 'club.coach-add'],
+    ['CLUB', 'Cum trimit linkul de invitație pe WhatsApp?', 'club.coach-add'],
     ['CLUB', 'Pot trimite invitația prin SMS unui antrenor?', 'club.coach-add'],
+    ['CLUB', 'Cum trec un antrenor din curs în altul la club?', 'club.coach-add'],
     ['CLUB', 'Cum revin la antrenor?', 'club.coach-view'],
     ['CLUB', 'Unde e panoul de antrenor?', 'club.coach-view'],
     ['CLUB', 'Cum comut înapoi pe antrenor?', 'club.coach-view'],
@@ -186,6 +187,11 @@ describe('December 15 guides', () => {
     ['COACH', 'Pot trimite linkul cursului pe WhatsApp părinților?'],
     ['COACH', 'Trimit invitația prin SMS'],
     ['COACH', 'Cum trimit linkul pe WhatsApp?'],
+    ['CLUB', 'Cum trimit linkul pe WhatsApp?'],
+    ['CLUB', 'Pot exporta invitațiile în Excel?'],
+    ['CLUB', 'Pot trimite linkul de înscriere pe WhatsApp?'],
+    ['CLUB', 'Trimit un link de plată pe WhatsApp'],
+    ['CLUB', 'Trimit linkul locației pe WhatsApp'],
   ] as const)('%s: %s is still a missing feature', async (role, question) => {
     expect(await ask(role, question)).toMatchObject({ kind: 'none', missing: {} })
   })

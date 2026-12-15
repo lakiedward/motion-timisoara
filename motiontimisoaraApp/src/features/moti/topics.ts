@@ -30,11 +30,12 @@ export function coachInviteShare(
   const q = normalize(text)
   if (!/\b(link\w*|invitati\w*)\b/.test(q)) return undefined
   const coach = /\bantrenor\w*\b/.test(q)
+  const invitation = /\binvitati\w*\b/.test(q)
   const other =
-    /\b(curs\w*|activitat\w*|tab[ae]r\w*|concurs\w*|anunt\w*|parint\w*|famili\w*|copi[il]\w*|oferta\w*)\b/.test(
+    /\b(curs\w*|activitat\w*|tab[ae]r\w*|concurs\w*|anunt\w*|parint\w*|famili\w*|copi[il]\w*|oferta\w*|inscri\w*|plat\w*|locati\w*|program\w*|orar\w*|poz\w*)\b/.test(
       q,
     )
-  return coach || !other ? { kind: 'guide', guide } : undefined
+  return coach || (invitation && !other) ? { kind: 'guide', guide } : undefined
 }
 
 export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAnswer | undefined {

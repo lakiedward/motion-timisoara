@@ -332,7 +332,7 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     key: "coach-view",
     category: "Profil",
     screens: ["profile"],
-    title: "Cum ajung din club la panoul de antrenor?",
+    title: "Cum ajung la panoul meu de antrenor?",
     answer:
       "Dacă ți-ai făcut clubul din contul de antrenor, revii cu comutatorul „Antrenor | Club” din capul panoului.",
     phrases: [

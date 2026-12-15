@@ -51,7 +51,8 @@ export async function answerWith(
   const guides = visibleGuides(context.role, context.platform)
   const capability = missingCapability(question)
   if (capability) {
-    return coachInviteShare(question, guides) ?? { kind: 'none', missing: capability }
+    const invite = capability.id === 'export' ? undefined : coachInviteShare(question, guides)
+    return invite ?? { kind: 'none', missing: capability }
   }
   const topic = resolveTopic(question, guides)
   if (topic) return topic
