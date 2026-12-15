@@ -1,4 +1,4 @@
-import { getMyCoachClubs, joinClubByInvitation } from './club-membership'
+import { getMyCoachClubs, joinClubByInvitation, previewClubInvitation } from './club-membership'
 
 const rpc = vi.fn()
 const eq = vi.fn()
@@ -68,6 +68,34 @@ test('coach clubs are read for the session coach profile and sorted by name', as
   ])
   expect(rpc).toHaveBeenCalledWith('get_my_coach_profile_id')
   expect(eq).toHaveBeenCalledWith('coach_profile_id', 'coach-profile-1')
+})
+
+test('preview sends only the trimmed code and returns status and club name', async () => {
+  rpc.mockResolvedValue({ data: { status: 'valid', clubName: 'Club Test' }, error: null })
+  expect(await previewClubInvitation(' ABCD-2345 ')).toEqual({
+    status: 'valid',
+    clubName: 'Club Test',
+  })
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('preview_club_invitation', { p_code: 'ABCD-2345' })
+})
+
+test('an invalid preview never carries a club name', async () => {
+  rpc.mockResolvedValue({ data: { status: 'invalid', clubName: 'Leak' }, error: null })
+  expect(await previewClubInvitation('ABCD-2345')).toEqual({ status: 'invalid', clubName: null })
+})
+
+test.each([
+  { data: null, error: null },
+  { data: { status: 'maybe', clubName: 'Club' }, error: null },
+  { data: { status: 'valid', clubName: 7 }, error: null },
+])('malformed preview is rejected: %j', async (result) => {
+  rpc.mockResolvedValue(result)
+  await expect(previewClubInvitation('ABCD-2345')).rejects.toThrow()
+})
+
+test('preview database errors are thrown for the query to show a retry', async () => {
+  rpc.mockResolvedValue({ data: null, error: { message: 'Could not find the function' } })
+  await expect(previewClubInvitation('ABCD-2345')).rejects.toBeTruthy()
 })
 
 test('an account without a coach profile has no clubs', async () => {

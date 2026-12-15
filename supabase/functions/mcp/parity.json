@@ -941,6 +941,9 @@
     "coach-registration/club-membership.ts#joinClubByInvitation": {
       "excluded": "Joining a club with an invitation code changes who controls the coach's offers; v1 keeps it on the website, where the coach sees the club first."
     },
+    "coach-registration/club-membership.ts#previewClubInvitation": {
+      "excluded": "Public preview for the /invitatie link page, read before sign-in; an assistant has no invitation link to open."
+    },
     "stripe-connect.ts#isStripeUnavailable": {
       "excluded": "UI helper for Stripe errors; Stripe flows are outside v1."
     },

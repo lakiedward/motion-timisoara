@@ -800,16 +800,29 @@ Deno.test("the database refusal for an offer without access keeps its code", asy
 });
 
 for (const [kind, table] of [["COURSE", "courses"], ["ACTIVITY", "activities"]] as const) {
-  Deno.test(`${kind} applies an inclusive maximum of 25 with no configured upper bound`, async () => {
+  Deno.test(`${kind} has no upper age bound when the maximum is blank`, async () => {
     const context = fixture("PARENT", kind);
     const year = Number(bucharestToday(new Date()).slice(0, 4));
     Object.assign(context.db.tables[table][0], { age_from: null, age_to: null });
-    context.db.tables.children[0].birth_date = `${year - 25}-01-01`;
-    context.db.tables.children[1].birth_date = `${year - 26}-01-01`;
+    context.db.tables.children[0].birth_date = `${year - 26}-01-01`;
+    context.db.tables.children[1].birth_date = `${year - 40}-01-01`;
+
+    const { results, versions } = await quote(context);
+    equal(results.map((result) => result.eligible), [true, true]);
+    equal((await context.create(undefined, versions, { paymentMethod: "CASH" })).status, 200);
+    equal(context.db.tables.enrollments.map((row) => row.child_id).sort(), ["child-a", "child-b"]);
+  });
+
+  Deno.test(`${kind} keeps an adult maximum set by the organizer`, async () => {
+    const context = fixture("PARENT", kind);
+    const year = Number(bucharestToday(new Date()).slice(0, 4));
+    Object.assign(context.db.tables[table][0], { age_from: 18, age_to: 40 });
+    context.db.tables.children[0].birth_date = `${year - 40}-01-01`;
+    context.db.tables.children[1].birth_date = `${year - 41}-01-01`;
 
     const { results, versions } = await quote(context);
     equal(results.map((result) => result.eligible), [true, false]);
-    equal(results[1].reason, "Vârsta maximă pentru Copil B este de 25 de ani.");
+    equal(results[1].reason, "Vârsta maximă pentru Copil B este de 40 de ani.");
     for (const paymentMethod of ["CARD", "CASH"]) {
       const rejected = await context.create(undefined, versions, { paymentMethod });
       equal(rejected.status, 400);
@@ -848,9 +861,10 @@ for (const [kind, table] of [["COURSE", "courses"], ["ACTIVITY", "activities"]] 
   });
 }
 
-Deno.test("the 26th birthday is the first ineligible day, including for a legacy maximum above 25", () => {
-  const range = { age_from: null, age_to: 99 };
+Deno.test("the birthday after the maximum is the first ineligible day; a blank maximum has no cap", () => {
+  const range = { age_from: null, age_to: 25 };
   const participant = { name: "Copil A", birth_date: "2000-12-14" };
   equal(enrollmentAgeReason(range, participant, "2026-12-13"), null);
   equal(enrollmentAgeReason(range, participant, "2026-12-14"), "Vârsta maximă pentru Copil A este de 25 de ani.");
+  equal(enrollmentAgeReason({ age_from: null, age_to: null }, { name: "Adult", birth_date: "1950-01-01" }, "2026-12-14"), null);
 });
