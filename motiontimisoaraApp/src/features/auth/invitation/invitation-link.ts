@@ -1,3 +1,5 @@
+import { isNative } from '@/lib/platform'
+
 export const INVITATION_LINK_DAYS = 14
 export const INVITATION_LINK_USES = 1
 
@@ -8,8 +10,9 @@ export function invitationPath(code: string): string {
   return `/invitatie/${encodeURIComponent(code.trim())}`
 }
 
-export function invitationUrl(origin: string, code: string): string {
-  const base = /^https?:\/\//.test(origin) ? origin.replace(/\/+$/, '') : PUBLIC_SITE
+export function invitationUrl(origin: string, code: string, native = isNative()): string {
+  const base =
+    !native && /^https?:\/\//.test(origin) ? origin.replace(/\/+$/, '') : PUBLIC_SITE
   return `${base}${invitationPath(code)}`
 }
 

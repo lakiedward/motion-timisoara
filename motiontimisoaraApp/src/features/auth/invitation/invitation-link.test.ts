@@ -24,10 +24,29 @@ test('the link uses the current web origin and the trimmed code', () => {
   expect(invitationPath('AB/CD-2345')).toBe('/invitatie/AB%2FCD-2345')
 })
 
-test('a native origin falls back to the public site', () => {
-  expect(invitationUrl('capacitor://localhost', 'ABCD-2345')).toBe(
+test('the web link is never built from a native app origin', () => {
+  expect(invitationUrl('capacitor://localhost', 'ABCD-2345', false)).toBe(
     'https://motionromania.ro/invitatie/ABCD-2345',
   )
+})
+
+test.each(['https://localhost', 'capacitor://localhost', 'http://localhost'])(
+  'in the native app %s becomes the public site',
+  (origin) => {
+    expect(invitationUrl(origin, 'ABCD-2345', true)).toBe(
+      'https://motionromania.ro/invitatie/ABCD-2345',
+    )
+  },
+)
+
+test('the native check is used by default', async () => {
+  vi.resetModules()
+  vi.doMock('@/lib/platform', () => ({ isNative: () => true }))
+  const fresh = await import('./invitation-link')
+  expect(fresh.invitationUrl('https://localhost', 'ABCD-2345')).toBe(
+    'https://motionromania.ro/invitatie/ABCD-2345',
+  )
+  vi.doUnmock('@/lib/platform')
 })
 
 test('links expire after 14 days', () => {
