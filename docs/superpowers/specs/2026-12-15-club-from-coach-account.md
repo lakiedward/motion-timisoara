@@ -10,7 +10,7 @@ A coach (Titi) creates his own club ("Triatlon Team Timișoara") from the panel,
 keeps a single login, switches between the coach view and the club view, and
 invites other coaches (Marcel Rădădean) with a link they can open on the phone.
 
-## Current state (master 266cd689)
+## Current state (master 266cd689, migrations up to 00165)
 
 - `profiles.role` holds exactly one of ADMIN, CLUB, COACH, PARENT. The JWT hook
   copies it into `app_role`.
@@ -18,23 +18,33 @@ invites other coaches (Marcel Rădădean) with a link they can open on the phone
   is created by `register-club`, which creates a new auth user and sets the role
   to CLUB. A new club waits for admin approval (`approved_at`, migration 00101)
   and cannot publish offers until approved.
-- `my_club_ids()` already selects by `owner_user_id` only, without a role check.
-  About 30 database sites (policies, storage policies, attendance and live
-  location functions, camp templates, cash payments) also require
-  `role = 'CLUB'`. Several functions branch on the role (`IF v_role = 'CLUB'`).
-- Edge functions that choose the subject by role: `stripe-connect`,
-  `create-subscription-checkout`, `billing-portal`, `change-subscription-plan`,
-  `create-managed-coach`, `mark-cash-paid`, `location-reverse`,
-  `send-subscription-emails`. About 34 app files read `role === 'CLUB'`;
-  `/club/*` routes use `RequireRole`.
+- `my_club_ids()` already selects by `owner_user_id` only, without a role check,
+  and the club storage policies (00089) are ownership-based already.
+- After replaying migrations 00001–00165 (latest definition of each policy and
+  function), 19 live database objects test the CLUB role. Three of them already
+  accept COACH in the same list (`locations_select`, `is_public_profile`,
+  `private.viewer_reads_all_organizers`). The other 16 need the rewrite:
+  - policies: `club_announcements` insert/select/update, `camps_insert`,
+    `competitions_insert`, `camp_templates` select/insert/update/delete;
+  - functions: `save_camp_template`, `record_attendance_transaction`,
+    `activity_attendance_roster`, `get_cash_payments`,
+    `private.is_camp_location_staff`, `private.location_session_audience`,
+    `private.list_coach_live_locations`.
+  Several of these functions branch on the role (`IF v_role = 'CLUB'`).
+- Edge functions that choose the club by the caller's role: `stripe-connect`,
+  `create-managed-coach`, `mark-cash-paid`, `location-reverse`, `moti-guide`
+  (club or coach guide catalog) and `mcp`. The parent payment path derives the
+  recipient from the offer (`_shared/payment-recipient.ts`) and needs no change.
+  39 app source files read `role === 'CLUB'`; `/club/*` routes use `RequireRole`.
+- Subscriptions are off since 2026-12-14 (`SUBSCRIPTIONS_OFFERED = false`,
+  migration 00163): every coach and club account is free, and
+  `private.club_coach_limit()` returns no limit. The subscription Edge functions
+  stay in the repo unused; this design does not touch them.
 - Coach invitation codes already exist: the club generates a code
   (`club_invitation_codes`, `InviteCodesSection`), and `redeem_coach_invitation`
   either joins an existing coach to the club or turns a PARENT into a COACH and
   joins in the same transaction. There is no link: the code is typed by hand.
-- A coach in `club_coaches` of a club with an active subscription is covered by
-  that subscription (`my_covering_club_ids`). The club plan limits the number of
-  coaches (`enforce_club_coach_limit`).
-- The MCP server (`supabase/functions/mcp`, not yet on master) resolves one
+- The MCP server (`supabase/functions/mcp`, on master with 00158) resolves one
   context per login: COACH or CLUB.
 
 ## Options considered
@@ -76,7 +86,8 @@ invites other coaches (Marcel Rădădean) with a link they can open on the phone
   camp, activity or occurrence belongs to a club the caller owns, use the club
   path; otherwise use the coach path. This removes the ambiguity of a login
   that is both.
-- Storage policies for club assets (`00004`, lines 81–93) switch to ownership.
+- Scope: the 16 objects listed under "Current state". Club storage policies
+  are already ownership-based (00089) and stay as they are.
 - `guard_pending_club_content` and admin approval are unchanged.
 - Every rewritten policy gets an isolated SQL test for three callers: a CLUB
   owner, a COACH owner, and a COACH member who must not gain club rights.
@@ -88,10 +99,11 @@ invites other coaches (Marcel Rădădean) with a link they can open on the phone
   the request. Default stays the caller's role, so existing clients keep working.
 - `stripe-connect`: `as: "club"` onboards and reads `clubs.stripe_account_id`;
   `as: "coach"` keeps `coach_profiles.stripe_account_id`.
-- Subscription checkout, billing portal and plan change: `as: "club"` targets
-  the club subscription (`/club/abonament`).
 - `create-managed-coach`, `mark-cash-paid`, `location-reverse`: accept a COACH
   who owns the club in question.
+- `moti-guide`: in the club view the coach owner gets the club guide catalog.
+- Subscription functions are dormant (2026-12-14) and are not changed. If
+  subscriptions return, a coach who owns a club needs its own design then.
 
 ### Payments (Stripe Connect)
 
@@ -103,16 +115,15 @@ invites other coaches (Marcel Rădădean) with a link they can open on the phone
   him; moving them to the club is a manual, per-offer choice (decision for the
   owner, see below).
 - Platform fee rules (2026-11-03) are unchanged.
+- `register-club` creates the club's Express account at registration. For a
+  club created from a coach account, the account is created only when the
+  owner starts "Plăți cu cardul" in the club view. Without subscriptions Motion
+  pays Connect's per-account and payout fees, so no idle account is opened.
 
 ### Subscriptions
 
-- The club pays the club plan. Because the owner is in `club_coaches`, the club
-  subscription already covers his coach activity through
-  `my_covering_club_ids`; no second coach subscription is needed while the club
-  plan is active.
-- Open question: whether the owner counts toward the club's coach limit.
-- Native builds: creating the club is allowed in the app, but club plan prices
-  and checkout stay web-only (`subscriptionSalesAllowed()`).
+- None. Coach and club accounts are free (2026-12-14, 00163): creating the club
+  starts no trial and no plan, and there is no coach limit per club.
 
 ### Switching views
 
@@ -150,8 +161,9 @@ invites other coaches (Marcel Rădădean) with a link they can open on the phone
 
 - The MCP context today is COACH or CLUB per login. After the database change,
   a COACH who owns a club gets club tools with an explicit `as` argument
-  (default coach). Owned by the MCP maintainer, after the MCP server is on
-  master. Club tools must call the same ownership-checked paths.
+  (default coach). Owned by the MCP maintainer. `mcp/context.ts` and about a
+  dozen tool checks read `ctx.role === "CLUB"` today. Club tools must call the
+  same ownership-checked paths.
 
 ### Existing accounts
 
@@ -166,11 +178,12 @@ invites other coaches (Marcel Rădădean) with a link they can open on the phone
 |---|---|---|---|
 | 1 | Invitation link `/invitatie/:code`, share text, preview RPC, signup prefill | none | Works for existing clubs; can ship first |
 | 2 | Database: `caller_owns_club`, rewrite of CLUB role checks to ownership, `create_own_club` RPC, isolated SQL tests | none | Migration applied by Dana after the owner's card |
-| 3 | Edge functions: `as` input for Stripe Connect, subscriptions, managed coach, cash, location; contract tests | 2 | Function deploy after the owner's card |
-| 4 | App: "Creează clubul propriu", `Antrenor / Club` switch, guards, club pages for a coach owner | 2, 3 | Clip after approval |
-| 5 | MCP: club context for coach owners | 2, 3, MCP on master | MCP maintainer |
+| 3 | Edge functions: `as` input for Stripe Connect, managed coach, cash, location, Moti; club creation for a logged-in coach; contract tests | 2 | Function deploy after the owner's card |
+| 4 | App: "Creează clubul propriu", `Antrenor / Club` switch, guards, club pages for a coach owner (39 files read the CLUB role) | 2, 3 | Clip after approval |
+| 5 | MCP: club context for coach owners | 2, 3 | MCP maintainer |
 
-Estimated size: PR 2 is the largest and riskiest (about 30 database sites).
+Estimated size: PR 2 is the largest and riskiest (16 database objects, five of
+them attendance or live location functions with role branches).
 
 ## Risks
 
@@ -180,19 +193,25 @@ Estimated size: PR 2 is the largest and riskiest (about 30 database sites).
 - **Wrong payout recipient:** a club offer paid to the coach account or the
   reverse. Mitigation: the club view defaults to CLUB; the payment form shows
   the recipient name; server derives the Connect account from the offer.
-- **Native subscription rules:** the switch must not expose club prices or
-  checkout in native builds.
+- **Attendance and live location:** these functions decide who may record
+  attendance or see a coach's position. A wrong branch either blocks the owner
+  or shows positions to the wrong club. Mitigation: decide by the occurrence's
+  club, and add SQL tests for a coach owner and for Marcel on a club course.
+- **Connect costs:** each club with card payments is one more Express account
+  whose fees Motion pays without subscription revenue. Mitigation: create it
+  only on explicit onboarding.
+- **Subscriptions returning:** the coach-owner case is not designed for paid
+  plans. Turning `SUBSCRIPTIONS_OFFERED` back on needs a separate decision.
 - **Leaving or deleting:** deleting the coach account cascades to the club
   (`ON DELETE CASCADE` on `owner_user_id`). Club transfer to another owner is
   out of scope.
 
 ## Decisions for the owner
 
-1. Does the owner count toward the club plan's coach limit? Recommended: no.
-2. Should the club subscription replace Titi's coach subscription while active?
-   Recommended: yes (already covered by existing rules).
-3. Titi's existing coach offers: stay on the coach and keep paying him, or be
+1. Titi's existing coach offers: stay on the coach and keep paying him, or be
    moved to the club? Recommended: stay; move manually per offer.
-4. Invitation link defaults: 1 use, 14 days. Recommended as written.
-5. Admin approval stays mandatory for a club created from a coach account.
+2. Invitation link defaults: 1 use, 14 days. Recommended as written.
+3. Admin approval stays mandatory for a club created from a coach account.
    Recommended: yes.
+4. The club needs its own valid CUI (ANAF check), as in club registration.
+   Recommended: yes, because card payments go to the club as a legal entity.
