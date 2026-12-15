@@ -865,6 +865,15 @@ EXCEPTION
 END;
 $function$;
 
+-- Club rows are created only by an ADMIN or by service-role paths (register-club,
+-- create_own_club). Before, any signed-in user could insert a club owned by himself
+-- (00011); with club rights following ownership that would hand a PARENT or COACH
+-- camp, competition and template rights on a self-made club, bypassing the CUI check.
+DROP POLICY IF EXISTS "clubs_insert" ON public.clubs;
+CREATE POLICY "clubs_insert" ON public.clubs
+  FOR INSERT TO authenticated
+  WITH CHECK ((select public.get_my_role()) = 'ADMIN');
+
 -- A COACH creates his own club without a second login. Called only by an Edge
 -- function with the service role after the ANAF lookup of the CUI. The club waits
 -- for admin approval: guard_club_approval() leaves service-role inserts as given and

@@ -402,5 +402,31 @@ RESET ROLE;
 SELECT set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claims', '', false);
 \endif
 
+-- clubs_insert: clients cannot create clubs for themselves any more.
+SET ROLE authenticated;
+\if :{?baseline}
+SELECT public.test_act_as(4);
+SELECT public.test_assert(public.test_try($$INSERT INTO public.clubs (owner_user_id, name) VALUES (public.test_uuid(4), 'Club parinte')$$) = 'OK', 'baseline: a PARENT could insert a club owned by himself');
+\else
+SELECT public.test_act_as(4);
+SELECT public.test_assert(public.test_try($$INSERT INTO public.clubs (owner_user_id, name) VALUES (public.test_uuid(4), 'Club parinte')$$) = '42501', 'clubs_insert: a PARENT cannot insert a club');
+SELECT public.test_act_as(3);
+SELECT public.test_assert(public.test_try($$INSERT INTO public.clubs (owner_user_id, name) VALUES (public.test_uuid(3), 'Club antrenor')$$) = '42501', 'clubs_insert: a COACH cannot insert a club');
+SELECT public.test_act_as(9);
+SELECT public.test_assert(public.test_try($$INSERT INTO public.clubs (owner_user_id, name) VALUES (public.test_uuid(9), 'Club cont club')$$) = '42501', 'clubs_insert: a CLUB account cannot insert a club');
+SELECT public.test_act_as(5);
+SELECT public.test_assert(public.test_try($$INSERT INTO public.clubs (owner_user_id, name) VALUES (public.test_uuid(7), 'Club admin')$$) = 'OK', 'clubs_insert: an active ADMIN inserts a club');
+RESET ROLE;
+SELECT public.test_assert(NOT EXISTS (SELECT FROM public.clubs WHERE owner_user_id IN (public.test_uuid(3), public.test_uuid(4), public.test_uuid(9)))
+    AND EXISTS (SELECT FROM public.clubs WHERE owner_user_id = public.test_uuid(7) AND name = 'Club admin'), 'clubs_insert: only the ADMIN insert created a club');
+SELECT set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claims', '', false);
+SET ROLE service_role;
+SELECT public.test_assert(public.test_create_club(3, 'Club membru') = 'OK', 'create_own_club still works through service_role with the tightened policy');
+RESET ROLE;
+SELECT public.test_assert((SELECT approved_at IS NULL FROM public.clubs WHERE owner_user_id = public.test_uuid(3)), 'the service-role club is pending approval');
+\endif
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claims', '', false);
+
 \o
 SELECT count(*) AS passed_assertions FROM public.test_results;
