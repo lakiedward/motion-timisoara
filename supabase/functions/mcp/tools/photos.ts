@@ -1,6 +1,6 @@
 import { z } from "npm:zod@4.3.6";
 import type { ToolContext } from "../context.ts";
-import { defineTool } from "../lib/define.ts";
+import { AS_CLUB_ONLY, defineTool } from "../lib/define.ts";
 import { fromDb, NOT_FOUND, ToolError } from "../lib/errors.ts";
 import {
   BUCKETS,
@@ -53,8 +53,13 @@ const CLUB_COLUMN = { logo: "logo_storage_path", hero: "hero_photo_storage_path"
 const CLUB_BUCKET = "club-assets";
 const COACH_BUCKET = "coach-photos";
 
-export function placeTarget(ctx: Pick<ToolContext, "role" | "clubId" | "userId">, place: PhotoPlace, givenId?: string): string {
+export function placeTarget(
+  ctx: Pick<ToolContext, "role" | "clubId" | "userId" | "ownedClubId">,
+  place: PhotoPlace,
+  givenId?: string,
+): string {
   if (place === "club_logo" || place === "club_hero") {
+    if (ctx.role === "COACH" && ctx.ownedClubId) throw new ToolError(AS_CLUB_ONLY, "INVALID");
     if (ctx.role !== "CLUB" || !ctx.clubId) throw new ToolError("Doar un cont de club își schimbă sigla și poza clubului.", "INVALID");
     return ctx.clubId;
   }
