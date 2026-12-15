@@ -7,6 +7,7 @@ import {
   parseAnafCompany,
 } from "./_shared/company-cui.ts";
 import {
+  clubInsertRow,
   type ClubRecord,
   parseRegisterClub,
   type RegisterClubDependencies,
@@ -236,4 +237,19 @@ Deno.test("an invalid body is refused before ANAF or auth", async () => {
   );
   assertEquals(response.status, 400);
   assertEquals(h.calls, []);
+});
+
+Deno.test("the club row stores the ANAF state only when ANAF found the company", () => {
+  const payload = parseRegisterClub(request)!;
+  const checkedAt = new Date("2026-12-15T10:00:00Z");
+  const found = parseAnafCompany("49252540", anafFound);
+  const company = found.status === "found" ? found.company : null;
+  const verified = clubInsertRow({ ownerUserId: "user-1", payload, company }, checkedAt);
+  assertEquals(verified.anaf_verified_at, "2026-12-15T10:00:00.000Z");
+  assertEquals(verified.anaf_checked_name, "TITUS CLUB SWIM&FUN S.R.L.");
+  assertEquals(verified.company_name, "TITUS CLUB SWIM&FUN S.R.L.");
+  const unverified = clubInsertRow({ ownerUserId: "user-1", payload, company: null }, checkedAt);
+  assertEquals(unverified.anaf_verified_at, null);
+  assertEquals(unverified.anaf_checked_name, null);
+  assertEquals(unverified.company_cui, "49252540");
 });

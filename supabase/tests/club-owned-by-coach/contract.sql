@@ -59,7 +59,7 @@ CREATE FUNCTION public.test_create_club(p_user INTEGER, p_name TEXT DEFAULT 'Clu
     p_sports UUID[] DEFAULT '{}') RETURNS TEXT LANGUAGE plpgsql AS $$
 BEGIN
     PERFORM public.create_own_club(public.test_uuid(p_user), p_name, 'Timisoara', '0712345678', 'club@local.test',
-        p_cui, 'SC Club Nou SRL', 'Str. Test 1', 'J35/1/2026', p_sports);
+        p_cui, 'SC Club Nou SRL', 'Str. Test 1', 'J35/1/2026', NULL, p_sports);
     RETURN 'OK';
 EXCEPTION WHEN OTHERS THEN
     RETURN SQLERRM || '/' || SQLSTATE;
@@ -344,9 +344,9 @@ SELECT public.test_assert(NOT has_function_privilege('authenticated', 'private.c
     AND NOT has_function_privilege('anon', 'private.caller_owns_club(uuid)', 'EXECUTE'), 'caller_owns_club is not callable by clients');
 
 -- create_own_club.
-SELECT public.test_assert(NOT has_function_privilege('authenticated', 'public.create_own_club(uuid,text,text,text,text,text,text,text,text,uuid[])', 'EXECUTE')
-    AND NOT has_function_privilege('anon', 'public.create_own_club(uuid,text,text,text,text,text,text,text,text,uuid[])', 'EXECUTE')
-    AND has_function_privilege('service_role', 'public.create_own_club(uuid,text,text,text,text,text,text,text,text,uuid[])', 'EXECUTE'),
+SELECT public.test_assert(NOT has_function_privilege('authenticated', 'public.create_own_club(uuid,text,text,text,text,text,text,text,text,text,uuid[])', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.create_own_club(uuid,text,text,text,text,text,text,text,text,text,uuid[])', 'EXECUTE')
+    AND has_function_privilege('service_role', 'public.create_own_club(uuid,text,text,text,text,text,text,text,text,text,uuid[])', 'EXECUTE'),
     'create_own_club is executable only by service_role');
 SET ROLE authenticated;
 SELECT public.test_act_as(6);
@@ -372,7 +372,7 @@ SELECT public.test_assert(public.test_create_club(6, 'Club Nou', 'RO1', ARRAY[ge
 SELECT public.test_assert(public.test_create_club(6, 'Club Nou', 'RO1', ARRAY[NULL::UUID]) = 'INVALID_REQUEST/22023', 'create_own_club rejects a NULL sport');
 SELECT public.test_assert(NOT EXISTS (SELECT FROM public.clubs WHERE owner_user_id = public.test_uuid(6)), 'rejected calls create no club');
 CREATE TEMP TABLE test_created AS SELECT public.create_own_club(public.test_uuid(6), '  Triatlon Team  ', 'Timisoara', '0712345678',
-    'club@local.test', ' RO123456 ', 'SC Triatlon SRL', 'Str. Test 1', 'J35/1/2026',
+    'club@local.test', ' RO123456 ', 'SC Triatlon SRL', 'Str. Test 1', 'J35/1/2026', '  SC Triatlon SRL ',
     ARRAY[public.test_uuid(900), public.test_uuid(900), public.test_uuid(901)]) AS result;
 RESET ROLE;
 SELECT public.test_assert((SELECT result->>'clubName' = 'Triatlon Team' AND (result->>'clubId')::UUID = c.id
@@ -416,6 +416,83 @@ SELECT public.test_assert(public.test_try(format($$INSERT INTO public.camps (tit
     :'new_club_id')) = 'OK', 'after approval the coach owner adds a club camp');
 RESET ROLE;
 SELECT set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claims', '', false);
+
+-- Stored ANAF state (00171).
+SELECT public.test_assert((SELECT anaf_verified_at IS NOT NULL AND anaf_verified_at <= now()
+        AND anaf_checked_name = 'SC Triatlon SRL'
+    FROM public.clubs WHERE id = :'new_club_id'), 'create_own_club stores the ANAF checked name and time');
+SELECT public.test_assert((SELECT anaf_verified_at IS NULL AND anaf_checked_name IS NULL
+    FROM public.clubs WHERE id = public.test_uuid(1002)), 'older clubs have no stored ANAF state');
+SET ROLE service_role;
+SELECT public.test_assert(public.test_error($$SELECT public.create_own_club(public.test_uuid(10), 'Club X', NULL, NULL, NULL, 'RO1',
+    NULL, NULL, NULL, repeat('x', 301))$$) = 'INVALID_REQUEST/22023', 'create_own_club rejects a too long ANAF name');
+RESET ROLE;
+SELECT public.test_act_as(6);
+SET ROLE authenticated;
+SELECT public.test_assert(public.test_try(format($$UPDATE public.clubs SET anaf_checked_name = 'Alt nume' WHERE id = %L$$,
+    :'new_club_id')) = '42501', 'the coach owner cannot change anaf_checked_name');
+SELECT public.test_assert(public.test_try(format($$UPDATE public.clubs SET anaf_verified_at = NULL WHERE id = %L$$,
+    :'new_club_id')) = '42501', 'the coach owner cannot clear anaf_verified_at');
+SELECT public.test_assert(public.test_count(format($$UPDATE public.clubs SET description = 'Despre club' WHERE id = %L RETURNING id$$,
+    :'new_club_id')) = 1, 'the coach owner still updates his club profile');
+SELECT public.test_assert(public.test_try('SELECT anaf_checked_name FROM public.clubs') = '42501'
+    AND public.test_try('SELECT anaf_verified_at FROM public.clubs') = '42501', 'authenticated cannot select the ANAF columns directly');
+SELECT public.test_assert((SELECT anaf_checked_name = 'SC Triatlon SRL' AND anaf_verified_at IS NOT NULL FROM public.my_club()),
+    'the owner reads the ANAF state through my_club');
+RESET ROLE;
+SELECT public.test_act_as(1);
+SET ROLE authenticated;
+SELECT public.test_assert(public.test_try($$UPDATE public.clubs SET anaf_verified_at = now(), anaf_checked_name = 'Club A SRL' WHERE id = public.test_uuid(1001)$$) = '42501',
+    'a CLUB owner cannot mark his club as ANAF verified');
+RESET ROLE;
+SELECT public.test_act_as(5);
+SET ROLE authenticated;
+SELECT public.test_assert(public.test_count(format($$UPDATE public.clubs SET anaf_checked_name = 'SC Triatlon Corectat SRL', anaf_verified_at = now() WHERE id = %L RETURNING id$$,
+    :'new_club_id')) = 1, 'an ADMIN corrects the ANAF state');
+RESET ROLE;
+SELECT public.test_assert((SELECT anaf_checked_name = 'SC Triatlon Corectat SRL' FROM public.clubs WHERE id = :'new_club_id'), 'the ADMIN correction is stored');
+SELECT set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claims', '', false);
+SET ROLE anon;
+SELECT public.test_assert(public.test_try('SELECT anaf_verified_at FROM public.clubs') = '42501'
+    AND public.test_try('SELECT anaf_checked_name FROM public.clubs') = '42501', 'anon cannot read the ANAF columns');
+RESET ROLE;
+SET ROLE service_role;
+SELECT public.test_assert(public.test_count(format($$UPDATE public.clubs SET anaf_checked_name = 'SC Triatlon SRL' WHERE id = %L RETURNING id$$,
+    :'new_club_id')) = 1, 'the service role writes the ANAF state');
+RESET ROLE;
+
+-- Monthly card total with an explicit acting subject (00171).
+SET session_replication_role = replica;
+UPDATE public.clubs SET stripe_account_id = 'acct_club_a' WHERE id = public.test_uuid(1001);
+UPDATE public.clubs SET stripe_account_id = 'acct_club_b' WHERE id = public.test_uuid(1002);
+UPDATE public.coach_profiles SET stripe_account_id = 'acct_coach_2' WHERE id = public.test_uuid(102);
+INSERT INTO public.payments (id, enrollment_id, method, status, amount, currency, paid_at, stripe_destination_account) VALUES
+    (public.test_uuid(9101), public.test_uuid(5001), 'CARD', 'SUCCEEDED', 30000, 'RON', now(), 'acct_club_a'),
+    (public.test_uuid(9102), public.test_uuid(5002), 'CARD', 'SUCCEEDED', 20000, 'RON', now(), 'acct_club_b'),
+    (public.test_uuid(9103), public.test_uuid(5004), 'CARD', 'SUCCEEDED', 10000, 'RON', now(), 'acct_coach_2');
+SET session_replication_role = origin;
+SELECT public.test_assert(NOT has_function_privilege('anon', 'public.get_card_payments_month(text)', 'EXECUTE')
+    AND has_function_privilege('authenticated', 'public.get_card_payments_month(text)', 'EXECUTE')
+    AND to_regprocedure('public.get_card_payments_month()') IS NULL, 'get_card_payments_month(p_as) replaces the old signature');
+SET ROLE authenticated;
+SELECT public.test_act_as(1);
+SELECT public.test_assert((SELECT collected FROM public.get_card_payments_month()) = 30000, 'a: CLUB default reads the club account');
+SELECT public.test_assert((SELECT collected FROM public.get_card_payments_month('club')) = 30000, 'a: CLUB as club reads the club account');
+SELECT public.test_assert(public.test_try($$SELECT * FROM public.get_card_payments_month('coach')$$) = '42501', 'a: CLUB cannot read as coach');
+SELECT public.test_act_as(2);
+SELECT public.test_assert((SELECT collected FROM public.get_card_payments_month()) = 10000, 'd: COACH owner default reads his coach account');
+SELECT public.test_assert((SELECT collected FROM public.get_card_payments_month('coach')) = 10000, 'd: COACH owner as coach reads his coach account');
+SELECT public.test_assert((SELECT collected FROM public.get_card_payments_month('club')) = 20000, 'b: COACH owner as club reads the club B account');
+SELECT public.test_assert(public.test_error($$SELECT * FROM public.get_card_payments_month('CLUB')$$) = 'INVALID_REQUEST/22023', 'an invalid acting subject is refused');
+SELECT public.test_act_as(3);
+SELECT public.test_assert((SELECT collected FROM public.get_card_payments_month()) = 0, 'c: member coach default reads only his own account');
+SELECT public.test_assert(public.test_try($$SELECT * FROM public.get_card_payments_month('club')$$) = '42501', 'c: member coach cannot read as club');
+SELECT public.test_act_as(13);
+SELECT public.test_assert((SELECT collected FROM public.get_card_payments_month('club')) = 0, 'b: owner of a club without Stripe reads zero');
+SELECT public.test_act_as(4);
+SELECT public.test_assert(public.test_try($$SELECT * FROM public.get_card_payments_month('club')$$) = '42501', 'a parent cannot read card totals');
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claims', '', false);
 \endif
 
 -- clubs_insert: clients cannot create clubs for themselves any more.
@@ -440,6 +517,8 @@ SET ROLE service_role;
 SELECT public.test_assert(public.test_create_club(3, 'Club membru') = 'OK', 'create_own_club still works through service_role with the tightened policy');
 RESET ROLE;
 SELECT public.test_assert((SELECT approved_at IS NULL FROM public.clubs WHERE owner_user_id = public.test_uuid(3)), 'the service-role club is pending approval');
+SELECT public.test_assert((SELECT anaf_verified_at IS NULL AND anaf_checked_name IS NULL FROM public.clubs WHERE owner_user_id = public.test_uuid(3)),
+    'a club created while ANAF was unreachable has no ANAF state');
 \endif
 RESET ROLE;
 SELECT set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claims', '', false);
