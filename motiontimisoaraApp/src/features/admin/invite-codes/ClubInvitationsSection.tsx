@@ -12,7 +12,6 @@ import {
   type ClubInvitationState,
 } from '@/api/invite-codes/admin-club-invitations'
 import { FilterSearch } from '@/components/catalog-filters/FilterSearch'
-import { inviteExpiryLabel } from '@/components/invite-codes/invite-code-overview'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -20,7 +19,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { SelectMenu } from '@/components/ui/select-menu'
 import { StatusView } from '@/components/ui/status-view'
 
-const TOUCH = 'h-touch-target min-h-touch-target lg:h-9 lg:min-h-9'
+import { invitationTimeLabel } from './club-invitation-time'
 
 const STATE_LABEL: Record<ClubInvitationState, string> = {
   active: 'Activ',
@@ -44,47 +43,46 @@ function matches(invitation: AdminClubInvitation, query: string) {
 
 function InvitationRow({
   invitation,
-  timezone,
   onRevoke,
 }: {
   invitation: AdminClubInvitation
-  timezone: string
   onRevoke: (invitation: AdminClubInvitation) => void
 }) {
   return (
-    <li className="flex min-w-0 items-start gap-3 px-4 py-3">
+    <li className="flex min-w-0 items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4">
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <code className="bg-muted rounded px-2 py-0.5 font-mono text-sm break-all">
+        <div className="flex min-w-0 items-center gap-2">
+          <code className="bg-muted shrink-0 rounded px-1.5 py-0.5 font-mono text-sm">
             {invitation.code}
           </code>
           <Badge variant={invitation.status === 'active' ? 'success' : 'outline'}>
             {STATE_LABEL[invitation.status]}
           </Badge>
+          <span className="text-muted-foreground text-xs" title="Utilizări">
+            {invitation.currentUses}/{invitation.maxUses}
+          </span>
         </div>
-        <p className="text-foreground mt-1 text-sm break-words">
-          <Link to={`/admin/clubs/${invitation.clubId}/edit`} className="font-medium underline-offset-4 hover:underline">
+        <p className="text-foreground mt-0.5 truncate text-sm">
+          <Link
+            to={`/admin/clubs/${invitation.clubId}/edit`}
+            className="font-medium underline-offset-4 hover:underline"
+          >
             {invitation.clubName}
           </Link>
-          {' · '}
-          Utilizări {invitation.currentUses}/{invitation.maxUses}
         </p>
-        <p className="text-muted-foreground truncate text-xs">
-          {invitation.status === 'revoked' && invitation.revokedAt
-            ? inviteExpiryLabel(invitation.revokedAt, timezone).replace('A expirat pe', 'Anulat pe')
-            : inviteExpiryLabel(invitation.expiresAt, timezone)}
-        </p>
+        <p className="text-muted-foreground text-xs">{invitationTimeLabel(invitation)}</p>
       </div>
       {invitation.status === 'active' && (
         <Button
           type="button"
           variant="outline"
-          size="sm"
-          className={TOUCH}
+          className="size-touch-target shrink-0 px-0 sm:w-auto sm:px-3"
           aria-label={`Anulează codul ${invitation.code} al clubului ${invitation.clubName}`}
+          title="Anulează codul"
           onClick={() => onRevoke(invitation)}
         >
-          <Ban aria-hidden="true" /> Anulează
+          <Ban aria-hidden="true" />
+          <span className="hidden sm:inline">Anulează</span>
         </Button>
       )}
     </li>
@@ -96,7 +94,6 @@ export default function ClubInvitationsSection() {
   const [scope, setScope] = useState('active')
   const [query, setQuery] = useState('')
   const [target, setTarget] = useState<AdminClubInvitation | null>(null)
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const includeInactive = scope === 'all'
 
   const list = useQuery({
@@ -165,12 +162,7 @@ export default function ClubInvitationsSection() {
           ) : (
             <ul className="divide-y rounded-xl border" aria-label="Coduri de club">
               {visible.map((invitation) => (
-                <InvitationRow
-                  key={invitation.id}
-                  invitation={invitation}
-                  timezone={timezone}
-                  onRevoke={setTarget}
-                />
+                <InvitationRow key={invitation.id} invitation={invitation} onRevoke={setTarget} />
               ))}
             </ul>
           )}
@@ -182,6 +174,7 @@ export default function ClubInvitationsSection() {
         title={`Anulezi codul ${target?.code ?? ''}?`}
         description={`Codul clubului ${target?.clubName ?? ''} nu mai poate fi folosit, nici prin link. Antrenorii deja intrați în club rămân.`}
         confirmLabel={revoke.isPending ? 'Se anulează…' : 'Anulează codul'}
+        cancelLabel="Renunță"
         destructive
         pending={revoke.isPending}
         onConfirm={() => target && revoke.mutate(target)}

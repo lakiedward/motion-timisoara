@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import ClubInvitationsSection from './ClubInvitationsSection'
+import { invitationTimeLabel } from './club-invitation-time'
 import {
   getAdminClubInvitations,
   revokeClubInvitation,
@@ -65,7 +66,7 @@ test('lists active club codes with club, uses, expiry and a link to the club', a
   const list = await screen.findByRole('list', { name: 'Coduri de club' })
   expect(within(list).getAllByRole('listitem')).toHaveLength(2)
   expect(screen.getByText('ABCD-EFGH')).toBeInTheDocument()
-  expect(screen.getByText(/Utilizări 1\/3/)).toBeInTheDocument()
+  expect(screen.getByText('1/3')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Club Test' })).toHaveAttribute('href', '/admin/clubs/club-1/edit')
   expect(load).toHaveBeenCalledWith(false)
 })
@@ -85,6 +86,7 @@ test('revoking asks first, then cancels the code and reloads the list', async ()
   renderSection()
   await userEvent.click(await screen.findByRole('button', { name: 'Anulează codul ABCD-EFGH al clubului Club Test' }))
   expect(revoke).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: 'Renunță' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Anulează codul' }))
   await waitFor(() => expect(revoke).toHaveBeenCalledWith('code-1'))
   expect(toasts.success).toHaveBeenCalledWith('Codul ABCD-EFGH a fost anulat.')
@@ -111,8 +113,17 @@ test('inactive codes show their state without a cancel button', async () => {
   renderSection()
   expect(await screen.findByText('Anulat')).toBeInTheDocument()
   expect(screen.getByText('Folosit')).toBeInTheDocument()
-  expect(screen.getByText(/^Anulat pe/)).toBeInTheDocument()
+  expect(screen.getByText(/^Anulat \d/)).toBeInTheDocument()
+  expect(screen.getByText(/^Expiră |^A expirat /)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Anulează codul/ })).not.toBeInTheDocument()
+})
+
+test('the time line is a short date that says expires, expired, revoked or never', () => {
+  const now = Date.parse('2026-12-20T00:00:00Z')
+  expect(invitationTimeLabel(invitation(), now)).toMatch(/^Expiră 29 dec\.? 2026/)
+  expect(invitationTimeLabel(invitation({ expiresAt: '2026-12-16T10:00:00Z' }), now)).toMatch(/^A expirat 16 dec/)
+  expect(invitationTimeLabel(invitation({ status: 'revoked', revokedAt: '2026-12-15T12:00:00Z' }), now)).toMatch(/^Anulat 15 dec/)
+  expect(invitationTimeLabel(invitation({ expiresAt: null }), now)).toBe('Fără expirare')
 })
 
 test('empty and error states', async () => {
