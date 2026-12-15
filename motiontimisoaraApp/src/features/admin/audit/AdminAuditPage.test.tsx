@@ -82,6 +82,13 @@ test('shows each action with time, admin, type, changed fields and a link', asyn
   expect(screen.queryByRole('button', { name: 'Mai vechi' })).not.toBeInTheDocument()
 })
 
+test('a row whose only change is hidden shows no empty field line', async () => {
+  load.mockResolvedValue([entry({ action: 'locations.update', entityType: 'locations', columns: ['fts'] })])
+  renderPage()
+  expect(await screen.findByText('Locație modificată')).toBeInTheDocument()
+  expect(screen.queryByText(/Câmpuri:/)).not.toBeInTheDocument()
+})
+
 test('loads older entries with the last row as cursor', async () => {
   const page = Array.from({ length: ADMIN_AUDIT_PAGE_SIZE }, (_, i) =>
     entry({ id: `log-${i}`, createdAt: `2026-12-15T10:${String(59 - i).padStart(2, '0')}:00Z` }),

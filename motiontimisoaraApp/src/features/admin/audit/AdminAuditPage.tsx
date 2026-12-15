@@ -25,6 +25,7 @@ const TOUCH = 'h-touch-target min-h-touch-target lg:h-9 lg:min-h-9'
 
 function AuditRow({ entry }: { entry: AdminAuditEntry }) {
   const link = entityLink(entry)
+  const fields = fieldList(entry.columns)
   return (
     <li className="flex min-w-0 items-start gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">
@@ -36,9 +37,9 @@ function AuditRow({ entry }: { entry: AdminAuditEntry }) {
           {' · '}
           {entityLabel(entry.entityType)}
         </p>
-        {entry.columns.length > 0 && (
+        {fields && (
           <p className="text-muted-foreground truncate text-xs">
-            Câmpuri: {fieldList(entry.columns)}
+            Câmpuri: {fields}
           </p>
         )}
       </div>
