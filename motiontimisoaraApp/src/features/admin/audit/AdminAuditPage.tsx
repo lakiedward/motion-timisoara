@@ -19,6 +19,7 @@ import {
   entityLink,
   formatAuditTime,
 } from './audit-labels'
+import { fieldList } from './audit-fields'
 
 const TOUCH = 'h-touch-target min-h-touch-target lg:h-9 lg:min-h-9'
 
@@ -37,7 +38,7 @@ function AuditRow({ entry }: { entry: AdminAuditEntry }) {
         </p>
         {entry.columns.length > 0 && (
           <p className="text-muted-foreground truncate text-xs">
-            Câmpuri: {entry.columns.join(', ')}
+            Câmpuri: {fieldList(entry.columns)}
           </p>
         )}
       </div>
