@@ -301,9 +301,18 @@ months and rounds closed more than 24 months ago are deleted. A trigger erases a
 `profiles.deleted_at` is set (soft account deletion). No push is enqueued yet (PR 2). Isolated test (replays
 every migration): `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`.
 
+`00174_admin_feedback_list.sql` (branch `codex/feat-admin-feedback-list`) is NOT applied remotely yet. Apply it
+after 00173 (it reads `feedback_answers.hidden_by` and `feedback_rounds`), in the same release as the feedback
+feature. Adds `public.admin_feedback_answers(query, offer_kind, hidden_only, max_score, before, before_id, limit)`:
+ADMIN only (EXECUTE for authenticated, not anon), read only, newest first with keyset paging on
+`(created_at, id)`; search over offer title, club name and the parent's name or email (the email is never
+returned). No table, policy or grant on the feedback tables changes. See
+`docs/superpowers/specs/2026-12-15-admin-feedback-list.md`. Isolated test (replays every migration):
+`pwsh -NoProfile -File supabase/tests/admin-feedback-list/run.ps1`.
+
 `00176_club_rejection.sql` (branch `codex/feat-admin-club-rejection`) is NOT applied remotely yet. Apply it
-after 00170 (already applied remotely), whose `private.write_admin_audit` it calls. 00174 is taken by PR #525
-and 00175 by PR #527; the three are independent. Adds `clubs.rejected_at`, `rejected_by` (`ON DELETE SET NULL`
+after 00170 (already applied remotely), whose `private.write_admin_audit` it calls. 00174 is in master
+and 00175 is taken by PR #527; the three are independent. Adds `clubs.rejected_at`, `rejected_by` (`ON DELETE SET NULL`
 to `profiles`), `rejection_reason` (10–500 characters) and `rejection_kind` (`REJECTED` or `WITHDRAWN`), with
 checks that the four are set together and never on an approved club. SELECT on the four columns is revoked
 from anon and authenticated; the owner reads them through `my_club()`, the admin through `admin_clubs()`
@@ -312,7 +321,7 @@ also protects the new columns. New ADMIN-only RPCs (EXECUTE for authenticated): 
 pending club (HINT `club_already_approved` otherwise) and `unapprove_club(uuid, text)` for an approved one
 (clears the approval, HINT `club_not_approved` otherwise); a bad reason gets HINT `club_rejection_reason`.
 Both write `club.reject` / `club.unapprove` to the audit log; `approve_club` clears the rejection. Offers
-already published by a withdrawn club stay visible until `offer_listed` also checks approval (separate PR).
+already published by a withdrawn club stay visible until `offer_listed` also checks approval (PR #532, 00177).
 See `docs/superpowers/specs/2026-12-15-admin-club-rejection.md`. Isolated test:
 `pwsh -NoProfile -File supabase/tests/admin-club-rejection/run.ps1`.
 

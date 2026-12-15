@@ -67,12 +67,29 @@ export function actingContext(
   return { args: rest, ctx };
 }
 
+export const CLUB_PENDING =
+  "Clubul așteaptă aprobarea unui administrator Motion. Până la aprobare poți schimba doar profilul clubului, logoul și coperta.";
+
+/**
+ * Like the site's ClubApprovalGate: while the club waits for approval, only /club/profile is open
+ * (club data, logo, cover). The same holds for a coach owner acting with as: "club".
+ */
+const OPEN_WHILE_PENDING = new Set(["get_my_account", "update_club_profile", "set_club_image_from_url", "clear_club_image"]);
+
+export function assertClubOpen(def: Pick<ToolDef, "name">, args: Record<string, unknown>, ctx: ToolContext): void {
+  if (ctx.role !== "CLUB" || !ctx.clubPending) return;
+  if (OPEN_WHILE_PENDING.has(def.name)) return;
+  if (def.name === "create_photo_upload_link" && (args.place === "club_logo" || args.place === "club_hero")) return;
+  throw new ToolError(CLUB_PENDING, "CLUB_PENDING_APPROVAL");
+}
+
 export async function runTool(def: ToolDef, rawArgs: unknown, caller: ToolContext): Promise<ToolResult> {
   let args = (rawArgs ?? {}) as Record<string, unknown>;
   let ctx = caller;
   const writes = def.kind !== "read";
   try {
     ({ args, ctx } = actingContext(def, args, caller));
+    assertClubOpen(def, args, ctx);
     if (writes) await assertWriteAllowed(ctx);
     const result = await def.run(args as never, ctx);
     if (writes) await recordAction(ctx, def.name, targetIdOf(args, result), true, null);
