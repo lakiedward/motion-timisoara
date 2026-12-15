@@ -268,8 +268,8 @@ writes the new columns, so it must not be deployed before this migration). Isola
 `pwsh -NoProfile -File supabase/tests/club-owned-by-coach/run.ps1` (the `-Baseline` run removes 00169
 and 00171).
 
-`00172_admin_club_invitations.sql` (branch `codex/feat-admin-club-invitations`, stacked on PR #516) is NOT
-applied remotely yet. Apply it after 00170, whose `private.write_admin_audit` it calls. Adds
+`00172_admin_club_invitations.sql` (branch `codex/feat-admin-club-invitations`) is NOT applied remotely yet.
+Apply it after 00170 (PR #516, on master), whose `private.write_admin_audit` it calls. Adds
 `public.admin_club_invitations(boolean)` and `public.admin_revoke_club_invitation(uuid)`, both ADMIN only
 (EXECUTE for authenticated). Revocation sets `expires_at = now()` and records `club_invitation.revoke`;
 no table, policy or redemption function changes. See

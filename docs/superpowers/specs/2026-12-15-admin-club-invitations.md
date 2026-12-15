@@ -1,7 +1,7 @@
 # Admin view and revocation of club invitation codes
 
 Status: ordered by the project lead on 2026-12-15 (admin audit, item 2, gap of #513).
-Migration `00172_admin_club_invitations.sql`. Depends on `00170_admin_audit_log.sql` (PR #516).
+Migration `00172_admin_club_invitations.sql`. Depends on `00170_admin_audit_log.sql` (PR #516, merged).
 
 ## Problem
 
