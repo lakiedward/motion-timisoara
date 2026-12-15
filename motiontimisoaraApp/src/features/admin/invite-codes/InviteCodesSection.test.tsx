@@ -26,6 +26,7 @@ vi.mock('@/api/admin', async (original) => ({
   getAllClubs: mocks.getClubs,
 }))
 vi.mock('sonner', () => ({ toast: { success: mocks.success, error: mocks.error } }))
+vi.mock('./ClubInvitationsSection', () => ({ default: () => null }))
 
 const firstCode = {
   id: 'first-row',

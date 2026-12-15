@@ -22,11 +22,26 @@ export const accountTools = [
         : ctx.db.from("coach_profiles").select("stripe_onboarding_complete").eq("user_id", ctx.userId).maybeSingle());
       if (payRes.error) throw fromDb(payRes.error);
       const pay = payRes.data as { stripe_onboarding_complete?: boolean; name?: string; city?: string } | null;
+      let ownedClub: Record<string, unknown> | undefined;
+      if (ctx.ownedClubId) {
+        const { data, error } = await ctx.db.from("clubs").select("id, name, approved_at")
+          .eq("id", ctx.ownedClubId).maybeSingle();
+        if (error) throw fromDb(error);
+        const row = data as { name?: string; approved_at?: string | null } | null;
+        ownedClub = {
+          id: ctx.ownedClubId,
+          name: row?.name ?? null,
+          approved: !!row?.approved_at,
+          actingAs: ctx.role === "CLUB" ? "club" : "coach",
+          howTo: 'Ești antrenor și deții acest club. Uneltele lucrează implicit pentru contul de antrenor; pentru club dă as: "club".',
+        };
+      }
       return {
         role: ctx.role,
         name: ctx.name,
         email: ctx.email,
         club: ctx.role === "CLUB" ? { id: clubId, name: pay?.name ?? null, city: pay?.city ?? null } : null,
+        ...(ownedClub ? { ownedClub } : {}),
         account: FREE_ACCOUNT,
         onlinePayments: {
           ready: pay?.stripe_onboarding_complete ?? false,
