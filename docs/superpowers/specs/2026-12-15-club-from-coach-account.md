@@ -171,6 +171,25 @@ invites other coaches (Marcel Rădădean) with a link they can open on the phone
   dozen tool checks read `ctx.role === "CLUB"` today. Club tools must call the
   same ownership-checked paths.
 
+### Admin hooks (admin pair PR by the admin owner)
+
+- **Stored ANAF state.** Today the admin "Verificat la ANAF" badge is inferred
+  from a company name being present. Add `clubs.anaf_verified_at timestamptz`
+  and `clubs.anaf_checked_name text`. They are written only by the server after
+  the ANAF lookup: `register-club` and the new club-creation Edge function
+  (PR 3, which carries the migration). A guard trigger keeps both columns out
+  of reach of the club owner's UPDATE, like `guard_club_approval`.
+- **Rejection and approval withdrawal with a reason.** Add
+  `clubs.rejected_at`, `rejected_by` and `rejection_reason`, plus admin RPCs to
+  reject a pending club and to withdraw an approval (which clears `approved_at`).
+  A rejected or withdrawn club has `approved_at` NULL, so
+  `guard_pending_club_content` already stops it from publishing. The same guard
+  trigger protects the new columns from the owner. The admin owner builds the
+  columns, RPCs, admin screens and audit log (`private.log_admin_action`) in the
+  pair PR after PR 4. `approve_club` will log through the same helper.
+- The DB PR (PR 2) tests that `admin_clubs()` lists and `approve_club()`
+  approves a coach-owned club.
+
 ### Existing accounts
 
 - Production currently has the admin and Titi's coach account only (cleanup of
