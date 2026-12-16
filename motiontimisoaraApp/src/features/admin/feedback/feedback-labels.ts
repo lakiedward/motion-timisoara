@@ -31,7 +31,11 @@ const RECOMMENDATION: Record<FeedbackRecommendation, string> = {
   UNSURE: 'Nu știe',
 }
 
-export function feedbackQuestions(answer: AdminFeedbackAnswer) {
+type FeedbackText = Pick<AdminFeedbackAnswer, 'likedText' | 'changeText' | 'valueText'>
+
+export function feedbackQuestions(
+  answer: FeedbackText & Pick<AdminFeedbackAnswer, 'offerKind' | 'wouldRecommend'>,
+) {
   const rows =
     answer.offerKind === 'CAMP'
       ? [
@@ -49,7 +53,7 @@ export function feedbackQuestions(answer: AdminFeedbackAnswer) {
   return rows.filter((row): row is { label: string; text: string } => !!row.text)
 }
 
-export function feedbackPreview(answer: AdminFeedbackAnswer) {
+export function feedbackPreview(answer: FeedbackText) {
   return [answer.likedText, answer.changeText, answer.valueText].filter(Boolean).join(' · ')
 }
 

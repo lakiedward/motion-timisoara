@@ -31,6 +31,9 @@ vi.mock('@/lib/auth-context', () => ({
 vi.mock('@/api/auth', () => ({
   signOut: vi.fn(),
 }))
+vi.mock('@/features/feedback-organizer/FeedbackNavBadge', () => ({
+  default: () => <span data-testid="feedback-badge" />,
+}))
 
 const NAV: PortalNavItem[] = [
   { to: '/coach', label: 'Panou', icon: LayoutDashboard, end: true },
@@ -108,6 +111,7 @@ test('coach navigation groups offers and organisation under labelled groups', ()
     'Prezență',
     'Încasări cash',
     'Anunțuri',
+    'Păreri',
   ])
   const offers = within(nav).getByRole('group', { name: 'Oferte' })
   expect(within(offers).getAllByRole('link')).toHaveLength(4)
@@ -116,7 +120,10 @@ test('coach navigation groups offers and organisation under labelled groups', ()
     within(organisation)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual(['Locații', 'Prezență', 'Încasări cash', 'Anunțuri'])
+  ).toEqual(['Locații', 'Prezență', 'Încasări cash', 'Anunțuri', 'Păreri'])
+  expect(within(organisation).getByRole('link', { name: 'Păreri' })).toContainElement(
+    screen.getByTestId('feedback-badge'),
+  )
   expect(screen.getByRole('link', { name: 'Panou' })).toHaveAttribute('aria-current', 'page')
 })
 
