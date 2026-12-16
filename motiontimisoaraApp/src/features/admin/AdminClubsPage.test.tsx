@@ -458,6 +458,7 @@ test('Aprobă cere confirmare, apoi aprobă clubul și reîncarcă lista', async
     ...listaNesortata(),
     club({ id: 'n', name: 'Club Nou', approved_at: null }),
   ])
+  const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
   renderPage()
   await asteaptaLista()
   await user.click(screen.getByRole('button', { name: 'Aprobă Club Nou' }))
@@ -466,6 +467,8 @@ test('Aprobă cere confirmare, apoi aprobă clubul și reîncarcă lista', async
   await user.click(within(dialog).getByRole('button', { name: 'Aprobă clubul' }))
   await waitFor(() => expect(approveClub).toHaveBeenCalledWith('n'))
   await waitFor(() => expect(mockedClubs).toHaveBeenCalledTimes(2))
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin-stats'] })
+  invalidate.mockRestore()
 })
 
 test('Respinge cere un motiv de cel puțin 10 caractere, apoi respinge clubul', async () => {
@@ -477,6 +480,7 @@ test('Respinge cere un motiv de cel puțin 10 caractere, apoi respinge clubul', 
   ])
   renderPage()
   await asteaptaLista()
+  const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
   await user.click(screen.getByRole('button', { name: 'Respinge Club Nou' }))
   const dialog = await screen.findByRole('alertdialog', { name: 'Respingi clubul Club Nou?' })
   const confirma = within(dialog).getByRole('button', { name: 'Respinge clubul' })
@@ -491,6 +495,8 @@ test('Respinge cere un motiv de cel puțin 10 caractere, apoi respinge clubul', 
     expect(rejectClub).toHaveBeenCalledWith('n', 'scurt dar acum e destul'),
   )
   await waitFor(() => expect(mockedClubs).toHaveBeenCalledTimes(2))
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin-stats'] })
+  invalidate.mockRestore()
 })
 
 test('cluburile respinse apar separat, cu motivul, și pot fi aprobate', async () => {

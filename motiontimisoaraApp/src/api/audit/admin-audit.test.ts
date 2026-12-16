@@ -89,6 +89,41 @@ test('reads the first page without a cursor or filter', async () => {
   ])
 })
 
+test('reads the amount and kind of a refund', async () => {
+  rpc.mockResolvedValue({
+    data: [
+      {
+        id: 'log-9',
+        created_at: '2026-12-16T10:00:00Z',
+        actor_user_id: 'admin-1',
+        actor_name: 'Admin Unu',
+        action: 'payment.refund',
+        entity_type: 'payments',
+        entity_id: 'pay-1',
+        columns: [],
+        source: 'admin',
+        details: { amount: 20000, currency: 'RON', method: 'CASH', refund_kind: 'partial' },
+      },
+      {
+        id: 'log-10',
+        created_at: '2026-12-16T09:00:00Z',
+        actor_user_id: 'admin-1',
+        actor_name: 'Admin Unu',
+        action: 'club.approve',
+        entity_type: 'clubs',
+        entity_id: 'club-1',
+        columns: [],
+        source: 'admin',
+        details: null,
+      },
+    ],
+    error: null,
+  })
+  const [refund, other] = await getAdminAuditLog()
+  expect(refund.refund).toEqual({ amount: 20000, currency: 'RON', method: 'CASH', kind: 'partial' })
+  expect(other.refund).toBeUndefined()
+})
+
 test('passes the keyset cursor and the entity filter', async () => {
   rpc.mockResolvedValue({ data: [], error: null })
   await getAdminAuditLog({

@@ -105,6 +105,43 @@ test('marks the owner request for a new club review', async () => {
   )
 })
 
+test('shows admin refunds with their kind, amount and method', async () => {
+  load.mockResolvedValue([
+    entry({
+      id: 'log-r1',
+      action: 'payment.refund',
+      entityType: 'payments',
+      entityId: 'pay-1',
+      refund: { amount: 20000, currency: 'RON', method: 'CARD', kind: 'partial' },
+    }),
+    entry({
+      id: 'log-r2',
+      action: 'payment.refund',
+      entityType: 'subscription_invoices',
+      entityId: 'inv-1',
+      refund: { amount: 34900, currency: 'RON', method: 'CASH', kind: 'total' },
+    }),
+    entry({
+      id: 'log-r3',
+      action: 'payment.refund_fail',
+      entityType: 'payments',
+      entityId: 'pay-1',
+      refund: { amount: 25000, currency: 'RON', method: 'CARD', kind: 'failed' },
+    }),
+  ])
+  renderPage()
+  expect(await screen.findByText('Rambursare parțială')).toBeInTheDocument()
+  expect(screen.getByText('Rambursare totală')).toBeInTheDocument()
+  expect(screen.getByText('Sumă: 200,00 lei · card')).toBeInTheDocument()
+  expect(screen.getByText('Sumă: 349,00 lei · cash')).toBeInTheDocument()
+  expect(screen.getByText('Rambursare eșuată în Stripe')).toBeInTheDocument()
+  expect(screen.getByText('Sumă: 250,00 lei · card')).toBeInTheDocument()
+  expect(screen.getAllByText(/Plată$/)).toHaveLength(2)
+  expect(screen.getByText(/Factură abonament$/)).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /Rambursare/ })).not.toBeInTheDocument()
+  expect(actionLabel(entry({ action: 'payment.refund', entityType: 'payments' }))).toBe('Rambursare')
+})
+
 test('a row whose only change is hidden shows no empty field line', async () => {
   load.mockResolvedValue([entry({ action: 'locations.update', entityType: 'locations', columns: ['fts'] })])
   renderPage()

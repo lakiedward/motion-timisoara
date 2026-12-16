@@ -4154,6 +4154,7 @@ enrollment_monthly_packages: {
           actor_user_id: string
           columns: string[]
           created_at: string
+          details: Json
           entity_id: string
           entity_type: string
           id: string
