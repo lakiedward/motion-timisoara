@@ -20,11 +20,12 @@ try {
     }
     if (-not $ready) { throw 'Isolated PostgreSQL did not become ready within 30 seconds.' }
     Invoke-TestDocker -DockerArguments @('cp', $migrationRoot, "${containerName}:/tmp/migrations")
-    foreach ($file in @('bootstrap.sql', 'replay.sh', 'contract.sql')) {
+    foreach ($file in @('bootstrap.sql', 'replay.sh', 'contract.sql', 'resubmit.sql')) {
         Invoke-TestDocker -DockerArguments @('cp', (Join-Path $PSScriptRoot $file), "${containerName}:/tmp/$file")
     }
     Invoke-TestDocker -DockerArguments @('exec', $containerName, 'sh', '/tmp/replay.sh', $database)
     Invoke-TestDocker -DockerArguments @('exec', $containerName, 'psql', '-X', '-U', 'supabase_admin', '-d', $database, '-v', 'ON_ERROR_STOP=1', '-f', '/tmp/contract.sql')
+    Invoke-TestDocker -DockerArguments @('exec', $containerName, 'psql', '-X', '-U', 'supabase_admin', '-d', $database, '-v', 'ON_ERROR_STOP=1', '-f', '/tmp/resubmit.sql')
     Write-Output 'All isolated admin club rejection SQL tests passed.'
 } finally {
     & docker rm --force --volumes $containerName *> $null
