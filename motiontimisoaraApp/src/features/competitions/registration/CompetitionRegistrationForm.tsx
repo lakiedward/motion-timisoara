@@ -353,11 +353,9 @@ export function CompetitionRegistrationForm({ competition, categories, routes }:
         {busy && <Loader2 className="size-4 animate-spin" />}
         {busy
           ? (progress ?? 'Se procesează…')
-          : free
-            ? 'Confirmă înscrierea gratuită'
-            : paymentMethod === 'CARD' && !payment.android && pricesReady
-              ? `Plătește ${formatRonOffer(total)} pe Stripe`
-              : 'Finalizează înscrierea'}
+          : !free && paymentMethod === 'CARD' && !payment.android && pricesReady
+            ? `Plătește ${formatRonOffer(total)} pe Stripe`
+            : 'Finalizează'}
       </Button>
     )
 

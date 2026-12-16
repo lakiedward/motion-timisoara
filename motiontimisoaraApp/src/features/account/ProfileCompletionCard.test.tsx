@@ -90,7 +90,7 @@ test('saves, refreshes the profile, confirms and closes the dialog', async () =>
     target: { value: '+40722123456' },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Salvează' }))
-  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Profil actualizat'))
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Profil actualizat.'))
   expect(auth.refresh).toHaveBeenCalled()
   await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
 })

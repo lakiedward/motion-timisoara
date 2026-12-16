@@ -2,7 +2,7 @@ import { SelectMenu } from '@/components/ui/select-menu'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Users } from 'lucide-react'
+import { Plus, Users } from 'lucide-react'
 
 import {
   getChildAttendance,
@@ -186,7 +186,9 @@ export default function AttendancePage() {
           text="Adaugă un copil pentru a vedea prezența."
           action={
             <Button asChild className="mt-3">
-              <Link to="/account/child/new">Adaugă copil</Link>
+              <Link to="/account/child/new">
+                <Plus /> Adaugă copil
+              </Link>
             </Button>
           }
         />
