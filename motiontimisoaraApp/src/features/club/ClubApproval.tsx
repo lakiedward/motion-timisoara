@@ -1,11 +1,13 @@
 import { Link, Outlet } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, Clock } from 'lucide-react'
+import { toast } from 'sonner'
 
-import { getMyClub } from '@/api/club'
+import { getMyClub, resubmitClub } from '@/api/club'
+import { ClampedReason } from '@/components/ClampedReason'
 import { Button } from '@/components/ui/button'
 import { StatusView } from '@/components/ui/status-view'
-import { CLUB_DECISION_COPY, clubDecision, type ClubDecision } from './club-decision'
+import { CLUB_DECISION_COPY, ownClubDecision, type OwnClubDecision } from './club-decision'
 
 export function ClubApprovalGate() {
   const clubQuery = useQuery({ queryKey: ['my-club'], queryFn: getMyClub, retry: false })
@@ -23,9 +25,9 @@ export function ClubApprovalGate() {
   }
   const club = clubQuery.data
   if (club && !club.approved_at) {
-    const decision = clubDecision(club)
+    const decision = ownClubDecision(club)
     return decision ? (
-      <ClubRejectedScreen clubName={club.name} decision={decision} />
+      <ClubRejectedScreen clubId={club.id} clubName={club.name} decision={decision} />
     ) : (
       <ClubPendingScreen clubName={club.name} />
     )
@@ -33,12 +35,35 @@ export function ClubApprovalGate() {
   return <Outlet />
 }
 
+function ResubmitButton({ clubId, variant }: { clubId: string; variant?: 'outline' }) {
+  const qc = useQueryClient()
+  const mutation = useMutation({
+    mutationFn: () => resubmitClub(clubId),
+    onSuccess: () => toast.success(CLUB_DECISION_COPY.resubmitted),
+    onError: (error) => toast.error(error.message),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['my-club'] }),
+  })
+  return (
+    <Button
+      type="button"
+      variant={variant}
+      className="h-touch-target min-h-touch-target"
+      disabled={mutation.isPending}
+      onClick={() => mutation.mutate()}
+    >
+      {mutation.isPending ? CLUB_DECISION_COPY.resubmitting : CLUB_DECISION_COPY.resubmitAction}
+    </Button>
+  )
+}
+
 export function ClubRejectedScreen({
+  clubId,
   clubName,
   decision,
 }: {
+  clubId: string
   clubName: string
-  decision: ClubDecision
+  decision: OwnClubDecision
 }) {
   const copy = CLUB_DECISION_COPY[decision.kind]
   return (
@@ -63,22 +88,19 @@ export function ClubRejectedScreen({
       </div>
       <p className="text-muted-foreground max-w-100 text-sm">{CLUB_DECISION_COPY.next}</p>
       <div className="mt-3 flex w-full max-w-100 flex-col gap-2 sm:w-auto sm:flex-row">
-        <Button asChild className="h-touch-target min-h-touch-target">
+        <Button asChild variant="outline" className="h-touch-target min-h-touch-target">
           <Link to="/club/profile">{CLUB_DECISION_COPY.fixAction}</Link>
         </Button>
-        <Button asChild variant="outline" className="h-touch-target min-h-touch-target">
-          <Link to="/contact">{CLUB_DECISION_COPY.contactAction}</Link>
-        </Button>
+        <ResubmitButton clubId={clubId} />
       </div>
     </section>
   )
 }
 
-/** Compact notice on the owner's club profile, where the owner fixes the data. */
 export function ClubDecisionNotice() {
   const { data: club } = useQuery({ queryKey: ['my-club'], queryFn: getMyClub, retry: false })
-  const decision = club ? clubDecision(club) : null
-  if (!decision) return null
+  const decision = club ? ownClubDecision(club) : null
+  if (!club || !decision) return null
   const copy = CLUB_DECISION_COPY[decision.kind]
   return (
     <section
@@ -92,13 +114,12 @@ export function ClubDecisionNotice() {
         <CircleAlert aria-hidden="true" className="text-destructive size-5 shrink-0" />
         {copy.title}
       </h2>
-      <p className="text-foreground text-sm break-words">
-        <span className="font-semibold">{CLUB_DECISION_COPY.reasonLabel}:</span> {decision.reason}
-      </p>
+      <div className="text-sm">
+        <span className="font-semibold">{CLUB_DECISION_COPY.reasonLabel}:</span>
+        <ClampedReason text={decision.reason} />
+      </div>
       <p className="text-muted-foreground text-sm">{CLUB_DECISION_COPY.next}</p>
-      <Button asChild variant="outline" className="h-touch-target min-h-touch-target">
-        <Link to="/contact">{CLUB_DECISION_COPY.contactAction}</Link>
-      </Button>
+      <ResubmitButton clubId={club.id} variant="outline" />
     </section>
   )
 }

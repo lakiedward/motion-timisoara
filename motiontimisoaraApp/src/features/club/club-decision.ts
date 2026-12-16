@@ -1,6 +1,10 @@
 import type { Club } from '@/api/club'
 
-export type ClubDecision = { kind: 'REJECTED' | 'WITHDRAWN'; reason: string; date: string | null }
+export type OwnClubDecision = {
+  kind: 'REJECTED' | 'WITHDRAWN'
+  reason: string
+  date: string | null
+}
 
 const DATE = new Intl.DateTimeFormat('ro-RO', {
   day: '2-digit',
@@ -9,17 +13,15 @@ const DATE = new Intl.DateTimeFormat('ro-RO', {
   timeZone: 'Europe/Bucharest',
 })
 
-/** dd.mm.yyyy in Romanian time, or null for a missing or invalid timestamp. */
 export function decisionDate(at: string | null | undefined): string | null {
   if (!at) return null
   const d = new Date(at)
   return Number.isNaN(d.getTime()) ? null : DATE.format(d)
 }
 
-/** The admin's decision on a club without approval, read from my_club() (00176). */
-export function clubDecision(
+export function ownClubDecision(
   club: Pick<Club, 'approved_at' | 'rejected_at' | 'rejection_kind' | 'rejection_reason'>,
-): ClubDecision | null {
+): OwnClubDecision | null {
   if (club.approved_at || !club.rejection_reason) return null
   if (club.rejection_kind === 'REJECTED' || club.rejection_kind === 'WITHDRAWN') {
     return {
@@ -44,8 +46,10 @@ export const CLUB_DECISION_COPY = {
     lead: (clubName: string, date: string | null) =>
       `Un administrator Motion a retras aprobarea clubului ${clubName}${on(date)}. Clubul nu mai apare pe site și nu primește înscrieri noi; înscrierile existente rămân.`,
   },
-  next: 'Corectează datele din profilul clubului, apoi scrie-ne ca să verificăm din nou.',
+  next: 'Corectează datele din profilul clubului, apoi retrimite clubul la verificare.',
   reasonLabel: 'Motiv',
   fixAction: 'Corectează profilul clubului',
-  contactAction: 'Scrie-ne',
+  resubmitAction: 'Retrimite la verificare',
+  resubmitting: 'Se retrimite…',
+  resubmitted: 'Clubul a fost retrimis la verificare.',
 } as const

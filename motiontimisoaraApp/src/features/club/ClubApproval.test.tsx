@@ -1,15 +1,18 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
 
 import { ClubApprovalGate, ClubDecisionNotice } from './ClubApproval'
-import { clubDecision } from './club-decision'
-import { getMyClub, type Club } from '@/api/club'
+import { ownClubDecision } from './club-decision'
+import { getMyClub, resubmitClub, type Club } from '@/api/club'
+import { toast } from 'sonner'
 
-vi.mock('@/api/club', () => ({ getMyClub: vi.fn() }))
+vi.mock('@/api/club', () => ({ getMyClub: vi.fn(), resubmitClub: vi.fn() }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const mockedClub = vi.mocked(getMyClub)
+const mockedResubmit = vi.mocked(resubmitClub)
 
 function renderGate() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -63,7 +66,6 @@ test('o eroare la încărcarea clubului nu deschide poarta și permite reîncerc
   ).toBeInTheDocument()
   expect(screen.queryByText('pagina cursuri')).not.toBeInTheDocument()
 })
-
 const decided = (rejection_kind: 'REJECTED' | 'WITHDRAWN') =>
   ({
     id: 'c1',
@@ -80,15 +82,14 @@ test('un club respins vede motivul și ce poate face mai departe', async () => {
   expect(
     await screen.findByRole('heading', { level: 1, name: 'Clubul tău a fost respins' }),
   ).toBeInTheDocument()
-  // 22:30 UTC on 15 Dec is already 16 Dec in Romania
   expect(screen.getByText(/a respins clubul Club Nou pe 16.12.2026/)).toBeInTheDocument()
   expect(screen.getByText('Lipsesc datele firmei și adresa bazei.')).toBeInTheDocument()
-  expect(screen.getByText(/Corectează datele din profilul clubului/)).toBeInTheDocument()
+  expect(screen.getByText(/apoi retrimite clubul la verificare/)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Corectează profilul clubului' })).toHaveAttribute(
     'href',
     '/club/profile',
   )
-  expect(screen.getByRole('link', { name: 'Scrie-ne' })).toHaveAttribute('href', '/contact')
+  expect(screen.getByRole('button', { name: 'Retrimite la verificare' })).toBeEnabled()
   expect(screen.queryByText('Clubul tău așteaptă aprobarea')).not.toBeInTheDocument()
   expect(screen.queryByText('pagina cursuri')).not.toBeInTheDocument()
 })
@@ -104,9 +105,32 @@ test('un club cu aprobarea retrasă vede motivul și ce se întâmplă cu înscr
   expect(screen.queryByText('pagina cursuri')).not.toBeInTheDocument()
 })
 
-test('clubDecision ignoră un club aprobat sau fără motiv', () => {
+test('retrimiterea readuce clubul în așteptare', async () => {
+  mockedClub.mockResolvedValueOnce(decided('REJECTED')).mockResolvedValue(club(null))
+  mockedResubmit.mockResolvedValue(undefined)
+  renderGate()
+  fireEvent.click(await screen.findByRole('button', { name: 'Retrimite la verificare' }))
   expect(
-    clubDecision({
+    await screen.findByRole('heading', { level: 1, name: 'Clubul tău așteaptă aprobarea' }),
+  ).toBeInTheDocument()
+  expect(mockedResubmit).toHaveBeenCalledWith('c1')
+  expect(toast.success).toHaveBeenCalledWith('Clubul a fost retrimis la verificare.')
+})
+
+test('o retrimitere refuzată arată motivul și reîncarcă clubul', async () => {
+  mockedClub.mockResolvedValue(decided('REJECTED'))
+  mockedResubmit.mockRejectedValue(new Error('Clubul a fost deja retrimis la verificare.'))
+  renderGate()
+  fireEvent.click(await screen.findByRole('button', { name: 'Retrimite la verificare' }))
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith('Clubul a fost deja retrimis la verificare.'),
+  )
+  await waitFor(() => expect(mockedClub).toHaveBeenCalledTimes(2))
+})
+
+test('ownClubDecision ignoră un club aprobat sau fără motiv', () => {
+  expect(
+    ownClubDecision({
       approved_at: '2026-12-01',
       rejected_at: null,
       rejection_kind: 'REJECTED',
@@ -114,7 +138,7 @@ test('clubDecision ignoră un club aprobat sau fără motiv', () => {
     }),
   ).toBeNull()
   expect(
-    clubDecision({
+    ownClubDecision({
       approved_at: null,
       rejected_at: null,
       rejection_kind: null,
@@ -123,7 +147,7 @@ test('clubDecision ignoră un club aprobat sau fără motiv', () => {
   ).toBeNull()
 })
 
-test('anunțul de pe profil apare doar pentru un club respins', async () => {
+test('anunțul de pe profil arată motivul și butonul de retrimitere', async () => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   mockedClub.mockResolvedValue(decided('REJECTED'))
   render(
@@ -137,5 +161,5 @@ test('anunțul de pe profil apare doar pentru un club respins', async () => {
     await screen.findByRole('heading', { level: 2, name: 'Clubul tău a fost respins' }),
   ).toBeInTheDocument()
   expect(screen.getByText('Lipsesc datele firmei și adresa bazei.')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Scrie-ne' })).toHaveAttribute('href', '/contact')
+  expect(screen.getByRole('button', { name: 'Retrimite la verificare' })).toBeEnabled()
 })
