@@ -1,7 +1,8 @@
 -- The admin "Jurnal" page also lists the owner's request for a new review of a rejected club.
--- Number 00182: 00180 is held by PR #539 and 00181 by PR #540. PR #539 (public.resubmit_club, branch codex/feat-club-resubmit) writes
+-- Number 00182: 00181 is reserved by PR #540. 00180 (PR #539, public.resubmit_club, in master) writes
 -- audit_logs rows with action 'club.resubmit' and metadata source 'owner'. This migration does not depend on
--- 00180 being applied: before it, there are simply no such rows.
+-- 00180 being applied: before it, there are simply no such rows. The note in 00180 that the Jurnal does not
+-- show owner rows stops being true here for club.resubmit.
 --
 -- public.admin_audit_log(...)
 --   Same arguments, same ADMIN check, same keyset paging and entity filter as 00170. It now also returns

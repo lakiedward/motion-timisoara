@@ -391,12 +391,24 @@ so "not found" raises SQLSTATE `PT404` (PostgREST answers HTTP 404) instead of `
 HINT are unchanged. Signatures, SECURITY DEFINER, `search_path` and grants are unchanged; types do not change.
 Isolated test: `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`.
 
-00180 (`codex/feat-club-resubmit`, PR #539) is held by an open branch: `public.resubmit_club`, which writes
-`audit_logs` rows `club.resubmit` with source `owner`. 00181 is held by PR #540 (organizer feedback page).
+`00180_club_resubmit.sql` (branch `codex/feat-club-resubmit`) is NOT applied remotely yet. Apply it after 00176
+(rejection columns, `guard_club_approval`) and 00169/00170 (`private.caller_owns_club`, `audit_logs` use).
+Adds `public.resubmit_club(uuid)` (EXECUTE for authenticated and service_role): the active owner of a rejected
+or withdrawn club (CLUB account or owning coach) moves the current rejection to the new
+`private.club_rejection_history` (RLS on, no client grants, cascades with the club), clears the rejection so
+the club is pending again in the admin list, and writes `audit_logs` action `club.resubmit` with source `owner`
+(no reason text). Errors: `22023/invalid_request`, `PT404/club_not_found`, `42501/club_forbidden`,
+`P0001/club_not_rejected` (pending, already resubmitted, or approved). Replaces `guard_club_approval` with the
+00176 rule plus one exception: the owner may clear a rejection only when the same transaction wrote its history
+row. Types: `resubmit_club` added. Isolated test: `pwsh -NoProfile -File supabase/tests/admin-club-rejection/run.ps1`
+(`resubmit.sql` runs after `contract.sql`).
+
+00181 is reserved by PR #540 (`codex/feat-feedback-organizer`, organizer feedback page).
 
 `00182_admin_audit_owner_resubmit.sql` (branch `codex/feat-admin-audit-owner-resubmit`) is NOT applied remotely
-yet. Apply it after 00170 (applied remotely); it does not need 00180 (before 00180 there are no owner rows to
-show), so either order works. Drops and recreates `public.admin_audit_log(...)` with the same arguments, ADMIN
+yet. Apply it after 00170 (applied remotely); it does not need 00180 (in master, not applied
+remotely; before 00180 there are no owner rows to show), so either order works. 00180's header says the
+Jurnal does not show owner rows; from 00182 on it shows the club.resubmit ones. Drops and recreates `public.admin_audit_log(...)` with the same arguments, ADMIN
 check, paging, entity filter and grants, plus a last column `source`; besides the `source = 'admin'` rows it now
 returns owner rows with action `club.resubmit` (no other non-admin rows), so the admin "Jurnal" page shows the
 owner's request for a new review marked "Cerut de proprietar". Adds the partial index

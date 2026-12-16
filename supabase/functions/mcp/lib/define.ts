@@ -1,6 +1,6 @@
 import type { McpServer } from "npm:@modelcontextprotocol/server@2.4.0";
 import { z } from "npm:zod@4.3.6";
-import type { Role, ToolContext } from "../context.ts";
+import type { ClubRejection, Role, ToolContext } from "../context.ts";
 import { GENERIC, ToolError } from "./errors.ts";
 import { assertWriteAllowed, recordAction, targetIdOf } from "./journal.ts";
 
@@ -70,17 +70,45 @@ export function actingContext(
 export const CLUB_PENDING =
   "Clubul așteaptă aprobarea unui administrator Motion. Până la aprobare poți schimba doar profilul clubului, logoul și coperta.";
 
-/**
- * Like the site's ClubApprovalGate: while the club waits for approval, only /club/profile is open
- * (club data, logo, cover). The same holds for a coach owner acting with as: "club".
- */
+const ONLY_PROFILE = "Până la aprobare poți schimba doar profilul clubului, logoul și coperta.";
+
+const roDate = new Intl.DateTimeFormat("ro-RO", {
+  timeZone: "Europe/Bucharest",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+
+function decisionDate(at: string | null): string | null {
+  if (!at) return null;
+  const date = new Date(at);
+  return Number.isNaN(date.getTime()) ? null : roDate.format(date);
+}
+
+const CLUB_NEXT_STEP = "Corectează datele din profilul clubului, apoi retrimite clubul la verificare.";
+
+export function clubRejectionMessage(rejection: ClubRejection): string {
+  const date = decisionDate(rejection.rejectedAt);
+  const on = date ? ` pe ${date}` : "";
+  const name = rejection.clubName ? ` ${rejection.clubName}` : "";
+  const lead = rejection.kind === "WITHDRAWN"
+    ? `Un administrator Motion a retras aprobarea clubului${name}${on}. Clubul nu mai apare pe site și nu primește înscrieri noi; înscrierile existente rămân.`
+    : `Un administrator Motion a respins clubul${name}${on}.`;
+  return [lead, `Motiv: ${rejection.reason}`, CLUB_NEXT_STEP, ONLY_PROFILE].join("\n");
+}
+export function clubClosedMessage(ctx: Pick<ToolContext, "clubRejection">): string {
+  return ctx.clubRejection ? clubRejectionMessage(ctx.clubRejection) : CLUB_PENDING;
+}
+
+const CLOSED_CODE = { REJECTED: "CLUB_REJECTED", WITHDRAWN: "CLUB_APPROVAL_WITHDRAWN" } as const;
+
 const OPEN_WHILE_PENDING = new Set(["get_my_account", "update_club_profile", "set_club_image_from_url", "clear_club_image"]);
 
 export function assertClubOpen(def: Pick<ToolDef, "name">, args: Record<string, unknown>, ctx: ToolContext): void {
   if (ctx.role !== "CLUB" || !ctx.clubPending) return;
   if (OPEN_WHILE_PENDING.has(def.name)) return;
   if (def.name === "create_photo_upload_link" && (args.place === "club_logo" || args.place === "club_hero")) return;
-  throw new ToolError(CLUB_PENDING, "CLUB_PENDING_APPROVAL");
+  throw new ToolError(clubClosedMessage(ctx), ctx.clubRejection ? CLOSED_CODE[ctx.clubRejection.kind] : "CLUB_PENDING_APPROVAL");
 }
 
 export async function runTool(def: ToolDef, rawArgs: unknown, caller: ToolContext): Promise<ToolResult> {

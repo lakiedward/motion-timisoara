@@ -4,6 +4,7 @@ import { z } from "npm:zod@4.3.6";
 import {
   type AuthFailure,
   type Caller,
+  type ClubRejection,
   resolveCaller,
   revokeOwnGrant,
   ROLE_REFUSED,
@@ -14,6 +15,7 @@ import {
   AS_COACH_ONLY,
   AS_NOT_OWNER,
   CLUB_PENDING,
+  clubRejectionMessage,
   defineTool,
   runTool,
   type ToolDef,
@@ -174,6 +176,7 @@ function authDb(
     clientId?: string;
     ownClub?: string;
     clubApprovedAt?: string | null;
+    rejection?: { name?: string; rejected_at: string; rejection_kind: string; rejection_reason: string };
   },
 ) {
   const sub = COACH.userId;
@@ -200,6 +203,7 @@ function authDb(
             data: [{
               id: options.ownClub,
               approved_at: options.clubApprovedAt === undefined ? "2026-12-01T00:00:00Z" : options.clubApprovedAt,
+              ...options.rejection,
             }],
             error: null,
           }
@@ -651,6 +655,121 @@ Deno.test("through the MCP server a pending club is refused with the approval me
   assertEquals([club.approved, club.pendingApproval], [false, CLUB_PENDING]);
 });
 
+const REJECTED: ClubRejection = {
+  kind: "REJECTED",
+  reason: "Datele firmei nu se potrivesc cu ANAF.",
+  rejectedAt: "2026-12-15T22:30:00Z",
+  clubName: "Club Nou",
+};
+const WITHDRAWN: ClubRejection = {
+  kind: "WITHDRAWN",
+  reason: "Reclamații repetate de la părinți",
+  rejectedAt: "2026-12-10T09:00:00Z",
+  clubName: "Club Nou",
+};
+const shown = ({ clubName: _, ...rest }: ClubRejection) => rest;
+
+Deno.test("my_club's rejection columns give the owner the reason, kind and date", async () => {
+  const rejected = await resolveCaller(
+    authDb({
+      sessionAlive: true,
+      role: "CLUB",
+      ownClub: OWNED_CLUB,
+      clubApprovedAt: null,
+      rejection: { name: "Club Nou", rejected_at: REJECTED.rejectedAt!, rejection_kind: "REJECTED", rejection_reason: REJECTED.reason },
+    }),
+    "t",
+  ) as Caller;
+  assertEquals([rejected.clubPending, rejected.clubRejection], [true, REJECTED]);
+  const withdrawnOwner = await resolveCaller(
+    authDb({
+      sessionAlive: true,
+      ownClub: OWNED_CLUB,
+      clubApprovedAt: null,
+      rejection: { name: "Club Nou", rejected_at: WITHDRAWN.rejectedAt!, rejection_kind: "WITHDRAWN", rejection_reason: WITHDRAWN.reason },
+    }),
+    "t",
+  ) as Caller;
+  assertEquals([withdrawnOwner.ownedClubId, withdrawnOwner.clubRejection], [OWNED_CLUB, WITHDRAWN]);
+  const pending = await resolveCaller(authDb({ sessionAlive: true, role: "CLUB", ownClub: OWNED_CLUB, clubApprovedAt: null }), "t") as Caller;
+  assertEquals([pending.clubPending, pending.clubRejection], [true, null]);
+  const approved = await resolveCaller(authDb({ sessionAlive: true, role: "CLUB", ownClub: OWNED_CLUB }), "t") as Caller;
+  assertEquals(approved.clubRejection, null);
+});
+
+Deno.test("the rejection message matches the site banner: club, date in Romania, reason, next step", () => {
+  assertEquals(
+    clubRejectionMessage(REJECTED),
+    "Un administrator Motion a respins clubul Club Nou pe 16.12.2026.\nMotiv: Datele firmei nu se potrivesc cu ANAF.\nCorectează datele din profilul clubului, apoi retrimite clubul la verificare.\nPână la aprobare poți schimba doar profilul clubului, logoul și coperta.",
+  );
+  assertEquals(
+    clubRejectionMessage(WITHDRAWN),
+    "Un administrator Motion a retras aprobarea clubului Club Nou pe 10.12.2026. Clubul nu mai apare pe site și nu primește înscrieri noi; înscrierile existente rămân.\nMotiv: Reclamații repetate de la părinți\nCorectează datele din profilul clubului, apoi retrimite clubul la verificare.\nPână la aprobare poți schimba doar profilul clubului, logoul și coperta.",
+  );
+  assertMatch(
+    clubRejectionMessage({ ...REJECTED, rejectedAt: null, clubName: "" }),
+    /^Un administrator Motion a respins clubul\.\nMotiv: /,
+  );
+  assertMatch(clubRejectionMessage({ ...REJECTED, rejectedAt: "nu e dată" }), /^Un administrator Motion a respins clubul Club Nou\.\n/,
+  );
+});
+
+Deno.test("a rejected or withdrawn club is refused with its reason, also for an owner acting as club", async () => {
+  const probe = defineTool({
+    name: "list_courses",
+    title: "probe",
+    description: "test",
+    input: z.object({}),
+    kind: "read",
+    roles: ["COACH", "CLUB"],
+    run: () => Promise.resolve({ ok: true }),
+  }) as unknown as ToolDef;
+  const rejectedClub = { ...context("CLUB"), clubPending: true, clubRejection: REJECTED };
+  assertEquals(errorOf(await runTool(probe, {}, rejectedClub)), { error: clubRejectionMessage(REJECTED), code: "CLUB_REJECTED" });
+  const withdrawnOwner = { ...ownerContext(), clubPending: true, clubRejection: WITHDRAWN };
+  assertEquals(errorOf(await runTool(probe, { as: "club" }, withdrawnOwner)), {
+    error: clubRejectionMessage(WITHDRAWN),
+    code: "CLUB_APPROVAL_WITHDRAWN",
+  });
+  assertEquals(JSON.parse((await runTool(probe, {}, withdrawnOwner)).content[0].text), { ok: true });
+});
+
+Deno.test("through the MCP server an owner acting as a pending or rejected club gets the same refusal", async () => {
+  const call = (caller: Caller) =>
+    handler(() => caller)(
+      rpc({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "list_courses", arguments: { as: "club" } } }),
+    ).then(rpcResult);
+  const pending = (await call({ ...OWNER, clubPending: true })).result as { content: { text: string }[]; isError?: boolean };
+  assertEquals([pending.isError, JSON.parse(pending.content[0].text)], [true, { error: CLUB_PENDING, code: "CLUB_PENDING_APPROVAL" }]);
+  const rejected = (await call({ ...OWNER, clubPending: true, clubRejection: REJECTED })).result as { content: { text: string }[] };
+  assertEquals(JSON.parse(rejected.content[0].text), { error: clubRejectionMessage(REJECTED), code: "CLUB_REJECTED" });
+});
+
+Deno.test("get_my_account shows the rejection with reason and date for the club and the owned club", async () => {
+  const account = accountTools.find((t) => t.name === "get_my_account")! as unknown as ToolDef;
+  const query = {
+    select: () => query,
+    eq: () => query,
+    maybeSingle: () =>
+      Promise.resolve({ data: { name: "Club Nou", city: "Arad", approved_at: null, stripe_onboarding_complete: false }, error: null }),
+  };
+  const db = { from: () => query };
+  const club = JSON.parse(
+    (await runTool(account, {}, { ...context("CLUB"), clubPending: true, clubRejection: REJECTED, db } as unknown as ToolContext))
+      .content[0].text,
+  ).club as Logged;
+  assertEquals([club.approved, club.pendingApproval, club.rejection], [false, clubRejectionMessage(REJECTED), shown(REJECTED)]);
+  assertEquals(club.resubmitOnSite, "https://motionromania.ro/club/profile");
+  const owned = JSON.parse(
+    (await runTool(account, {}, { ...ownerContext(), clubPending: true, clubRejection: WITHDRAWN, db } as unknown as ToolContext))
+      .content[0].text,
+  ).ownedClub as Logged;
+  assertEquals([owned.approved, owned.pendingApproval, owned.rejection], [false, clubRejectionMessage(WITHDRAWN), shown(WITHDRAWN)]);
+  const pendingOwned = JSON.parse(
+    (await runTool(account, {}, { ...ownerContext(), clubPending: true, db } as unknown as ToolContext)).content[0].text,
+  ).ownedClub as Logged;
+  assertEquals([pendingOwned.pendingApproval, pendingOwned.rejection], [CLUB_PENDING, undefined]);
+});
 Deno.test("card payments ask for the chosen Stripe account only when a coach owns a club", async () => {
   const tool = paymentTools.find((t) => t.name === "get_card_payments_month")! as unknown as ToolDef;
   const calls: unknown[][] = [];
