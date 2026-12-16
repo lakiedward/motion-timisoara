@@ -11,7 +11,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { HEALTH_COPY, consentDate } from './child-health'
 
 const linkClass =
-  'text-primary min-h-touch-target inline-flex items-center underline underline-offset-4'
+  'text-primary min-h-touch-target min-w-touch-target inline-flex items-center underline underline-offset-4'
 
 function useHealthConsent(childId: string) {
   const qc = useQueryClient()
