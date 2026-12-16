@@ -484,6 +484,17 @@ consent events and pending data and clears the consent columns. Types: the two t
 `set_child_health_consent`. Isolated test: `pwsh -NoProfile -File supabase/tests/child-health-consent/run.ps1`
 (replays every earlier migration, seeds health data, then applies 00188).
 
+`00189_child_health_reminder.sql` (branch `codex/child-health-reminder`) is NOT applied remotely yet. Apply it
+after 00188, whose `child_health_pending` it reads. Adds `public.child_health_reminder_log` (one row per parent,
+primary key `parent_id`; status, attempts, provider id; no email address and no health data; service role only)
+and `public.call_send_health_consent_reminders()`, called hourly 08:05-17:05 UTC by pg_cron `child-health-reminders`.
+It calls the Edge Function `send-health-consent-reminders` only when a pending row is due within 7 days and its parent has no final reminder row.
+The function sends Livia's approved reminder once per parent through Resend (same sender as the subscription
+emails), listing every affected child, with the deletion date in Romanian time. It sends only when
+`HEALTH_REMINDER_EMAILS_MODE` is `test` (addresses in `SUBSCRIPTION_EMAILS_TEST_RECIPIENTS`) or `live`; unset
+means off. A failed send is retried at the next hourly runs, at most 3 attempts, all within the 24 hours of the first attempt's Resend idempotency key. Isolated test: the
+`child-health-consent` suite applies 00189 after 00188 (`reminder.sql`). Retention: pg_cron `child-health-reminder-log-daily` (22:40 UTC) deletes a finished reminder row 30 days after the send or the last attempt, unless the parent still has pending data.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
