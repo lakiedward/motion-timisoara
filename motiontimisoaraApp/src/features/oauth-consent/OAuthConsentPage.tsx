@@ -68,7 +68,10 @@ function ConsentView({ request }: { request: Consent }) {
         {request.allowed && (
           <p className="text-sm">
             Poate vedea și modifica tot ce ține de contul tău de {account}: cursuri, tabere,
-            locații, anunțuri, prezență.
+            locații, anunțuri, prezență și plăți cash. Vede numele, vârsta sau data nașterii și
+            prezența copiilor înscriși la ofertele tale. Aceste date ajung la furnizorul asistentului
+            ales de tine. Nu vede datele de sănătate și contactele părinților. Poți opri accesul
+            oricând din profilul tău, la „Asistenți conectați”.
           </p>
         )}
       </section>

@@ -21,7 +21,7 @@ test('antetul are eyebrow, titlu, intermediarul și versiunea', () => {
       /contractul pentru curs, activitate sau tabără se încheie între tine și organizatorul/i,
     ),
   ).toBeInTheDocument()
-  expect(screen.getByText(/^Versiunea 1\.3 · ultima actualizare: /)).toBeInTheDocument()
+  expect(screen.getByText(/^Versiunea 1\.4 · ultima actualizare: /)).toBeInTheDocument()
 })
 
 test('cuprinsul are câte o ancoră spre fiecare secțiune', () => {
@@ -81,4 +81,21 @@ test('fiecare secțiune poartă cheia ei din UI Coverage', () => {
   expect(container.querySelectorAll('[data-section^="manual:section:"]')).toHaveLength(
     TERMS_SECTIONS.length + 1,
   )
+})
+
+test('v1.4: retragerea de 14 zile la cursuri, asistenții AI, regulile pentru organizatori și ANPC', () => {
+  randeaza()
+  expect(
+    screen.getByText(/La cursuri \(pe ședințe sau lunare\) ai dreptul să te retragi în 14 zile/),
+  ).toBeInTheDocument()
+  expect(screen.getByText(/spune-i direct organizatorului ce trebuie să știe/)).toBeInTheDocument()
+  expect(
+    screen.getByRole('region', { name: /Pentru cluburi și antrenori: datele copiilor și pozele/ }),
+  ).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: /Asistenți AI/ })).toHaveTextContent(
+    'Poți opri accesul oricând din profilul tău, la „Asistenți conectați”.',
+  )
+  expect(
+    screen.getByText(/Autorității Naționale pentru Protecția Consumatorilor/),
+  ).toBeInTheDocument()
 })
