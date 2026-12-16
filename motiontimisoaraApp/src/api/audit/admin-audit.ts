@@ -12,7 +12,10 @@ export type AdminAuditEntry = {
   entityType: string
   entityId: string
   columns: string[]
+  source: AdminAuditSource
 }
+
+export type AdminAuditSource = 'admin' | 'owner'
 
 export type AdminAuditCursor = { createdAt: string; id: string }
 
@@ -35,5 +38,6 @@ export async function getAdminAuditLog(query: AdminAuditQuery = {}): Promise<Adm
     entityType: row.entity_type,
     entityId: row.entity_id,
     columns: row.columns ?? [],
+    source: row.source === 'owner' ? 'owner' : 'admin',
   }))
 }

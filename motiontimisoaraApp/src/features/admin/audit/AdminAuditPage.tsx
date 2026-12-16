@@ -9,12 +9,14 @@ import {
   type AdminAuditCursor,
   type AdminAuditEntry,
 } from '@/api/audit/admin-audit'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SelectMenu } from '@/components/ui/select-menu'
 import { StatusView } from '@/components/ui/status-view'
 import {
   ENTITY_FILTER_OPTIONS,
   actionLabel,
+  actorLabel,
   entityLabel,
   entityLink,
   formatAuditTime,
@@ -29,19 +31,20 @@ function AuditRow({ entry }: { entry: AdminAuditEntry }) {
   return (
     <li className="flex min-w-0 items-start gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">
-        <p className="text-foreground text-sm font-semibold break-words">{actionLabel(entry)}</p>
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-foreground text-sm font-semibold break-words">
+            {actionLabel(entry)}
+          </span>
+          {entry.source === 'owner' && <Badge variant="outline">Cerut de proprietar</Badge>}
+        </p>
         <p className="text-muted-foreground text-xs break-words">
           <time dateTime={entry.createdAt}>{formatAuditTime(entry.createdAt)}</time>
           {' · '}
-          {entry.actorName ?? 'Administrator șters'}
+          {actorLabel(entry)}
           {' · '}
           {entityLabel(entry.entityType)}
         </p>
-        {fields && (
-          <p className="text-muted-foreground truncate text-xs">
-            Câmpuri: {fields}
-          </p>
-        )}
+        {fields && <p className="text-muted-foreground truncate text-xs">Câmpuri: {fields}</p>}
       </div>
       {link && (
         <Button asChild variant="ghost" size="sm" className={TOUCH}>
@@ -82,7 +85,8 @@ export default function AdminAuditPage() {
         />
       </div>
       <p className="text-muted-foreground text-sm">
-        Acțiunile administratorilor, cele mai noi primele. Jurnalul nu poate fi modificat.
+        Acțiunile administratorilor și cererile proprietarilor de club de a fi verificați din nou,
+        cele mai noi primele. Jurnalul nu poate fi modificat.
       </p>
 
       {query.isLoading ? (

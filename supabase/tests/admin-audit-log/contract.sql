@@ -44,6 +44,10 @@ INSERT INTO public.clubs (id, owner_user_id, name, approved_at) VALUES
     (public.test_uuid(100), public.test_uuid(2), 'Club in asteptare', NULL);
 INSERT INTO public.audit_logs (target_entity_id, target_entity_type, action, metadata) VALUES
     (public.test_uuid(900), 'contact', 'CONTACT_FORM', '{"source":"contact-form"}');
+INSERT INTO public.audit_logs (actor_user_id, target_entity_id, target_entity_type, action, metadata, timestamp) VALUES
+    (public.test_uuid(2), public.test_uuid(100), 'clubs', 'club.resubmit',
+        '{"source":"owner","previous_kind":"REJECTED"}', now() - interval '2 days'),
+    (public.test_uuid(2), public.test_uuid(100), 'clubs', 'club.other', '{"source":"owner"}', now() - interval '2 days');
 SET session_replication_role = origin;
 
 SET ROLE authenticated;
@@ -78,11 +82,20 @@ SELECT public.test_assert(NOT EXISTS (SELECT FROM public.audit_logs WHERE metada
     OR metadata::TEXT LIKE '%0711111111%'), 'the log stores no edited values');
 SET ROLE authenticated;
 
-SELECT public.test_assert((SELECT count(*) FROM public.admin_audit_log()) = 5,
-    'admin_audit_log returns admin actions only, not contact-form rows');
+SELECT public.test_assert((SELECT count(*) FROM public.admin_audit_log()) = 6,
+    'admin_audit_log returns admin actions and the owner resubmit, not contact-form or other owner rows');
+SELECT public.test_assert((SELECT count(*) FROM public.admin_audit_log() WHERE source = 'admin') = 5
+    AND (SELECT count(*) FROM public.admin_audit_log() WHERE source = 'owner') = 1,
+    'admin_audit_log tells admin rows from owner rows');
+SELECT public.test_assert((SELECT action = 'club.resubmit' AND source = 'owner' AND actor_name = 'Club Doi'
+        AND entity_type = 'clubs' AND entity_id = public.test_uuid(100)
+    FROM public.admin_audit_log(p_before => now() - interval '1 day')),
+    'the owner resubmit row names the owner and the club');
 SELECT public.test_assert((SELECT count(*) FROM public.admin_audit_log(p_limit => 2)) = 2, 'admin_audit_log honours the limit');
 SELECT public.test_assert((SELECT count(*) FROM public.admin_audit_log(p_entity_type => 'sports')) = 3, 'admin_audit_log filters by entity type');
-SELECT public.test_assert((SELECT count(*) FROM public.admin_audit_log(p_before => now() - interval '1 day')) = 0,
+SELECT public.test_assert((SELECT count(*) FROM public.admin_audit_log(p_entity_type => 'clubs')) = 2,
+    'the clubs filter shows the approval and the owner resubmit');
+SELECT public.test_assert((SELECT count(*) FROM public.admin_audit_log(p_before => now() - interval '3 days')) = 0,
     'admin_audit_log pages by time');
 SELECT public.test_assert((SELECT count(*) FROM public.admin_audit_log(p_entity_type => 'sports', p_limit => 1)) = 1
     AND (SELECT count(*) FROM public.admin_audit_log(p_before => f.created_at, p_before_id => f.id, p_entity_type => 'sports')) = 2,

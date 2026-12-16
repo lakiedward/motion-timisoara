@@ -413,7 +413,15 @@ anonymous and inactive accounts. EXECUTE for authenticated and service_role. No 
 functions are added to `database.types.ts`. Isolated test: `pwsh -NoProfile -File
 supabase/tests/camp-course-feedback/run.ps1` (`organizer.sql` runs after `contract.sql`).
 
-00182 (`codex/feat-admin-audit-owner-resubmit`, PR #541) is held by an open branch.
+`00182_admin_audit_owner_resubmit.sql` (branch `codex/feat-admin-audit-owner-resubmit`) is NOT applied remotely
+yet. Apply it after 00170 (applied remotely); it does not need 00180 (before 00180 there are no
+owner rows to show), so either order works. 00180's header says the
+Jurnal does not show owner rows; from 00182 on it shows the club.resubmit ones. Drops and recreates `public.admin_audit_log(...)` with the same arguments, ADMIN
+check, paging, entity filter and grants, plus a last column `source`; besides the `source = 'admin'` rows it now
+returns owner rows with action `club.resubmit` (no other non-admin rows), so the admin "Jurnal" page shows the
+owner's request for a new review marked "Cerut de proprietar". Adds the partial index
+`audit_logs_owner_resubmit_idx`. Types: `admin_audit_log` returns `source`. Isolated test:
+`pwsh -NoProfile -File supabase/tests/admin-audit-log/run.ps1`.
 
 `00183_admin_clubs_previous_rejection.sql` (branch `codex/feat-admin-club-rejection-history`) is NOT applied
 remotely yet. Apply it after 00180, whose `private.club_rejection_history` it reads; independent of 00181 and
