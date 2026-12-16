@@ -28,8 +28,8 @@ const PAY: Record<string, string> = {
   SUCCEEDED: 'Plătit',
   PENDING: 'Plată în așteptare',
   FAILED: 'Plată eșuată',
-  REFUNDED: 'Returnat',
-  PARTIAL: 'Returnat parțial',
+  REFUNDED: 'Rambursat',
+  PARTIAL: 'Rambursat parțial',
 }
 
 export function paymentLabel(status: string) {

@@ -115,7 +115,7 @@ test('a package that expires after N days shows its purchase date and its own ex
   ])
 })
 
-test('a partially refunded payment reads as partly returned, not as partly paid', () => {
-  expect(paymentLabel('PARTIAL')).toBe('Returnat parțial')
-  expect(paymentLabel('REFUNDED')).toBe('Returnat')
+test('a partially refunded payment reads as partly refunded, not as partly paid', () => {
+  expect(paymentLabel('PARTIAL')).toBe('Rambursat parțial')
+  expect(paymentLabel('REFUNDED')).toBe('Rambursat')
 })
