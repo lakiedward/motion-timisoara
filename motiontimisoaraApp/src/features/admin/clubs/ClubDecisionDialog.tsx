@@ -38,6 +38,7 @@ export function ClubDecisionDialog({
       toast.success(`Clubul ${club?.name ?? ''} ${copy.done}.`)
       onOpenChange(false)
       void qc.invalidateQueries({ queryKey: ['admin-clubs'] })
+      void qc.invalidateQueries({ queryKey: ['admin-stats'] })
     },
     onError: (error) => toast.error(error.message),
   })
