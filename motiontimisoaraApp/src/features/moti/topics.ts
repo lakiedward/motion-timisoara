@@ -84,6 +84,19 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
   }
 
   if (
+    find('feedback') &&
+    ((/\b(parer\w*|recenzi\w*|feedback\w*|review\w*|rating\w*)\b/.test(q) &&
+      /\b(parint\w*|famili\w*|tab[ae]r\w*|curs\w*|ofert\w*|vad|vede\w*|citesc|gasesc|ascun\w*|afis\w*|noi|primit\w*|primesc)\b/.test(
+        q,
+      ) &&
+      !/\b(las|dau|trimit|scriu|ofer)\b/.test(q)) ||
+      /\bce (zic|spun|cred) (parintii|familiile)\b/.test(q)) &&
+    !/\b(stripe|cont\w*|aplicati\w*|motion|echip\w*|anunt\w*|prezent\w*|pret\w*|tarif\w*|copil\w*)\b/.test(
+      q,
+    )
+  )
+    return open('feedback')
+  if (
     /\b(respin\w*|retras\w*|retrimi\w*|reverific\w*)\b/.test(q) &&
     /\b(club\w*|aprobar\w*|verificar\w*|motiv\w*)\b/.test(q) &&
     !/\b(plat\w*|card\w*|stripe|inscri\w*|cerer\w*|parint\w*|copi[il]\w*|antrenor\w*|invitati\w*|curs\w*|ofert\w*)\b/.test(
@@ -95,7 +108,9 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
   if (
     find('own-club') &&
     (/\bclub\w* propri\w*\b/.test(q) ||
-      /\b(fac|creez|deschid|infiintez|pornesc)\w* (si )?(un |o )?(cont (de |pentru )?)?club(ul)?\b/.test(q) ||
+      /\b(fac|creez|deschid|infiintez|pornesc)\w* (si )?(un |o )?(cont (de |pentru )?)?club(ul)?\b/.test(
+        q,
+      ) ||
       (/\b(comut\w*|trec\w*|schimb\w*)\b/.test(q) &&
         /\b(intre|panou\w*)\b/.test(q) &&
         /\bantrenor\b/.test(q) &&

@@ -15,6 +15,7 @@ import {
 } from '../../../../supabase/functions/_shared/moti/catalog'
 import { answerWith } from './answer'
 import { matchLocally } from './match'
+import { screenForPath } from './screen'
 
 const routesSource = ['src/routes/router.tsx', 'src/routes/subscription-routes.tsx']
   .map((file) => readFileSync(resolve(process.cwd(), file), 'utf8'))
@@ -200,11 +201,14 @@ describe('December 15 guides', () => {
     'Cum comut între antrenor și club?',
     'Cum trec între club și antrenor?',
     'Cum schimb între panoul de club și cel de antrenor?',
-  ])('CLUB: %s opens the switch guide, which says a club-only account cannot switch', async (question) => {
-    const answer = await ask('CLUB', question)
-    expect(answer).toMatchObject({ kind: 'guide', guide: { id: 'club.coach-view' } })
-    if (answer.kind === 'guide') expect(answer.guide.answer).toContain('nu poate comuta')
-  })
+  ])(
+    'CLUB: %s opens the switch guide, which says a club-only account cannot switch',
+    async (question) => {
+      const answer = await ask('CLUB', question)
+      expect(answer).toMatchObject({ kind: 'guide', guide: { id: 'club.coach-view' } })
+      if (answer.kind === 'guide') expect(answer.guide.answer).toContain('nu poate comuta')
+    },
+  )
 
   test.each([
     'Cum dau înapoi accesul unui antrenor?',
@@ -227,11 +231,89 @@ describe('December 15 guides', () => {
 
   test('the age guide states 0–99, empty maximum and the camp limit', () => {
     for (const id of ['coach.offer-age', 'club.offer-age']) {
-      const text = JSON.stringify(allowedGuide(id, id.startsWith('coach') ? 'COACH' : 'CLUB', 'web'))
+      const text = JSON.stringify(
+        allowedGuide(id, id.startsWith('coach') ? 'COACH' : 'CLUB', 'web'),
+      )
       expect(text).toContain('între 0 și 99')
       expect(text).toContain('fără limită')
       expect(text).toContain('25 de ani')
     }
+  })
+
+  test.each(
+    (['CLUB', 'COACH'] as const).flatMap((role) =>
+      [
+        'Ce zic părinții de tabăra mea?',
+        'Unde văd recenziile?',
+        'Cum ascund o părere?',
+        'Unde văd feedback-ul de la părinți?',
+        'Ce note mi-au dat părinții la curs? Unde văd părerile?',
+      ].map((question) => [role, question] as const),
+    ),
+  )('%s: %s opens the feedback guide', async (role, question) => {
+    expect(await ask(role, question)).toMatchObject({
+      kind: 'guide',
+      guide: { id: `${role.toLowerCase()}.feedback` },
+    })
+  })
+
+  test.each(
+    (['CLUB', 'COACH'] as const).flatMap((role) =>
+      [
+        'Cum am rating Stripe?',
+        'Cum fac review la prezență?',
+        'Cum scriu un anunț cu feedback pentru părinți?',
+        'Ce părere ai despre prețul cursului?',
+        'Stripe îmi cere review la cont',
+        'De ce e contul Stripe în review?',
+        'Vreau un review la cont',
+        'Am un feedback la aplicație',
+        'Cum trimit feedback echipei Motion?',
+        'Cum trimit părerea mea despre aplicație?',
+        'Părerea mea: aplicația e lentă',
+        'Cum dau feedback unui copil?',
+        'Vreau să las un feedback părintelui',
+        'Ce cred părinții despre prețuri?',
+      ].map((question) => [role, question] as const),
+    ),
+  )('%s: %s does not open the feedback guide', async (role, question) => {
+    expect(JSON.stringify(await ask(role, question))).not.toContain('.feedback')
+  })
+
+  test.each(['CLUB', 'COACH'] as const)(
+    '%s: a Stripe rating question keeps card payments',
+    async (role) => {
+      expect(await ask(role, 'Cum am rating Stripe?')).toMatchObject({
+        kind: 'guide',
+        guide: { id: `${role.toLowerCase()}.card-payments` },
+      })
+    },
+  )
+
+  test('the feedback guide uses the screen texts and opens Păreri', () => {
+    for (const role of ['COACH', 'CLUB'] as const) {
+      const portal = role.toLowerCase()
+      const guide = allowedGuide(`${portal}.feedback`, role, 'web')
+      const text = `${guide?.answer} ${guide?.steps.join(' ')}`
+      for (const label of [
+        '„Organizare”',
+        '„Păreri”',
+        '„Vezi toate”',
+        '„Ascunde”',
+        '„Afișează din nou”',
+        '„Arată părerile ascunse”',
+        'nu mai intră în medie',
+      ])
+        expect(text, role).toContain(label)
+      expect(guide?.destination.path).toBe(`/${portal}/pareri`)
+    }
+  })
+
+  test.each([
+    ['/coach/pareri', 'feedback'],
+    ['/club/pareri/curs/abc', 'feedback'],
+  ] as const)('%s is the feedback screen', (path, screen) => {
+    expect(screenForPath(path)).toBe(screen)
   })
 
   test.each([
