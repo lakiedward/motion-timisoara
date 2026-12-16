@@ -159,7 +159,7 @@ export default function CampTemplateSave({
                   className="h-touch-target min-h-touch-target"
                   onClick={() => setConfirma(false)}
                 >
-                  Renunță
+                  Anulează
                 </Button>
               </div>
             </div>
@@ -182,7 +182,7 @@ export default function CampTemplateSave({
                   setEroare(null)
                 }}
               >
-                Renunță
+                Anulează
               </Button>
             </div>
           )}

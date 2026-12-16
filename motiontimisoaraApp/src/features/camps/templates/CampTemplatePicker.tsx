@@ -181,7 +181,7 @@ export default function CampTemplatePicker({
               className="h-touch-target min-h-touch-target"
               onClick={() => setAsteptare(null)}
             >
-              Renunță
+              Anulează
             </Button>
           </div>
         </div>
@@ -205,7 +205,7 @@ export default function CampTemplatePicker({
               className="h-touch-target min-h-touch-target"
               onClick={() => setDeSters(null)}
             >
-              Renunță
+              Anulează
             </Button>
           </div>
         </div>

@@ -72,7 +72,7 @@ export function AddChildInline({
           Salvează
         </Button>
         <Button variant="outline" onClick={() => setOpen(false)}>
-          Renunță
+          Anulează
         </Button>
       </div>
     </div>

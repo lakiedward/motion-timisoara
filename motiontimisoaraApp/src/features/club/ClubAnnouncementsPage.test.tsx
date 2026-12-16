@@ -566,14 +566,14 @@ test('prioritatea rămâne pe card, iar cele ascunse poartă ambele etichete', a
   expect(within(card).getByText('Urgentă')).toBeInTheDocument()
   expect(within(card).getByText('Ascuns')).toBeInTheDocument()
 })
-test('formularul stă închis până la „Anunț nou”, iar „Renunță” îl închide', async () => {
+test('formularul stă închis până la „Anunț nou”, iar „Anulează” îl închide', async () => {
   const user = userEvent.setup()
   renderPage()
   await screen.findByText('Cantonament de vară')
   expect(screen.queryByLabelText('Titlu')).not.toBeInTheDocument()
   await deschideFormularul(user)
   expect(screen.queryByRole('button', { name: 'Anunț nou' })).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Renunță' }))
+  await user.click(screen.getByRole('button', { name: 'Anulează' }))
   expect(screen.queryByLabelText('Titlu')).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Anunț nou' })).toBeInTheDocument()
 })

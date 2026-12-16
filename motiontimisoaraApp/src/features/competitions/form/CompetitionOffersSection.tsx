@@ -513,7 +513,7 @@ export function CompetitionOffersSection({ competitionId }: { competitionId: str
                 disabled={busy !== null}
                 onClick={() => setCategoryDraft(null)}
               >
-                Renunță
+                Anulează
               </Button>
             </div>
           </form>

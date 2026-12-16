@@ -114,7 +114,7 @@ export function AnnouncementEditForm({ anunt, onSaved, onCancel }: Props) {
         </div>
         <div className="flex flex-col-reverse gap-2 sm:flex-row">
           <Button type="button" variant="outline" disabled={save.isPending} onClick={onCancel}>
-            Renunță
+            Anulează
           </Button>
           <Button type="submit" disabled={save.isPending}>
             {save.isPending ? 'Se salvează…' : 'Salvează'}
