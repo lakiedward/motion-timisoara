@@ -194,9 +194,23 @@ test('după o rambursare, suma pentru organizator scade cu partea retrasă din t
   const sheet = await screen.findByRole('dialog')
   expect(within(sheet).queryByText('Ajunge la organizator')).not.toBeInTheDocument()
   expect(within(sheet).getByText('Ajunge la organizator după rambursări').nextSibling).toHaveTextContent(
-    /^272,80 lei$/,
+    /^267,66 lei$/,
   )
   expect(within(sheet).getByText('Cost Stripe reținut de platformă').nextSibling).toHaveTextContent(/^12,34 lei$/)
+})
+
+test('după rambursarea totală, organizatorul rămâne cu costul Stripe de plătit', async () => {
+  const user = userEvent.setup()
+  vi.mocked(getAdminPayments).mockResolvedValue([
+    adminPayment({ amount: 48000, amount_refunded: 48000, platform_fee_amount: 1234, organizer_payout_amount: 46766 }),
+  ])
+  renderPage()
+
+  await user.click(await screen.findByRole('button', { name: /Detalii plată Andreea Popescu/ }))
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getByText('Ajunge la organizator după rambursări').nextSibling).toHaveTextContent(
+    /^−12,34 lei \(costul Stripe rămâne la organizator\)$/,
+  )
 })
 
 test('rambursarea totală poate anula și înscrierea', async () => {

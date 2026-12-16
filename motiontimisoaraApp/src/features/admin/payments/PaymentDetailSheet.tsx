@@ -79,8 +79,8 @@ function feeNote(payment: AdminPayment) {
 
 function organizerAfterRefunds(payment: AdminPayment) {
   const payout = payment.organizer_payout_amount
-  if (payout == null || payment.amount_refunded <= 0 || payment.amount <= 0) return payout
-  return Math.max(0, payout - Math.round((payment.amount_refunded * payout) / payment.amount))
+  if (payout == null || payment.amount_refunded <= 0) return payout
+  return payout - payment.amount_refunded
 }
 
 function unsettled(payment: AdminPayment) {
@@ -89,7 +89,10 @@ function unsettled(payment: AdminPayment) {
 
 function withheld(payment: AdminPayment, amount: number | null | undefined, bound: 'cel mult' | 'cel puțin') {
   if (amount == null) return null
-  const value = formatMoney(amount, payment.currency)
+  const value =
+    amount < 0
+      ? `−${formatMoney(-amount, payment.currency)} (costul Stripe rămâne la organizator)`
+      : formatMoney(amount, payment.currency)
   return payment.stripe_fee_amount == null ? `${bound} ${value}` : value
 }
 
