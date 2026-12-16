@@ -180,3 +180,7 @@ verify_jwt = true
 # Called hourly by pg_cron with the service key. verify_jwt checks the signature;
 # the function then requires the service_role claim, because anon and user JWTs are valid too.
 verify_jwt = true
+
+[functions.send-health-consent-reminders]
+# Called daily by pg_cron with the service key; the function requires the service_role claim.
+verify_jwt = true

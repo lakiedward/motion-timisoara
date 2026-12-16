@@ -145,6 +145,10 @@ on:
       - 'supabase/tests/club-owned-by-coach/**'
       - 'supabase/migrations/00173_camp_course_feedback.sql'
       - 'supabase/tests/camp-course-feedback/**'
+      - 'supabase/migrations/00188_child_health_consent.sql'
+      - 'supabase/tests/child-health-consent/**'
+      - 'supabase/migrations/00189_child_health_reminder.sql'
+      - 'supabase/functions/send-health-consent-reminders/**'
       - 'supabase/migrations/00181_feedback_organizer_inbox.sql'
       - 'supabase/migrations/00184_feedback_push_cut_and_round_state.sql'
       - 'supabase/migrations/00174_admin_feedback_list.sql'
@@ -301,6 +305,10 @@ jobs:
         run: deno test --no-lock supabase/functions/send-subscription-emails/contract.test.ts
       - name: Type-check subscription emails function
         run: deno check --no-lock supabase/functions/send-subscription-emails/index.ts
+      - name: Verify health consent reminder emails contract
+        run: deno test --no-lock supabase/functions/send-health-consent-reminders/contract.test.ts
+      - name: Type-check health consent reminder function
+        run: deno check --no-lock supabase/functions/send-health-consent-reminders/index.ts
       - name: Verify push audience, delivery and concurrent claims
         shell: pwsh
         run: ./supabase/tests/run-push-delivery.ps1
@@ -375,6 +383,9 @@ jobs:
       - name: Verify parent feedback for camps and courses SQL
         shell: pwsh
         run: ./supabase/tests/camp-course-feedback/run.ps1
+      - name: Verify the separate consent for children's health data
+        shell: pwsh
+        run: ./supabase/tests/child-health-consent/run.ps1
       - name: Verify offers of unapproved clubs are hidden and closed to new enrollments
         shell: pwsh
         run: ./supabase/tests/club-approval-gate/run.ps1

@@ -59,7 +59,7 @@ CREATE TABLE public.enrollments (
 CREATE TABLE public.payments (
     id UUID PRIMARY KEY, enrollment_id UUID, method TEXT, amount BIGINT, currency TEXT DEFAULT 'RON',
     status TEXT, gateway_txn_id TEXT, billing_name TEXT, billing_email TEXT,
-    stripe_fee_amount BIGINT, stripe_destination_account TEXT,
+    stripe_fee_amount BIGINT, stripe_destination_account TEXT, platform_fee_amount BIGINT, coach_payout_amount BIGINT,
     created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now(), paid_at TIMESTAMPTZ
 );
 CREATE TABLE public.subscription_plans (code TEXT, subscriber_type TEXT, name TEXT);
@@ -91,6 +91,7 @@ GRANT UPDATE ON public.payments, public.enrollments TO service_role;
 \i /tmp/migrations/00120_admin_payments_receiver.sql
 \i /tmp/migrations/00124_active_admin_guards.sql
 \i /tmp/migrations/00186_admin_payments_actual_receiver.sql
+\i /tmp/migrations/00187_admin_payments_commission.sql
 \i /tmp/migrations/00190_admin_refund_audit.sql
 
 INSERT INTO public.profiles (id, role, name, email) VALUES
@@ -118,6 +119,7 @@ INSERT INTO public.payments (id, enrollment_id, method, amount, status, gateway_
 UPDATE public.payments SET created_at = '2026-10-01T08:00:00Z' WHERE id = '00000000-0000-0000-0000-0000000000f3';
 UPDATE public.clubs SET stripe_account_id = 'acct_club';
 UPDATE public.courses SET payment_recipient = 'CLUB';
+UPDATE public.payments SET platform_fee_amount = 1200, coach_payout_amount = 38800 WHERE id = '00000000-0000-0000-0000-0000000000f1';
 INSERT INTO public.coach_profiles VALUES ('00000000-0000-0000-0000-0000000000c1', 'acct_coach');
 INSERT INTO public.courses VALUES
     ('00000000-0000-0000-0000-00000000c002', 'Alergare', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-00000000cb01', 'COACH');
@@ -351,7 +353,7 @@ BEGIN
     IF v_row.payer_name <> 'Părinte' OR v_row.payer_email <> 'parent@example.test' OR v_row.participant_name <> 'Ana'
        OR v_row.receiver_name <> 'Club Delfinii' OR v_row.offer_title <> 'Înot' OR v_row.amount_refunded <> 40000
        OR jsonb_array_length(v_row.refunds) <> 2 OR v_row.enrollment_status <> 'CANCELLED' OR NOT v_row.transferred
-       OR v_row.receiver_kind <> 'CLUB' THEN
+       OR v_row.receiver_kind <> 'CLUB' OR v_row.platform_fee_amount <> 1200 OR v_row.organizer_payout_amount <> 38800 THEN
         RAISE EXCEPTION 'Payment row is incomplete: %', row_to_json(v_row);
     END IF;
     SELECT * INTO v_row FROM public.get_admin_payments('2026-11-01', '2026-11-05')
@@ -368,12 +370,15 @@ BEGIN
     SELECT * INTO v_row FROM public.get_admin_payments('2026-11-01', '2026-11-05')
     WHERE source = 'SUBSCRIPTION_INVOICE';
     IF v_row.payer_name <> 'Club Delfinii' OR v_row.offer_title <> 'Club' OR v_row.status <> 'REFUNDED'
-       OR v_row.kind <> 'CLUB' OR v_row.receiver_kind <> 'PLATFORM' THEN
+       OR v_row.kind <> 'CLUB' OR v_row.receiver_kind <> 'PLATFORM' OR v_row.platform_fee_amount IS NOT NULL THEN
         RAISE EXCEPTION 'Invoice row is incomplete: %', row_to_json(v_row);
     END IF;
     SELECT * INTO v_row FROM public.get_admin_payments('2026-10-01', '2026-10-31') WHERE id = '00000000-0000-0000-0000-0000000000f5';
     IF v_row.receiver_name <> 'Antrenor' OR v_row.receiver_kind <> 'COACH' OR NOT v_row.transferred THEN
         RAISE EXCEPTION 'A club course paid to the coach account must name the coach: %', row_to_json(v_row);
+    END IF;
+    IF v_row.platform_fee_amount IS NOT NULL OR v_row.organizer_payout_amount IS NOT NULL THEN
+        RAISE EXCEPTION 'A payment without saved fees must return NULL fees: %', row_to_json(v_row);
     END IF;
     SELECT * INTO v_row FROM public.get_admin_payments('2026-10-01', '2026-10-31') WHERE id = '00000000-0000-0000-0000-0000000000f6';
     IF v_row.receiver_name <> 'Cont Stripe necunoscut' OR v_row.receiver_kind <> 'UNKNOWN' OR NOT v_row.transferred THEN

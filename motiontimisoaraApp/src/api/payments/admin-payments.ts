@@ -45,6 +45,8 @@ export type AdminPayment = {
   refunds: AdminRefund[]
   transferred: boolean
   receiver_kind?: AdminPaymentReceiverKind
+  platform_fee_amount?: number | null
+  organizer_payout_amount?: number | null
 }
 
 export type AdminPaymentReceiverKind = 'PLATFORM' | 'CLUB' | 'COACH' | 'UNKNOWN'

@@ -960,6 +960,96 @@ export type Database = {
           },
         ]
       }
+      child_consent_events: {
+        Row: {
+          action: string
+          child_id: string
+          created_at: string
+          id: string
+          kind: string
+          parent_id: string
+          text_version: string
+        }
+        Insert: {
+          action: string
+          child_id: string
+          created_at?: string
+          id?: string
+          kind: string
+          parent_id: string
+          text_version: string
+        }
+        Update: {
+          action?: string
+          child_id?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          parent_id?: string
+          text_version?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "child_consent_events_child_id_fkey"
+            columns: ["child_id"]
+            isOneToOne: false
+            referencedRelation: "children"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "child_consent_events_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      child_health_pending: {
+        Row: {
+          allergies: string | null
+          child_id: string
+          created_at: string
+          delete_after: string
+          dietary_restrictions: string | null
+          medical_notes: string | null
+          parent_id: string
+        }
+        Insert: {
+          allergies?: string | null
+          child_id: string
+          created_at?: string
+          delete_after?: string
+          dietary_restrictions?: string | null
+          medical_notes?: string | null
+          parent_id: string
+        }
+        Update: {
+          allergies?: string | null
+          child_id?: string
+          created_at?: string
+          delete_after?: string
+          dietary_restrictions?: string | null
+          medical_notes?: string | null
+          parent_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "child_health_pending_child_id_fkey"
+            columns: ["child_id"]
+            isOneToOne: true
+            referencedRelation: "children"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "child_health_pending_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       children: {
         Row: {
           allergies: string | null
@@ -968,6 +1058,8 @@ export type Database = {
           emergency_contact_name: string | null
           emergency_phone: string | null
           gdpr_consent_at: string | null
+          health_consent_at: string | null
+          health_consent_version: string | null
           id: string
           level: string | null
           medical_notes: string | null
@@ -989,6 +1081,8 @@ export type Database = {
           emergency_contact_name?: string | null
           emergency_phone?: string | null
           gdpr_consent_at?: string | null
+          health_consent_at?: string | null
+          health_consent_version?: string | null
           id?: string
           level?: string | null
           medical_notes?: string | null
@@ -1010,6 +1104,8 @@ export type Database = {
           emergency_contact_name?: string | null
           emergency_phone?: string | null
           gdpr_consent_at?: string | null
+          health_consent_at?: string | null
+          health_consent_version?: string | null
           id?: string
           level?: string | null
           medical_notes?: string | null
@@ -4397,10 +4493,12 @@ enrollment_monthly_packages: {
           kind: string
           method: string
           offer_title: string
+          organizer_payout_amount: number
           paid_at: string
           participant_name: string
           payer_email: string
           payer_name: string
+          platform_fee_amount: number
           receiver_kind: string
           receiver_name: string
           refunds: Json
@@ -5003,6 +5101,10 @@ enrollment_monthly_packages: {
           p_storage_path: string
         }
         Returns: Json
+      }
+      set_child_health_consent: {
+        Args: { p_child_id: string; p_given: boolean; p_version: string }
+        Returns: string
       }
       set_club_head_coach: {
         Args: { p_club_id: string; p_coach_profile_id: string | null }
