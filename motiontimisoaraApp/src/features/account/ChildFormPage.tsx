@@ -1,4 +1,4 @@
-import { type ComponentProps, useEffect } from 'react'
+import { type ComponentProps, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { type Control, Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -29,7 +29,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { StatusView } from '@/components/ui/status-view'
 import { Textarea } from '@/components/ui/textarea'
 import { SelectMenu, type SelectMenuOption } from '@/components/ui/select-menu'
-import { HEALTH_COPY } from './child-health'
+import { HEALTH_COPY, HEALTH_FIELDS } from './child-health'
 import { HealthConsentField, HealthConsentPending } from './HealthConsent'
 
 const NAME_HINT = 'Scrie întâi prenumele, apoi numele de familie.'
@@ -126,12 +126,16 @@ export default function ChildFormPage() {
     enabled: isEdit && idArataAUuid,
   })
   const pendingHealth = isEdit && (healthPending.data ?? []).some((p) => p.child_id === id)
+  const pendingUnknown = isEdit && (healthPending.isPending || healthPending.isError)
+  const healthLocked = pendingHealth || pendingUnknown
+  const [copilCreat, setCopilCreat] = useState<string | null>(null)
 
   const {
     register,
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -143,7 +147,7 @@ export default function ChildFormPage() {
   const plecare = useLeaveGuard(isEdit && isDirty)
   const consentBifat = useWatch({ control, name: 'health_consent' })
   const consentGivenAt = existing?.health_consent_at ?? null
-  const healthOpen = !pendingHealth && (consentGivenAt !== null || consentBifat === true)
+  const healthOpen = !healthLocked && (consentGivenAt !== null || consentBifat === true)
 
   const nivelSalvat = existing?.level ?? ''
   const nivelCunoscut = toLevelSlug(nivelSalvat)
@@ -151,24 +155,27 @@ export default function ChildFormPage() {
 
   useEffect(() => {
     if (existing) {
-      reset({
-        name: existing.name,
-        birth_date: existing.birth_date,
-        level: toLevelSlug(existing.level) || existing.level || '',
-        health_consent: existing.health_consent_at !== null,
-        allergies: existing.allergies ?? '',
-        medical_notes: existing.medical_notes ?? '',
-        dietary_restrictions: existing.dietary_restrictions ?? '',
-        emergency_contact_name: existing.emergency_contact_name ?? '',
-        emergency_phone: existing.emergency_phone ?? '',
-        secondary_contact_name: existing.secondary_contact_name ?? '',
-        secondary_phone: existing.secondary_phone ?? '',
-        tshirt_size: existing.tshirt_size ?? '',
-        swim_level: existing.swim_level ?? '',
-        pickup_persons: existing.pickup_persons ?? '',
-        photo_consent:
-          existing.photo_consent === true ? 'da' : existing.photo_consent === false ? 'nu' : '',
-      })
+      reset(
+        {
+          name: existing.name,
+          birth_date: existing.birth_date,
+          level: toLevelSlug(existing.level) || existing.level || '',
+          health_consent: existing.health_consent_at !== null,
+          allergies: existing.allergies ?? '',
+          medical_notes: existing.medical_notes ?? '',
+          dietary_restrictions: existing.dietary_restrictions ?? '',
+          emergency_contact_name: existing.emergency_contact_name ?? '',
+          emergency_phone: existing.emergency_phone ?? '',
+          secondary_contact_name: existing.secondary_contact_name ?? '',
+          secondary_phone: existing.secondary_phone ?? '',
+          tshirt_size: existing.tshirt_size ?? '',
+          swim_level: existing.swim_level ?? '',
+          pickup_persons: existing.pickup_persons ?? '',
+          photo_consent:
+            existing.photo_consent === true ? 'da' : existing.photo_consent === false ? 'nu' : '',
+        },
+        { keepDirtyValues: true },
+      )
     }
   }, [existing, reset])
 
@@ -188,19 +195,30 @@ export default function ChildFormPage() {
       pickup_persons: pickup_persons?.trim() || null,
       photo_consent: photo_consent === 'da',
     }
-    const consent = !pendingHealth && (consentGivenAt !== null || health_consent === true)
+    const consent = !healthLocked && (consentGivenAt !== null || health_consent === true)
     const sanatate = {
       allergies: consent ? allergies?.trim() || null : null,
       medical_notes: consent ? medical_notes?.trim() || null : null,
       dietary_restrictions: consent ? dietary_restrictions?.trim() || null : null,
     }
     const areSanatate = Object.values(sanatate).some((x) => x !== null)
+    let pas: 'copil' | 'sanatate' = 'copil'
     try {
       if (isEdit) {
-        if (consent && consentGivenAt === null) await setChildHealthConsent(id as string, true)
-        await updateChild(id as string, pendingHealth ? date : { ...date, ...sanatate })
+        if (consent && consentGivenAt === null) {
+          await setChildHealthConsent(id as string, true)
+          pas = 'sanatate'
+        }
+        await updateChild(id as string, healthLocked ? date : { ...date, ...sanatate })
+      } else if (copilCreat) {
+        pas = 'sanatate'
+        if (consent) await setChildHealthConsent(copilCreat, true)
+        await updateChild(copilCreat, { ...date, ...sanatate })
       } else {
         const copil = await createChild(date)
+        setCopilCreat(copil.id)
+        qc.invalidateQueries({ queryKey: ['children'] })
+        pas = 'sanatate'
         if (consent) {
           await setChildHealthConsent(copil.id, true)
           if (areSanatate) await updateChild(copil.id, sanatate)
@@ -212,7 +230,13 @@ export default function ChildFormPage() {
       plecare.allowLeave()
       navigate(dupaSalvare)
     } catch {
-      toast.error('Nu am putut salva. Încearcă din nou.')
+      toast.error(
+        pas === 'copil'
+          ? 'Nu am putut salva. Încearcă din nou.'
+          : isEdit
+            ? HEALTH_COPY.consentSavedDataFailed
+            : HEALTH_COPY.childSavedHealthFailed,
+      )
     }
   }
 
@@ -366,16 +390,38 @@ export default function ChildFormPage() {
             <CardDescription>Ce trebuie să știe antrenorul înainte de antrenament.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {pendingHealth && existing ? (
+            {pendingUnknown ? (
+              healthPending.isError ? (
+                <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+                  <span>{HEALTH_COPY.pendingCheckFailed}</span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-touch-target min-h-touch-target"
+                    onClick={() => void healthPending.refetch()}
+                  >
+                    Reîncearcă
+                  </Button>
+                </div>
+              ) : (
+                <p role="status" className="text-muted-foreground text-sm">
+                  {HEALTH_COPY.pendingChecking}
+                </p>
+              )
+            ) : pendingHealth && existing ? (
               <HealthConsentPending childId={existing.id} name={existing.name} />
             ) : (
               <HealthConsentField
                 childId={isEdit ? (id as string) : null}
                 givenAt={consentGivenAt}
                 checkbox={register('health_consent')}
+                onWithdrawn={() => {
+                  for (const camp of HEALTH_FIELDS) setValue(camp, '')
+                  setValue('health_consent', false)
+                }}
               />
             )}
-            {!healthOpen && !pendingHealth && (
+            {!healthOpen && !healthLocked && (
               <p id="health-consent-hint" className="text-muted-foreground text-sm">
                 {HEALTH_COPY.disabledHint}
               </p>

@@ -59,10 +59,12 @@ export function HealthConsentField({
   childId,
   givenAt,
   checkbox,
+  onWithdrawn,
 }: {
   childId: string | null
   givenAt: string | null
   checkbox: Omit<ComponentProps<'input'>, 'type'>
+  onWithdrawn?: () => void
 }) {
   const [confirming, setConfirming] = useState(false)
   const consent = useHealthConsent(childId ?? '')
@@ -102,7 +104,10 @@ export function HealthConsentField({
         onConfirm={() =>
           consent.run(
             false,
-            () => setConfirming(false),
+            () => {
+              setConfirming(false)
+              onWithdrawn?.()
+            },
             HEALTH_COPY.withdrawn,
             HEALTH_COPY.withdrawFailed,
           )

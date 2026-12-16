@@ -26,6 +26,11 @@ export const HEALTH_COPY = {
   pendingDeleteText: 'Datele se șterg definitiv.',
   pendingDeleted: 'Datele de sănătate au fost șterse.',
   failed: 'Nu am putut salva alegerea. Încearcă din nou.',
+  childSavedHealthFailed:
+    'Copilul a fost adăugat, dar datele de sănătate nu s-au salvat. Încearcă din nou.',
+  consentSavedDataFailed: 'Acordul a fost salvat, dar celelalte date nu. Încearcă din nou.',
+  pendingChecking: 'Se verifică datele de sănătate…',
+  pendingCheckFailed: 'Nu am putut verifica datele de sănătate.',
   organizerEmpty: 'Părintele nu a adăugat date de sănătate în aplicație.',
 }
 

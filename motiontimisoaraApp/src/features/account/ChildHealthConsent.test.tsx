@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
+import { toast } from 'sonner'
 
 import ChildFormPage from './ChildFormPage'
 import ChildrenPage from './ChildrenPage'
@@ -192,6 +193,75 @@ test('datele vechi fără acord: formularul cere alegerea și nu le suprascrie l
   expect(
     await screen.findByText(/Avem salvate date de sănătate pentru Andrei Popescu/),
   ).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  await waitFor(() => expect(updateChild).toHaveBeenCalledTimes(1))
+  expect(vi.mocked(updateChild).mock.calls[0][1]).not.toHaveProperty('allergies')
+  expect(setChildHealthConsent).not.toHaveBeenCalled()
+})
+
+test('copil nou: dacă acordul pică după creare, reîncercarea nu mai creează alt copil', async () => {
+  const user = userEvent.setup()
+  vi.mocked(setChildHealthConsent).mockRejectedValueOnce(new Error('offline'))
+  renderForm('/account/child/new')
+  await completeazaCopilNou(user)
+  await user.click(bifa())
+  await user.type(screen.getByLabelText('Alergii / observații'), 'Arahide')
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(
+      'Copilul a fost adăugat, dar datele de sănătate nu s-au salvat. Încearcă din nou.',
+    ),
+  )
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  await waitFor(() => expect(screen.getByText('Lista de copii')).toBeInTheDocument())
+  expect(createChild).toHaveBeenCalledTimes(1)
+  expect(setChildHealthConsent).toHaveBeenCalledTimes(2)
+  expect(updateChild).toHaveBeenCalledWith(
+    ID,
+    expect.objectContaining({ name: 'Andrei Popescu', allergies: 'Arahide' }),
+  )
+})
+
+test('la editare, acord salvat dar date nesalvate: mesajul spune ce s-a salvat', async () => {
+  const user = userEvent.setup()
+  vi.mocked(getChild).mockResolvedValue(copil(null) as never)
+  vi.mocked(updateChild).mockRejectedValueOnce(new Error('offline'))
+  renderForm()
+  await screen.findByDisplayValue('Andrei Popescu')
+  await user.click(bifa())
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(
+      'Acordul a fost salvat, dar celelalte date nu. Încearcă din nou.',
+    ),
+  )
+})
+
+test('retragerea acordului nu pierde modificările nesalvate din alte câmpuri', async () => {
+  const user = userEvent.setup()
+  vi.mocked(getChild).mockResolvedValue(copil('2026-12-15T23:30:00Z', 'Arahide') as never)
+  renderForm()
+  const nume = await screen.findByDisplayValue('Andrei Popescu')
+  await user.clear(nume)
+  await user.type(nume, 'Andrei Ionescu')
+  vi.mocked(getChild).mockResolvedValue(copil(null) as never)
+  await user.click(screen.getByRole('button', { name: 'Retrage acordul' }))
+  const dialog = await screen.findByRole('alertdialog')
+  await user.click(within(dialog).getByRole('button', { name: 'Retrage și șterge' }))
+  await waitFor(() => expect(bifa()).not.toBeChecked())
+  await waitFor(() => expect(screen.getByLabelText('Alergii / observații')).toHaveValue(''))
+  expect(screen.getByLabelText(/^Nume/)).toHaveValue('Andrei Ionescu')
+})
+
+test('dacă nu știm încă de datele vechi, secțiunea rămâne blocată și nu trimite sănătatea', async () => {
+  const user = userEvent.setup()
+  vi.mocked(getChild).mockResolvedValue(copil(null) as never)
+  vi.mocked(getMyChildHealthPending).mockRejectedValue(new Error('offline'))
+  renderForm()
+  await screen.findByDisplayValue('Andrei Popescu')
+  expect(await screen.findByText('Nu am putut verifica datele de sănătate.')).toBeInTheDocument()
+  expect(screen.queryByRole('checkbox', { name: /Sunt de acord/ })).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Alergii / observații')).toBeDisabled()
   await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() => expect(updateChild).toHaveBeenCalledTimes(1))
   expect(vi.mocked(updateChild).mock.calls[0][1]).not.toHaveProperty('allergies')
