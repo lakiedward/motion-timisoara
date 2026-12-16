@@ -34,8 +34,7 @@ export function renderHealthReminder(context: ReminderContext): RenderedEmail {
   const names = context.children.map((child) => child.firstName);
   const date = formatRoDate(context.deleteAfter);
   const several = names.length > 1;
-  const owners = several ? `copiilor ${joinNames(names)}` : `lui ${names[0]}`;
-  const subject = `Datele de sănătate ale ${owners} se șterg pe ${date}`;
+  const subject = `Datele de sănătate pentru ${joinNames(names)} se șterg pe ${date}`;
   const intro =
     "Pentru siguranța copiilor, am schimbat felul în care păstrăm datele de sănătate în Motion România: alergiile, afecțiunile și restricțiile alimentare apar acum la antrenori doar dacă părintele își dă acordul separat.";
   const saved =
@@ -45,9 +44,9 @@ export function renderHealthReminder(context: ReminderContext): RenderedEmail {
     : "Dacă vrei ca antrenorii să le vadă în continuare, intră în cont și apasă Dau acordul pe fișa copilului:";
   const deletion =
     `Dacă nu faci nimic, datele se șterg definitiv pe ${date}. ${several ? "Copiii rămân înscriși" : "Copilul rămâne înscris"}, iar tu poți completa din nou datele oricând.`;
-  const safety = "Dacă e ceva important pentru siguranța copilului, spune-i și direct antrenorului.";
+  const safety = `Dacă e ceva important pentru siguranța ${several ? "copiilor" : "copilului"}, spune-i și direct antrenorului.`;
   const links = context.children.map((child) => ({
-    label: several ? `Deschide fișa lui ${child.firstName}` : "Deschide fișa copilului",
+    label: several ? `Deschide fișa: ${child.firstName}` : "Deschide fișa copilului",
     url: childPageUrl(context.siteUrl, child.id),
   }));
 

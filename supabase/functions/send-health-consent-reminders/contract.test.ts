@@ -83,10 +83,12 @@ Deno.test("one email per parent lists every affected child and is never sent twi
     ["p1@example.test", "health-consent-reminder:p1"],
     ["p2@example.test", "health-consent-reminder:p2"],
   ]);
-  equal(sent[0].email.subject, "Datele de sănătate ale copiilor Ana și Mihai se șterg pe 16 ianuarie 2027");
-  equal(sent[1].email.subject, "Datele de sănătate ale lui Ioana se șterg pe 13 ianuarie 2027");
+  equal(sent[0].email.subject, "Datele de sănătate pentru Ana și Mihai se șterg pe 16 ianuarie 2027");
+  equal(sent[1].email.subject, "Datele de sănătate pentru Ioana se șterg pe 13 ianuarie 2027");
   assert(sent[0].email.text.includes("https://motionromania.ro/account/child/c-ana"), "link to the first child");
   assert(sent[0].email.text.includes("https://motionromania.ro/account/child/c-mihai"), "link to the second child");
+  assert(sent[0].email.text.includes("Deschide fișa: Mihai"), "per-child link label");
+  assert(sent[0].email.text.includes("siguranța copiilor"), "plural safety line");
   equal(await runHealthReminders({ ...options, store, sender }), {
     mode: "live", parents: 2, sent: 0, skipped: 0, failed: 0,
   });
@@ -136,7 +138,7 @@ Deno.test("the email carries no health data and dates are in Romanian time", () 
     deleteAfter: "2027-01-22T23:30:00Z",
     siteUrl: "https://motionromania.ro/",
   });
-  equal(email.subject, "Datele de sănătate ale lui Ana se șterg pe 23 ianuarie 2027");
+  equal(email.subject, "Datele de sănătate pentru Ana se șterg pe 23 ianuarie 2027");
   for (const body of [email.text, email.html]) {
     assert(body.includes("Deschide fișa copilului"), "single child link label");
     assert(body.includes("https://motionromania.ro/account/child/c-1"), "child link");
