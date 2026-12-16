@@ -77,6 +77,12 @@ function feeNote(payment: AdminPayment) {
   return `${back} Partea lui ${payment.receiver_name} se retrage din contul lui Stripe. Costul Stripe nu se întoarce la rambursare: îl suportă antrenorul sau clubul.`
 }
 
+function organizerAfterRefunds(payment: AdminPayment) {
+  const payout = payment.organizer_payout_amount
+  if (payout == null || payment.amount_refunded <= 0 || payment.amount <= 0) return payout
+  return Math.max(0, payout - Math.round((payment.amount_refunded * payout) / payment.amount))
+}
+
 function withheld(payment: AdminPayment, amount: number | null | undefined) {
   if (amount == null) return null
   const value = formatMoney(amount, payment.currency)
@@ -366,7 +372,10 @@ export function PaymentDetailSheet({
             : null,
         ],
         ['Cost Stripe reținut de platformă', withheld(payment, payment.platform_fee_amount)],
-        ['Ajunge la organizator', withheld(payment, payment.organizer_payout_amount)],
+        [
+          payment.amount_refunded > 0 ? 'Ajunge la organizator după rambursări' : 'Ajunge la organizator',
+          withheld(payment, organizerAfterRefunds(payment)),
+        ],
         ['Referință Stripe', payment.gateway_ref],
       ]
     : []
