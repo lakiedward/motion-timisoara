@@ -22,6 +22,7 @@ export const MOTI_SCREENS = [
   "stripe",
   "subscription",
   "announcements",
+  "feedback",
   "coaches",
   "profile",
   "other",

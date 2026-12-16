@@ -28,6 +28,8 @@ const PATTERNS: readonly (readonly [string, MotiScreen])[] = [
   ['/:portal/stripe', 'stripe'],
   ['/:portal/abonament', 'subscription'],
   ['/:portal/announcements', 'announcements'],
+  ['/:portal/pareri', 'feedback'],
+  ['/:portal/pareri/:kind/:id', 'feedback'],
   ['/:portal/coaches', 'coaches'],
   ['/:portal/profile', 'profile'],
 ]

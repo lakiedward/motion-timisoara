@@ -299,6 +299,33 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     path: "/announcements",
     label: "Deschide Anunțuri",
   }),
+  ...bothPortals((portal) => ({
+    key: "feedback",
+    category: "Anunțuri",
+    screens: ["dashboard", "feedback"],
+    title: "Unde văd părerile părinților?",
+    answer:
+      "În meniu, la „Organizare”, deschizi „Păreri”. Vezi taberele și cursurile cu păreri, media din 5 și câte sunt noi.",
+    phrases: [
+      "ce zic parintii de tabara mea",
+      "unde vad recenziile",
+      "cum ascund o parere",
+      "parerile parintilor",
+      "feedback de la parinti",
+      "pareri noi",
+    ],
+    steps: [
+      "Deschide „Păreri” din meniu, la „Organizare”. În „Panou” ai și rândul „Păreri”, cu numărul celor noi.",
+      "În listă vezi fiecare tabără și curs cu păreri: câte păreri are, media din 5 și câte sunt noi (de exemplu „2 noi”).",
+      "Apasă pe o tabără sau un curs, apoi pe o părere ca să vezi răspunsurile. Apar primele 10; restul le vezi cu „Vezi toate”.",
+      portal === "club"
+        ? "La ofertele clubului poți apăsa „Ascunde” sau „Afișează din nou”. O părere ascunsă nu mai intră în medie; o revezi cu „Arată părerile ascunse”."
+        : "La ofertele tale poți apăsa „Ascunde” sau „Afișează din nou”; la ofertele unui club doar clubul poate ascunde. O părere ascunsă nu mai intră în medie; o revezi cu „Arată părerile ascunse”.",
+      "Părerile sunt private: le văd doar organizatorul, antrenorii ofertei și administratorii. Părinții primesc formularul a doua zi după tabără și, la cursuri, după 6 ședințe.",
+    ],
+    path: "/pareri",
+    label: "Deschide Păreri",
+  })),
   portalGuide("club", {
     key: "coach-add",
     category: "Profil",

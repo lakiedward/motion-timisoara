@@ -84,6 +84,12 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
   }
 
   if (
+    find('feedback') &&
+    (/\b(parer\w*|recenzi\w*|feedback\w*|review\w*|rating\w*)\b/.test(q) ||
+      /\bce (zic|spun|cred) (parintii|familiile)\b/.test(q))
+  )
+    return open('feedback')
+  if (
     find('own-club') &&
     (/\bclub\w* propri\w*\b/.test(q) ||
       /\b(fac|creez|deschid|infiintez|pornesc)\w* (si )?(un |o )?(cont (de |pentru )?)?club(ul)?\b/.test(q) ||

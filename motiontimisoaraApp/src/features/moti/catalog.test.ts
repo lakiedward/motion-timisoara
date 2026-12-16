@@ -15,6 +15,7 @@ import {
 } from '../../../../supabase/functions/_shared/moti/catalog'
 import { answerWith } from './answer'
 import { matchLocally } from './match'
+import { screenForPath } from './screen'
 
 const routesSource = ['src/routes/router.tsx', 'src/routes/subscription-routes.tsx']
   .map((file) => readFileSync(resolve(process.cwd(), file), 'utf8'))
@@ -232,6 +233,49 @@ describe('December 15 guides', () => {
       expect(text).toContain('fără limită')
       expect(text).toContain('25 de ani')
     }
+  })
+
+  test.each(
+    (['CLUB', 'COACH'] as const).flatMap((role) =>
+      [
+        'Ce zic părinții de tabăra mea?',
+        'Unde văd recenziile?',
+        'Cum ascund o părere?',
+        'Unde văd feedback-ul de la părinți?',
+        'Ce note mi-au dat părinții la curs? Unde văd părerile?',
+      ].map((question) => [role, question] as const),
+    ),
+  )('%s: %s opens the feedback guide', async (role, question) => {
+    expect(await ask(role, question)).toMatchObject({
+      kind: 'guide',
+      guide: { id: `${role.toLowerCase()}.feedback` },
+    })
+  })
+
+  test('the feedback guide uses the screen texts and opens Păreri', () => {
+    for (const role of ['COACH', 'CLUB'] as const) {
+      const portal = role.toLowerCase()
+      const guide = allowedGuide(`${portal}.feedback`, role, 'web')
+      const text = `${guide?.answer} ${guide?.steps.join(' ')}`
+      for (const label of [
+        '„Organizare”',
+        '„Păreri”',
+        '„Vezi toate”',
+        '„Ascunde”',
+        '„Afișează din nou”',
+        '„Arată părerile ascunse”',
+        'nu mai intră în medie',
+      ])
+        expect(text, role).toContain(label)
+      expect(guide?.destination.path).toBe(`/${portal}/pareri`)
+    }
+  })
+
+  test.each([
+    ['/coach/pareri', 'feedback'],
+    ['/club/pareri/curs/abc', 'feedback'],
+  ] as const)('%s is the feedback screen', (path, screen) => {
+    expect(screenForPath(path)).toBe(screen)
   })
 
   test('no guide mentions a Motion subscription in its answer or steps', () => {
