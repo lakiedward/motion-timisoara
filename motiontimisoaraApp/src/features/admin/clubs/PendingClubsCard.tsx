@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, Check, CircleX, Clock } from 'lucide-react'
+import { Ban, Check, CircleX, Clock, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { approveClub } from '@/api/admin'
@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
 import { ClubCompanyDetails } from './ClubCompanyDetails'
 import { ClubDecisionDialog } from './ClubDecisionDialog'
 import { ClubRow, EditClubAction } from './ClubGroupCard'
-import { rejectionLabel, rejectionMeta } from './club-decision'
+import { previousRejection, rejectionLabel, rejectionMeta } from './club-decision'
 import type { ClubSummary } from './club-overview'
 
 const ACTION = 'h-touch-target min-h-touch-target lg:h-9 lg:min-h-9'
@@ -63,6 +63,32 @@ function RejectionNote({ club }: { club: ClubSummary }) {
       </span>
       {club.rejection_reason && <ClampedReason text={club.rejection_reason} />}
     </span>
+  )
+}
+
+function PreviousRejectionNote({ club }: { club: ClubSummary }) {
+  const previous = previousRejection(club)
+  if (!previous) return null
+  return (
+    <span className="mt-1.5 flex flex-col items-start gap-1 text-sm">
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Badge variant="highlight">
+          <RotateCcw aria-hidden="true" /> {previous.badge}
+        </Badge>
+        <span className="text-muted-foreground text-xs">{previous.resubmittedOn}</span>
+      </span>
+      <span className="text-muted-foreground text-xs">{previous.decision}</span>
+      {previous.reason && <ClampedReason text={previous.reason} />}
+    </span>
+  )
+}
+
+function PendingDetails({ club }: { club: ClubSummary }) {
+  return (
+    <>
+      <PreviousRejectionNote club={club} />
+      <ClubCompanyDetails club={club} />
+    </>
   )
 }
 
@@ -144,7 +170,7 @@ export function PendingClubsCard({
             club={club}
             query={query}
             coursesKnown={coursesKnown}
-            details={rejected ? <RejectionNote club={club} /> : <ClubCompanyDetails club={club} />}
+            details={rejected ? <RejectionNote club={club} /> : <PendingDetails club={club} />}
             action={
               <>
                 <EditClubAction club={club} compact={!rejected} />
