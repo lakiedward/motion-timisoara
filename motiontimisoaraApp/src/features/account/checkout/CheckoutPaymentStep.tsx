@@ -4,6 +4,8 @@ import { formatRonOffer } from '@/lib/money'
 import { stripeConfigured } from '@/lib/stripe'
 import type { PaymentMethod } from '@/api/checkout'
 
+export const ORGANIZER_NO_CARD = '(indisponibil — organizatorul nu primește încă plăți cu cardul)'
+
 export const RADIO =
   'accent-primary focus-visible:outline-ring size-4 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2'
 
@@ -13,6 +15,7 @@ type PaymentMethodsProps = {
   cashBlocked: boolean
   paymentAvailable: boolean
   cardAvailable?: boolean
+  cardNote?: string
   switchMethod: (method: PaymentMethod) => void
 }
 
@@ -22,6 +25,7 @@ export function CheckoutPaymentMethods({
   cashBlocked,
   paymentAvailable,
   cardAvailable = stripeConfigured,
+  cardNote = '(indisponibil)',
   switchMethod,
 }: PaymentMethodsProps) {
   return (
@@ -36,7 +40,7 @@ export function CheckoutPaymentMethods({
           disabled={!cardAvailable}
           onChange={() => switchMethod('CARD')}
         />
-        <span>Card bancar {!cardAvailable && '(indisponibil)'}</span>
+        <span>Card bancar {!cardAvailable && cardNote}</span>
       </label>
       {allowCash && (
         <label className="min-h-touch-target flex items-center gap-3 text-sm">

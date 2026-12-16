@@ -50,6 +50,7 @@ export interface ValidationResponse {
   adult?: AdultValidation | null
   capacity: { available: number | null; requested: number; sufficient: boolean }
   allowCash: boolean
+  cardAvailable?: boolean
 }
 
 export interface CreateEnrollmentResponse {
