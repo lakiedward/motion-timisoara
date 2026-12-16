@@ -100,7 +100,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
         <li>
           <strong>Date tehnice:</strong> adresa IP la vizitarea site-ului, identificatorul
           telefonului pentru notificări, jurnalele de securitate și jurnalul acțiunilor
-          administratorilor (cine a schimbat ce și când, fără valorile schimbate).
+          administratorilor (cine a schimbat ce și când, fără valorile schimbate; la rambursări, și
+          suma și tipul rambursării, fără motivul ei).
         </li>
       </ul>
     ),
