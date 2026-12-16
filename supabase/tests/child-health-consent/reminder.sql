@@ -52,5 +52,24 @@ SELECT public.test_assert(
     'reminder: a due parent whose reminder is already SENT triggers no call');
 DELETE FROM public.child_health_pending WHERE child_id = public.test_uuid(101);
 
+SELECT public.test_assert(EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'child-health-reminder-log-daily'
+        AND command LIKE '%purge_old_child_health_reminder_log%'),
+    'reminder: the daily log retention job is scheduled');
+INSERT INTO public.child_health_reminder_log (parent_id, status, attempts, sent_at, updated_at) VALUES
+    (public.test_uuid(2), 'SENT', 1, now() - INTERVAL '31 days', now() - INTERVAL '31 days'),
+    (public.test_uuid(3), 'FAILED', 2, NULL, now() - INTERVAL '31 days'),
+    (public.test_uuid(4), 'SKIPPED', 1, NULL, now() - INTERVAL '10 days'),
+    (public.test_uuid(7), 'SENT', 1, now() - INTERVAL '31 days', now() - INTERVAL '31 days'),
+    (public.test_uuid(8), 'FAILED', 3, NULL, now() - INTERVAL '31 days');
+INSERT INTO public.child_health_pending (child_id, parent_id, allergies)
+    VALUES (public.test_uuid(701), public.test_uuid(7), 'lactoza');
+SELECT public.test_assert(private.purge_old_child_health_reminder_log() = 2,
+    'reminder: retention deletes finished rows older than 30 days');
+SELECT public.test_assert(
+    (SELECT array_agg(parent_id ORDER BY parent_id) FROM public.child_health_reminder_log)
+        = ARRAY[public.test_uuid(1), public.test_uuid(3), public.test_uuid(4), public.test_uuid(7)],
+    'reminder: retention keeps recent rows, rows still being retried and parents with pending data');
+DELETE FROM public.child_health_pending WHERE child_id = public.test_uuid(701);
+
 \o
 SELECT count(*) AS passed FROM public.test_results;

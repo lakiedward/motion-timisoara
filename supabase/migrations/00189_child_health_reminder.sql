@@ -93,3 +93,35 @@ SELECT cron.schedule(
     '5 8-17 * * *',
     $cron$SELECT public.call_send_health_consent_reminders();$cron$
 );
+
+-- Retention (Livia Legal Motion, approved by Mihai Motion on 2026-12-16): a finished reminder row (SENT, SKIPPED,
+-- or FAILED after 3 attempts) is deleted 30 days after the send or the last attempt. A row whose parent still has
+-- pending data is kept, so the parent is never emailed a second time.
+
+CREATE FUNCTION private.purge_old_child_health_reminder_log()
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_deleted INTEGER;
+BEGIN
+    DELETE FROM public.child_health_reminder_log l
+    WHERE (l.status IN ('SENT', 'SKIPPED') OR (l.status = 'FAILED' AND l.attempts >= 3))
+      AND coalesce(l.sent_at, l.updated_at) <= now() - INTERVAL '30 days'
+      AND NOT EXISTS (SELECT 1 FROM public.child_health_pending p WHERE p.parent_id = l.parent_id);
+    GET DIAGNOSTICS v_deleted = ROW_COUNT;
+    RETURN v_deleted;
+END;
+$$;
+REVOKE ALL ON FUNCTION private.purge_old_child_health_reminder_log() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.purge_old_child_health_reminder_log() TO service_role;
+
+SELECT cron.unschedule('child-health-reminder-log-daily')
+WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'child-health-reminder-log-daily');
+SELECT cron.schedule(
+    'child-health-reminder-log-daily',
+    '40 22 * * *',
+    $cron$SELECT private.purge_old_child_health_reminder_log();$cron$
+);
