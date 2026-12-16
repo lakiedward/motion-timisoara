@@ -4061,6 +4061,7 @@ enrollment_monthly_packages: {
           entity_id: string
           entity_type: string
           id: string
+          source: string
         }[]
       }
       admin_club_invitations: {

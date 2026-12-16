@@ -19,6 +19,7 @@ const NAMED_ACTIONS: Record<string, string> = {
   'club.approve': 'Club aprobat',
   'club.reject': 'Club respins',
   'club.unapprove': 'Aprobare retrasă',
+  'club.resubmit': 'Club retrimis la verificare',
   'club_invitation.revoke': 'Cod de club anulat',
   'user.enable': 'Cont activat',
   'user.disable': 'Cont dezactivat',
@@ -61,6 +62,11 @@ export function actionLabel(entry: Pick<AdminAuditEntry, 'action' | 'entityType'
   if (!operation) return entry.action
   const form = FEMININE.has(entry.entityType) ? operation.feminine : operation.masculine
   return `${entityLabel(entry.entityType)} ${form}`
+}
+
+export function actorLabel(entry: Pick<AdminAuditEntry, 'actorName' | 'source'>) {
+  if (entry.actorName) return entry.actorName
+  return entry.source === 'owner' ? 'Cont șters' : 'Administrator șters'
 }
 
 export function entityLink(entry: Pick<AdminAuditEntry, 'action' | 'entityType' | 'entityId'>) {

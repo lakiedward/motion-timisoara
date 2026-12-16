@@ -391,6 +391,18 @@ so "not found" raises SQLSTATE `PT404` (PostgREST answers HTTP 404) instead of `
 HINT are unchanged. Signatures, SECURITY DEFINER, `search_path` and grants are unchanged; types do not change.
 Isolated test: `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`.
 
+00180 (`codex/feat-club-resubmit`, PR #539) is held by an open branch: `public.resubmit_club`, which writes
+`audit_logs` rows `club.resubmit` with source `owner`. 00181 is held by PR #540 (organizer feedback page).
+
+`00182_admin_audit_owner_resubmit.sql` (branch `codex/feat-admin-audit-owner-resubmit`) is NOT applied remotely
+yet. Apply it after 00170 (applied remotely); it does not need 00180 (before 00180 there are no owner rows to
+show), so either order works. Drops and recreates `public.admin_audit_log(...)` with the same arguments, ADMIN
+check, paging, entity filter and grants, plus a last column `source`; besides the `source = 'admin'` rows it now
+returns owner rows with action `club.resubmit` (no other non-admin rows), so the admin "Jurnal" page shows the
+owner's request for a new review marked "Cerut de proprietar". Adds the partial index
+`audit_logs_owner_resubmit_idx`. Types: `admin_audit_log` returns `source`. Isolated test:
+`pwsh -NoProfile -File supabase/tests/admin-audit-log/run.ps1`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
