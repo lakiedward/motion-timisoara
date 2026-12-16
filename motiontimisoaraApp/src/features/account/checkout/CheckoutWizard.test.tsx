@@ -188,7 +188,7 @@ test.each([true, false])(
     await user.click(await screen.findByRole('checkbox', { name: /Bebe/ }))
     await user.click(screen.getByRole('button', { name: 'Continuă' }))
     const card = screen.getByRole('radio', {
-      name: 'Card bancar (organizatorul nu primește încă plăți cu cardul)',
+      name: 'Card bancar (indisponibil — organizatorul nu primește încă plăți cu cardul)',
     })
     expect(card).toBeDisabled()
     if (allowCash) {
