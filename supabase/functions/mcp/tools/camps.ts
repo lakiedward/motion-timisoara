@@ -265,7 +265,7 @@ export const campTools = [
     name: "list_camp_enrollments",
     title: "Înscrierile la o tabără",
     description:
-      "Participanții înscriși (activi sau în așteptare): nume, vârsta copilului la începutul taberei, copil sau adult, stare. Data nașterii, datele medicale și de contact rămân doar pe site.",
+      "Participanții înscriși (activi sau în așteptare): nume, vârsta copilului la începutul taberei, copil sau adult, stare, data înscrierii. Data nașterii, datele medicale și de contact rămân doar pe site.",
     input: z.object({ campId: id("taberei") }),
     kind: "read",
     roles: ["COACH", "CLUB"],
