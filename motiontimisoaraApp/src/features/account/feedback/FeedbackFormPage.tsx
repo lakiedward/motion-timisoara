@@ -5,12 +5,13 @@ import { ChevronLeft } from 'lucide-react'
 
 import {
   feedbackErrorCode,
-  getMyFeedbackAnswers,
+  getMyFeedbackRoundState,
   getMyOpenFeedbackRounds,
   submitFeedbackAnswer,
   FeedbackError,
   type FeedbackErrorCode,
   type FeedbackRound,
+  type FeedbackRoundState,
 } from '@/api/feedback/parent'
 import { Button } from '@/components/ui/button'
 import { StatusView } from '@/components/ui/status-view'
@@ -21,6 +22,16 @@ import {
   feedbackPromptDetails,
   feedbackPromptTitle,
 } from './feedback-copy'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const STATE_TEXT: Record<Exclude<FeedbackRoundState, 'answered'>, string> = {
+  not_open: new FeedbackError('feedback_not_open').message,
+  closed: new FeedbackError('feedback_closed').message,
+  not_enrolled: new FeedbackError('feedback_not_enrolled').message,
+  dismissed: 'Ai ascuns această cerere de părere din panou.',
+  open: 'Această părere nu mai poate fi trimisă din contul tău.',
+}
 
 const UNAVAILABLE: FeedbackErrorCode[] = [
   'feedback_closed',
@@ -50,6 +61,18 @@ function ThankYou({ again = false }: { again?: boolean }) {
   )
 }
 
+function NotFound() {
+  return (
+    <StatusView
+      state="empty"
+      titleAs="h1"
+      title="Formularul nu există sau nu ai acces"
+      text="Linkul nu este pentru contul tău sau formularul a fost șters."
+      action={<DashboardLink />}
+    />
+  )
+}
+
 function Unavailable({ text }: { text: string }) {
   return (
     <StatusView
@@ -68,11 +91,13 @@ export default function FeedbackFormPage() {
   const [outcome, setOutcome] = useState<'sent' | FeedbackErrorCode | null>(null)
   const rounds = useQuery({ queryKey: FEEDBACK_ROUNDS_KEY, queryFn: getMyOpenFeedbackRounds })
   const round = rounds.data?.find((item) => item.roundId === roundId)
-  const missing = rounds.isSuccess && !round && outcome === null
-  const answers = useQuery({
-    queryKey: FEEDBACK_ANSWERS_KEY,
-    queryFn: getMyFeedbackAnswers,
+  const validId = UUID.test(roundId)
+  const missing = rounds.isSuccess && !round && outcome === null && validId
+  const state = useQuery({
+    queryKey: ['feedback-round-state', roundId],
+    queryFn: () => getMyFeedbackRoundState(roundId),
     enabled: missing,
+    retry: (count, error) => !(error instanceof FeedbackError) && count < 1,
   })
 
   const submit = useMutation({
@@ -96,6 +121,7 @@ export default function FeedbackFormPage() {
   let content
   if (outcome === 'sent') content = <ThankYou />
   else if (outcome === 'feedback_already_sent') content = <ThankYou again />
+  else if (outcome === 'feedback_round_not_found') content = <NotFound />
   else if (outcome) content = <Unavailable text={new FeedbackError(outcome).message} />
   else if (rounds.isPending)
     content = <StatusView state="loading" title="Se încarcă formularul" rows={3} />
@@ -130,18 +156,26 @@ export default function FeedbackFormPage() {
         />
       </>
     )
-  else if (answers.isPending)
+  else if (!validId) content = <NotFound />
+  else if (state.isPending)
     content = <StatusView state="loading" title="Se încarcă formularul" rows={1} />
-  else if (answers.isError)
-    content = (
-      <StatusView
-        state="error"
-        onRetry={() => void answers.refetch()}
-        retrying={answers.isFetching}
-      />
-    )
-  else if (answers.data?.some((answer) => answer.roundId === roundId)) content = <ThankYou again />
-  else content = <Unavailable text="Această părere nu mai poate fi trimisă din contul tău." />
+  else if (state.isError)
+    content =
+      state.error instanceof FeedbackError ? (
+        state.error.code === 'feedback_round_not_found' ? (
+          <NotFound />
+        ) : (
+          <Unavailable text={state.error.message} />
+        )
+      ) : (
+        <StatusView
+          state="error"
+          onRetry={() => void state.refetch()}
+          retrying={state.isFetching}
+        />
+      )
+  else if (state.data === 'answered') content = <ThankYou again />
+  else content = <Unavailable text={STATE_TEXT[state.data]} />
 
   return (
     <div className="mx-auto max-w-xl">

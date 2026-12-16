@@ -146,6 +146,7 @@ on:
       - 'supabase/migrations/00173_camp_course_feedback.sql'
       - 'supabase/tests/camp-course-feedback/**'
       - 'supabase/migrations/00181_feedback_organizer_inbox.sql'
+      - 'supabase/migrations/00184_feedback_push_cut_and_round_state.sql'
       - 'supabase/migrations/00174_admin_feedback_list.sql'
       - 'supabase/tests/admin-feedback-list/**'
       - 'supabase/migrations/00177_club_approval_gate.sql'

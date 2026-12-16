@@ -413,6 +413,17 @@ anonymous and inactive accounts. EXECUTE for authenticated and service_role. No 
 functions are added to `database.types.ts`. Isolated test: `pwsh -NoProfile -File
 supabase/tests/camp-course-feedback/run.ps1` (`organizer.sql` runs after `contract.sql`).
 
+`00184_feedback_push_cut_and_round_state.sql` (branch `codex/fix-feedback-push-and-direct-round`) is NOT applied
+remotely yet. Apply it after 00179 (push body cut); independent of 00180–00183. Replaces
+`private.feedback_push_message` so the cut looks inside the first 61 characters: a name whose 61st character is a
+space keeps its first 60 characters whole instead of losing the last word; all other cut rules are unchanged. Adds
+`public.my_feedback_round_state(uuid)` (STABLE, SECURITY DEFINER, `search_path = ''`, EXECUTE for authenticated
+only): for a round of the calling parent it returns `answered`, `not_open`, `closed`, `not_enrolled`, `dismissed`
+or `open`; a round of another parent and an unknown id both raise `PT404/feedback_round_not_found` (HTTP 404), a
+null id `22023/invalid_request`, a caller that is not an enabled parent `42501/feedback_parent_only`. Types:
+`my_feedback_round_state` added. Isolated test: `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`
+(`round-state.sql` runs after `organizer.sql`).
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
