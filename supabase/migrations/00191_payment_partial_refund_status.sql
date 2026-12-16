@@ -10,7 +10,7 @@
 --    Subscription invoices are unchanged.
 -- 2. The readers that meant "collected" with status = 'SUCCEEDED' also accept PARTIAL, so a partial refund keeps
 --    the same behaviour as before: begin_payment_refund (a second partial refund), get_card_payments_month
---    (monthly card totals) and get_cash_payments (recent confirmed cash).
+--    (monthly card totals), get_cash_payments (recent confirmed cash) and the ACTIVE replay in save_enrollment_batch.
 --    Bodies are the latest ones (00119, 00171, 00169); only the status conditions changed.
 -- 3. Existing payments are corrected from amount_refunded.
 
@@ -285,6 +285,27 @@ BEGIN
     ORDER BY payment.status = 'PENDING' DESC, payment.created_at DESC, payment.id;
 END;
 $$;
+
+-- save_enrollment_batch (00149, patched by 00165 and 00166): the replay of an ACTIVE paid enrollment also accepts a
+-- PARTIAL payment, as it accepted the same payment while it stayed SUCCEEDED. Only this condition is replaced;
+-- stop if it has changed.
+DO $migration$
+DECLARE
+    v_source TEXT := pg_catalog.pg_get_functiondef(
+        'public.save_enrollment_batch(uuid,text,uuid,text,jsonb,jsonb)'::REGPROCEDURE);
+    v_previous TEXT := $previous$                IF v_payment.id IS NULL OR v_payment.status <> 'SUCCEEDED' OR v_snapshot IS NULL$previous$;
+    v_replacement TEXT := $replacement$                IF v_payment.id IS NULL OR v_payment.status NOT IN ('SUCCEEDED', 'PARTIAL') OR v_snapshot IS NULL$replacement$;
+BEGIN
+    v_source := replace(v_source, E'\r\n', E'\n');
+    IF strpos(v_source, v_replacement) > 0 THEN
+        RETURN;
+    END IF;
+    IF strpos(v_source, v_previous) = 0 THEN
+        RAISE EXCEPTION 'Unexpected save_enrollment_batch replay check; reconcile the deployed function before applying 00191';
+    END IF;
+    EXECUTE replace(v_source, v_previous, v_replacement);
+END;
+$migration$;
 
 UPDATE public.payments
 SET status = CASE WHEN amount_refunded >= amount THEN 'REFUNDED' ELSE 'PARTIAL' END,

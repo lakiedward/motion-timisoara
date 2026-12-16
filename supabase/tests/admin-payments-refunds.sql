@@ -66,6 +66,22 @@ CREATE TABLE public.subscription_plans (code TEXT, subscriber_type TEXT, name TE
 CREATE TABLE public.subscriptions (id UUID PRIMARY KEY, club_id UUID, coach_user_id UUID);
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO service_role;
 GRANT UPDATE ON public.payments, public.enrollments TO service_role;
+CREATE FUNCTION public.save_enrollment_batch(p_parent UUID, p_kind TEXT, p_entity UUID, p_method TEXT, p_quotes JSONB, p_billing JSONB)
+RETURNS JSONB
+LANGUAGE plpgsql
+AS $stub$
+DECLARE
+    v_payment public.payments;
+    v_snapshot JSONB;
+BEGIN
+            IF p_kind IS NOT NULL THEN
+                IF v_payment.id IS NULL OR v_payment.status <> 'SUCCEEDED' OR v_snapshot IS NULL THEN
+                    RETURN NULL;
+                END IF;
+            END IF;
+    RETURN NULL;
+END;
+$stub$;
 
 \i /tmp/migrations/00119_admin_payments_refunds.sql
 \i /tmp/migrations/00120_admin_payments_receiver.sql
