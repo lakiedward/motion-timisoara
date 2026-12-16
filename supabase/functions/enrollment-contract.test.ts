@@ -101,10 +101,12 @@ class FakeDatabase {
       { id: "child-b", name: "Copil B", parent_id: "parent", birth_date: "2014-09-01" },
     ],
     profiles: [{ id: "parent", name: "Ana Părinte" }],
-    camps: [{ id: "camp", price: 99999, pricing_mode: "by_age", currency: "RON", capacity: null, allow_cash: true }],
-    courses: [{ id: "course", price_per_session: 1500, currency: "RON", capacity: null, active: true, age_from: null, age_to: null }],
+    camps: [{ id: "camp", price: 99999, pricing_mode: "by_age", currency: "RON", capacity: null, allow_cash: true, coach_id: "coach", club_id: null }],
+    courses: [{ id: "course", price_per_session: 1500, currency: "RON", capacity: null, active: true, age_from: null, age_to: null, coach_id: "coach", club_id: null, payment_recipient: "COACH" }],
     course_packages: [],
-    activities: [{ id: "activity", price: 2500, currency: "RON", capacity: null, active: true }],
+    activities: [{ id: "activity", price: 2500, currency: "RON", capacity: null, active: true, coach_id: "coach", club_id: null, payment_recipient: "COACH" }],
+    coach_profiles: [{ user_id: "coach", stripe_account_id: "acct_coach", stripe_onboarding_complete: true, stripe_charges_enabled: true, stripe_payouts_enabled: true }],
+    clubs: [],
     enrollments: [],
     payments: [],
   };
@@ -322,6 +324,22 @@ Deno.test("a mixed free and paid camp batch charges only the paid child", async 
   equal(paid?.status, "PENDING");
   equal(context.db.tables.payments.find((row) => row.enrollment_id === free?.id)?.status, "SUCCEEDED");
   equal(context.db.tables.payments.find((row) => row.enrollment_id === paid?.id)?.status, "PENDING");
+});
+
+Deno.test("an organizer without Stripe refuses paid card enrollments before writes but keeps cash and free ones", async () => {
+  const context = fixture();
+  context.db.tables.coach_profiles[0].stripe_charges_enabled = false;
+  const validation = await context.validate();
+  equal((await validation.json()).cardAvailable, false);
+  const quoted = await quote(context);
+  const card = await context.create(undefined, quoted.versions);
+  equal([card.status, (await card.json()).code], [409, "CARD_UNAVAILABLE"]);
+  equal(context.db.batchCalls, []);
+  equal((await context.create(undefined, quoted.versions, { paymentMethod: "CASH" })).status, 200);
+  const free = fixture();
+  free.db.tables.coach_profiles[0].stripe_charges_enabled = false;
+  free.db.prices = { "child-a": 0 };
+  equal((await free.create(["child-a"], (await quote(free, ["child-a"])).versions)).status, 200);
 });
 
 Deno.test("an unmatched age rejects the child and the complete creation batch before writes", async () => {

@@ -6,6 +6,7 @@ import { buildCheckoutAcceptance, type ClientAcceptance } from "../_shared/check
 import { offerAcceptsEnrollments, subscriptionInactiveBody } from "../_shared/subscription-access.ts";
 import { requireOfferClubApproved } from "../_shared/club-approval.ts";
 import { createRenewal } from "./renewal.ts";
+import { cardRecipientRefusal } from "../_shared/payment-recipient.ts";
 
 interface EnrollmentRequest {
   kind: "COURSE" | "CAMP" | "ACTIVITY";
@@ -309,6 +310,10 @@ export function createEnrollmentHandler({ db: supabaseAdmin, getUser, getUserRol
     }
     if (quotes.some((price) => body.priceVersions?.[quoteSubjectKey(price)] !== price.priceVersion)) {
       return enrollmentJson({ error: "Prețul s-a schimbat. Revino la Detalii și verifică din nou suma.", code: "PRICE_CHANGED" }, 409);
+    }
+    if (paymentMethod === "CARD" && quotes.some((price) => (price.amount ?? 0) > 0)) {
+      const refusal = await cardRecipientRefusal(supabaseAdmin, kind, entityId);
+      if (refusal) return refusal;
     }
 
     const acceptance = await buildCheckoutAcceptance(supabaseAdmin, kind, entityId, body.acceptance);
