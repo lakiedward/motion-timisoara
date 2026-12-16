@@ -274,6 +274,8 @@ describe('December 15 guides', () => {
         'Cum dau feedback unui copil?',
         'Vreau să las un feedback părintelui',
         'Ce cred părinții despre prețuri?',
+        'Cum las o recenzie?',
+        'Ce părere ai despre aplicație?',
       ].map((question) => [role, question] as const),
     ),
   )('%s: %s does not open the feedback guide', async (role, question) => {
