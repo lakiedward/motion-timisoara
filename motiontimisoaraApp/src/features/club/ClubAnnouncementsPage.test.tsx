@@ -427,7 +427,7 @@ test('numele butoanelor spun despre ce anunț e vorba', async () => {
     screen.getByRole('button', { name: 'Ascunde de părinți anunțul „Cantonament de vară”' }),
   ).toBeInTheDocument()
   expect(
-    screen.getByRole('button', { name: 'Arată părinților anunțul „Bazinul închis”' }),
+    screen.getByRole('button', { name: 'Afișează din nou anunțul „Bazinul închis”' }),
   ).toBeInTheDocument()
   expect(
     screen.getByRole('button', { name: 'Șterge anunțul „Bazinul închis”' }),
@@ -468,7 +468,7 @@ test('cât timp o ascundere e în curs se blochează doar butonul apăsat', asyn
     ).toBeDisabled(),
   )
   expect(
-    screen.getByRole('button', { name: 'Arată părinților anunțul „Bazinul închis”' }),
+    screen.getByRole('button', { name: 'Afișează din nou anunțul „Bazinul închis”' }),
   ).toBeEnabled()
   expect(screen.getByRole('button', { name: 'Șterge anunțul „Cantonament de vară”' })).toBeEnabled()
 })
@@ -486,13 +486,13 @@ test('o apăsare pe alt rând nu redeschide butonul rândului încă în lucru',
     ).toBeDisabled(),
   )
   await user.click(
-    screen.getByRole('button', { name: 'Arată părinților anunțul „Bazinul închis”' }),
+    screen.getByRole('button', { name: 'Afișează din nou anunțul „Bazinul închis”' }),
   )
   expect(
     screen.getByRole('button', { name: 'Ascunde de părinți anunțul „Cantonament de vară”' }),
   ).toBeDisabled()
   expect(
-    screen.getByRole('button', { name: 'Arată părinților anunțul „Bazinul închis”' }),
+    screen.getByRole('button', { name: 'Afișează din nou anunțul „Bazinul închis”' }),
   ).toBeDisabled()
   expect(mockedComuta).toHaveBeenCalledTimes(2)
 })

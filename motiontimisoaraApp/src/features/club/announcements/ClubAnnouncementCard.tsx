@@ -109,7 +109,7 @@ export function ClubAnnouncementCard({
       <AnnouncementMedia atasamente={atasamente} />
       {!a.is_active ? (
         <p className="text-muted-foreground text-sm">
-          Părinții nu mai văd acest anunț. „Arată părinților” îl pune la loc.
+          Părinții nu mai văd acest anunț. „Afișează din nou” îl pune la loc.
         </p>
       ) : stare === 'expired' ? (
         <p className="text-muted-foreground text-sm">
@@ -135,11 +135,11 @@ export function ClubAnnouncementCard({
           variant="outline"
           className="h-touch-target lg:h-9"
           disabled={seAscunde}
-          aria-label={`${a.is_active ? 'Ascunde de părinți' : 'Arată părinților'} anunțul „${a.title}”`}
+          aria-label={`${a.is_active ? 'Ascunde de părinți' : 'Afișează din nou'} anunțul „${a.title}”`}
           onClick={onToggle}
         >
           {a.is_active ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
-          {a.is_active ? 'Ascunde de părinți' : 'Arată părinților'}
+          {a.is_active ? 'Ascunde de părinți' : 'Afișează din nou'}
         </Button>
         <Button
           type="button"

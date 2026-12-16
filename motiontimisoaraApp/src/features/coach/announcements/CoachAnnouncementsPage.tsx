@@ -119,7 +119,7 @@ export default function CoachAnnouncementsPage() {
                 className="mt-3 h-touch-target min-h-touch-target"
                 onClick={() => setComposing(true)}
               >
-                Publică primul anunț
+                Scrie primul anunț
               </Button>
             ) : null
           }
