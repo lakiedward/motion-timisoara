@@ -17,7 +17,11 @@ import { useAuth } from '@/lib/auth-context'
 import { formatRonOffer } from '@/lib/money'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { CheckoutPaymentMethods, CheckoutPaymentStep } from './CheckoutPaymentStep'
+import {
+  CheckoutPaymentMethods,
+  CheckoutPaymentStep,
+  ORGANIZER_NO_CARD,
+} from './CheckoutPaymentStep'
 import { CheckoutOrderSummary, CheckoutPriceReview, type SummaryLine } from './CheckoutOrderSummary'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusView } from '@/components/ui/status-view'
@@ -134,15 +138,18 @@ export default function CheckoutWizard({
     selected.some((cid) => verdictFor(cid)?.severity === 'warning') ||
     (selfSelected && adult?.severity === 'warning')
   const cashAvailable = allowCash && !cashBlocked
-  const preferredMethod = chosenMethod ?? (payment.ready ? initialMethod : 'CASH')
+  const organizerTakesCard = validation?.cardAvailable !== false
+  const cardReady = payment.ready && organizerTakesCard
+  const preferredMethod = chosenMethod ?? (cardReady ? initialMethod : 'CASH')
   const method = preferredMethod === 'CASH' && !cashAvailable ? 'CARD' : preferredMethod
-  const selectedMethodAvailable = method === 'CARD' ? payment.ready : cashAvailable
+  const selectedMethodAvailable = method === 'CARD' ? cardReady : cashAvailable
   const paymentMethods = {
     method,
     allowCash,
     cashBlocked,
-    cardAvailable: payment.ready,
-    paymentAvailable: payment.ready || cashAvailable,
+    cardAvailable: cardReady,
+    cardNote: organizerTakesCard ? undefined : ORGANIZER_NO_CARD,
+    paymentAvailable: cardReady || cashAvailable,
   }
 
   const priceFor = (childId: string) => verdictFor(childId)?.amount
@@ -204,7 +211,7 @@ export default function CheckoutWizard({
         throw new Error('Nu mai sunt locuri suficiente pentru selecția ta.')
       }
 
-      if (!isFree && method === 'CARD' && !payment.ready) {
+      if (!isFree && method === 'CARD' && !cardReady) {
         throw new Error('Plata nu este pregătită. Reîncearcă după încărcarea formularului.')
       }
       if (createdIds.current.length) {
