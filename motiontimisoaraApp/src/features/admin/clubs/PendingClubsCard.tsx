@@ -77,6 +77,7 @@ export function PendingClubsCard({
     onSuccess: (_res, club) => {
       setApproveOpen(false)
       void qc.invalidateQueries({ queryKey: ['admin-clubs'] })
+      void qc.invalidateQueries({ queryKey: ['admin-stats'] })
       toast.success(`Clubul ${club.name} a fost aprobat.`)
     },
     onError: () => toast.error('Nu am putut aproba clubul.'),

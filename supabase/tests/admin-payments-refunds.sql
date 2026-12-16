@@ -64,6 +64,26 @@ CREATE TABLE public.payments (
 );
 CREATE TABLE public.subscription_plans (code TEXT, subscriber_type TEXT, name TEXT);
 CREATE TABLE public.subscriptions (id UUID PRIMARY KEY, club_id UUID, coach_user_id UUID);
+CREATE TABLE public.audit_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(), actor_user_id UUID, target_entity_id UUID NOT NULL,
+    target_entity_type TEXT NOT NULL, action TEXT NOT NULL, timestamp TIMESTAMPTZ NOT NULL DEFAULT now(),
+    metadata JSONB
+);
+CREATE FUNCTION private.write_admin_audit(
+    p_actor UUID, p_action TEXT, p_entity_type TEXT, p_entity_id UUID, p_details JSONB DEFAULT '{}'::JSONB
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+    INSERT INTO public.audit_logs (actor_user_id, target_entity_id, target_entity_type, action, metadata)
+    VALUES (p_actor, p_entity_id, p_entity_type, p_action,
+            coalesce(p_details, '{}'::JSONB) || jsonb_build_object('source', 'admin'));
+END;
+$$;
+REVOKE ALL ON FUNCTION private.write_admin_audit(UUID, TEXT, TEXT, UUID, JSONB) FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO service_role;
 GRANT UPDATE ON public.payments, public.enrollments TO service_role;
 
@@ -72,6 +92,7 @@ GRANT UPDATE ON public.payments, public.enrollments TO service_role;
 \i /tmp/migrations/00124_active_admin_guards.sql
 \i /tmp/migrations/00186_admin_payments_actual_receiver.sql
 \i /tmp/migrations/00187_admin_payments_commission.sql
+\i /tmp/migrations/00190_admin_refund_audit.sql
 
 INSERT INTO public.profiles (id, role, name, email) VALUES
     ('00000000-0000-0000-0000-0000000000a1', 'ADMIN', 'Laki Admin', 'admin@example.test'),
@@ -239,6 +260,75 @@ BEGIN
        OR (SELECT stripe_refund_id FROM public.payment_refunds WHERE id = v_refund.id) <> 're_inv1' THEN
         RAISE EXCEPTION 'Invoice refund must be matched by its row id and settle the invoice';
     END IF;
+END;
+$$;
+RESET ROLE;
+
+DO $$
+DECLARE
+    v_kinds TEXT;
+BEGIN
+    IF (SELECT count(*) FROM public.audit_logs WHERE action = 'payment.refund') <> 5 THEN
+        RAISE EXCEPTION 'Five admin refunds succeeded, so five log rows: %',
+            (SELECT jsonb_agg(metadata) FROM public.audit_logs);
+    END IF;
+    SELECT string_agg(concat_ws(':', target_entity_type, metadata ->> 'method', metadata ->> 'amount',
+                                metadata ->> 'refund_kind'), ',' ORDER BY metadata ->> 'amount', metadata ->> 'method')
+      INTO v_kinds
+      FROM public.audit_logs WHERE action = 'payment.refund';
+    IF v_kinds <> 'payments:CARD:10000:total,payments:CASH:2500:partial,payments:CARD:30000:partial,subscription_invoices:CARD:34900:total,payments:CASH:5000:total' THEN
+        RAISE EXCEPTION 'Refund log rows are wrong: %', v_kinds;
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.audit_logs WHERE action = 'payment.refund'
+               AND (actor_user_id <> '00000000-0000-0000-0000-0000000000a1' OR metadata ? 'reason'
+                    OR metadata ->> 'source' <> 'admin' OR metadata ->> 'refund_id' IS NULL)) THEN
+        RAISE EXCEPTION 'Refund rows must name the admin, keep the refund id and leave out the reason';
+    END IF;
+    UPDATE public.payment_refunds SET status = 'succeeded' WHERE status = 'succeeded';
+    IF (SELECT count(*) FROM public.audit_logs WHERE action = 'payment.refund') <> 5 THEN
+        RAISE EXCEPTION 'A refund that is already succeeded must not be logged again';
+    END IF;
+    UPDATE public.payment_refunds SET status = 'failed' WHERE stripe_refund_id = 're_test1';
+    IF (SELECT count(*) FROM public.audit_logs WHERE action = 'payment.refund_fail') <> 1
+       OR (SELECT metadata ->> 'refund_kind' FROM public.audit_logs WHERE action = 'payment.refund_fail') <> 'failed'
+       OR (SELECT (metadata ->> 'amount')::BIGINT FROM public.audit_logs WHERE action = 'payment.refund_fail') <> 30000
+       OR (SELECT actor_user_id FROM public.audit_logs WHERE action = 'payment.refund_fail') <> '00000000-0000-0000-0000-0000000000a1' THEN
+        RAISE EXCEPTION 'A succeeded refund that Stripe later fails must add a failed row: %',
+            (SELECT jsonb_agg(metadata) FROM public.audit_logs WHERE action = 'payment.refund_fail');
+    END IF;
+    UPDATE public.payment_refunds SET status = 'failed' WHERE stripe_refund_id = 're_test1';
+    UPDATE public.payment_refunds SET status = 'failed' WHERE stripe_refund_id = 're_dash1';
+    IF (SELECT count(*) FROM public.audit_logs WHERE action LIKE 'payment.refund%') <> 6 THEN
+        RAISE EXCEPTION 'A repeated failure or a failed Stripe dashboard refund must not be logged';
+    END IF;
+    UPDATE public.payment_refunds SET status = 'succeeded' WHERE stripe_refund_id = 're_test1';
+    IF (SELECT count(*) FROM public.audit_logs WHERE action = 'payment.refund') <> 6
+       OR (SELECT count(*) FROM public.audit_logs WHERE action = 'payment.refund_fail') <> 1 THEN
+        RAISE EXCEPTION 'A refund that succeeds again after a failure must be logged again';
+    END IF;
+END;
+$$;
+
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE
+    v_row RECORD;
+BEGIN
+    PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', true);
+    SELECT * INTO v_row FROM public.admin_audit_log(NULL, NULL, 'subscription_invoices', 50);
+    IF v_row.action <> 'payment.refund' OR v_row.actor_name <> 'Laki Admin' OR v_row.source <> 'admin'
+       OR v_row.details <> '{"amount": 34900, "currency": "RON", "method": "CARD", "refund_kind": "total"}'::JSONB THEN
+        RAISE EXCEPTION 'The log must show the refund amount and kind: %', row_to_json(v_row);
+    END IF;
+    IF (SELECT count(*) FROM public.admin_audit_log(NULL, NULL, 'payments', 50)) <> 6 THEN
+        RAISE EXCEPTION 'The payments filter must return the five payment refunds and the failed one';
+    END IF;
+    IF (SELECT details ->> 'refund_kind' FROM public.admin_audit_log(NULL, NULL, 'payments', 50)
+        WHERE action = 'payment.refund_fail') <> 'failed' THEN
+        RAISE EXCEPTION 'The failed refund row must carry its details';
+    END IF;
+    PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c1', true);
+    PERFORM pg_temp.expect_error($q$SELECT * FROM public.admin_audit_log()$q$, '42501');
 END;
 $$;
 RESET ROLE;

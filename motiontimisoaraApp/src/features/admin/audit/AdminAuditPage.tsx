@@ -20,6 +20,7 @@ import {
   entityLabel,
   entityLink,
   formatAuditTime,
+  refundLine,
 } from './audit-labels'
 import { fieldList } from './audit-fields'
 
@@ -28,6 +29,7 @@ const TOUCH = 'h-touch-target min-h-touch-target lg:h-9 lg:min-h-9'
 function AuditRow({ entry }: { entry: AdminAuditEntry }) {
   const link = entityLink(entry)
   const fields = fieldList(entry.columns)
+  const refund = refundLine(entry)
   return (
     <li className="flex min-w-0 items-start gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">
@@ -44,6 +46,7 @@ function AuditRow({ entry }: { entry: AdminAuditEntry }) {
           {' · '}
           {entityLabel(entry.entityType)}
         </p>
+        {refund && <p className="text-muted-foreground text-xs tabular-nums">{refund}</p>}
         {fields && <p className="text-muted-foreground truncate text-xs">Câmpuri: {fields}</p>}
       </div>
       {link && (

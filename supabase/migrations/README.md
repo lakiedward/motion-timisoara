@@ -495,8 +495,20 @@ emails), listing every affected child, with the deletion date in Romanian time. 
 means off. A failed send is retried at the next hourly runs, at most 3 attempts, all within the 24 hours of the first attempt's Resend idempotency key. Isolated test: the
 `child-health-consent` suite applies 00189 after 00188 (`reminder.sql`). Retention: pg_cron `child-health-reminder-log-daily` (22:40 UTC) deletes a finished reminder row 30 days after the send or the last attempt, unless the parent still has pending data.
 
+`00190_admin_refund_audit.sql` (branch `codex/feat-admin-refund-audit`) is NOT applied remotely yet. Apply it
+after 00119, 00170 and 00182; it does not depend on 00187–00189. The trigger
+`payment_refunds_admin_audit` writes `payment.refund` to `audit_logs` (through `private.write_admin_audit`) when a
+refund started by an admin becomes succeeded: cash at once, card when admin-refund-payment or the Stripe webhook
+settles it. The row names the admin and the payment or subscription invoice, with amount, currency, method and
+`refund_kind` (total or partial); the reason is not copied. A refund that Stripe reports as succeeded and later
+as failed or canceled adds a second row, `payment.refund_fail` (`refund_kind` failed), shown as "Rambursare eșuată
+în Stripe". `admin_audit_log(...)` is dropped and created again
+with a new last column `details` (refund amount and kind, NULL for other actions); Admin → Jurnal shows
+"Rambursare totală" / "Rambursare parțială" / "Rambursare eșuată în Stripe" with the amount. Types:
+`admin_audit_log` returns `details`. Isolated test: `pwsh -NoProfile -File supabase/tests/run-admin-payments-refunds.ps1`.
+
 `00192_child_health_pending_blank_whitespace.sql` (branch `codex/child-health-blank-whitespace`) is NOT applied
-remotely yet. Apply it after 00188 (and 00189), in the same release. 00188 kept a health field that held only tabs
+remotely yet. Apply it after 00190 (it only needs 00188), in the same release as 00188 and 00189. 00188 kept a health field that held only tabs
 or line breaks (btrim removes only spaces) as pending data; 00192 empties such fields in `child_health_pending` and
 deletes a row left with no field. Real text is unchanged and a second run changes nothing. Isolated test: the
 `child-health-consent` suite applies 00192 last (`whitespace.sql`).

@@ -1,6 +1,6 @@
 -- 00192 — A health field that holds only whitespace (tabs, line breaks, spaces) is empty, not health data.
 --
--- Number 00192, reserved in Shared/Motion/migratii-rezervate.md. Apply after 00188 (and 00189 when it ships).
+-- Number 00192, reserved in Shared/Motion/migratii-rezervate.md. Apply after 00188 (it reads child_health_pending).
 --
 -- 00188 moved existing values to public.child_health_pending with nullif(btrim(value), ''), and btrim() removes
 -- only spaces, so a value such as E'\t \n' was kept as pending health data and would come back on consent
