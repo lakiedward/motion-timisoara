@@ -495,6 +495,12 @@ emails), listing every affected child, with the deletion date in Romanian time. 
 means off. A failed send is retried at the next hourly runs, at most 3 attempts, all within the 24 hours of the first attempt's Resend idempotency key. Isolated test: the
 `child-health-consent` suite applies 00189 after 00188 (`reminder.sql`). Retention: pg_cron `child-health-reminder-log-daily` (22:40 UTC) deletes a finished reminder row 30 days after the send or the last attempt, unless the parent still has pending data.
 
+`00192_child_health_pending_blank_whitespace.sql` (branch `codex/child-health-blank-whitespace`) is NOT applied
+remotely yet. Apply it after 00188 (and 00189), in the same release. 00188 kept a health field that held only tabs
+or line breaks (btrim removes only spaces) as pending data; 00192 empties such fields in `child_health_pending` and
+deletes a row left with no field. Real text is unchanged and a second run changes nothing. Isolated test: the
+`child-health-consent` suite applies 00192 last (`whitespace.sql`).
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

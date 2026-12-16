@@ -26,7 +26,7 @@ try {
     }
     if (-not $ready) { throw 'Isolated PostgreSQL did not become ready within 30 seconds.' }
     Invoke-TestDocker -DockerArguments @('cp', $migrationRoot, "${containerName}:/tmp/migrations")
-    foreach ($file in @('bootstrap.sql', 'replay.sh', 'seed.sql', 'contract.sql', 'reminder.sql')) {
+    foreach ($file in @('bootstrap.sql', 'replay.sh', 'seed.sql', 'contract.sql', 'reminder.sql', 'whitespace.sql')) {
         Invoke-TestDocker -DockerArguments @('cp', (Join-Path $PSScriptRoot $file), "${containerName}:/tmp/$file")
     }
     Invoke-TestDocker -DockerArguments @('exec', $containerName, 'sh', '/tmp/replay.sh', $database, '00188')
@@ -35,6 +35,7 @@ try {
     Invoke-TestSql -Path '/tmp/contract.sql'
     Invoke-TestSql -Path '/tmp/migrations/00189_child_health_reminder.sql'
     Invoke-TestSql -Path '/tmp/reminder.sql'
+    Invoke-TestSql -Path '/tmp/whitespace.sql'
     Write-Output 'All isolated child-health-consent SQL tests passed.'
 } finally {
     & docker rm --force --volumes $containerName *> $null
