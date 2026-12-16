@@ -122,6 +122,7 @@ Deno.test("an active course enrollment gets a renewal quote at today's price per
   equal(body.renewal.priceVersion, expected.priceVersion, "Same snapshot as the server will accept");
   equal(body.renewal.name, "Copil A", "Child name");
   equal(body.renewal.openPayment, null, "No open payment");
+  equal(body.cardAvailable, true, "A connected coach takes cards");
 });
 
 Deno.test("a renewal is refused for another family, an unpaid enrollment or an invalid quantity", async () => {
@@ -176,7 +177,9 @@ Deno.test("a card renewal needs billing details", async () => {
 Deno.test("a card renewal is refused before saving when the coach cannot receive cards", async () => {
   const { create, validate, db } = setup();
   db.tables.coach_profiles[0].stripe_payouts_enabled = false;
-  const quote = (await (await validate({ renewEnrollmentId: UUIDS["enr-active"], sessionPackageSize: 4 })).json()).renewal;
+  const validation = await (await validate({ renewEnrollmentId: UUIDS["enr-active"], sessionPackageSize: 4 })).json();
+  equal(validation.cardAvailable, false, "The quote tells the app the card is unavailable");
+  const quote = validation.renewal;
   const response = await create({ renewEnrollmentId: UUIDS["enr-active"], sessionPackageSize: 4, paymentMethod: "CARD",
     priceVersion: quote.priceVersion, billingDetails: billing, acceptance: { termsVersion: TERMS_VERSION, rulesFingerprint: "none" } });
   equal(response.status, 409, "Card renewal refused");
