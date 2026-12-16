@@ -448,6 +448,16 @@ after 00183, whose `admin_clubs()` it recreates with the same ADMIN check, rows,
 00184. The admin club list can then be searched by owner name or email. Types: `admin_clubs` returns the four
 columns. Isolated test: `pwsh -NoProfile -File supabase/tests/admin-club-rejection/run.ps1` (checks in `owner.sql`).
 
+`00186_admin_payments_actual_receiver.sql` (branch `codex/fix-admin-payment-receiver`) is NOT applied remotely
+yet. Apply it after 00124, whose `get_admin_payments(from, to)` it drops and creates again with the same ADMIN check,
+interval check, rows, order and grants. "Banii merg la" in Admin → Plăți now names the account that received the
+money: a card payment with a Connect destination is matched by `stripe_account_id` to the offer's club or coach
+(then to any club or coach with that account, else "Cont Stripe necunoscut"); a card payment without one stays
+"Motion România"; a cash payment follows `payment_recipient` of the course or activity (camps and competitions:
+their club, else their coach). New last column
+`receiver_kind` (PLATFORM, CLUB, COACH, UNKNOWN), used by the refund text. Types: `get_admin_payments` returns
+`receiver_kind`. Isolated test: `pwsh -NoProfile -File supabase/tests/run-admin-payments-refunds.ps1`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

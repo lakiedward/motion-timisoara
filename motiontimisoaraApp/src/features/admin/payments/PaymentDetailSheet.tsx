@@ -63,7 +63,23 @@ function feeNote(payment: AdminPayment) {
   if (!payment.transferred) {
     return 'Banii se întorc pe card în 5–10 zile lucrătoare. Plata a intrat în contul Motion România, pentru că organizatorul nu avea plățile Stripe active, așa că suma iese din contul platformei. Costul Stripe nu se întoarce la rambursare.'
   }
-  return `Banii se întorc pe card în 5–10 zile lucrătoare. Partea lui ${payment.receiver_name} se retrage din contul lui Stripe. Costul Stripe nu se întoarce la rambursare: îl suportă antrenorul sau clubul.`
+  const back = 'Banii se întorc pe card în 5–10 zile lucrătoare.'
+  if (payment.receiver_kind === 'CLUB') {
+    return `${back} Partea clubului ${payment.receiver_name} se retrage din contul lui Stripe. Costul Stripe nu se întoarce la rambursare: îl suportă clubul.`
+  }
+  if (payment.receiver_kind === 'COACH') {
+    return `${back} Partea antrenorului ${payment.receiver_name} se retrage din contul lui Stripe. Costul Stripe nu se întoarce la rambursare: îl suportă antrenorul.`
+  }
+  if (payment.receiver_kind === 'UNKNOWN') {
+    return `${back} Partea organizatorului se retrage din contul Stripe care a primit plata, dar acel cont nu mai e al niciunui club sau antrenor din Motion. Verifică în Stripe înainte să rambursezi.`
+  }
+  return `${back} Partea lui ${payment.receiver_name} se retrage din contul lui Stripe. Costul Stripe nu se întoarce la rambursare: îl suportă antrenorul sau clubul.`
+}
+
+function receiverLabel(payment: AdminPayment) {
+  if (payment.receiver_kind === 'CLUB') return `${payment.receiver_name} (club)`
+  if (payment.receiver_kind === 'COACH') return `${payment.receiver_name} (antrenor)`
+  return payment.receiver_name
 }
 
 function History({ payment }: { payment: AdminPayment }) {
@@ -341,7 +357,7 @@ export function PaymentDetailSheet({
         ['Pentru', describe(payment)],
         ['Metodă', payment.method === 'CARD' ? `Card prin Stripe · ${cardLabel(payment)}` : 'Cash'],
         ['Când', when(paymentTime(payment))],
-        ['Banii merg la', payment.receiver_name],
+        ['Banii merg la', receiverLabel(payment)],
         [
           'Cost Stripe reținut',
           payment.stripe_fee_amount != null

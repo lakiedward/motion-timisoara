@@ -126,6 +126,25 @@ test('o plată fără contul Stripe al organizatorului se rambursează din contu
   expect(within(sheet).queryByText(/îl suportă antrenorul sau clubul/)).not.toBeInTheDocument()
 })
 
+test.each([
+  ['COACH', 'Matei Ionescu', 'Matei Ionescu (antrenor)', /Partea antrenorului Matei Ionescu se retrage.*îl suportă antrenorul\./],
+  ['CLUB', 'Club Delfinii', 'Club Delfinii (club)', /Partea clubului Club Delfinii se retrage.*îl suportă clubul\./],
+  ['UNKNOWN', 'Cont Stripe necunoscut', 'Cont Stripe necunoscut', /nu mai e al niciunui club sau antrenor din Motion\. Verifică în Stripe/],
+] as const)('primitorul %s apare în detaliu și în textul de rambursare', async (kind, name, label, note) => {
+  const user = userEvent.setup()
+  vi.mocked(getAdminPayments).mockResolvedValue([
+    adminPayment({ receiver_kind: kind, receiver_name: name }),
+  ])
+  renderPage()
+
+  await user.click(await screen.findByRole('button', { name: /Detalii plată Andreea Popescu/ }))
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getByText(label)).toBeInTheDocument()
+  await user.click(within(sheet).getByRole('button', { name: 'Rambursează' }))
+  expect(within(sheet).getByText(note)).toBeInTheDocument()
+  expect(within(sheet).queryByText(/îl suportă antrenorul sau clubul/)).not.toBeInTheDocument()
+})
+
 test('rambursarea totală poate anula și înscrierea', async () => {
   const user = userEvent.setup()
   vi.mocked(getAdminPayments).mockResolvedValue([adminPayment()])

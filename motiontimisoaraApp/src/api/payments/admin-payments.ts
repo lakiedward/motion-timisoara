@@ -44,7 +44,10 @@ export type AdminPayment = {
   enrollment_status: string | null
   refunds: AdminRefund[]
   transferred: boolean
+  receiver_kind?: AdminPaymentReceiverKind
 }
+
+export type AdminPaymentReceiverKind = 'PLATFORM' | 'CLUB' | 'COACH' | 'UNKNOWN'
 
 export type PaymentRange = { from: string; to: string }
 
