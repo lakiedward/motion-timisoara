@@ -399,8 +399,8 @@ describe('December 15 guides', () => {
     for (const role of ['COACH', 'CLUB'] as const) {
       const steps =
         allowedGuide(`${role.toLowerCase()}.card-payments`, role, 'web')?.steps.join(' ') ?? ''
-      expect(steps, role).toContain('nu pot alege „Card bancar” la tabere și cursuri')
-      expect(steps, role).toContain('nici la înscriere, nici la reînnoire')
+      expect(steps, role).toContain('nu pot alege „Card bancar” la cursuri, activități și tabere')
+      expect(steps, role).toContain('nici la înscriere, nici când cumpără ședințe noi')
       expect(steps, role).toContain('organizatorul nu primește încă plăți cu cardul')
     }
   })
