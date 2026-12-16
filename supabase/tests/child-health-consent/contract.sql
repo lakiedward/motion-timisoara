@@ -43,7 +43,7 @@ SELECT public.test_assert(
     'migration: no child keeps health data without consent');
 SELECT public.test_assert(
     (SELECT array_agg(child_id ORDER BY child_id) FROM public.child_health_pending)
-        = ARRAY[public.test_uuid(101), public.test_uuid(103), public.test_uuid(201)],
+        = ARRAY[public.test_uuid(101), public.test_uuid(103), public.test_uuid(201), public.test_uuid(701)],
     'migration: only children with real health data get a pending row');
 SELECT public.test_assert(
     (SELECT (allergies, medical_notes, dietary_restrictions) FROM public.child_health_pending
@@ -160,15 +160,35 @@ SELECT public.test_assert(
 SELECT public.test_act_as(3);
 SELECT public.test_assert(
     public.test_hint($$SELECT public.set_child_health_consent(public.test_uuid(101), false, '1.0')$$)
-        = '42501/health_consent_parent_only',
-    'a coach cannot call the consent RPC');
+        = 'P0002/child_not_found',
+    'a coach cannot act on a child they do not own');
 SELECT public.test_assert(public.test_count('SELECT 1 FROM public.child_health_pending') = 0
         AND public.test_count('SELECT 1 FROM public.child_consent_events') = 0,
     'a coach reads no pending data and no consent events');
 
+SELECT public.test_act_as(7);
+SELECT public.test_assert(public.set_child_health_consent(public.test_uuid(701), true, '1.0') IS NOT NULL,
+    'a coach account that owns the child gives consent');
+SELECT public.test_assert((SELECT allergies = 'lactoza' FROM public.children WHERE id = public.test_uuid(701)),
+    'the owner coach gets the pending data back');
+SELECT public.test_assert(public.set_child_health_consent(public.test_uuid(701), false, '1.0') IS NULL,
+    'a coach account that owns the child withdraws consent');
+SELECT public.test_assert(
+    (SELECT allergies IS NULL AND health_consent_at IS NULL FROM public.children WHERE id = public.test_uuid(701)),
+    'withdrawal by the owner coach empties the fields');
+SELECT public.test_assert(
+    public.test_count($$SELECT 1 FROM public.child_consent_events WHERE child_id = public.test_uuid(701)$$) = 2,
+    'the owner coach records GIVEN and WITHDRAWN events');
+
+SELECT public.test_act_as(8);
+SELECT public.test_assert(
+    public.test_hint($$SELECT public.set_child_health_consent(public.test_uuid(801), true, '1.0')$$)
+        = '42501/health_consent_parent_only',
+    'a disabled account cannot call the consent RPC');
+
 SELECT public.test_act_as(4);
 SELECT public.test_assert(public.test_count('SELECT 1 FROM public.child_health_pending') = 1
-        AND public.test_count('SELECT 1 FROM public.child_consent_events') = 3,
+        AND public.test_count('SELECT 1 FROM public.child_consent_events') = 5,
     'the admin reads all pending rows and consent events');
 
 RESET ROLE;
