@@ -46,6 +46,7 @@ function stats(over: Partial<AdminStats> = {}): AdminStats {
     users: cell(0),
     coaches: cell(0),
     clubs: cell(0),
+    pendingClubs: cell(0),
     courses: cell(0),
     camps: cell(0),
     competitions: cell(0),
@@ -60,6 +61,7 @@ function failedStats(): AdminStats {
     users: cell(null, 'Nu am putut încărca numărul de utilizatori.'),
     coaches: cell(null, 'Nu am putut încărca numărul de antrenori.'),
     clubs: cell(null, 'Nu am putut încărca numărul de cluburi.'),
+    pendingClubs: cell(null, 'Nu am putut încărca cluburile de aprobat.'),
     courses: cell(null, 'Nu am putut încărca numărul de cursuri.'),
     camps: cell(null, 'Nu am putut încărca numărul de tabere.'),
     competitions: cell(null, 'Nu am putut încărca numărul de concursuri.'),
@@ -79,7 +81,7 @@ test('titlul rămâne Administrare, cu un singur h1 și subtitlul de ansamblu', 
   expect(screen.queryByRole('link', { name: 'Profil administrator' })).not.toBeInTheDocument()
 })
 
-test('cele 8 contoare duc la secțiunile lor, Antrenori filtrat pe COACH', async () => {
+test('cele 9 contoare duc la secțiunile lor, Antrenori filtrat pe COACH', async () => {
   mockedStats.mockResolvedValue(
     stats({ users: cell(4), coaches: cell(1), clubs: cell(2), courses: cell(3), camps: cell(5) }),
   )
@@ -113,6 +115,19 @@ test('cele 8 contoare duc la secțiunile lor, Antrenori filtrat pe COACH', async
   expect(screen.getByText('Active și neexpirate')).toBeInTheDocument()
   expect(screen.queryByText(/ultimii utilizatori/i)).not.toBeInTheDocument()
   expect(screen.queryByText(/scurtături/i)).not.toBeInTheDocument()
+})
+
+test('Cluburi de aprobat stă lângă Cluburi și duce la lista din Cluburi', async () => {
+  mockedStats.mockResolvedValue(stats({ clubs: cell(5), pendingClubs: cell(2) }))
+  renderDashboard()
+  const link = await screen.findByRole('link', {
+    name: 'Cluburi de aprobat, 2, Așteaptă verificarea ta',
+  })
+  expect(link).toHaveAttribute('href', '/admin/clubs')
+  expect(link).toHaveAttribute('data-testid', 'admin-stat-cluburi-de-aprobat')
+  const organizatori = screen.getByRole('heading', { level: 2, name: 'Organizatori' }).parentElement!
+  const ids = [...organizatori.querySelectorAll('[data-testid]')].map((el) => el.getAttribute('data-testid'))
+  expect(ids).toEqual(['admin-stat-cluburi', 'admin-stat-cluburi-de-aprobat', 'admin-stat-coduri'])
 })
 
 test('Antrenori și Cursuri au iconițe diferite', async () => {
@@ -202,6 +217,7 @@ test('contoarele stau în 3 grupuri, 1 coloană pe telefon și 3 pe desktop, fie
     'admin-stat-utilizatori',
     'admin-stat-antrenori',
     'admin-stat-cluburi',
+    'admin-stat-cluburi-de-aprobat',
     'admin-stat-cursuri',
     'admin-stat-tabere',
     'admin-stat-concursuri',
