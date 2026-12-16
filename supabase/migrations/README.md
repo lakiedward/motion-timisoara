@@ -391,6 +391,16 @@ so "not found" raises SQLSTATE `PT404` (PostgREST answers HTTP 404) instead of `
 HINT are unchanged. Signatures, SECURITY DEFINER, `search_path` and grants are unchanged; types do not change.
 Isolated test: `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`.
 
+`00181_feedback_organizer_inbox.sql` (branch `codex/feat-feedback-organizer`) is NOT applied remotely yet. Apply it
+after 00173 (feedback tables, `private.caller_feedback_access`); independent of 00174–00180. Adds
+`private.feedback_offer_reads` (per account and offer, when the account last opened the answers; RLS on, no client
+grants, cascades with the profile), `public.my_offer_feedback_summary()` (offers the caller reads as OWNER or COACH:
+title, visible answers, average, new visible answers since the last visit, latest answer; admin access alone returns
+nothing) and `public.mark_offer_feedback_seen(text, uuid)` (any account with access; 42501 otherwise). Both refuse
+anonymous and inactive accounts. EXECUTE for authenticated and service_role. No existing object changes; both
+functions are added to `database.types.ts`. Isolated test: `pwsh -NoProfile -File
+supabase/tests/camp-course-feedback/run.ps1` (`organizer.sql` runs after `contract.sql`).
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
