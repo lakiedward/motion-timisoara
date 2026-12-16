@@ -255,7 +255,7 @@ UPDATE public.camps SET title = 'Tabara de vara pentru copii pasionati de inot s
     WHERE id = (SELECT camp_id FROM public.feedback_rounds WHERE id = public.test_round('CAMP', 7003, 4));
 SELECT public.test_assert((SELECT p ->> 'body' = 'Cum a fost tabăra Tabara de vara pentru copii pasionati de inot si ciclism…? Spune-ne în 1 minut.'
     FROM public.test_push_payload(public.test_round('CAMP', 7003, 4), 4) p), 'push: a long name is cut at the last whole word, with no space before the question mark');
-UPDATE public.camps SET title = 'Tabara de vara pentru copii pasionati de inot si ciclism, la mare'
+UPDATE public.camps SET title = 'Tabara de vara pentru copii pasionati de inot si ciclism - mare si munte'
     WHERE id = (SELECT camp_id FROM public.feedback_rounds WHERE id = public.test_round('CAMP', 7003, 4));
 SELECT public.test_assert((SELECT p ->> 'body' = 'Cum a fost tabăra Tabara de vara pentru copii pasionati de inot si ciclism…? Spune-ne în 1 minut.'
     FROM public.test_push_payload(public.test_round('CAMP', 7003, 4), 4) p), 'push: punctuation left at the cut is dropped');

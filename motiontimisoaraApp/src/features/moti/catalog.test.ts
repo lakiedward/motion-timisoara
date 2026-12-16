@@ -234,6 +234,70 @@ describe('December 15 guides', () => {
     }
   })
 
+  test.each([
+    ['CLUB', 'De ce a fost respins clubul meu?', 'club.club-rejected'],
+    ['CLUB', 'Ce fac dacă mi-a fost retrasă aprobarea clubului?', 'club.club-rejected'],
+    ['CLUB', 'Cum retrimit clubul la verificare?', 'club.club-rejected'],
+    ['CLUB', 'Unde văd motivul respingerii?', 'club.club-rejected'],
+    ['COACH', 'De ce a fost respins clubul meu?', 'coach.own-club'],
+    ['COACH', 'Cum retrimit clubul la verificare?', 'coach.own-club'],
+  ] as const)('%s: %s → %s', async (role, question, id) => {
+    expect(await ask(role, question)).toMatchObject({ kind: 'guide', guide: { id } })
+  })
+
+  test.each(
+    (['CLUB', 'COACH'] as const).flatMap((role) =>
+      [
+        'Plata a fost respinsă',
+        'Cardul a fost respins',
+        'Cererea de înscriere a fost respinsă',
+        'Antrenorul a fost respins',
+        'De ce a fost respinsă plata cu cardul?',
+        'Stripe a respins verificarea clubului',
+        'Invitația clubului a fost respinsă',
+        'Am retras cursul din club, mai apare?',
+        'Cum retrag oferta clubului?',
+        'Un părinte și-a retras copilul din club',
+        'Cum resping o cerere de înscriere?',
+      ].map((question) => [role, question] as const),
+    ),
+  )('%s: %s does not open a rejected club guide', async (role, question) => {
+    const answer = await ask(role, question)
+    expect(JSON.stringify(answer)).not.toContain('club-rejected')
+    expect(answer.kind === 'guide' ? answer.guide.id : answer.kind).not.toBe('coach.own-club')
+  })
+
+  test.each(['CLUB', 'COACH'] as const)(
+    '%s: a rejected card payment still opens card payments',
+    async (role) => {
+      expect(await ask(role, 'De ce a fost respinsă plata cu cardul?')).toMatchObject({
+        kind: 'guide',
+        guide: { id: `${role.toLowerCase()}.card-payments` },
+      })
+    },
+  )
+
+  test('the rejected club guide uses the screen texts and keeps existing enrollments', () => {
+    const guide = allowedGuide('club.club-rejected', 'CLUB', 'web')
+    const text = `${guide?.answer} ${guide?.steps.join(' ')}`
+    for (const label of [
+      '„Clubul tău a fost respins”',
+      '„Aprobarea clubului a fost retrasă”',
+      '„Motiv”',
+      '„Corectează profilul clubului”',
+      '„Retrimite la verificare”',
+      '„Clubul a fost retrimis la verificare.”',
+      '„Clubul tău așteaptă aprobarea”',
+      'înscrierile existente rămân',
+    ])
+      expect(text).toContain(label)
+    expect(guide?.destination.path).toBe('/club/profile')
+    expect(allowedGuide('club.club-rejected', 'COACH', 'web')).toBeUndefined()
+    expect(allowedGuide('coach.own-club', 'COACH', 'web')?.steps.join(' ')).toContain(
+      '„Retrimite la verificare”',
+    )
+  })
+
   test('no guide mentions a Motion subscription in its answer or steps', () => {
     for (const guide of MOTI_GUIDES) {
       expect(`${guide.answer} ${guide.steps.join(' ')}`, guide.id).not.toMatch(/abonament/i)

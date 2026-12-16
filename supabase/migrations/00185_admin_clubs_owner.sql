@@ -1,5 +1,5 @@
 -- The admin club list can be searched by the club owner (name or email of the account that owns the club).
--- Number 00185: 00183 is the highest number on master and 00184 is held by PR #546 (feedback); independent.
+-- Number 00185 follows 00184 (feedback push cut and round state); the two are independent.
 -- Builds on 00183 (admin_clubs with the current and the previous rejection).
 --
 -- public.admin_clubs()

@@ -431,11 +431,21 @@ plus the latest history row of each club: `previous_rejection_kind`, `previous_r
 The admin "De aprobat" list shows them for a resubmitted club. Types: `admin_clubs` returns the six columns.
 Isolated test: `pwsh -NoProfile -File supabase/tests/admin-club-rejection/run.ps1` (checks in `resubmit.sql`).
 
-`00185_admin_clubs_owner.sql` (branch `codex/feat-admin-club-search-owner`) is NOT applied remotely yet. Number
-00185 because 00184 belongs to PR #546 (feedback); the two are independent. Apply it after 00183, whose
-`admin_clubs()` it recreates with the same ADMIN check, rows, order, grants and columns, plus `owner_user_id`,
-`owner_name`, `owner_email` and `owner_role` of the account that owns the club (NULL when the owner profile is
-gone). The admin club list can then be searched by owner name or email. Types: `admin_clubs` returns the four
+`00184_feedback_push_cut_and_round_state.sql` (branch `codex/fix-feedback-push-and-direct-round`) is NOT applied
+remotely yet. Apply it after 00179 (push body cut); independent of 00180–00183. Replaces
+`private.feedback_push_message` so the cut looks inside the first 61 characters: a name whose 61st character is a
+space keeps its first 60 characters whole instead of losing the last word; all other cut rules are unchanged. Adds
+`public.my_feedback_round_state(uuid)` (STABLE, SECURITY DEFINER, `search_path = ''`, EXECUTE for authenticated
+only): for a round of the calling parent it returns `answered`, `not_open`, `closed`, `not_enrolled`, `dismissed`
+or `open`; a round of another parent and an unknown id both raise `PT404/feedback_round_not_found` (HTTP 404), a
+null id `22023/invalid_request`, a caller that is not an enabled parent `42501/feedback_parent_only`. Types:
+`my_feedback_round_state` added. Isolated test: `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`
+(`round-state.sql` runs after `organizer.sql`).
+
+`00185_admin_clubs_owner.sql` (branch `codex/feat-admin-club-search-owner`) is NOT applied remotely yet. Apply it
+after 00183, whose `admin_clubs()` it recreates with the same ADMIN check, rows, order, grants and columns, plus
+`owner_user_id`, `owner_name`, `owner_email` and `owner_role` of the account that owns the club; independent of
+00184. The admin club list can then be searched by owner name or email. Types: `admin_clubs` returns the four
 columns. Isolated test: `pwsh -NoProfile -File supabase/tests/admin-club-rejection/run.ps1` (checks in `owner.sql`).
 
 **Next migration number = highest existing + 1.** Check with

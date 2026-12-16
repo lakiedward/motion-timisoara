@@ -77,7 +77,7 @@ export type LocalMatch =
 // Common verbs and adjectives may rank relevant guides but cannot establish a subject.
 const GENERIC = new Set(
   tokens(
-    'adaug nou noua creez schimb modific arat pun aleg organizez facut intru introduce direct gasesc lista verific vara iarna munte motion aplicatie',
+    'adaug nou noua creez schimb modific arat pun aleg organizez facut intru introduce direct gasesc lista verific vara iarna munte motion aplicatie fost respins retras retrimit',
   ),
 )
 

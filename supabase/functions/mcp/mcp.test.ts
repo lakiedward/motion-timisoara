@@ -42,6 +42,7 @@ import { checkUpdatedAges } from "./tools/shared.ts";
 import { targetIdOf, WRITE_LIMIT } from "./lib/journal.ts";
 import { createHandler, protectedResourceMetadata } from "./server.ts";
 import { allTools } from "./tools/index.ts";
+import { CLUB_RESUBMITTED, RESUBMIT_ALREADY, RESUBMIT_APPROVED, RESUBMIT_FAILED, resubmitError } from "./tools/club.ts";
 import { overlappingAges, singlePriceOf, slugFromTitle } from "./tools/camps.ts";
 
 const RESOURCE = "http://127.0.0.1:54321/functions/v1/mcp";
@@ -769,6 +770,74 @@ Deno.test("get_my_account shows the rejection with reason and date for the club 
     (await runTool(account, {}, { ...ownerContext(), clubPending: true, db } as unknown as ToolContext)).content[0].text,
   ).ownedClub as Logged;
   assertEquals([pendingOwned.pendingApproval, pendingOwned.rejection], [CLUB_PENDING, undefined]);
+});
+const resubmitTool = () => (allTools as ToolDef[]).find((t) => t.name === "resubmit_club")!;
+
+function resubmitDb(calls: unknown[][], error: Logged | null = null): SupabaseClient {
+  const base = fakeDb(0, []) as unknown as Record<string, unknown>;
+  return {
+    ...base,
+    rpc: (...args: unknown[]) => (calls.push(args), Promise.resolve({ data: null, error })),
+  } as unknown as SupabaseClient;
+}
+
+Deno.test("resubmit_club sends the club back for review through resubmit_club, also while the club is rejected", async () => {
+  const calls: unknown[][] = [];
+  const rejectedClub = { ...context("CLUB"), clubPending: true, clubRejection: REJECTED, db: resubmitDb(calls) };
+  assertEquals(JSON.parse((await runTool(resubmitTool(), {}, rejectedClub)).content[0].text), {
+    id: rejectedClub.clubId,
+    resubmitted: true,
+    message: CLUB_RESUBMITTED,
+    approval: CLUB_PENDING,
+  });
+  const owner = { ...ownerContext(), clubPending: true, clubRejection: WITHDRAWN, db: resubmitDb(calls) };
+  await runTool(resubmitTool(), { as: "club" }, owner);
+  assertEquals(calls, [
+    ["resubmit_club", { p_club_id: rejectedClub.clubId }],
+    ["resubmit_club", { p_club_id: OWNED_CLUB }],
+  ]);
+  assertEquals(errorOf(await runTool(resubmitTool(), {}, owner)).error, AS_CLUB_ONLY);
+  assertEquals(calls.length, 2);
+  assertEquals(CLUB_RESUBMITTED, "Clubul a fost retrimis la verificare.");
+});
+
+Deno.test("resubmit_club errors read like the site and fit the club's state", () => {
+  const rejected = { clubPending: true, clubRejection: REJECTED };
+  const pending = { clubPending: true, clubRejection: null };
+  const approved = { clubPending: false, clubRejection: null };
+  const notRejected = { code: "P0001", hint: "club_not_rejected", message: "Clubul nu este respins" };
+  assertEquals([resubmitError(notRejected, rejected).message, resubmitError(notRejected, rejected).code], [
+    RESUBMIT_ALREADY,
+    "CLUB_NOT_REJECTED",
+  ]);
+  assertEquals(resubmitError(notRejected, pending).message, CLUB_PENDING);
+  assertEquals(resubmitError(notRejected, approved).message, RESUBMIT_APPROVED);
+  const forbidden = resubmitError({ code: "42501", hint: "club_forbidden" }, rejected);
+  assertEquals([forbidden.message, forbidden.code], ["Doar proprietarul clubului poate cere o nouă verificare.", "CLUB_FORBIDDEN"]);
+  const missing = resubmitError({ code: "PT404", hint: "club_not_found" }, rejected);
+  assertEquals([missing.message, missing.code], ["Clubul nu există.", "NOT_FOUND"]);
+  const other = resubmitError({ code: "08006", message: "connection lost" }, rejected);
+  assertEquals([other.message, other.code], [RESUBMIT_FAILED, "RESUBMIT_FAILED"]);
+});
+
+Deno.test("through the MCP server a rejected club can resubmit while other club tools stay closed", async () => {
+  const calls: unknown[][] = [];
+  const caller = { ...COACH, role: "CLUB" as const, clubId: OWNED_CLUB, clubPending: true, clubRejection: REJECTED };
+  const serve = createHandler({
+    resourceUrl: RESOURCE,
+    authorizationServer: "http://127.0.0.1:54321/auth/v1",
+    siteUrl: "https://motionromania.ro",
+    tools: allTools as ToolDef[],
+    clientFor: () => resubmitDb(calls),
+    resolve: () => Promise.resolve(caller),
+  });
+  const call = (name: string) =>
+    serve(rpc({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name, arguments: {} } })).then(rpcResult);
+  const ok = (await call("resubmit_club")).result as { content: { text: string }[]; isError?: boolean };
+  assertEquals([ok.isError ?? false, JSON.parse(ok.content[0].text).message], [false, CLUB_RESUBMITTED]);
+  const closed = (await call("list_courses")).result as { content: { text: string }[] };
+  assertEquals(JSON.parse(closed.content[0].text).code, "CLUB_REJECTED");
+  assertEquals(calls, [["resubmit_club", { p_club_id: OWNED_CLUB }]]);
 });
 Deno.test("card payments ask for the chosen Stripe account only when a coach owns a club", async () => {
   const tool = paymentTools.find((t) => t.name === "get_card_payments_month")! as unknown as ToolDef;
