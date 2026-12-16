@@ -191,6 +191,29 @@ test('cautarea filtreaza dupa nume, oras sau email, peste diacritice, si deschid
   expect(screen.queryByText('Alpha Club')).not.toBeInTheDocument()
 })
 
+test('cautarea dupa CUI, cu sau fara RO, gaseste clubul si in De aprobat', async () => {
+  mockedClubs.mockResolvedValue([
+    ...listaNesortata(),
+    club({ id: 'n', name: 'Club Nou', approved_at: null, company_cui: '49252540', company_name: 'ACVATIC SPORT S.R.L.' }),
+  ])
+  renderPage()
+  await asteaptaLista()
+  const camp = screen.getByLabelText(/Caută cluburi după nume, oraș, email, CUI/)
+  expect(camp).toHaveAttribute('placeholder', 'Caută după nume, oraș, email sau CUI')
+
+  await userEvent.type(camp, 'RO 49252540')
+  const deAprobat = await screen.findByRole('region', { name: 'De aprobat' })
+  await waitFor(() => expect(within(deAprobat).getByText('Club Nou')).toBeInTheDocument())
+  expect(screen.queryByText('Alpha Club')).not.toBeInTheDocument()
+
+  await userEvent.clear(camp)
+  await userEvent.type(camp, 'acvatic')
+  await waitFor(() =>
+    expect(within(screen.getByRole('region', { name: 'De aprobat' })).getByText('Club Nou')).toBeInTheDocument(),
+  )
+  expect(screen.queryByText('Alpha Club')).not.toBeInTheDocument()
+})
+
 test('filtrul Oraș păstrează doar cluburile din orașul ales', async () => {
   mockedClubs.mockResolvedValue(listaNesortata())
   renderPage()
