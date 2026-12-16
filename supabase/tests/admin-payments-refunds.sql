@@ -46,9 +46,10 @@ BEGIN
 END;
 $$;
 
-CREATE TABLE public.clubs (id UUID PRIMARY KEY, owner_user_id UUID, name TEXT, email TEXT);
-CREATE TABLE public.courses (id UUID PRIMARY KEY, name TEXT, coach_id UUID, club_id UUID);
-CREATE TABLE public.activities (id UUID PRIMARY KEY, name TEXT, coach_id UUID, club_id UUID);
+CREATE TABLE public.clubs (id UUID PRIMARY KEY, owner_user_id UUID, name TEXT, email TEXT, created_at TIMESTAMPTZ DEFAULT now(), stripe_account_id TEXT);
+CREATE TABLE public.courses (id UUID PRIMARY KEY, name TEXT, coach_id UUID, club_id UUID, payment_recipient TEXT NOT NULL DEFAULT 'COACH');
+CREATE TABLE public.coach_profiles (user_id UUID PRIMARY KEY, stripe_account_id TEXT);
+CREATE TABLE public.activities (id UUID PRIMARY KEY, name TEXT, coach_id UUID, club_id UUID, payment_recipient TEXT NOT NULL DEFAULT 'COACH');
 CREATE TABLE public.camps (id UUID PRIMARY KEY, title TEXT, coach_id UUID, club_id UUID);
 CREATE TABLE public.competitions (id UUID PRIMARY KEY, title TEXT, coach_id UUID, club_id UUID);
 CREATE TABLE public.children (id UUID PRIMARY KEY, parent_id UUID, name TEXT);
@@ -69,6 +70,7 @@ GRANT UPDATE ON public.payments, public.enrollments TO service_role;
 \i /tmp/migrations/00119_admin_payments_refunds.sql
 \i /tmp/migrations/00120_admin_payments_receiver.sql
 \i /tmp/migrations/00124_active_admin_guards.sql
+\i /tmp/migrations/00186_admin_payments_actual_receiver.sql
 
 INSERT INTO public.profiles (id, role, name, email) VALUES
     ('00000000-0000-0000-0000-0000000000a1', 'ADMIN', 'Laki Admin', 'admin@example.test'),
@@ -93,6 +95,23 @@ INSERT INTO public.payments (id, enrollment_id, method, amount, status, gateway_
     ('00000000-0000-0000-0000-0000000000f3', '00000000-0000-0000-0000-000000000e03', 'CARD', 20000, 'PENDING', NULL, NULL, NULL),
     ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-000000000e03', 'CARD', 10000, 'SUCCEEDED', 'cs_test_one', 'acct_club', '2026-11-03T10:00:00Z');
 UPDATE public.payments SET created_at = '2026-10-01T08:00:00Z' WHERE id = '00000000-0000-0000-0000-0000000000f3';
+UPDATE public.clubs SET stripe_account_id = 'acct_club';
+UPDATE public.courses SET payment_recipient = 'CLUB';
+INSERT INTO public.coach_profiles VALUES ('00000000-0000-0000-0000-0000000000c1', 'acct_coach');
+INSERT INTO public.courses VALUES
+    ('00000000-0000-0000-0000-00000000c002', 'Alergare', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-00000000cb01', 'COACH');
+INSERT INTO public.enrollments VALUES
+    ('00000000-0000-0000-0000-000000000e04', 'COURSE', '00000000-0000-0000-0000-00000000c002', '00000000-0000-0000-0000-0000000000e1', NULL, 'ACTIVE'),
+    ('00000000-0000-0000-0000-000000000e05', 'COURSE', '00000000-0000-0000-0000-00000000c001', '00000000-0000-0000-0000-0000000000e1', NULL, 'ACTIVE'),
+    ('00000000-0000-0000-0000-000000000e06', 'CAMP', '00000000-0000-0000-0000-00000000ca01', '00000000-0000-0000-0000-0000000000e1', NULL, 'ACTIVE');
+INSERT INTO public.camps VALUES
+    ('00000000-0000-0000-0000-00000000ca01', 'Tabără', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-00000000cb01');
+INSERT INTO public.payments (id, enrollment_id, method, amount, status, gateway_txn_id, stripe_destination_account, paid_at) VALUES
+    ('00000000-0000-0000-0000-0000000000f5', '00000000-0000-0000-0000-000000000e04', 'CARD', 15000, 'SUCCEEDED', 'cs_test_coach', 'acct_coach', '2026-10-15T10:00:00Z'),
+    ('00000000-0000-0000-0000-0000000000f6', '00000000-0000-0000-0000-000000000e05', 'CARD', 15000, 'SUCCEEDED', 'cs_test_gone', 'acct_gone', '2026-10-15T11:00:00Z'),
+    ('00000000-0000-0000-0000-0000000000f7', '00000000-0000-0000-0000-000000000e04', 'CASH', 5000, 'SUCCEEDED', NULL, NULL, '2026-10-15T12:00:00Z'),
+    ('00000000-0000-0000-0000-0000000000f8', '00000000-0000-0000-0000-000000000e05', 'CASH', 5000, 'SUCCEEDED', NULL, NULL, '2026-10-15T13:00:00Z'),
+    ('00000000-0000-0000-0000-0000000000f9', '00000000-0000-0000-0000-000000000e06', 'CASH', 5000, 'SUCCEEDED', NULL, NULL, '2026-10-15T14:00:00Z');
 INSERT INTO public.subscription_plans VALUES ('CLUB', 'CLUB', 'Club');
 INSERT INTO public.subscriptions VALUES ('00000000-0000-0000-0000-00000000aa01', '00000000-0000-0000-0000-00000000cb01', NULL);
 INSERT INTO public.subscription_invoices (id, subscription_id, subscriber_type, plan_code, stripe_invoice_id,
@@ -231,7 +250,7 @@ BEGIN
     IF (SELECT count(*) FROM public.get_admin_payments('2026-11-01', '2026-11-05')) <> 4 THEN
         RAISE EXCEPTION 'ADMIN must see the three paid enrollments and the invoice in range';
     END IF;
-    IF (SELECT count(*) FROM public.get_admin_payments('2026-09-01', '2026-11-05')) <> 5 THEN
+    IF (SELECT count(*) FROM public.get_admin_payments('2026-09-01', '2026-11-05')) <> 10 THEN
         RAISE EXCEPTION 'A pending payment must appear at its creation time';
     END IF;
     IF (SELECT count(*) FROM public.get_admin_payments('2026-11-04', '2026-11-05')) <> 1 THEN
@@ -241,24 +260,46 @@ BEGIN
     WHERE id = '00000000-0000-0000-0000-0000000000f1';
     IF v_row.payer_name <> 'Părinte' OR v_row.payer_email <> 'parent@example.test' OR v_row.participant_name <> 'Ana'
        OR v_row.receiver_name <> 'Club Delfinii' OR v_row.offer_title <> 'Înot' OR v_row.amount_refunded <> 40000
-       OR jsonb_array_length(v_row.refunds) <> 2 OR v_row.enrollment_status <> 'CANCELLED' OR NOT v_row.transferred THEN
+       OR jsonb_array_length(v_row.refunds) <> 2 OR v_row.enrollment_status <> 'CANCELLED' OR NOT v_row.transferred
+       OR v_row.receiver_kind <> 'CLUB' THEN
         RAISE EXCEPTION 'Payment row is incomplete: %', row_to_json(v_row);
     END IF;
     SELECT * INTO v_row FROM public.get_admin_payments('2026-11-01', '2026-11-05')
     WHERE id = '00000000-0000-0000-0000-0000000000f2';
-    IF v_row.payer_name <> 'Adult' OR NOT v_row.is_adult OR v_row.receiver_name <> 'Antrenor' OR v_row.transferred THEN
+    IF v_row.payer_name <> 'Adult' OR NOT v_row.is_adult OR v_row.receiver_name <> 'Antrenor' OR v_row.transferred
+       OR v_row.receiver_kind <> 'COACH' THEN
         RAISE EXCEPTION 'Adult cash row is incomplete: %', row_to_json(v_row);
     END IF;
     SELECT * INTO v_row FROM public.get_admin_payments('2026-09-01', '2026-11-05')
     WHERE id = '00000000-0000-0000-0000-0000000000f3';
-    IF v_row.receiver_name <> 'Motion România' OR v_row.transferred THEN
+    IF v_row.receiver_name <> 'Motion România' OR v_row.transferred OR v_row.receiver_kind <> 'PLATFORM' THEN
         RAISE EXCEPTION 'A card payment without a Connect account goes to the platform: %', row_to_json(v_row);
     END IF;
     SELECT * INTO v_row FROM public.get_admin_payments('2026-11-01', '2026-11-05')
     WHERE source = 'SUBSCRIPTION_INVOICE';
     IF v_row.payer_name <> 'Club Delfinii' OR v_row.offer_title <> 'Club' OR v_row.status <> 'REFUNDED'
-       OR v_row.kind <> 'CLUB' THEN
+       OR v_row.kind <> 'CLUB' OR v_row.receiver_kind <> 'PLATFORM' THEN
         RAISE EXCEPTION 'Invoice row is incomplete: %', row_to_json(v_row);
+    END IF;
+    SELECT * INTO v_row FROM public.get_admin_payments('2026-10-01', '2026-10-31') WHERE id = '00000000-0000-0000-0000-0000000000f5';
+    IF v_row.receiver_name <> 'Antrenor' OR v_row.receiver_kind <> 'COACH' OR NOT v_row.transferred THEN
+        RAISE EXCEPTION 'A club course paid to the coach account must name the coach: %', row_to_json(v_row);
+    END IF;
+    SELECT * INTO v_row FROM public.get_admin_payments('2026-10-01', '2026-10-31') WHERE id = '00000000-0000-0000-0000-0000000000f6';
+    IF v_row.receiver_name <> 'Cont Stripe necunoscut' OR v_row.receiver_kind <> 'UNKNOWN' OR NOT v_row.transferred THEN
+        RAISE EXCEPTION 'A destination that matches no club or coach must say so: %', row_to_json(v_row);
+    END IF;
+    SELECT * INTO v_row FROM public.get_admin_payments('2026-10-01', '2026-10-31') WHERE id = '00000000-0000-0000-0000-0000000000f7';
+    IF v_row.receiver_name <> 'Antrenor' OR v_row.receiver_kind <> 'COACH' OR v_row.transferred THEN
+        RAISE EXCEPTION 'Cash for a club course that pays the coach must name the coach: %', row_to_json(v_row);
+    END IF;
+    SELECT * INTO v_row FROM public.get_admin_payments('2026-10-01', '2026-10-31') WHERE id = '00000000-0000-0000-0000-0000000000f8';
+    IF v_row.receiver_name <> 'Club Delfinii' OR v_row.receiver_kind <> 'CLUB' OR v_row.transferred THEN
+        RAISE EXCEPTION 'Cash for a club course that pays the club must name the club: %', row_to_json(v_row);
+    END IF;
+    SELECT * INTO v_row FROM public.get_admin_payments('2026-10-01', '2026-10-31') WHERE id = '00000000-0000-0000-0000-0000000000f9';
+    IF v_row.receiver_name <> 'Club Delfinii' OR v_row.receiver_kind <> 'CLUB' THEN
+        RAISE EXCEPTION 'Cash for a club camp must name the club: %', row_to_json(v_row);
     END IF;
     IF (SELECT source FROM public.get_admin_payments('2026-11-01', '2026-11-05') LIMIT 1) <> 'SUBSCRIPTION_INVOICE' THEN
         RAISE EXCEPTION 'Newest payment must come first';
