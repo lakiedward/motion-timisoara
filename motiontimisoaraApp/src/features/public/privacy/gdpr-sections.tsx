@@ -226,6 +226,11 @@ export const GDPR_SECTIONS: LegalSection[] = [
             vizită.
           </li>
           <li>
+            <strong>Resend:</strong> trimite emailurile Motion România, de exemplu răspunsurile la
+            formularul de contact, emailurile despre abonament și reamintirile despre datele de
+            sănătate. Primește adresa de email, numele și textul emailului, fără date de sănătate.
+          </li>
+          <li>
             <strong>CARTO, OpenStreetMap și Photon:</strong> harta și căutarea adreselor. Încărcarea
             hărții le transmite adresa IP și zona de hartă cerută; căutarea le transmite textul
             căutat.
@@ -253,7 +258,7 @@ export const GDPR_SECTIONS: LegalSection[] = [
         </p>
         <p>
           Unii furnizori pot prelucra date în afara Uniunii Europene, de exemplu în SUA. Printre ei
-          sunt OpenAI și, dacă îi conectezi, furnizorul asistentului AI ales. Atunci transferul se
+          sunt OpenAI, Resend și, dacă îi conectezi, furnizorul asistentului AI ales. Atunci transferul se
           face cu garanțiile cerute de GDPR: decizia de adecvare pentru cadrul UE–SUA privind
           protecția datelor sau clauzele contractuale standard ale Comisiei Europene.
         </p>
