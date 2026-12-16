@@ -176,7 +176,7 @@ function authDb(
     clientId?: string;
     ownClub?: string;
     clubApprovedAt?: string | null;
-    rejection?: { rejected_at: string; rejection_kind: string; rejection_reason: string };
+    rejection?: { name?: string; rejected_at: string; rejection_kind: string; rejection_reason: string };
   },
 ) {
   const sub = COACH.userId;
@@ -659,8 +659,15 @@ const REJECTED: ClubRejection = {
   kind: "REJECTED",
   reason: "Datele firmei nu se potrivesc cu ANAF.",
   rejectedAt: "2026-12-15T22:30:00Z",
+  clubName: "Club Nou",
 };
-const WITHDRAWN: ClubRejection = { kind: "WITHDRAWN", reason: "Reclamații repetate de la părinți", rejectedAt: "2026-12-10T09:00:00Z" };
+const WITHDRAWN: ClubRejection = {
+  kind: "WITHDRAWN",
+  reason: "Reclamații repetate de la părinți",
+  rejectedAt: "2026-12-10T09:00:00Z",
+  clubName: "Club Nou",
+};
+const shown = ({ clubName: _, ...rest }: ClubRejection) => rest;
 
 Deno.test("my_club's rejection columns give the owner the reason, kind and date", async () => {
   const rejected = await resolveCaller(
@@ -669,7 +676,7 @@ Deno.test("my_club's rejection columns give the owner the reason, kind and date"
       role: "CLUB",
       ownClub: OWNED_CLUB,
       clubApprovedAt: null,
-      rejection: { rejected_at: REJECTED.rejectedAt, rejection_kind: "REJECTED", rejection_reason: REJECTED.reason },
+      rejection: { name: "Club Nou", rejected_at: REJECTED.rejectedAt!, rejection_kind: "REJECTED", rejection_reason: REJECTED.reason },
     }),
     "t",
   ) as Caller;
@@ -679,7 +686,7 @@ Deno.test("my_club's rejection columns give the owner the reason, kind and date"
       sessionAlive: true,
       ownClub: OWNED_CLUB,
       clubApprovedAt: null,
-      rejection: { rejected_at: WITHDRAWN.rejectedAt, rejection_kind: "WITHDRAWN", rejection_reason: WITHDRAWN.reason },
+      rejection: { name: "Club Nou", rejected_at: WITHDRAWN.rejectedAt!, rejection_kind: "WITHDRAWN", rejection_reason: WITHDRAWN.reason },
     }),
     "t",
   ) as Caller;
@@ -690,14 +697,20 @@ Deno.test("my_club's rejection columns give the owner the reason, kind and date"
   assertEquals(approved.clubRejection, null);
 });
 
-Deno.test("the rejection message names the date in Romania, the reason and what stays open", () => {
+Deno.test("the rejection message matches the site banner: club, date in Romania, reason, next step", () => {
   assertEquals(
     clubRejectionMessage(REJECTED),
-    "Un administrator Motion a respins clubul pe 16.12.2026. Motiv: „Datele firmei nu se potrivesc cu ANAF.”. Până la aprobare poți schimba doar profilul clubului, logoul și coperta.",
+    "Un administrator Motion a respins clubul Club Nou pe 16.12.2026.\nMotiv: Datele firmei nu se potrivesc cu ANAF.\nCorectează datele din profilul clubului, apoi scrie-ne ca să verificăm din nou.\nPână la aprobare poți schimba doar profilul clubului, logoul și coperta.",
   );
   assertEquals(
     clubRejectionMessage(WITHDRAWN),
-    "Un administrator Motion a retras aprobarea clubului pe 10.12.2026. Clubul nu mai apare pe site și nu primește înscrieri noi. Motiv: „Reclamații repetate de la părinți”. Până la aprobare poți schimba doar profilul clubului, logoul și coperta.",
+    "Un administrator Motion a retras aprobarea clubului Club Nou pe 10.12.2026. Clubul nu mai apare pe site și nu primește înscrieri noi; înscrierile existente rămân.\nMotiv: Reclamații repetate de la părinți\nCorectează datele din profilul clubului, apoi scrie-ne ca să verificăm din nou.\nPână la aprobare poți schimba doar profilul clubului, logoul și coperta.",
+  );
+  assertMatch(
+    clubRejectionMessage({ ...REJECTED, rejectedAt: null, clubName: "" }),
+    /^Un administrator Motion a respins clubul\.\nMotiv: /,
+  );
+  assertMatch(clubRejectionMessage({ ...REJECTED, rejectedAt: "nu e dată" }), /^Un administrator Motion a respins clubul Club Nou\.\n/,
   );
 });
 
@@ -745,12 +758,13 @@ Deno.test("get_my_account shows the rejection with reason and date for the club 
     (await runTool(account, {}, { ...context("CLUB"), clubPending: true, clubRejection: REJECTED, db } as unknown as ToolContext))
       .content[0].text,
   ).club as Logged;
-  assertEquals([club.approved, club.pendingApproval, club.rejection], [false, clubRejectionMessage(REJECTED), REJECTED]);
+  assertEquals([club.approved, club.pendingApproval, club.rejection], [false, clubRejectionMessage(REJECTED), shown(REJECTED)]);
+  assertEquals(club.contact, "https://motionromania.ro/contact");
   const owned = JSON.parse(
     (await runTool(account, {}, { ...ownerContext(), clubPending: true, clubRejection: WITHDRAWN, db } as unknown as ToolContext))
       .content[0].text,
   ).ownedClub as Logged;
-  assertEquals([owned.approved, owned.pendingApproval, owned.rejection], [false, clubRejectionMessage(WITHDRAWN), WITHDRAWN]);
+  assertEquals([owned.approved, owned.pendingApproval, owned.rejection], [false, clubRejectionMessage(WITHDRAWN), shown(WITHDRAWN)]);
   const pendingOwned = JSON.parse(
     (await runTool(account, {}, { ...ownerContext(), clubPending: true, db } as unknown as ToolContext)).content[0].text,
   ).ownedClub as Logged;

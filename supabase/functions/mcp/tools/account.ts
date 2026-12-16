@@ -10,7 +10,12 @@ export const FREE_ACCOUNT =
 function approvalState(ctx: ToolContext) {
   return {
     pendingApproval: clubClosedMessage(ctx),
-    ...(ctx.clubRejection ? { rejection: ctx.clubRejection } : {}),
+    ...(ctx.clubRejection
+      ? {
+        rejection: { kind: ctx.clubRejection.kind, reason: ctx.clubRejection.reason, rejectedAt: ctx.clubRejection.rejectedAt },
+        contact: link(ctx, "/contact"),
+      }
+      : {}),
   };
 }
 

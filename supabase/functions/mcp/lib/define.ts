@@ -79,14 +79,23 @@ const roDate = new Intl.DateTimeFormat("ro-RO", {
   year: "numeric",
 });
 
-export function clubRejectionMessage(rejection: ClubRejection): string {
-  const when = roDate.format(new Date(rejection.rejectedAt));
-  const what = rejection.kind === "WITHDRAWN"
-    ? `Un administrator Motion a retras aprobarea clubului pe ${when}. Clubul nu mai apare pe site și nu primește înscrieri noi.`
-    : `Un administrator Motion a respins clubul pe ${when}.`;
-  return `${what} Motiv: „${rejection.reason}”. ${ONLY_PROFILE}`;
+function decisionDate(at: string | null): string | null {
+  if (!at) return null;
+  const date = new Date(at);
+  return Number.isNaN(date.getTime()) ? null : roDate.format(date);
 }
 
+const CLUB_NEXT_STEP = "Corectează datele din profilul clubului, apoi scrie-ne ca să verificăm din nou.";
+
+export function clubRejectionMessage(rejection: ClubRejection): string {
+  const date = decisionDate(rejection.rejectedAt);
+  const on = date ? ` pe ${date}` : "";
+  const name = rejection.clubName ? ` ${rejection.clubName}` : "";
+  const lead = rejection.kind === "WITHDRAWN"
+    ? `Un administrator Motion a retras aprobarea clubului${name}${on}. Clubul nu mai apare pe site și nu primește înscrieri noi; înscrierile existente rămân.`
+    : `Un administrator Motion a respins clubul${name}${on}.`;
+  return [lead, `Motiv: ${rejection.reason}`, CLUB_NEXT_STEP, ONLY_PROFILE].join("\n");
+}
 export function clubClosedMessage(ctx: Pick<ToolContext, "clubRejection">): string {
   return ctx.clubRejection ? clubRejectionMessage(ctx.clubRejection) : CLUB_PENDING;
 }

@@ -15,7 +15,12 @@ export type Caller = {
   email: string;
 };
 
-export type ClubRejection = { kind: "REJECTED" | "WITHDRAWN"; reason: string; rejectedAt: string };
+export type ClubRejection = {
+  kind: "REJECTED" | "WITHDRAWN";
+  reason: string;
+  rejectedAt: string | null;
+  clubName: string;
+};
 
 export type ToolContext = Caller & {
   db: SupabaseClient;
@@ -83,6 +88,7 @@ export async function revokeOwnGrant(
 
 type ClubRow = {
   id: string;
+  name?: string | null;
   approved_at?: string | null;
   rejected_at?: string | null;
   rejection_kind?: string | null;
@@ -90,9 +96,14 @@ type ClubRow = {
 };
 
 function rejectionOf(club: ClubRow | null): ClubRejection | null {
-  if (!club || club.approved_at || !club.rejected_at || !club.rejection_reason) return null;
+  if (!club || club.approved_at || !club.rejection_reason) return null;
   if (club.rejection_kind !== "REJECTED" && club.rejection_kind !== "WITHDRAWN") return null;
-  return { kind: club.rejection_kind, reason: club.rejection_reason, rejectedAt: club.rejected_at };
+  return {
+    kind: club.rejection_kind,
+    reason: club.rejection_reason,
+    rejectedAt: club.rejected_at ?? null,
+    clubName: club.name ?? "",
+  };
 }
 
 export async function resolveCaller(
