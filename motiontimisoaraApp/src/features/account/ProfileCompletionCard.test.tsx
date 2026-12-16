@@ -54,7 +54,7 @@ test('opens a phone dialog on the dashboard instead of leaving the account', () 
   openDialog()
   expect(screen.getByRole('textbox', { name: 'Telefon' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Salvează' })).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Renunță' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Anulează' })).toBeVisible()
   expect(screen.queryByRole('link')).not.toBeInTheDocument()
 })
 

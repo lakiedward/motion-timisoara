@@ -202,7 +202,7 @@ export default function AnnouncementComposeForm({
                   onClick={onCancel}
                   disabled={create.isPending}
                 >
-                  Renunță
+                  Anulează
                 </Button>
               )}
               <Button type="submit" disabled={!canPublish}>

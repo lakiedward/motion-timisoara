@@ -131,7 +131,7 @@ export default function CoachAnnouncementForm({ courses, onPublished, onCancel }
             </label>
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
               <Button type="button" variant="ghost" onClick={onCancel} disabled={create.isPending}>
-                Renunță
+                Anulează
               </Button>
               <Button type="submit" disabled={!canPublish}>
                 {create.isPending ? 'Se publică…' : 'Publică'}

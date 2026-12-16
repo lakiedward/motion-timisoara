@@ -139,7 +139,7 @@ export function CompetitionRouteEditor({
           disabled={busy}
           onClick={onCancel}
         >
-          Renunță
+          Anulează
         </Button>
       </div>
     </form>

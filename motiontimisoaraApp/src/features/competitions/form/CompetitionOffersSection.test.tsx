@@ -179,7 +179,7 @@ test('refreshes the route list after a GPX conflict so reopening uses the latest
   await user.click(screen.getByRole('button', { name: 'Salvează' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Fișierul GPX s-a schimbat.')
   expect(await screen.findByText(/Fără GPX · fără hartă/)).toBeVisible()
-  await user.click(screen.getByRole('button', { name: 'Renunță' }))
+  await user.click(screen.getByRole('button', { name: 'Anulează' }))
   await user.click(screen.getByRole('button', { name: 'Editează' }))
   expect(screen.queryByRole('button', { name: 'Elimină GPX-ul atașat' })).not.toBeInTheDocument()
 })

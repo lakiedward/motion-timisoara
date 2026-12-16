@@ -79,7 +79,7 @@ test('the form opens from Anunț nou and lists only active courses', async () =>
   ])
   await userEvent.click(screen.getByRole('button', { name: 'Publică' }))
   expect(await screen.findByText('Alege cursul', { selector: 'p' })).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Renunță' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Anulează' }))
   expect(screen.queryByLabelText('Cursul')).not.toBeInTheDocument()
 })
 
