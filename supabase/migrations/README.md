@@ -468,8 +468,47 @@ amount, `reverse_transfer` takes the refund back from it and the application fee
 leaves the organizer at minus the Stripe cost.
 Types: `get_admin_payments` returns both. Isolated test: `pwsh -NoProfile -File supabase/tests/run-admin-payments-refunds.ps1`.
 
+`00188_child_health_consent.sql` (branch `codex/child-health-consent`) is NOT applied remotely yet. Apply it after
+00106 (it recreates `delete_my_account()` with the same body plus the consent clean-up); independent of
+00184–00187. Apply it in the same release as the child form UI that asks for the consent: from this migration
+on, saving `allergies`, `medical_notes` or `dietary_restrictions` without consent fails with
+`23514/children_health_requires_consent`. Adds `children.health_consent_at` and `health_consent_version`
+(written only by the server, clients get `42501/health_consent_server_only`) and
+`public.set_child_health_consent(uuid, boolean, text)` (SECURITY DEFINER, `search_path = ''`, EXECUTE for
+authenticated only; parent of the child only: `42501/health_consent_parent_only`, `P0002/child_not_found`,
+`22023/invalid_request`, also for any text version other than the current `1.0`; returns the server consent time, NULL after withdrawal). Adds the append-only
+`public.child_consent_events` and, for variant A, `public.child_health_pending`: existing health values move
+there (parent and admin read them), the fields in `children` are emptied, and a pg_cron job
+(`child-health-pending-daily`, 22:30 UTC) deletes rows older than 30 days. `delete_my_account()` also removes
+consent events and pending data and clears the consent columns. Types: the two tables, the two columns and
+`set_child_health_consent`. Isolated test: `pwsh -NoProfile -File supabase/tests/child-health-consent/run.ps1`
+(replays every earlier migration, seeds health data, then applies 00188).
+
+`00189_child_health_reminder.sql` (branch `codex/child-health-reminder`) is NOT applied remotely yet. Apply it
+after 00188, whose `child_health_pending` it reads. Adds `public.child_health_reminder_log` (one row per parent,
+primary key `parent_id`; status, attempts, provider id; no email address and no health data; service role only)
+and `public.call_send_health_consent_reminders()`, called hourly 08:05-17:05 UTC by pg_cron `child-health-reminders`.
+It calls the Edge Function `send-health-consent-reminders` only when a pending row is due within 7 days and its parent has no final reminder row.
+The function sends Livia's approved reminder once per parent through Resend (same sender as the subscription
+emails), listing every affected child, with the deletion date in Romanian time. It sends only when
+`HEALTH_REMINDER_EMAILS_MODE` is `test` (addresses in `SUBSCRIPTION_EMAILS_TEST_RECIPIENTS`) or `live`; unset
+means off. A failed send is retried at the next hourly runs, at most 3 attempts, all within the 24 hours of the first attempt's Resend idempotency key. Isolated test: the
+`child-health-consent` suite applies 00189 after 00188 (`reminder.sql`). Retention: pg_cron `child-health-reminder-log-daily` (22:40 UTC) deletes a finished reminder row 30 days after the send or the last attempt, unless the parent still has pending data.
+
+`00190_admin_refund_audit.sql` (branch `codex/feat-admin-refund-audit`) is NOT applied remotely yet. Apply it
+after 00119, 00170 and 00182; it does not depend on 00187–00189. The trigger
+`payment_refunds_admin_audit` writes `payment.refund` to `audit_logs` (through `private.write_admin_audit`) when a
+refund started by an admin becomes succeeded: cash at once, card when admin-refund-payment or the Stripe webhook
+settles it. The row names the admin and the payment or subscription invoice, with amount, currency, method and
+`refund_kind` (total or partial); the reason is not copied. A refund that Stripe reports as succeeded and later
+as failed or canceled adds a second row, `payment.refund_fail` (`refund_kind` failed), shown as "Rambursare eșuată
+în Stripe". `admin_audit_log(...)` is dropped and created again
+with a new last column `details` (refund amount and kind, NULL for other actions); Admin → Jurnal shows
+"Rambursare totală" / "Rambursare parțială" / "Rambursare eșuată în Stripe" with the amount. Types:
+`admin_audit_log` returns `details`. Isolated test: `pwsh -NoProfile -File supabase/tests/run-admin-payments-refunds.ps1`.
+
 `00191_payment_partial_refund_status.sql` (branch `codex/payment-partial-refund-status`) is NOT applied remotely
-yet. Apply it after 00187; 00188-00190 are taken by open PRs #557, #559 and #564 and it does not depend on them. A partially refunded
+yet. Apply it after 00190 (it does not depend on 00187-00190). A partially refunded
 payment now has `payments.status = 'PARTIAL'` (before it stayed `SUCCEEDED`), a fully refunded one `REFUNDED`, and
 one with no succeeded refund left goes back to `SUCCEEDED`: `private.refresh_refunded_total` (latest 00119). The
 readers that meant "collected" accept PARTIAL too, with bodies otherwise identical: `begin_payment_refund` (00119,

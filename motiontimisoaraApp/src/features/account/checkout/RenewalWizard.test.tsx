@@ -118,6 +118,27 @@ test('a parent buys five more sessions in cash for the same enrollment', async (
   expect(mocks.navigate).toHaveBeenCalledWith('/account/enrollments')
 })
 
+test('an organizer without card payments disables the card and defaults the renewal to cash', async () => {
+  mocks.validate.mockImplementation((_id: string, choice: { sessions: number }) =>
+    Promise.resolve({ ...quote(choice.sessions), cardAvailable: false }),
+  )
+  const user = userEvent.setup()
+  renderWizard('CARD')
+  const card = await screen.findByRole('radio', {
+    name: 'Card bancar (indisponibil — organizatorul nu primește încă plăți cu cardul)',
+  })
+  expect(card).toBeDisabled()
+  expect(card).not.toBeChecked()
+  expect(screen.getByRole('radio', { name: /Cash, la antrenor/ })).toBeChecked()
+  await user.click(screen.getByRole('checkbox', { name: /Confirm suma finală/ }))
+  await user.click(screen.getByRole('button', { name: 'Continuă' }))
+  expect(screen.queryByLabelText(/Adresă/)).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Finalizează' }))
+  await waitFor(() => expect(mocks.renew).toHaveBeenCalled())
+  expect(mocks.renew.mock.calls[0][0]).toMatchObject({ paymentMethod: 'CASH' })
+  expect(mocks.checkout).not.toHaveBeenCalled()
+})
+
 test('a card renewal collects billing and opens Stripe for the same enrollment', async () => {
   mocks.renew.mockResolvedValue({
     enrollmentId: 'enr-1',

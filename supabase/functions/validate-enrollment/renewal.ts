@@ -4,6 +4,7 @@ import { loadRenewalTarget, MAX_RENEWAL_SESSIONS, renewalQuote, validRenewalRequ
 import { resolveCourseChoice } from "../_shared/course-package.ts";
 import { offerAcceptsEnrollments, SUBSCRIPTION_INACTIVE_MESSAGE } from "../_shared/subscription-access.ts";
 import { CLUB_NOT_APPROVED, CLUB_NOT_APPROVED_MESSAGE, offerClubApproved } from "../_shared/club-approval.ts";
+import { cardRecipientRefusal } from "../_shared/payment-recipient.ts";
 
 export async function validateRenewal(
   db: SupabaseClient,
@@ -47,6 +48,7 @@ export async function validateRenewal(
     });
   }
   const quote = await renewalQuote(target, await resolveCourseChoice(db, target.courseId, body));
+  const cardAvailable = !(await cardRecipientRefusal(db, "COURSE", target.courseId));
   return enrollmentJson({
     renewal: {
       ...base,
@@ -57,5 +59,6 @@ export async function validateRenewal(
       pricingSnapshot: quote.snapshot,
     },
     allowCash: true,
+    cardAvailable,
   });
 }
