@@ -59,7 +59,10 @@ export function clubOwnerMatch(club: AdminClub, query: string): string | null {
   const needle = fold(query.trim())
   if (!needle) return null
   if (club.owner_name && fold(club.owner_name).includes(needle)) return club.owner_name
-  if (club.owner_email && fold(club.owner_email).includes(needle)) return club.owner_email
+  const email = club.owner_email
+  if (!email) return null
+  const ownerEmail = fold(email.trim())
+  if (ownerEmail !== fold(club.email?.trim() ?? '') && ownerEmail.includes(needle)) return email
   return null
 }
 

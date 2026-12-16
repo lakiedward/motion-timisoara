@@ -114,6 +114,24 @@ test('the query also finds a club by the name or email of its owner account', ()
   expect(clubOwnerMatch(owned[0], 'arad')).toBeNull()
 })
 
+test('an owner email equal to the club email is not shown twice, and the club is still found', () => {
+  const same = summarizeClubs(
+    [
+      {
+        ...club('s', 'Rechinii', 'Arad', 'Antrenor@Rechinii.ro'),
+        owner_user_id: 'u2',
+        owner_name: 'Ana Pop',
+        owner_email: 'antrenor@rechinii.ro',
+        owner_role: 'CLUB',
+      },
+    ],
+    [],
+  )
+  expect(clubOwnerMatch(same[0], 'antrenor@')).toBeNull()
+  expect(clubOwnerMatch(same[0], 'ana pop')).toBe('Ana Pop')
+  expect(filterClubs(same, { ...NO_CLUB_FILTERS, query: 'antrenor@' }).map((c) => c.name)).toEqual(['Rechinii'])
+})
+
 test('city counts cover the whole list; clubs without a city sort last', () => {
   const s = summarizeClubs(clubs, courses)
   expect(clubCityCounts(s)).toEqual([
