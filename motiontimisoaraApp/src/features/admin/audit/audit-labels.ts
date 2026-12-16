@@ -79,7 +79,7 @@ export function actionLabel(entry: Pick<AdminAuditEntry, 'action' | 'entityType'
 
 export function refundLine(entry: Pick<AdminAuditEntry, 'refund'>) {
   if (!entry.refund) return null
-  const method = entry.refund.method === 'CASH' ? 'numerar' : 'card'
+  const method = entry.refund.method === 'CASH' ? 'cash' : 'card'
   return `Sumă: ${formatMoney(entry.refund.amount, entry.refund.currency)} · ${method}`
 }
 

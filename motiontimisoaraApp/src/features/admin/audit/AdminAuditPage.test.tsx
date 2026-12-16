@@ -126,7 +126,7 @@ test('shows admin refunds with their kind, amount and method', async () => {
   expect(await screen.findByText('Rambursare parțială')).toBeInTheDocument()
   expect(screen.getByText('Rambursare totală')).toBeInTheDocument()
   expect(screen.getByText('Sumă: 200,00 lei · card')).toBeInTheDocument()
-  expect(screen.getByText('Sumă: 349,00 lei · numerar')).toBeInTheDocument()
+  expect(screen.getByText('Sumă: 349,00 lei · cash')).toBeInTheDocument()
   expect(screen.getByText(/Plată$/)).toBeInTheDocument()
   expect(screen.getByText(/Factură abonament$/)).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: /Rambursare/ })).not.toBeInTheDocument()
