@@ -33,6 +33,7 @@ import {
   describe,
   parseRonInput,
   paymentTime,
+  receiverLabel,
   refundableAmount,
   statusLabel,
   statusOf,
@@ -65,13 +66,13 @@ function feeNote(payment: AdminPayment) {
   }
   const back = 'Banii se întorc pe card în 5–10 zile lucrătoare.'
   if (payment.receiver_kind === 'CLUB') {
-    return `${back} Partea clubului ${payment.receiver_name} se retrage din contul lui Stripe. Costul Stripe nu se întoarce la rambursare: îl suportă clubul.`
+    return `${back} Partea clubului ${payment.receiver_name} se retrage din contul Stripe al clubului. Costul Stripe nu se întoarce la rambursare: îl suportă clubul.`
   }
   if (payment.receiver_kind === 'COACH') {
-    return `${back} Partea antrenorului ${payment.receiver_name} se retrage din contul lui Stripe. Costul Stripe nu se întoarce la rambursare: îl suportă antrenorul.`
+    return `${back} Partea antrenorului ${payment.receiver_name} se retrage din contul Stripe al antrenorului. Costul Stripe nu se întoarce la rambursare: îl suportă antrenorul.`
   }
   if (payment.receiver_kind === 'UNKNOWN') {
-    return `${back} Partea organizatorului se retrage din contul Stripe care a primit plata, dar acel cont nu mai e al niciunui club sau antrenor din Motion. Verifică în Stripe înainte să rambursezi.`
+    return `${back} Partea organizatorului se retrage din contul Stripe care a primit plata, dar acel cont nu e al niciunui club sau antrenor din Motion. Verifică în Stripe înainte să rambursezi.`
   }
   return `${back} Partea lui ${payment.receiver_name} se retrage din contul lui Stripe. Costul Stripe nu se întoarce la rambursare: îl suportă antrenorul sau clubul.`
 }
@@ -80,12 +81,6 @@ function commission(payment: AdminPayment, amount: number | null | undefined) {
   if (amount == null) return null
   const value = formatMoney(amount, payment.currency)
   return payment.stripe_fee_amount == null ? `${value} (estimat, până la decontarea Stripe)` : value
-}
-
-function receiverLabel(payment: AdminPayment) {
-  if (payment.receiver_kind === 'CLUB') return `${payment.receiver_name} (club)`
-  if (payment.receiver_kind === 'COACH') return `${payment.receiver_name} (antrenor)`
-  return payment.receiver_name
 }
 
 function History({ payment }: { payment: AdminPayment }) {

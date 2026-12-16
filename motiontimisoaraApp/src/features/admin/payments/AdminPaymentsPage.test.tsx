@@ -129,7 +129,7 @@ test('o plată fără contul Stripe al organizatorului se rambursează din contu
 test.each([
   ['COACH', 'Matei Ionescu', 'Matei Ionescu (antrenor)', /Partea antrenorului Matei Ionescu se retrage.*îl suportă antrenorul\./],
   ['CLUB', 'Club Delfinii', 'Club Delfinii (club)', /Partea clubului Club Delfinii se retrage.*îl suportă clubul\./],
-  ['UNKNOWN', 'Cont Stripe necunoscut', 'Cont Stripe necunoscut', /nu mai e al niciunui club sau antrenor din Motion\. Verifică în Stripe/],
+  ['UNKNOWN', 'Cont Stripe necunoscut', 'Cont Stripe necunoscut', /nu e al niciunui club sau antrenor din Motion\. Verifică în Stripe/],
 ] as const)('primitorul %s apare în detaliu și în textul de rambursare', async (kind, name, label, note) => {
   const user = userEvent.setup()
   vi.mocked(getAdminPayments).mockResolvedValue([
@@ -137,6 +137,7 @@ test.each([
   ])
   renderPage()
 
+  expect(await screen.findByText(new RegExp(`· către ${label.replace(/[()]/g, '\\$&')}$`))).toBeInTheDocument()
   await user.click(await screen.findByRole('button', { name: /Detalii plată Andreea Popescu/ }))
   const sheet = await screen.findByRole('dialog')
   expect(within(sheet).getByText(label)).toBeInTheDocument()

@@ -9,6 +9,7 @@ import {
   dayTitle,
   describe,
   paymentTime,
+  receiverLabel,
   statusLabel,
   statusOf,
   statusVariant,
@@ -54,7 +55,7 @@ function PaymentRow({
               : ''}
           </span>
           <span className="text-muted-foreground block text-xs">
-            {timeOf(paymentTime(payment))} · {cardLabel(payment)} · către {payment.receiver_name}
+            {timeOf(paymentTime(payment))} · {cardLabel(payment)} · către {receiverLabel(payment)}
           </span>
         </span>
         <span className="shrink-0 text-right">
