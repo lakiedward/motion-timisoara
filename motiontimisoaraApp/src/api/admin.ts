@@ -11,6 +11,7 @@ export type AdminStatKey =
   | 'users'
   | 'coaches'
   | 'clubs'
+  | 'pendingClubs'
   | 'courses'
   | 'camps'
   | 'competitions'
@@ -29,6 +30,7 @@ const STAT_LOAD_ERROR: Record<AdminStatKey, string> = {
   users: 'Nu am putut încărca numărul de utilizatori.',
   coaches: 'Nu am putut încărca numărul de antrenori.',
   clubs: 'Nu am putut încărca numărul de cluburi.',
+  pendingClubs: 'Nu am putut încărca cluburile de aprobat.',
   courses: 'Nu am putut încărca numărul de cursuri.',
   camps: 'Nu am putut încărca numărul de tabere.',
   competitions: 'Nu am putut încărca numărul de concursuri.',
@@ -104,8 +106,10 @@ function asFiniteCount(value: unknown): number | null {
   return typeof n === 'number' && Number.isFinite(n) ? n : null
 }
 
-function statsFromRpc(row: Record<string, unknown>): AdminStats | null {
-  const mapped: Array<[AdminStatKey, unknown]> = [
+type CountedStats = Omit<AdminStats, 'pendingClubs'>
+
+function statsFromRpc(row: Record<string, unknown>): CountedStats | null {
+  const mapped: Array<[keyof CountedStats, unknown]> = [
     ['users', row.users],
     ['coaches', row.coaches],
     ['clubs', row.clubs],
@@ -115,7 +119,7 @@ function statsFromRpc(row: Record<string, unknown>): AdminStats | null {
     ['newUsers7d', row.new_users_7d],
     ['activeInviteCodes', row.active_invite_codes],
   ]
-  const cells = {} as AdminStats
+  const cells = {} as CountedStats
   for (const [key, raw] of mapped) {
     const value = asFiniteCount(raw)
     if (value === null) return null
@@ -124,7 +128,7 @@ function statsFromRpc(row: Record<string, unknown>): AdminStats | null {
   return cells
 }
 
-async function tryAdminStatsRpc(): Promise<AdminStats | null> {
+async function tryAdminStatsRpc(): Promise<CountedStats | null> {
   const { data, error } = await supabase.rpc('admin_stats' as never)
   if (error) return null
   const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | undefined
@@ -174,9 +178,18 @@ function fromSettled(
   return result.status === 'fulfilled' ? result.value : errCell(key)
 }
 
+async function countPendingClubs(): Promise<AdminStatCell> {
+  try {
+    const clubs = await getAllClubs()
+    return okCell(clubs.filter((club) => !club.approved_at && !club.rejected_at).length)
+  } catch {
+    return errCell('pendingClubs')
+  }
+}
+
 export async function getAdminStats(now = Date.now()): Promise<AdminStats> {
-  const fromRpc = await tryAdminStatsRpc()
-  if (fromRpc) return fromRpc
+  const [fromRpc, pendingClubs] = await Promise.all([tryAdminStatsRpc(), countPendingClubs()])
+  if (fromRpc) return { ...fromRpc, pendingClubs }
 
   const [users, coaches, clubs, courses, camps, competitions, newUsers7d, activeInviteCodes] =
     await Promise.allSettled([
@@ -193,6 +206,7 @@ export async function getAdminStats(now = Date.now()): Promise<AdminStats> {
     users: fromSettled(users, 'users'),
     coaches: fromSettled(coaches, 'coaches'),
     clubs: fromSettled(clubs, 'clubs'),
+    pendingClubs,
     courses: fromSettled(courses, 'courses'),
     camps: fromSettled(camps, 'camps'),
     competitions: fromSettled(competitions, 'competitions'),
