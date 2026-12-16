@@ -38,11 +38,34 @@ export async function createChild(input: ChildInput): Promise<Child> {
   if (!session) throw new Error('Not authenticated')
   const { data, error } = await supabase
     .from('children')
-    .insert({ ...input, parent_id: session.user.id, gdpr_consent_at: new Date().toISOString() })
+    .insert({ ...input, parent_id: session.user.id })
     .select()
     .single()
   if (error) throw error
   return data
+}
+
+export const HEALTH_CONSENT_VERSION = '1.0'
+
+export type ChildHealthPending = Tables<'child_health_pending'>
+
+export async function setChildHealthConsent(
+  childId: string,
+  given: boolean,
+): Promise<string | null> {
+  const { data, error } = await supabase.rpc('set_child_health_consent', {
+    p_child_id: childId,
+    p_given: given,
+    p_version: HEALTH_CONSENT_VERSION,
+  })
+  if (error) throw error
+  return data
+}
+
+export async function getMyChildHealthPending(): Promise<ChildHealthPending[]> {
+  const { data, error } = await supabase.from('child_health_pending').select('*')
+  if (error) throw error
+  return data ?? []
 }
 
 export async function updateChild(id: string, input: Partial<ChildInput>): Promise<Child> {
