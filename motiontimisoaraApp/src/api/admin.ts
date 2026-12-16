@@ -340,7 +340,19 @@ export type AdminClub = Pick<
   | 'approved_at'
   | 'rejected_at'
   | 'rejection_reason'
-> & { rejection_kind: ClubRejectionKind | null; rejected_by_name: string | null }
+> & {
+  rejection_kind: ClubRejectionKind | null
+  rejected_by_name: string | null
+} & Partial<ClubPreviousRejection>
+
+export type ClubPreviousRejection = {
+  previous_rejection_kind: ClubRejectionKind | null
+  previous_rejection_reason: string | null
+  previous_rejected_at: string | null
+  previous_rejected_by_name: string | null
+  resubmitted_at: string | null
+  resubmit_count: number
+}
 
 export type ClubRejectionKind = 'REJECTED' | 'WITHDRAWN'
 
