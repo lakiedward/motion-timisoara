@@ -42,9 +42,12 @@ async function refusedAs(req: Request, ctx: ToolContext, tools: ToolDef[]): Prom
   }
   for (const message of Array.isArray(body) ? body : [body]) {
     const call = message as { id?: unknown; method?: unknown; params?: { name?: unknown; arguments?: unknown } };
-    const args = call?.params?.arguments;
-    if (call?.method !== "tools/call" || !args || typeof args !== "object" || !("as" in args)) continue;
+    if (call?.method !== "tools/call") continue;
+    const raw = call.params?.arguments;
+    const args = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
     const def = tools.find((tool) => tool.name === call.params?.name);
+    const ownerOnClubTool = ownsClub(ctx) && !!def && !def.roles.includes("COACH");
+    if (!("as" in args) && !ownerOnClubTool) continue;
     try {
       actingContext(def ?? { roles: [] }, args as Record<string, unknown>, ctx);
     } catch (error) {
