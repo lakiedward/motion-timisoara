@@ -56,7 +56,9 @@ export function CompetitionCashPaymentsSection({ competitionId }: { competitionI
                 </p>
                 <p className="text-muted-foreground mt-1">
                   {formatMoney(payment.amount, payment.currency)} ·{' '}
-                  {payment.status === 'SUCCEEDED' ? 'Confirmată' : 'În așteptare'}
+                  {payment.status === 'SUCCEEDED' || payment.status === 'PARTIAL'
+                    ? 'Confirmată'
+                    : 'În așteptare'}
                 </p>
               </div>
               {payment.status === 'PENDING' && (
