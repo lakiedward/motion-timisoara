@@ -102,7 +102,7 @@ export function clubClosedMessage(ctx: Pick<ToolContext, "clubRejection">): stri
 
 const CLOSED_CODE = { REJECTED: "CLUB_REJECTED", WITHDRAWN: "CLUB_APPROVAL_WITHDRAWN" } as const;
 
-const OPEN_WHILE_PENDING = new Set(["get_my_account", "update_club_profile", "set_club_image_from_url", "clear_club_image"]);
+const OPEN_WHILE_PENDING = new Set(["get_my_account", "update_club_profile", "set_club_image_from_url", "clear_club_image", "resubmit_club"]);
 
 export function assertClubOpen(def: Pick<ToolDef, "name">, args: Record<string, unknown>, ctx: ToolContext): void {
   if (ctx.role !== "CLUB" || !ctx.clubPending) return;
