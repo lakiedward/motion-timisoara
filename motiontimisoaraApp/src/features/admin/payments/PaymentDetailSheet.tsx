@@ -33,6 +33,7 @@ import {
   describe,
   parseRonInput,
   paymentTime,
+  receiverLabel,
   refundableAmount,
   statusLabel,
   statusOf,
@@ -65,21 +66,34 @@ function feeNote(payment: AdminPayment) {
   }
   const back = 'Banii se întorc pe card în 5–10 zile lucrătoare.'
   if (payment.receiver_kind === 'CLUB') {
-    return `${back} Partea clubului ${payment.receiver_name} se retrage din contul lui Stripe. Costul Stripe nu se întoarce la rambursare: îl suportă clubul.`
+    return `${back} Partea clubului ${payment.receiver_name} se retrage din contul Stripe al clubului. Costul Stripe nu se întoarce la rambursare: îl suportă clubul.`
   }
   if (payment.receiver_kind === 'COACH') {
-    return `${back} Partea antrenorului ${payment.receiver_name} se retrage din contul lui Stripe. Costul Stripe nu se întoarce la rambursare: îl suportă antrenorul.`
+    return `${back} Partea antrenorului ${payment.receiver_name} se retrage din contul Stripe al antrenorului. Costul Stripe nu se întoarce la rambursare: îl suportă antrenorul.`
   }
   if (payment.receiver_kind === 'UNKNOWN') {
-    return `${back} Partea organizatorului se retrage din contul Stripe care a primit plata, dar acel cont nu mai e al niciunui club sau antrenor din Motion. Verifică în Stripe înainte să rambursezi.`
+    return `${back} Partea organizatorului se retrage din contul Stripe care a primit plata, dar acel cont nu e al niciunui club sau antrenor din Motion. Verifică în Stripe înainte să rambursezi.`
   }
   return `${back} Partea lui ${payment.receiver_name} se retrage din contul lui Stripe. Costul Stripe nu se întoarce la rambursare: îl suportă antrenorul sau clubul.`
 }
 
-function receiverLabel(payment: AdminPayment) {
-  if (payment.receiver_kind === 'CLUB') return `${payment.receiver_name} (club)`
-  if (payment.receiver_kind === 'COACH') return `${payment.receiver_name} (antrenor)`
-  return payment.receiver_name
+function organizerAfterRefunds(payment: AdminPayment) {
+  const payout = payment.organizer_payout_amount
+  if (payout == null || payment.amount_refunded <= 0) return payout
+  return payout - payment.amount_refunded
+}
+
+function unsettled(payment: AdminPayment) {
+  return payment.stripe_fee_amount == null && payment.platform_fee_amount != null
+}
+
+function withheld(payment: AdminPayment, amount: number | null | undefined, bound: 'cel mult' | 'cel puțin') {
+  if (amount == null) return null
+  const value =
+    amount < 0
+      ? `−${formatMoney(-amount, payment.currency)} (costul Stripe rămâne la organizator)`
+      : formatMoney(amount, payment.currency)
+  return payment.stripe_fee_amount == null ? `${bound} ${value}` : value
 }
 
 function History({ payment }: { payment: AdminPayment }) {
@@ -359,10 +373,15 @@ export function PaymentDetailSheet({
         ['Când', when(paymentTime(payment))],
         ['Banii merg la', receiverLabel(payment)],
         [
-          'Cost Stripe reținut',
+          'Cost Stripe al plății',
           payment.stripe_fee_amount != null
             ? formatMoney(payment.stripe_fee_amount, payment.currency)
             : null,
+        ],
+        ['Cost Stripe reținut de platformă', withheld(payment, payment.platform_fee_amount, 'cel mult')],
+        [
+          payment.amount_refunded > 0 ? 'Ajunge la organizator după rambursări' : 'Ajunge la organizator',
+          withheld(payment, organizerAfterRefunds(payment), 'cel puțin'),
         ],
         ['Referință Stripe', payment.gateway_ref],
       ]
@@ -405,6 +424,9 @@ export function PaymentDetailSheet({
                     </div>
                   ))}
               </dl>
+              {unsettled(payment) && (
+                <p className="text-muted-foreground text-xs">Sumele finale apar după decontarea Stripe.</p>
+              )}
               <History payment={payment} />
               {statusOf(payment) === 'cash' && <CashConfirm payment={payment} />}
               {left > 0 &&
