@@ -18,6 +18,9 @@ const OFF_TOPIC = [
   "Vreau un review la cont",
   "Cum trimit feedback echipei Motion?",
   "Cum dau feedback unui copil?",
+  "Review la contul Stripe",
+  "Vreau să las un feedback părintelui",
+  "Am o părere despre aplicația Motion",
 ];
 
 const ON_TOPIC = [
@@ -29,6 +32,9 @@ const ON_TOPIC = [
   "Ce păreri am primit la tabără?",
   "Ce zic părinții despre Tabăra Motion?",
   "Unde văd părerile la cursul Motion Kids?",
+  "Le trimit părinților formularul de păreri?",
+  "Ce note îmi dau părinții la curs?",
+  "Ce scriu părinții despre tabără?",
 ];
 
 function handlerAnswering(guideId: string) {
