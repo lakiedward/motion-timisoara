@@ -46,8 +46,8 @@ async function refusedAs(req: Request, ctx: ToolContext, tools: ToolDef[]): Prom
     const raw = call.params?.arguments;
     const args = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
     const def = tools.find((tool) => tool.name === call.params?.name);
-    const ownerOnClubTool = ownsClub(ctx) && !!def && !def.roles.includes("COACH");
-    if (!("as" in args) && !ownerOnClubTool) continue;
+    const notForRole = !!def && !def.roles.includes(ctx.role);
+    if (!("as" in args) && !notForRole) continue;
     try {
       actingContext(def ?? { roles: [] }, args as Record<string, unknown>, ctx);
     } catch (error) {

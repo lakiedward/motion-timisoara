@@ -29,6 +29,8 @@ export type ToolResult = {
 export const AS_CLUB_ONLY = 'Unealta e pentru clubul tău: dă as: "club".';
 export const AS_COACH_ONLY = 'Unealta e doar pentru contul tău de antrenor: folosește-o fără as: "club".';
 export const AS_NOT_OWNER = 'as: "club" se folosește doar de un antrenor care deține un club.';
+export const COACH_TOOL_FOR_CLUB = "Unealta e doar pentru contul de antrenor; un cont de club nu o poate folosi.";
+export const CLUB_TOOL_FOR_COACH = "Unealta e doar pentru cluburi; contul tău de antrenor nu deține un club.";
 
 /** True for a COACH account that owns a club: tools for clubs take an `as` argument. */
 export function ownsClub(ctx: Pick<ToolContext, "role" | "ownedClubId">): boolean {
@@ -55,7 +57,7 @@ export function actingContext(
       throw new ToolError("Un cont de club nu poate lucra ca antrenor.", "INVALID");
     }
     if (!def.roles.includes(ctx.role)) {
-      throw new ToolError("Unealta nu este disponibilă pentru tipul tău de cont.", "ROLE");
+      throw new ToolError(ctx.role === "CLUB" ? COACH_TOOL_FOR_CLUB : CLUB_TOOL_FOR_COACH, "ROLE");
     }
     return { args: rest, ctx };
   }

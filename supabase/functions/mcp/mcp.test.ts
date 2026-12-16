@@ -14,6 +14,8 @@ import {
   AS_CLUB_ONLY,
   AS_COACH_ONLY,
   AS_NOT_OWNER,
+  CLUB_TOOL_FOR_COACH,
+  COACH_TOOL_FOR_CLUB,
   CLUB_PENDING,
   clubRejectionMessage,
   defineTool,
@@ -857,6 +859,30 @@ Deno.test("through the MCP server a club owner calling a club-only tool without 
     ),
   );
   assert(!JSON.stringify(plainCoach).includes(AS_CLUB_ONLY), "a coach without a club does not get the owner text");
+});
+Deno.test("through the MCP server a tool for the other account type is refused in Romanian, not as an unknown tool", async () => {
+  const tools = allTools as ToolDef[];
+  const coachOnly = tools.filter((tool) => !tool.roles.includes("CLUB"));
+  const clubOnly = tools.filter((tool) => !tool.roles.includes("COACH"));
+  assert(coachOnly.length > 3 && clubOnly.length > 5);
+  const clubCaller = { ...COACH, role: "CLUB" as const, clubId: OWNED_CLUB };
+  const cases: [Caller, ToolDef[], string][] = [[clubCaller, coachOnly, COACH_TOOL_FOR_CLUB], [COACH, clubOnly, CLUB_TOOL_FOR_COACH]];
+  for (const [caller, list, text] of cases) {
+    for (const tool of list) {
+      for (const params of [{ name: tool.name, arguments: {} }, { name: tool.name }]) {
+        const result = (await rpcResult(
+          await handler(() => caller)(rpc({ jsonrpc: "2.0", id: 12, method: "tools/call", params })),
+        )).result as { content: { text: string }[]; isError?: boolean };
+        assertEquals([result.isError, JSON.parse(result.content[0].text)], [true, { error: text, code: "ROLE" }], tool.name);
+      }
+    }
+  }
+  const unknown = await rpcResult(
+    await handler(() => clubCaller)(
+      rpc({ jsonrpc: "2.0", id: 13, method: "tools/call", params: { name: "no_such_tool", arguments: {} } }),
+    ),
+  );
+  assert(!JSON.stringify(unknown).includes(COACH_TOOL_FOR_CLUB), "an unknown tool stays the SDK's answer");
 });
 Deno.test("card payments ask for the chosen Stripe account only when a coach owns a club", async () => {
   const tool = paymentTools.find((t) => t.name === "get_card_payments_month")! as unknown as ToolDef;
