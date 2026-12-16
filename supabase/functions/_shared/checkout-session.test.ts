@@ -179,6 +179,8 @@ Deno.test("a lost save expires the new session and refuses", async () => {
 Deno.test("paid orders need no session and oversize or non-pending orders are refused", async () => {
   const f = fixture([line("a", { status: "SUCCEEDED", gatewayId: "cs_paid" })]);
   equal(await prepareCheckoutSession(f.db, f.stripe, f.order(), 0), { alreadyPaid: true });
+  const partial = fixture([line("a", { status: "PARTIAL", gatewayId: "cs_paid" })]);
+  equal(await prepareCheckoutSession(partial.db, partial.stripe, partial.order(), 0), { alreadyPaid: true });
   const many = Array.from({ length: 11 }, (_, index) => line(String(index)));
   const g = fixture(many);
   await rejects(prepareCheckoutSession(g.db, g.stripe, g.order(), 0), 400);

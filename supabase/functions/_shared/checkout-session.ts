@@ -89,7 +89,7 @@ export async function prepareCheckoutSession(
   order: CheckoutOrder,
   now = Date.now(),
 ): Promise<{ url: string } | { alreadyPaid: true }> {
-  const payable = order.lines.filter((line) => line.status !== "SUCCEEDED");
+  const payable = order.lines.filter((line) => !["SUCCEEDED", "PARTIAL"].includes(line.status));
   if (!order.lines.length || order.lines.length > MAX_CHECKOUT_LINES) {
     throw enrollmentJson({ error: "Alege între 1 și 10 înscrieri de plătit." }, 400);
   }

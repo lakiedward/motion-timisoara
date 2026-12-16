@@ -212,7 +212,7 @@ export function groupByDay(payments: AdminPayment[]): PaymentDay[] {
 }
 
 export function refundableAmount(p: AdminPayment): number {
-  if (p.status !== 'SUCCEEDED' && p.status !== 'REFUNDED') return 0
+  if (p.status !== 'SUCCEEDED' && p.status !== 'PARTIAL' && p.status !== 'REFUNDED') return 0
   if (p.method === 'CARD' && !p.gateway_ref) return 0
   const reserved = p.refunds
     .filter(

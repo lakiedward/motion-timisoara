@@ -153,6 +153,7 @@ test('suma rambursabilă scade rambursările în curs și cere referință Strip
   expect(refundableAmount(adminPayment({ method: 'CASH', gateway_ref: null }))).toBe(48000)
   expect(refundableAmount(adminPayment({ status: 'PENDING' }))).toBe(0)
   expect(refundableAmount(adminPayment({ status: 'REFUNDED', amount_refunded: 48000 }))).toBe(0)
+  expect(refundableAmount(adminPayment({ status: 'PARTIAL', amount_refunded: 8000 }))).toBe(40000)
 })
 
 test('suma scrisă în lei devine bani', () => {

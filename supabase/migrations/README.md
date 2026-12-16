@@ -458,6 +458,17 @@ their club, else their coach). New last column
 `receiver_kind` (PLATFORM, CLUB, COACH, UNKNOWN), used by the refund text. Types: `get_admin_payments` returns
 `receiver_kind`. Isolated test: `pwsh -NoProfile -File supabase/tests/run-admin-payments-refunds.ps1`.
 
+`00190_payment_partial_refund_status.sql` (branch `codex/payment-partial-refund-status`) is NOT applied remotely
+yet. 00187-00189 are taken by open PRs #556, #557 and #559; it does not depend on them. A partially refunded
+payment now has `payments.status = 'PARTIAL'` (before it stayed `SUCCEEDED`), a fully refunded one `REFUNDED`, and
+one with no succeeded refund left goes back to `SUCCEEDED`: `private.refresh_refunded_total` (latest 00119). The
+readers that meant "collected" accept PARTIAL too, with bodies otherwise identical: `begin_payment_refund` (00119,
+a second partial refund), `get_card_payments_month(p_as)` (00171) and `get_cash_payments()` (00169). Existing
+payments are corrected once from `amount_refunded`. Edge Functions and the app treat PARTIAL as paid (checkout,
+payment intent, renewal replay, MCP cash list, parent payment state, admin refundable amount). Isolated tests:
+`supabase/tests/run-admin-payments-refunds.ps1` (statuses and the correction of existing rows) and
+`supabase/tests/club-owned-by-coach/run.ps1` (monthly card total with a PARTIAL payment).
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
