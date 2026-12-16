@@ -1,4 +1,6 @@
--- Admin payment history shows the Motion commission and what reaches the organizer.
+-- Admin payment history shows the Stripe cost withheld by the platform and what reaches the organizer.
+-- The platform keeps no commission of its own (terms): after the Stripe fee settlement platform_fee_amount is the
+-- withheld Stripe fee, never more than stripe_fee_amount; before it, the checkout ceiling.
 -- Builds on 00186 (get_admin_payments with the actual receiver). payments.platform_fee_amount and
 -- payments.coach_payout_amount are written at checkout (the ceiling application fee) and corrected by the Stripe fee
 -- settlement in stripe-webhook (the exact withheld fee); until now the admin could only read them in Stripe.

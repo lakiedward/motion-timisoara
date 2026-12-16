@@ -77,7 +77,7 @@ function feeNote(payment: AdminPayment) {
   return `${back} Partea lui ${payment.receiver_name} se retrage din contul lui Stripe. Costul Stripe nu se întoarce la rambursare: îl suportă antrenorul sau clubul.`
 }
 
-function commission(payment: AdminPayment, amount: number | null | undefined) {
+function withheld(payment: AdminPayment, amount: number | null | undefined) {
   if (amount == null) return null
   const value = formatMoney(amount, payment.currency)
   return payment.stripe_fee_amount == null ? `${value} (estimat, până la decontarea Stripe)` : value
@@ -360,13 +360,13 @@ export function PaymentDetailSheet({
         ['Când', when(paymentTime(payment))],
         ['Banii merg la', receiverLabel(payment)],
         [
-          'Cost Stripe reținut',
+          'Cost Stripe al plății',
           payment.stripe_fee_amount != null
             ? formatMoney(payment.stripe_fee_amount, payment.currency)
             : null,
         ],
-        ['Comision Motion', commission(payment, payment.platform_fee_amount)],
-        ['Ajunge la organizator', commission(payment, payment.organizer_payout_amount)],
+        ['Cost Stripe reținut de platformă', withheld(payment, payment.platform_fee_amount)],
+        ['Ajunge la organizator', withheld(payment, payment.organizer_payout_amount)],
         ['Referință Stripe', payment.gateway_ref],
       ]
     : []
