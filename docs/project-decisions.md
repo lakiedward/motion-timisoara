@@ -324,6 +324,13 @@ reorganizing this document; correct obsolete facts with current evidence.
   touches accounts, roles, clubs, approvals, invitations, payments or personal data records a
   named action here — the project lead ordered it as the base for the admin gaps of #509, #510
   and #513. See `docs/superpowers/specs/2026-12-15-admin-audit-log.md`.
+- 2026-12-16 — Card payments for enrollments always transfer to a connected organizer and never
+  stay on the platform balance. Camps pay their owner (club, else coach); courses and activities
+  keep `payment_recipient` with the other connected owner as fallback; competitions are unchanged.
+  When no organizer account can receive cards, `validate-enrollment` returns `cardAvailable: false`
+  (checkout disables the card option) and `create-enrollment`, renewals, `create-checkout-session`
+  and `create-payment-intent` refuse with 409 `CARD_UNAVAILABLE` before any write. Cash and free
+  enrollments are not affected. Ordered by the project lead after the Stripe test plan review.
 - 2026-12-16 — A child's health data (`allergies`, `medical_notes`, `dietary_restrictions`) needs a
   separate, server-dated parental consent (`set_child_health_consent`, proof in
   `child_consent_events`); without it the fields are NULL by constraint, so organizers see nothing.

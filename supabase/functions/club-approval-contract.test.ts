@@ -12,6 +12,7 @@ type Result = { data: unknown; error: { message: string } | null };
 
 const GATE = { error: "Clubul organizator nu este aprobat momentan. Înscrierile sunt oprite.", code: "CLUB_NOT_APPROVED" };
 const OFFERS: Record<string, string> = { APPROVED: "club-approved", PENDING: "club-pending", SOLO: "" };
+const STRIPE_READY = { stripe_account_id: "acct_ready", stripe_onboarding_complete: true, stripe_charges_enabled: true, stripe_payouts_enabled: true };
 const TABLES: Record<string, string> = { COURSE: "courses", CAMP: "camps", ACTIVITY: "activities", COMPETITION: "competitions" };
 
 function equal(actual: unknown, expected: unknown, label: string) {
@@ -58,7 +59,8 @@ class FakeDb {
   writes: { table: string; values: Row }[] = [];
   batchError: { code: string; message: string; details: string } | null = null;
   tables: Record<string, Row[]> = {
-    clubs: [{ id: "club-approved", approved_at: "2026-12-01T00:00:00Z" }, { id: "club-pending", approved_at: null }],
+    clubs: [{ id: "club-approved", approved_at: "2026-12-01T00:00:00Z", ...STRIPE_READY }, { id: "club-pending", approved_at: null, ...STRIPE_READY }],
+    coach_profiles: [{ user_id: "coach", ...STRIPE_READY }],
     children: [{ id: "child-a", name: "Copil A", parent_id: "parent", birth_date: "2016-01-01" }],
     profiles: [{ id: "parent", name: "Ana Părinte" }],
     courses: [], camps: [], activities: [], competitions: [], course_packages: [], enrollments: [], payments: [],
@@ -68,9 +70,9 @@ class FakeDb {
     for (const [state, clubId] of Object.entries(OFFERS)) {
       const id = state.toLowerCase();
       const club_id = clubId || null;
-      this.tables.courses.push({ id, club_id, active: true, price_per_session: 1500, currency: "RON", capacity: null });
-      this.tables.camps.push({ id, club_id, currency: "RON", capacity: null, allow_cash: true, price: 9000, pricing_mode: "single" });
-      this.tables.activities.push({ id, club_id, active: true, price: 2500, currency: "RON", capacity: null });
+      this.tables.courses.push({ id, club_id, coach_id: "coach", active: true, price_per_session: 1500, currency: "RON", capacity: null });
+      this.tables.camps.push({ id, club_id, coach_id: club_id ? null : "coach", currency: "RON", capacity: null, allow_cash: true, price: 9000, pricing_mode: "single" });
+      this.tables.activities.push({ id, club_id, coach_id: "coach", active: true, price: 2500, currency: "RON", capacity: null });
       this.tables.competitions.push({ id, club_id, start_at: "2099-06-01T08:00:00Z",
         registration_deadline_at: "2099-05-01T08:00:00Z", allow_cash: true });
     }

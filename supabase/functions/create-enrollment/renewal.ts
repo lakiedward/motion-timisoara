@@ -5,6 +5,7 @@ import { buildCheckoutAcceptance, type ClientAcceptance } from "../_shared/check
 import { resolveCourseChoice } from "../_shared/course-package.ts";
 import { offerAcceptsEnrollments, subscriptionInactiveBody } from "../_shared/subscription-access.ts";
 import { requireOfferClubApproved } from "../_shared/club-approval.ts";
+import { cardRecipientRefusal } from "../_shared/payment-recipient.ts";
 
 interface RenewalRequest {
   renewEnrollmentId?: unknown;
@@ -57,6 +58,10 @@ export async function createRenewal(db: SupabaseClient, parentId: string, body: 
   const quote = await renewalQuote(target, await resolveCourseChoice(db, target.courseId, body));
   if (body.priceVersion !== quote.priceVersion) {
     return enrollmentJson({ error: "Prețul s-a schimbat. Revino la Detalii și verifică din nou suma.", code: "PRICE_CHANGED" }, 409);
+  }
+  if (method === "CARD" && quote.amount > 0) {
+    const refusal = await cardRecipientRefusal(db, "COURSE", target.courseId);
+    if (refusal) return refusal;
   }
   const acceptance = await buildCheckoutAcceptance(db, "COURSE", target.courseId, body.acceptance);
   const { data, error } = await db.rpc("start_course_renewal", {
