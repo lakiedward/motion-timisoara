@@ -1,14 +1,18 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
 
-import { ClubApprovalGate } from './ClubApproval'
-import { getMyClub, type Club } from '@/api/club'
+import { ClubApprovalGate, ClubDecisionNotice } from './ClubApproval'
+import { ownClubDecision } from './club-decision'
+import { getMyClub, resubmitClub, type Club } from '@/api/club'
+import { toast } from 'sonner'
 
-vi.mock('@/api/club', () => ({ getMyClub: vi.fn() }))
+vi.mock('@/api/club', () => ({ getMyClub: vi.fn(), resubmitClub: vi.fn() }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const mockedClub = vi.mocked(getMyClub)
+const mockedResubmit = vi.mocked(resubmitClub)
 
 function renderGate() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -26,8 +30,7 @@ function renderGate() {
   )
 }
 
-const club = (approved_at: string | null) =>
-  ({ id: 'c1', name: 'Club Nou', approved_at }) as Club
+const club = (approved_at: string | null) => ({ id: 'c1', name: 'Club Nou', approved_at }) as Club
 
 beforeEach(() => vi.clearAllMocks())
 
@@ -62,4 +65,101 @@ test('o eroare la încărcarea clubului nu deschide poarta și permite reîncerc
     await screen.findByRole('heading', { level: 1, name: 'Clubul tău așteaptă aprobarea' }),
   ).toBeInTheDocument()
   expect(screen.queryByText('pagina cursuri')).not.toBeInTheDocument()
+})
+const decided = (rejection_kind: 'REJECTED' | 'WITHDRAWN') =>
+  ({
+    id: 'c1',
+    name: 'Club Nou',
+    approved_at: null,
+    rejected_at: '2026-12-15T22:30:00Z',
+    rejection_kind,
+    rejection_reason: 'Lipsesc datele firmei și adresa bazei.',
+  }) as Club
+
+test('un club respins vede motivul și ce poate face mai departe', async () => {
+  mockedClub.mockResolvedValue(decided('REJECTED'))
+  renderGate()
+  expect(
+    await screen.findByRole('heading', { level: 1, name: 'Clubul tău a fost respins' }),
+  ).toBeInTheDocument()
+  expect(screen.getByText(/a respins clubul Club Nou pe 16.12.2026/)).toBeInTheDocument()
+  expect(screen.getByText('Lipsesc datele firmei și adresa bazei.')).toBeInTheDocument()
+  expect(screen.getByText(/apoi retrimite clubul la verificare/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Corectează profilul clubului' })).toHaveAttribute(
+    'href',
+    '/club/profile',
+  )
+  expect(screen.getByRole('button', { name: 'Retrimite la verificare' })).toBeEnabled()
+  expect(screen.queryByText('Clubul tău așteaptă aprobarea')).not.toBeInTheDocument()
+  expect(screen.queryByText('pagina cursuri')).not.toBeInTheDocument()
+})
+
+test('un club cu aprobarea retrasă vede motivul și ce se întâmplă cu înscrierile', async () => {
+  mockedClub.mockResolvedValue(decided('WITHDRAWN'))
+  renderGate()
+  expect(
+    await screen.findByRole('heading', { level: 1, name: 'Aprobarea clubului a fost retrasă' }),
+  ).toBeInTheDocument()
+  expect(screen.getByText(/înscrierile existente rămân/)).toBeInTheDocument()
+  expect(screen.getByText('Lipsesc datele firmei și adresa bazei.')).toBeInTheDocument()
+  expect(screen.queryByText('pagina cursuri')).not.toBeInTheDocument()
+})
+
+test('retrimiterea readuce clubul în așteptare', async () => {
+  mockedClub.mockResolvedValueOnce(decided('REJECTED')).mockResolvedValue(club(null))
+  mockedResubmit.mockResolvedValue(undefined)
+  renderGate()
+  fireEvent.click(await screen.findByRole('button', { name: 'Retrimite la verificare' }))
+  expect(
+    await screen.findByRole('heading', { level: 1, name: 'Clubul tău așteaptă aprobarea' }),
+  ).toBeInTheDocument()
+  expect(mockedResubmit).toHaveBeenCalledWith('c1')
+  expect(toast.success).toHaveBeenCalledWith('Clubul a fost retrimis la verificare.')
+})
+
+test('o retrimitere refuzată arată motivul și reîncarcă clubul', async () => {
+  mockedClub.mockResolvedValue(decided('REJECTED'))
+  mockedResubmit.mockRejectedValue(new Error('Clubul a fost deja retrimis la verificare.'))
+  renderGate()
+  fireEvent.click(await screen.findByRole('button', { name: 'Retrimite la verificare' }))
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith('Clubul a fost deja retrimis la verificare.'),
+  )
+  await waitFor(() => expect(mockedClub).toHaveBeenCalledTimes(2))
+})
+
+test('ownClubDecision ignoră un club aprobat sau fără motiv', () => {
+  expect(
+    ownClubDecision({
+      approved_at: '2026-12-01',
+      rejected_at: null,
+      rejection_kind: 'REJECTED',
+      rejection_reason: 'x'.repeat(12),
+    }),
+  ).toBeNull()
+  expect(
+    ownClubDecision({
+      approved_at: null,
+      rejected_at: null,
+      rejection_kind: null,
+      rejection_reason: null,
+    }),
+  ).toBeNull()
+})
+
+test('anunțul de pe profil arată motivul și butonul de retrimitere', async () => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  mockedClub.mockResolvedValue(decided('REJECTED'))
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <ClubDecisionNotice />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  expect(
+    await screen.findByRole('heading', { level: 2, name: 'Clubul tău a fost respins' }),
+  ).toBeInTheDocument()
+  expect(screen.getByText('Lipsesc datele firmei și adresa bazei.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Retrimite la verificare' })).toBeEnabled()
 })
