@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   Building2,
+  ClipboardCheck,
   GraduationCap,
   Tent,
   Ticket,
@@ -26,7 +27,7 @@ import { usesNativeNavigation } from '@/layout/native/native-runtime'
 
 const GROUPS: { title: string; keys: AdminStatKey[] }[] = [
   { title: 'Oameni', keys: ['users', 'newUsers7d', 'coaches'] },
-  { title: 'Organizatori', keys: ['clubs', 'activeInviteCodes'] },
+  { title: 'Organizatori', keys: ['clubs', 'pendingClubs', 'activeInviteCodes'] },
   { title: 'Oferte', keys: ['courses', 'camps', 'competitions'] },
 ]
 
@@ -58,6 +59,14 @@ const STATS: {
     icon: Building2,
     to: '/admin/clubs',
     testId: 'admin-stat-cluburi',
+  },
+  {
+    key: 'pendingClubs',
+    label: 'Cluburi de aprobat',
+    hint: 'Așteaptă verificarea ta',
+    icon: ClipboardCheck,
+    to: '/admin/clubs',
+    testId: 'admin-stat-cluburi-de-aprobat',
   },
   {
     key: 'courses',
