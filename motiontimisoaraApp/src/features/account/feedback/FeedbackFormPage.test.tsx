@@ -199,19 +199,25 @@ test('opening an answered round from an old push shows the thank-you state', asy
 })
 
 test.each([
-  ['closed', 'Formularul de păreri s-a închis.'],
-  ['not_open', 'Formularul de păreri nu este încă deschis.'],
-  ['not_enrolled', 'Nu mai ai o înscriere activă la această ofertă.'],
-  ['dismissed', 'Ai ascuns această cerere de părere din panou.'],
+  ['closed', 'Formularul nu mai este disponibil', 'Formularul de păreri s-a închis.'],
+  ['not_open', 'Formularul nu este încă deschis', 'Formularul de păreri nu este încă deschis.'],
+  [
+    'not_enrolled',
+    'Formularul nu mai este disponibil',
+    'Nu mai ai o înscriere activă la această ofertă.',
+  ],
+  [
+    'dismissed',
+    'Formularul nu mai este disponibil',
+    'Ai ascuns această cerere de părere din panou.',
+  ],
 ] as const)(
   'a round opened by link in state %s says why it is unavailable',
-  async (state, text) => {
+  async (state, title, text) => {
     list.mockResolvedValue([])
     roundState.mockResolvedValue(state)
     renderPage(camp.roundId)
-    expect(
-      await screen.findByRole('heading', { name: 'Formularul nu mai este disponibil' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
     expect(screen.getByText(text)).toBeInTheDocument()
   },
 )

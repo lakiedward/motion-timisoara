@@ -73,12 +73,12 @@ function NotFound() {
   )
 }
 
-function Unavailable({ text }: { text: string }) {
+function Unavailable({ text, early = false }: { text: string; early?: boolean }) {
   return (
     <StatusView
       state="empty"
       titleAs="h1"
-      title="Formularul nu mai este disponibil"
+      title={early ? 'Formularul nu este încă deschis' : 'Formularul nu mai este disponibil'}
       text={text}
       action={<DashboardLink />}
     />
@@ -122,7 +122,13 @@ export default function FeedbackFormPage() {
   if (outcome === 'sent') content = <ThankYou />
   else if (outcome === 'feedback_already_sent') content = <ThankYou again />
   else if (outcome === 'feedback_round_not_found') content = <NotFound />
-  else if (outcome) content = <Unavailable text={new FeedbackError(outcome).message} />
+  else if (outcome)
+    content = (
+      <Unavailable
+        text={new FeedbackError(outcome).message}
+        early={outcome === 'feedback_not_open'}
+      />
+    )
   else if (rounds.isPending)
     content = <StatusView state="loading" title="Se încarcă formularul" rows={3} />
   else if (rounds.isError)
@@ -175,7 +181,7 @@ export default function FeedbackFormPage() {
         />
       )
   else if (state.data === 'answered') content = <ThankYou again />
-  else content = <Unavailable text={STATE_TEXT[state.data]} />
+  else content = <Unavailable text={STATE_TEXT[state.data]} early={state.data === 'not_open'} />
 
   return (
     <div className="mx-auto max-w-xl">

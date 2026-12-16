@@ -4061,6 +4061,7 @@ enrollment_monthly_packages: {
           entity_id: string
           entity_type: string
           id: string
+          source: string
         }[]
       }
       admin_club_invitations: {
@@ -4092,10 +4093,16 @@ enrollment_monthly_packages: {
           id: string
           name: string
           phone: string
+          previous_rejected_at: string
+          previous_rejected_by_name: string
+          previous_rejection_kind: string
+          previous_rejection_reason: string
           rejected_at: string
           rejected_by_name: string
           rejection_kind: string
           rejection_reason: string
+          resubmit_count: number
+          resubmitted_at: string
         }[]
       }
       admin_delete_feedback_answer: {

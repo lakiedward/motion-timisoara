@@ -25,6 +25,7 @@ function entry(overrides: Partial<AdminAuditEntry> = {}): AdminAuditEntry {
     entityType: 'clubs',
     entityId: 'club-1',
     columns: [],
+    source: 'admin',
     ...overrides,
   }
 }
@@ -84,6 +85,24 @@ test('shows each action with time, admin, type, changed fields and a link', asyn
     '/admin/clubs/club-1/edit',
   )
   expect(screen.queryByRole('button', { name: 'Mai vechi' })).not.toBeInTheDocument()
+})
+
+test('marks the owner request for a new club review', async () => {
+  load.mockResolvedValue([
+    entry({ id: 'log-3', action: 'club.resubmit', actorName: 'Club Doi', source: 'owner' }),
+    entry({ id: 'log-4', action: 'club.resubmit', actorName: null, source: 'owner' }),
+    entry({ id: 'log-5', action: 'club.reject' }),
+  ])
+  renderPage()
+  expect(await screen.findAllByText('Club retrimis la verificare')).toHaveLength(2)
+  expect(screen.getAllByText('Cerut de proprietar')).toHaveLength(2)
+  expect(screen.getByText(/Club Doi/)).toBeInTheDocument()
+  expect(screen.getByText(/Cont șters/)).toBeInTheDocument()
+  expect(screen.queryByText(/Administrator șters/)).not.toBeInTheDocument()
+  expect(screen.getAllByRole('link', { name: 'Deschide: Club retrimis la verificare' })[0]).toHaveAttribute(
+    'href',
+    '/admin/clubs/club-1/edit',
+  )
 })
 
 test('a row whose only change is hidden shows no empty field line', async () => {

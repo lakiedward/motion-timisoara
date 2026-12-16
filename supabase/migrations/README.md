@@ -413,6 +413,24 @@ anonymous and inactive accounts. EXECUTE for authenticated and service_role. No 
 functions are added to `database.types.ts`. Isolated test: `pwsh -NoProfile -File
 supabase/tests/camp-course-feedback/run.ps1` (`organizer.sql` runs after `contract.sql`).
 
+`00182_admin_audit_owner_resubmit.sql` (branch `codex/feat-admin-audit-owner-resubmit`) is NOT applied remotely
+yet. Apply it after 00170 (applied remotely); it does not need 00180 (before 00180 there are no
+owner rows to show), so either order works. 00180's header says the
+Jurnal does not show owner rows; from 00182 on it shows the club.resubmit ones. Drops and recreates `public.admin_audit_log(...)` with the same arguments, ADMIN
+check, paging, entity filter and grants, plus a last column `source`; besides the `source = 'admin'` rows it now
+returns owner rows with action `club.resubmit` (no other non-admin rows), so the admin "Jurnal" page shows the
+owner's request for a new review marked "Cerut de proprietar". Adds the partial index
+`audit_logs_owner_resubmit_idx`. Types: `admin_audit_log` returns `source`. Isolated test:
+`pwsh -NoProfile -File supabase/tests/admin-audit-log/run.ps1`.
+
+`00183_admin_clubs_previous_rejection.sql` (branch `codex/feat-admin-club-rejection-history`) is NOT applied
+remotely yet. Apply it after 00180, whose `private.club_rejection_history` it reads; independent of 00181 and
+00182. Drops and recreates `public.admin_clubs()` with the same ADMIN check, rows, order and grants as 00176,
+plus the latest history row of each club: `previous_rejection_kind`, `previous_rejection_reason`,
+`previous_rejected_at`, `previous_rejected_by_name`, `resubmitted_at` and `resubmit_count` (0 without history).
+The admin "De aprobat" list shows them for a resubmitted club. Types: `admin_clubs` returns the six columns.
+Isolated test: `pwsh -NoProfile -File supabase/tests/admin-club-rejection/run.ps1` (checks in `resubmit.sql`).
+
 `00184_feedback_push_cut_and_round_state.sql` (branch `codex/fix-feedback-push-and-direct-round`) is NOT applied
 remotely yet. Apply it after 00179 (push body cut); independent of 00180–00183. Replaces
 `private.feedback_push_message` so the cut looks inside the first 61 characters: a name whose 61st character is a

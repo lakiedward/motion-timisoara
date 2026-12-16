@@ -369,6 +369,51 @@ test('De aprobat arată firma verificată la ANAF și telefonul', async () => {
   expect(deAprobat).toHaveTextContent('CUI 12345674. ANAF nu a răspuns la înscriere')
 })
 
+test('un club retrimis de proprietar arată în De aprobat respingerea anterioară și motivul', async () => {
+  mockedClubs.mockResolvedValue([
+    ...listaNesortata(),
+    club({
+      id: 'r',
+      name: 'Club Retrimis',
+      approved_at: null,
+      previous_rejection_kind: 'REJECTED',
+      previous_rejection_reason: 'Lipsește certificatul de înregistrare',
+      previous_rejected_at: '2026-12-12T10:00:00Z',
+      previous_rejected_by_name: 'Admin Unu',
+      resubmitted_at: '2026-12-16T09:00:00Z',
+      resubmit_count: 1,
+    }),
+    club({
+      id: 'w',
+      name: 'Club De Trei Ori',
+      approved_at: null,
+      previous_rejection_kind: 'WITHDRAWN',
+      previous_rejection_reason: 'Firma a fost radiată',
+      previous_rejected_at: '2026-12-10T10:00:00Z',
+      previous_rejected_by_name: null,
+      resubmitted_at: '2026-12-15T09:00:00Z',
+      resubmit_count: 3,
+    }),
+    club({ id: 'n', name: 'Club Nou', approved_at: null }),
+  ])
+  renderPage()
+  await asteaptaLista()
+  const deAprobat = screen.getByRole('region', { name: 'De aprobat' })
+  const retrimis = within(deAprobat).getByText('Club Retrimis').closest('li')!
+  expect(within(retrimis).getByText('Retrimis la verificare')).toBeInTheDocument()
+  expect(retrimis).toHaveTextContent('16 dec. 2026')
+  expect(retrimis).toHaveTextContent('Respins anterior: 12 dec. 2026, de Admin Unu')
+  expect(within(retrimis).getByText('Lipsește certificatul de înregistrare')).toBeInTheDocument()
+  const deTreiOri = within(deAprobat).getByText('Club De Trei Ori').closest('li')!
+  expect(within(deTreiOri).getByText('Retrimis de 3 ori')).toBeInTheDocument()
+  expect(deTreiOri).toHaveTextContent('Aprobare retrasă anterior: 10 dec. 2026')
+  expect(deTreiOri).not.toHaveTextContent(', de ')
+  expect(within(deTreiOri).getByText('Firma a fost radiată')).toBeInTheDocument()
+  const nou = within(deAprobat).getByText('Club Nou').closest('li')!
+  expect(nou).not.toHaveTextContent('anterior')
+  expect(within(nou).queryByText(/Retrimis/)).not.toBeInTheDocument()
+})
+
 test('fără cluburi în așteptare nu apare cardul De aprobat', async () => {
   mockedClubs.mockResolvedValue(listaNesortata())
   renderPage()

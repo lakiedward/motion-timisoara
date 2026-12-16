@@ -1,5 +1,5 @@
 -- Parent feedback follow-up to PR #536: a lost word in the push body and a real state for a form opened by link.
--- Number 00184: 00181 is the highest number on master and open PRs #541 and #542 hold 00182 and 00183.
+-- Number 00184: 00183 is the highest number on master (00182 from PR #541, 00183 from PR #542).
 -- Builds on 00173 (feedback tables and parent RPCs) and 00179 (push body cut).
 --
 -- 1. Push body. 00179 looked for the last space inside the first 60 characters of a long offer name, so when the
