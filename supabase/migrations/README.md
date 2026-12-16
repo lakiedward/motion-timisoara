@@ -462,8 +462,8 @@ their club, else their coach). New last column
 Apply it after 00186, whose `get_admin_payments(from, to)` it drops and creates again with the same checks, rows,
 order, receiver and grants, plus `platform_fee_amount` and `organizer_payout_amount` (`payments.platform_fee_amount`
 and `payments.coach_payout_amount`, bani; NULL when the payment has none). The payment detail in Admin → Plăți shows
-them as "Cost Stripe reținut de platformă" and "Ajunge la organizator", marked as estimated while the Stripe fee is not
-settled. After a refund the organizer amount is reduced by its share of the refund (`reverse_transfer` is proportional).
+them as "Cost Stripe reținut de platformă" and "Ajunge la organizator", shown as "cel mult" / "cel puțin" with one note while
+the Stripe fee is not settled. After a refund the organizer amount is reduced by its share of the refund (`reverse_transfer` is proportional).
 Types: `get_admin_payments` returns both. Isolated test: `pwsh -NoProfile -File supabase/tests/run-admin-payments-refunds.ps1`.
 
 **Next migration number = highest existing + 1.** Check with

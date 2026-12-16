@@ -165,13 +165,16 @@ test('detaliul arată costul Stripe reținut de platformă și ce ajunge la orga
   let sheet = await screen.findByRole('dialog')
   expect(within(sheet).getByText('Cost Stripe reținut de platformă').nextSibling).toHaveTextContent(/^12,34 lei$/)
   expect(within(sheet).getByText('Ajunge la organizator').nextSibling).toHaveTextContent(/^467,66 lei$/)
+  expect(within(sheet).queryByText('Sumele finale apar după decontarea Stripe.')).not.toBeInTheDocument()
   await user.keyboard('{Escape}')
 
   await user.click(await screen.findByRole('button', { name: /Detalii plată Ioana Pop/ }))
   sheet = await screen.findByRole('dialog')
   expect(within(sheet).getByText('Cost Stripe reținut de platformă').nextSibling).toHaveTextContent(
-    '25,00 lei (estimat, până la decontarea Stripe)',
+    /^cel mult 25,00 lei$/,
   )
+  expect(within(sheet).getByText('Ajunge la organizator').nextSibling).toHaveTextContent(/^cel puțin 455,00 lei$/)
+  expect(within(sheet).getByText('Sumele finale apar după decontarea Stripe.')).toBeInTheDocument()
   await user.keyboard('{Escape}')
 
   await user.click(await screen.findByRole('button', { name: /Detalii plată Dan Cash/ }))

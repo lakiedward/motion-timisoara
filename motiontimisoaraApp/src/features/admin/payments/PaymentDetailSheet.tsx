@@ -83,10 +83,14 @@ function organizerAfterRefunds(payment: AdminPayment) {
   return Math.max(0, payout - Math.round((payment.amount_refunded * payout) / payment.amount))
 }
 
-function withheld(payment: AdminPayment, amount: number | null | undefined) {
+function unsettled(payment: AdminPayment) {
+  return payment.stripe_fee_amount == null && payment.platform_fee_amount != null
+}
+
+function withheld(payment: AdminPayment, amount: number | null | undefined, bound: 'cel mult' | 'cel puțin') {
   if (amount == null) return null
   const value = formatMoney(amount, payment.currency)
-  return payment.stripe_fee_amount == null ? `${value} (estimat, până la decontarea Stripe)` : value
+  return payment.stripe_fee_amount == null ? `${bound} ${value}` : value
 }
 
 function History({ payment }: { payment: AdminPayment }) {
@@ -371,10 +375,10 @@ export function PaymentDetailSheet({
             ? formatMoney(payment.stripe_fee_amount, payment.currency)
             : null,
         ],
-        ['Cost Stripe reținut de platformă', withheld(payment, payment.platform_fee_amount)],
+        ['Cost Stripe reținut de platformă', withheld(payment, payment.platform_fee_amount, 'cel mult')],
         [
           payment.amount_refunded > 0 ? 'Ajunge la organizator după rambursări' : 'Ajunge la organizator',
-          withheld(payment, organizerAfterRefunds(payment)),
+          withheld(payment, organizerAfterRefunds(payment), 'cel puțin'),
         ],
         ['Referință Stripe', payment.gateway_ref],
       ]
@@ -417,6 +421,9 @@ export function PaymentDetailSheet({
                     </div>
                   ))}
               </dl>
+              {unsettled(payment) && (
+                <p className="text-muted-foreground text-xs">Sumele finale apar după decontarea Stripe.</p>
+              )}
               <History payment={payment} />
               {statusOf(payment) === 'cash' && <CashConfirm payment={payment} />}
               {left > 0 &&
