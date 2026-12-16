@@ -700,11 +700,11 @@ Deno.test("my_club's rejection columns give the owner the reason, kind and date"
 Deno.test("the rejection message matches the site banner: club, date in Romania, reason, next step", () => {
   assertEquals(
     clubRejectionMessage(REJECTED),
-    "Un administrator Motion a respins clubul Club Nou pe 16.12.2026.\nMotiv: Datele firmei nu se potrivesc cu ANAF.\nCorectează datele din profilul clubului, apoi scrie-ne ca să verificăm din nou.\nPână la aprobare poți schimba doar profilul clubului, logoul și coperta.",
+    "Un administrator Motion a respins clubul Club Nou pe 16.12.2026.\nMotiv: Datele firmei nu se potrivesc cu ANAF.\nCorectează datele din profilul clubului, apoi retrimite clubul la verificare.\nPână la aprobare poți schimba doar profilul clubului, logoul și coperta.",
   );
   assertEquals(
     clubRejectionMessage(WITHDRAWN),
-    "Un administrator Motion a retras aprobarea clubului Club Nou pe 10.12.2026. Clubul nu mai apare pe site și nu primește înscrieri noi; înscrierile existente rămân.\nMotiv: Reclamații repetate de la părinți\nCorectează datele din profilul clubului, apoi scrie-ne ca să verificăm din nou.\nPână la aprobare poți schimba doar profilul clubului, logoul și coperta.",
+    "Un administrator Motion a retras aprobarea clubului Club Nou pe 10.12.2026. Clubul nu mai apare pe site și nu primește înscrieri noi; înscrierile existente rămân.\nMotiv: Reclamații repetate de la părinți\nCorectează datele din profilul clubului, apoi retrimite clubul la verificare.\nPână la aprobare poți schimba doar profilul clubului, logoul și coperta.",
   );
   assertMatch(
     clubRejectionMessage({ ...REJECTED, rejectedAt: null, clubName: "" }),
@@ -759,7 +759,7 @@ Deno.test("get_my_account shows the rejection with reason and date for the club 
       .content[0].text,
   ).club as Logged;
   assertEquals([club.approved, club.pendingApproval, club.rejection], [false, clubRejectionMessage(REJECTED), shown(REJECTED)]);
-  assertEquals(club.contact, "https://motionromania.ro/contact");
+  assertEquals(club.resubmitOnSite, "https://motionromania.ro/club/profile");
   const owned = JSON.parse(
     (await runTool(account, {}, { ...ownerContext(), clubPending: true, clubRejection: WITHDRAWN, db } as unknown as ToolContext))
       .content[0].text,

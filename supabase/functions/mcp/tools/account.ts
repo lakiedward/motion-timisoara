@@ -13,7 +13,7 @@ function approvalState(ctx: ToolContext) {
     ...(ctx.clubRejection
       ? {
         rejection: { kind: ctx.clubRejection.kind, reason: ctx.clubRejection.reason, rejectedAt: ctx.clubRejection.rejectedAt },
-        contact: link(ctx, "/contact"),
+        resubmitOnSite: link(ctx, "/club/profile"),
       }
       : {}),
   };

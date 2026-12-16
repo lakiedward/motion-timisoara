@@ -85,7 +85,7 @@ function decisionDate(at: string | null): string | null {
   return Number.isNaN(date.getTime()) ? null : roDate.format(date);
 }
 
-const CLUB_NEXT_STEP = "Corectează datele din profilul clubului, apoi scrie-ne ca să verificăm din nou.";
+const CLUB_NEXT_STEP = "Corectează datele din profilul clubului, apoi retrimite clubul la verificare.";
 
 export function clubRejectionMessage(rejection: ClubRejection): string {
   const date = decisionDate(rejection.rejectedAt);
