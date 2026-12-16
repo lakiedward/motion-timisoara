@@ -59,6 +59,19 @@ beforeEach(() => {
   mockedUseAuth.mockReturnValue(signedOut())
 })
 
+test('termenii și politica apar lângă Google și sub „Creează cont”', () => {
+  renderRegister()
+  expect(screen.getAllByText(/Creând contul, accepți/)).toHaveLength(2)
+  expect(screen.getAllByRole('link', { name: 'Termenii și condițiile' })[0]).toHaveAttribute(
+    'href',
+    '/termeni',
+  )
+  expect(screen.getAllByRole('link', { name: 'Politica de confidențialitate' })[0]).toHaveAttribute(
+    'href',
+    '/confidentialitate',
+  )
+})
+
 test('a failed signup request shows a connection message instead of Failed to fetch', async () => {
   mockedSignUp.mockResolvedValue({
     data: { user: null, session: null },

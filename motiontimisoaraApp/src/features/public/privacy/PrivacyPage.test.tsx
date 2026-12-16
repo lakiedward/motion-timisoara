@@ -20,6 +20,7 @@ const sectionIds = [
   'furnizori-si-control',
   'durata-pastrarii',
   'drepturile-tale',
+  'cookie-uri',
   'ce-se-partajeaza',
   'cine-poate-vedea-pozitia',
   'cat-timp-raman-datele',
@@ -30,7 +31,7 @@ describe('PrivacyPage', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Confidențialitate' })).toBeInTheDocument()
     expect(
-      screen.getByText(/Versiunea 1\.3 · ultima actualizare: 4 noiembrie 2026/),
+      screen.getByText(/Versiunea 1\.4 · ultima actualizare: 16 decembrie 2026/),
     ).toBeInTheDocument()
   })
 
@@ -145,9 +146,26 @@ describe('PrivacyPage', () => {
       'furnizori-si-control',
       'cat-timp-pastram-datele',
       'drepturile-tale',
+      'cookie-uri-si-stocare-locala',
       'ce-se-partajeaza',
       'cine-poate-vedea-pozitia',
       'cat-timp-raman-datele',
     ])
+  })
+})
+
+describe('PrivacyPage v1.4', () => {
+  it('describes the separate health consent, AI assistants and cookies', () => {
+    renderPage()
+    const purposes = document.getElementById('scop-si-temei')!
+    expect(purposes).toHaveTextContent('doar dacă bifezi acordul separat din profilul copilului')
+    const children = document.getElementById('datele-copiilor')!
+    expect(children).toHaveTextContent('Nu vede datele de sănătate, contactele de urgență')
+    const providers = document.getElementById('furnizori-si-control')!
+    expect(providers).toHaveTextContent('OpenAI:')
+    expect(providers).toHaveTextContent('Asistentul AI ales de tine:')
+    expect(document.getElementById('cookie-uri')).toHaveTextContent(
+      'Nu folosim cookie-uri de reclamă sau de statistică.',
+    )
   })
 })

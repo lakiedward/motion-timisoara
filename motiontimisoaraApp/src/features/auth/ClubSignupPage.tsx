@@ -16,6 +16,7 @@ import { registerClub, roleHome } from '@/api/auth'
 import { useAuth } from '@/lib/auth-context'
 import { PricingSignupLink } from '@/features/public/pricing/PricingSignupLink'
 import { isValidCui, normalizeCui } from '../../../../supabase/functions/_shared/company-cui'
+import { SignupTermsNote } from './SignupTermsNote'
 
 const compactPhone = (value: string) => value.replace(/[\s.-]/g, '')
 
@@ -252,6 +253,7 @@ export default function ClubSignupPage() {
             </Button>
           )}
         </div>
+        {step === CONFIRM_STEP && <SignupTermsNote />}
       </form>
     </AuthLayout>
   )

@@ -117,6 +117,21 @@ describe('Moti', () => {
     expect(ask).not.toHaveBeenCalled()
   })
 
+  test('the panel says Moti is an AI assistant and links to the privacy details', async () => {
+    const user = userEvent.setup()
+    renderAt('/club')
+    const panel = await openMoti(user)
+    expect(
+      within(panel).getByText(
+        /Moti e un asistent AI\. Răspunsurile pot greși\. Nu scrie date personale\./,
+      ),
+    ).toBeInTheDocument()
+    expect(within(panel).getByRole('link', { name: 'Detalii' })).toHaveAttribute(
+      'href',
+      '/confidentialitate#furnizori-si-control',
+    )
+  })
+
   test('the plan example is answered locally', async () => {
     const user = userEvent.setup()
     renderAt('/club')

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ChevronDown, SendHorizontal } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -143,6 +144,16 @@ export function MotiPanel() {
             <SendHorizontal aria-hidden="true" />
           </Button>
         </form>
+        <p className="text-muted-foreground px-3 pb-2 text-xs">
+          Moti e un asistent AI. Răspunsurile pot greși. Nu scrie date personale.{' '}
+          <Link
+            to="/confidentialitate#furnizori-si-control"
+            className="text-primary min-h-touch-target inline-flex items-center underline underline-offset-4"
+            onClick={() => moti.setOpen(false)}
+          >
+            Detalii
+          </Link>
+        </p>
       </SheetContent>
     </Sheet>
   )
