@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
@@ -126,6 +126,47 @@ test('o retrimitere refuzată arată motivul și reîncarcă clubul', async () =
     expect(toast.error).toHaveBeenCalledWith('Clubul a fost deja retrimis la verificare.'),
   )
   await waitFor(() => expect(mockedClub).toHaveBeenCalledTimes(2))
+})
+
+test('un dublu-clic rapid trimite o singură cerere de retrimitere', async () => {
+  mockedClub.mockResolvedValue(decided('REJECTED'))
+  let finish: () => void = () => {}
+  mockedResubmit.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)))
+  renderGate()
+  const button = await screen.findByRole('button', { name: 'Retrimite la verificare' })
+  act(() => {
+    button.click()
+    button.click()
+  })
+  expect(await screen.findByRole('button', { name: 'Se retrimite…' })).toBeDisabled()
+  expect(mockedResubmit).toHaveBeenCalledTimes(1)
+  await act(async () => finish())
+  expect(toast.error).not.toHaveBeenCalled()
+})
+
+test('după o retrimitere reușită, club_not_rejected nu mai apare ca eroare', async () => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  mockedClub.mockResolvedValue(decided('REJECTED'))
+  mockedResubmit.mockResolvedValueOnce(undefined).mockRejectedValueOnce(
+    new Error('Clubul a fost deja retrimis la verificare.', {
+      cause: { hint: 'club_not_rejected' },
+    }),
+  )
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <ClubDecisionNotice />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Retrimite la verificare' }))
+  await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
+  fireEvent.click(await screen.findByRole('button', { name: 'Retrimite la verificare' }))
+  await waitFor(() => expect(mockedResubmit).toHaveBeenCalledTimes(2))
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Retrimite la verificare' })).toBeEnabled(),
+  )
+  expect(toast.error).not.toHaveBeenCalled()
 })
 
 test('ownClubDecision ignoră un club aprobat sau fără motiv', () => {

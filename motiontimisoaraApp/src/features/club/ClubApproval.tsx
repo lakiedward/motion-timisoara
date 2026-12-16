@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { Link, Outlet } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, Clock } from 'lucide-react'
@@ -35,13 +36,28 @@ export function ClubApprovalGate() {
   return <Outlet />
 }
 
+function isAlreadyResubmitted(error: Error) {
+  return (error.cause as { hint?: string } | undefined)?.hint === 'club_not_rejected'
+}
+
 function ResubmitButton({ clubId, variant }: { clubId: string; variant?: 'outline' }) {
   const qc = useQueryClient()
+  const inFlight = useRef(false)
+  const resubmitted = useRef(false)
   const mutation = useMutation({
     mutationFn: () => resubmitClub(clubId),
-    onSuccess: () => toast.success(CLUB_DECISION_COPY.resubmitted),
-    onError: (error) => toast.error(error.message),
-    onSettled: () => qc.invalidateQueries({ queryKey: ['my-club'] }),
+    onSuccess: () => {
+      resubmitted.current = true
+      toast.success(CLUB_DECISION_COPY.resubmitted)
+    },
+    onError: (error) => {
+      if (resubmitted.current && isAlreadyResubmitted(error)) return
+      toast.error(error.message)
+    },
+    onSettled: () => {
+      inFlight.current = false
+      return qc.invalidateQueries({ queryKey: ['my-club'] })
+    },
   })
   return (
     <Button
@@ -49,7 +65,12 @@ function ResubmitButton({ clubId, variant }: { clubId: string; variant?: 'outlin
       variant={variant}
       className="h-touch-target min-h-touch-target"
       disabled={mutation.isPending}
-      onClick={() => mutation.mutate()}
+      aria-busy={mutation.isPending}
+      onClick={() => {
+        if (inFlight.current) return
+        inFlight.current = true
+        mutation.mutate()
+      }}
     >
       {mutation.isPending ? CLUB_DECISION_COPY.resubmitting : CLUB_DECISION_COPY.resubmitAction}
     </Button>
