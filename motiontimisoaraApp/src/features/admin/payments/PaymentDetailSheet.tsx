@@ -76,6 +76,12 @@ function feeNote(payment: AdminPayment) {
   return `${back} Partea lui ${payment.receiver_name} se retrage din contul lui Stripe. Costul Stripe nu se întoarce la rambursare: îl suportă antrenorul sau clubul.`
 }
 
+function commission(payment: AdminPayment, amount: number | null | undefined) {
+  if (amount == null) return null
+  const value = formatMoney(amount, payment.currency)
+  return payment.stripe_fee_amount == null ? `${value} (estimat, până la decontarea Stripe)` : value
+}
+
 function receiverLabel(payment: AdminPayment) {
   if (payment.receiver_kind === 'CLUB') return `${payment.receiver_name} (club)`
   if (payment.receiver_kind === 'COACH') return `${payment.receiver_name} (antrenor)`
@@ -364,6 +370,8 @@ export function PaymentDetailSheet({
             ? formatMoney(payment.stripe_fee_amount, payment.currency)
             : null,
         ],
+        ['Comision Motion', commission(payment, payment.platform_fee_amount)],
+        ['Ajunge la organizator', commission(payment, payment.organizer_payout_amount)],
         ['Referință Stripe', payment.gateway_ref],
       ]
     : []
