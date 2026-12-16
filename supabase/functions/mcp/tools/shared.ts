@@ -23,6 +23,14 @@ export const heroUrl = z.string().url().max(2000).describe(
   "Adresa https a pozei principale (JPEG, PNG sau WebP, maxim 8 MB). Site-ul o cere la creare.",
 );
 
+export function ageOn(birthDate: string | null, on: Date): number | null {
+  if (!birthDate) return null;
+  const [y, m, d] = birthDate.split("-").map(Number);
+  let age = on.getUTCFullYear() - y;
+  if (on.getUTCMonth() + 1 < m || (on.getUTCMonth() + 1 === m && on.getUTCDate() < d)) age--;
+  return age;
+}
+
 export function link(ctx: ToolContext, path: string): string {
   return `${ctx.siteUrl.replace(/\/$/, "")}${path}`;
 }
