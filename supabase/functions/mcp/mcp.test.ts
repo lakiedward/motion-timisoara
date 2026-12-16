@@ -820,24 +820,43 @@ Deno.test("resubmit_club errors read like the site and fit the club's state", ()
   assertEquals([other.message, other.code], [RESUBMIT_FAILED, "RESUBMIT_FAILED"]);
 });
 
-Deno.test("through the MCP server a rejected club can resubmit while other club tools stay closed", async () => {
+Deno.test("through the MCP server a rejected club resubmits, and the next request sees it pending", async () => {
   const calls: unknown[][] = [];
-  const caller = { ...COACH, role: "CLUB" as const, clubId: OWNED_CLUB, clubPending: true, clubRejection: REJECTED };
+  const club = { ...COACH, role: "CLUB" as const, clubId: OWNED_CLUB, clubPending: true };
   const serve = createHandler({
     resourceUrl: RESOURCE,
     authorizationServer: "http://127.0.0.1:54321/auth/v1",
     siteUrl: "https://motionromania.ro",
     tools: allTools as ToolDef[],
     clientFor: () => resubmitDb(calls),
-    resolve: () => Promise.resolve(caller),
+    resolve: () => Promise.resolve(calls.length ? { ...club, clubRejection: null } : { ...club, clubRejection: REJECTED }),
   });
   const call = (name: string) =>
     serve(rpc({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name, arguments: {} } })).then(rpcResult);
-  const ok = (await call("resubmit_club")).result as { content: { text: string }[]; isError?: boolean };
-  assertEquals([ok.isError ?? false, JSON.parse(ok.content[0].text).message], [false, CLUB_RESUBMITTED]);
-  const closed = (await call("list_courses")).result as { content: { text: string }[] };
-  assertEquals(JSON.parse(closed.content[0].text).code, "CLUB_REJECTED");
+  const text = async (name: string) => JSON.parse(((await call(name)).result as { content: { text: string }[] }).content[0].text);
+  assertEquals((await text("list_courses")).code, "CLUB_REJECTED");
+  assertEquals((await text("resubmit_club")).message, CLUB_RESUBMITTED);
+  assertEquals(await text("list_courses"), { error: CLUB_PENDING, code: "CLUB_PENDING_APPROVAL" });
   assertEquals(calls, [["resubmit_club", { p_club_id: OWNED_CLUB }]]);
+});
+
+Deno.test("through the MCP server a club owner calling a club-only tool without as gets AS_CLUB_ONLY", async () => {
+  const clubOnly = (allTools as ToolDef[]).filter((tool) => !tool.roles.includes("COACH"));
+  assert(clubOnly.length > 5);
+  for (const tool of clubOnly) {
+    for (const params of [{ name: tool.name, arguments: {} }, { name: tool.name }]) {
+      const result = (await rpcResult(
+        await handler(() => OWNER)(rpc({ jsonrpc: "2.0", id: 10, method: "tools/call", params })),
+      )).result as { content: { text: string }[]; isError?: boolean };
+      assertEquals([result.isError, JSON.parse(result.content[0].text)], [true, { error: AS_CLUB_ONLY, code: "ROLE" }], tool.name);
+    }
+  }
+  const plainCoach = await rpcResult(
+    await handler(() => COACH)(
+      rpc({ jsonrpc: "2.0", id: 11, method: "tools/call", params: { name: "resubmit_club", arguments: {} } }),
+    ),
+  );
+  assert(!JSON.stringify(plainCoach).includes(AS_CLUB_ONLY), "a coach without a club does not get the owner text");
 });
 Deno.test("card payments ask for the chosen Stripe account only when a coach owns a club", async () => {
   const tool = paymentTools.find((t) => t.name === "get_card_payments_month")! as unknown as ToolDef;
