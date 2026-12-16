@@ -24,7 +24,7 @@ export function ProfileCompletionCard() {
     },
     onSuccess: () => {
       setOpen(false)
-      toast.success('Profil actualizat')
+      toast.success('Profil actualizat.')
     },
   })
 

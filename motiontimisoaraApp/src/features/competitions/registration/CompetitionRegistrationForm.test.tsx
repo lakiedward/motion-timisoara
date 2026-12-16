@@ -164,7 +164,7 @@ test('categoria eligibilă gratuită se înscrie fără card sau cash', async ()
   expect(screen.queryByText('Sumar comandă')).not.toBeInTheDocument()
   expect(screen.getAllByText('Total')).toHaveLength(1)
   await user.click(screen.getByRole('checkbox', { name: /Confirm categoriile/ }))
-  await user.click(screen.getByRole('button', { name: 'Confirmă înscrierea gratuită' }))
+  await user.click(screen.getByRole('button', { name: 'Finalizează' }))
   await waitFor(() =>
     expect(createCompetitionRegistration).toHaveBeenCalledWith({
       competitionId: competition.id,
@@ -267,7 +267,7 @@ test('adultul fără copii se înscrie gratuit cu data nașterii introdusă doar
   expect(screen.queryByText('Sumar comandă')).not.toBeInTheDocument()
   expect(screen.getAllByText('Total')).toHaveLength(1)
   await user.click(screen.getByRole('checkbox', { name: /Confirm categoriile/ }))
-  await user.click(screen.getByRole('button', { name: 'Confirmă înscrierea gratuită' }))
+  await user.click(screen.getByRole('button', { name: 'Finalizează' }))
   await waitFor(() =>
     expect(createCompetitionRegistration).toHaveBeenCalledWith({
       competitionId: competition.id,
@@ -318,7 +318,7 @@ test('schimbarea datei nașterii cere un preț nou și reconfirmare', async () =
   await screen.findByText('Preț verificat: Gratuit')
   await goNext(user)
   await user.click(screen.getByRole('checkbox', { name: /Confirm categoriile/ }))
-  expect(screen.getByRole('button', { name: 'Confirmă înscrierea gratuită' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Finalizează' })).toBeEnabled()
   await user.click(screen.getByRole('button', { name: 'Înapoi' }))
   const changedBirthDate = screen.getByLabelText('Data mea de naștere')
   await user.clear(changedBirthDate)
@@ -330,7 +330,7 @@ test('schimbarea datei nașterii cere un preț nou și reconfirmare', async () =
   )
   await goNext(user)
   expect(screen.getByRole('checkbox', { name: /Confirm categoriile/ })).not.toBeChecked()
-  expect(screen.getByRole('button', { name: 'Confirmă înscrierea gratuită' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Finalizează' })).toBeDisabled()
 })
 
 test('antrenorul poate selecta propria înscriere fără încărcarea copiilor', async () => {
@@ -391,7 +391,7 @@ test('adultul poate alege numerar înainte de facturare pentru înscrierea cu ta
   await goNext(user)
   expect(screen.queryByLabelText('Adresă')).not.toBeInTheDocument()
   expect(screen.getByText('Sumar comandă')).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Finalizează înscrierea' }))
+  await user.click(screen.getByRole('button', { name: 'Finalizează' }))
   await waitFor(() =>
     expect(createCompetitionRegistration).toHaveBeenCalledWith({
       competitionId: competition.id,
@@ -524,7 +524,7 @@ test('prețul schimbat între confirmare și trimitere refuză înscrierea cu me
   expect(screen.queryByText('Sumar comandă')).not.toBeInTheDocument()
   expect(screen.getAllByText('Total')).toHaveLength(1)
   await user.click(screen.getByRole('checkbox', { name: /Confirm categoriile/ }))
-  await user.click(screen.getByRole('button', { name: 'Confirmă înscrierea gratuită' }))
+  await user.click(screen.getByRole('button', { name: 'Finalizează' }))
   await waitFor(() =>
     expect(toast.error).toHaveBeenCalledWith(
       'Categoria sau prețul s-a schimbat. Confirmă noua ofertă.',

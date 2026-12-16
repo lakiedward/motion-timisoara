@@ -197,7 +197,7 @@ export default function EntranceCheckinPage() {
             disabled={!selected || checkin.isPending}
             onClick={() => selected && checkin.mutate(selected)}
           >
-            {checkin.isPending ? 'Se salvează…' : 'Marchează prezent'}
+            {checkin.isPending ? 'Se salvează…' : 'Marchează prezența'}
           </Button>
         ) : (
           <Button
