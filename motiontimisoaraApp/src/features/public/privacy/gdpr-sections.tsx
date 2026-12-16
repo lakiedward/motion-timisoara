@@ -292,6 +292,11 @@ export const GDPR_SECTIONS: LegalSection[] = [
             ștergem imediat când îl retragi sau ștergi profilul copilului ori contul.
           </li>
           <li>
+            <strong>Datele de sănătate salvate înainte de 16 decembrie 2026:</strong> dacă nu ți-ai
+            dat încă acordul, le păstrăm cel mult 30 de zile, vizibile doar ție, până le confirmi
+            sau le ștergi. Antrenorii nu le văd în acest timp.
+          </li>
+          <li>
             <strong>Părerile despre tabere și cursuri:</strong> cât timp ai cont. La ștergerea
             contului se șterg.
           </li>
