@@ -126,7 +126,7 @@ DECLARE
 BEGIN
     IF v_user IS NULL OR NOT EXISTS (
         SELECT 1 FROM public.profiles
-        WHERE id = v_user AND role = 'PARENT' AND enabled AND deleted_at IS NULL
+        WHERE id = v_user AND enabled AND deleted_at IS NULL
     ) THEN
         RAISE EXCEPTION 'Doar părintele copilului poate da acordul'
             USING ERRCODE = '42501', HINT = 'health_consent_parent_only';
