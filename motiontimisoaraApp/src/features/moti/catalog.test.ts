@@ -234,6 +234,47 @@ describe('December 15 guides', () => {
     }
   })
 
+  test.each([
+    ['CLUB', 'De ce a fost respins clubul meu?', 'club.club-rejected'],
+    ['CLUB', 'Ce fac dacă mi-a fost retrasă aprobarea clubului?', 'club.club-rejected'],
+    ['CLUB', 'Cum retrimit clubul la verificare?', 'club.club-rejected'],
+    ['CLUB', 'Unde văd motivul respingerii?', 'club.club-rejected'],
+    ['COACH', 'De ce a fost respins clubul meu?', 'coach.own-club'],
+    ['COACH', 'Cum retrimit clubul la verificare?', 'coach.own-club'],
+  ] as const)('%s: %s → %s', async (role, question, id) => {
+    expect(await ask(role, question)).toMatchObject({ kind: 'guide', guide: { id } })
+  })
+
+  test.each([
+    ['CLUB', 'De ce a fost respinsă plata cu cardul?'],
+    ['CLUB', 'Un părinte și-a retras copilul din club'],
+    ['CLUB', 'Cum resping o cerere de înscriere?'],
+  ] as const)('%s: %s does not open the rejected club guide', async (role, question) => {
+    const answer = await ask(role, question)
+    expect(answer.kind === 'guide' ? answer.guide.id : answer.kind).not.toBe('club.club-rejected')
+  })
+
+  test('the rejected club guide uses the screen texts and keeps existing enrollments', () => {
+    const guide = allowedGuide('club.club-rejected', 'CLUB', 'web')
+    const text = `${guide?.answer} ${guide?.steps.join(' ')}`
+    for (const label of [
+      '„Clubul tău a fost respins”',
+      '„Aprobarea clubului a fost retrasă”',
+      '„Motiv”',
+      '„Corectează profilul clubului”',
+      '„Retrimite la verificare”',
+      '„Clubul a fost retrimis la verificare.”',
+      '„Clubul tău așteaptă aprobarea”',
+      'înscrierile existente rămân',
+    ])
+      expect(text).toContain(label)
+    expect(guide?.destination.path).toBe('/club/profile')
+    expect(allowedGuide('club.club-rejected', 'COACH', 'web')).toBeUndefined()
+    expect(allowedGuide('coach.own-club', 'COACH', 'web')?.steps.join(' ')).toContain(
+      '„Retrimite la verificare”',
+    )
+  })
+
   test('no guide mentions a Motion subscription in its answer or steps', () => {
     for (const guide of MOTI_GUIDES) {
       expect(`${guide.answer} ${guide.steps.join(' ')}`, guide.id).not.toMatch(/abonament/i)
