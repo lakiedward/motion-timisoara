@@ -194,7 +194,9 @@
       ]
     },
     "club.ts#resubmitClub": {
-      "excluded": "Owner resubmits a rejected club on the site (button on the rejection screen and the club profile). The MCP tool resubmit_club comes in Matei's paired PR after #538 and #539 merge."
+      "tools": [
+        "resubmit_club"
+      ]
     },
     "club.ts#updateClub": {
       "tools": [
