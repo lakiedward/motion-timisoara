@@ -442,6 +442,12 @@ null id `22023/invalid_request`, a caller that is not an enabled parent `42501/f
 `my_feedback_round_state` added. Isolated test: `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`
 (`round-state.sql` runs after `organizer.sql`).
 
+`00185_admin_clubs_owner.sql` (branch `codex/feat-admin-club-search-owner`) is NOT applied remotely yet. Apply it
+after 00183, whose `admin_clubs()` it recreates with the same ADMIN check, rows, order, grants and columns, plus
+`owner_user_id`, `owner_name`, `owner_email` and `owner_role` of the account that owns the club; independent of
+00184. The admin club list can then be searched by owner name or email. Types: `admin_clubs` returns the four
+columns. Isolated test: `pwsh -NoProfile -File supabase/tests/admin-club-rejection/run.ps1` (checks in `owner.sql`).
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

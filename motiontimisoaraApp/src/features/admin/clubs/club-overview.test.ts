@@ -3,9 +3,11 @@ import {
   NO_CITY,
   NO_CLUB_FILTERS,
   clubCityCounts,
+  clubOwnerMatch,
   filterClubs,
   groupClubs,
   hasClubFilters,
+  matchesClubOwner,
   summarizeClubs,
 } from './club-overview'
 
@@ -81,6 +83,53 @@ test('the query also finds a club by CUI, with or without RO and spaces, and by 
   expect(names('4925')).toEqual(['Club 4925', 'Delfinii'])
   expect(names('sport acvatic')).toEqual(['Delfinii'])
   expect(names('99999999')).toEqual([])
+})
+
+test('the query also finds a club by the name or email of its owner account', () => {
+  const owned = summarizeClubs(
+    [
+      {
+        ...club('c', 'Delfinii', 'Arad', 'contact@delfinii.ro'),
+        owner_user_id: 'u1',
+        owner_name: 'Ștefan Ionescu',
+        owner_email: 'stefan.ionescu@mail.ro',
+        owner_role: 'COACH',
+      },
+      { ...club('d', 'Rechinii', 'Arad', null), owner_user_id: null, owner_name: null, owner_email: null, owner_role: null },
+      club('e', 'Ionescu Sport', 'Arad', null),
+    ],
+    [],
+  )
+  const names = (query: string) =>
+    filterClubs(owned, { ...NO_CLUB_FILTERS, query }).map((c) => c.name)
+  expect(names('stefan')).toEqual(['Delfinii'])
+  expect(names('ionescu')).toEqual(['Delfinii', 'Ionescu Sport'])
+  expect(names('stefan.ionescu@')).toEqual(['Delfinii'])
+  expect(names('necunoscut')).toEqual([])
+  expect(matchesClubOwner(owned[0], 'ȘTEFAN')).toBe(true)
+  expect(matchesClubOwner(owned[0], 'delfinii')).toBe(false)
+  expect(matchesClubOwner(owned[0], '  ')).toBe(false)
+  expect(clubOwnerMatch(owned[0], 'ionescu')).toBe('Ștefan Ionescu')
+  expect(clubOwnerMatch(owned[0], '@mail.ro')).toBe('stefan.ionescu@mail.ro')
+  expect(clubOwnerMatch(owned[0], 'arad')).toBeNull()
+})
+
+test('an owner email equal to the club email is not shown twice, and the club is still found', () => {
+  const same = summarizeClubs(
+    [
+      {
+        ...club('s', 'Rechinii', 'Arad', 'Antrenor@Rechinii.ro'),
+        owner_user_id: 'u2',
+        owner_name: 'Ana Pop',
+        owner_email: 'antrenor@rechinii.ro',
+        owner_role: 'CLUB',
+      },
+    ],
+    [],
+  )
+  expect(clubOwnerMatch(same[0], 'antrenor@')).toBeNull()
+  expect(clubOwnerMatch(same[0], 'ana pop')).toBe('Ana Pop')
+  expect(filterClubs(same, { ...NO_CLUB_FILTERS, query: 'antrenor@' }).map((c) => c.name)).toEqual(['Rechinii'])
 })
 
 test('city counts cover the whole list; clubs without a city sort last', () => {

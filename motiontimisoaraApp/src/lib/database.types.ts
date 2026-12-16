@@ -4092,6 +4092,10 @@ enrollment_monthly_packages: {
           email: string
           id: string
           name: string
+          owner_email: string
+          owner_name: string
+          owner_role: string
+          owner_user_id: string
           phone: string
           previous_rejected_at: string
           previous_rejected_by_name: string

@@ -343,7 +343,15 @@ export type AdminClub = Pick<
 > & {
   rejection_kind: ClubRejectionKind | null
   rejected_by_name: string | null
-} & Partial<ClubPreviousRejection>
+} & Partial<ClubPreviousRejection> &
+  Partial<ClubOwner>
+
+export type ClubOwner = {
+  owner_user_id: string | null
+  owner_name: string | null
+  owner_email: string | null
+  owner_role: string | null
+}
 
 export type ClubPreviousRejection = {
   previous_rejection_kind: ClubRejectionKind | null
