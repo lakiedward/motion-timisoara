@@ -1,17 +1,25 @@
 import { z } from "npm:zod@4.3.6";
-import { CLUB_PENDING, defineTool } from "../lib/define.ts";
+import { clubClosedMessage, defineTool } from "../lib/define.ts";
+import type { ToolContext } from "../context.ts";
 import { fromDb, ToolError } from "../lib/errors.ts";
 import { link, panel, requireClubIfClub } from "./shared.ts";
 
 export const FREE_ACCOUNT =
   "Contul de antrenor sau club pe Motion este gratuit: nu are abonament și Motion nu emite factură pentru el.";
 
+function approvalState(ctx: ToolContext) {
+  return {
+    pendingApproval: clubClosedMessage(ctx),
+    ...(ctx.clubRejection ? { rejection: ctx.clubRejection } : {}),
+  };
+}
+
 export const accountTools = [
   defineTool({
     name: "get_my_account",
     title: "Contul meu",
     description:
-      "Arată cine e conectat (antrenor sau club), clubul și starea plăților online (Stripe), cu linkuri spre site pentru ce nu se face prin asistent. Contul de organizator e gratuit. Cheam-o prima.",
+      "Arată cine e conectat (antrenor sau club), clubul (inclusiv dacă așteaptă aprobarea sau a fost respins, cu motivul și data) și starea plăților online (Stripe), cu linkuri spre site pentru ce nu se face prin asistent. Contul de organizator e gratuit. Cheam-o prima.",
     input: z.object({}),
     kind: "read",
     roles: ["COACH", "CLUB"],
@@ -32,6 +40,7 @@ export const accountTools = [
           id: ctx.ownedClubId,
           name: row?.name ?? null,
           approved: !!row?.approved_at,
+          ...(row?.approved_at ? {} : approvalState(ctx)),
           actingAs: ctx.role === "CLUB" ? "club" : "coach",
           howTo: 'Ești antrenor și deții acest club. Uneltele lucrează implicit pentru contul de antrenor; pentru club dă as: "club".',
         };
@@ -46,7 +55,7 @@ export const accountTools = [
             name: pay?.name ?? null,
             city: pay?.city ?? null,
             approved: !ctx.clubPending,
-            ...(ctx.clubPending ? { pendingApproval: CLUB_PENDING } : {}),
+            ...(ctx.clubPending ? approvalState(ctx) : {}),
           }
           : null,
         ...(ownedClub ? { ownedClub } : {}),
