@@ -26,6 +26,9 @@ const ON_TOPIC = [
   "Ce zic părinții de tabăra mea?",
   "Cum ascund o părere?",
   "Unde citesc ce note au dat familiile pentru tabăra clubului?",
+  "Ce păreri am primit la tabără?",
+  "Ce zic părinții despre Tabăra Motion?",
+  "Unde văd părerile la cursul Motion Kids?",
 ];
 
 function handlerAnswering(guideId: string) {
