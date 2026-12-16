@@ -321,7 +321,7 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
       portal === "club"
         ? "La ofertele clubului poți apăsa „Ascunde” sau „Afișează din nou”. O părere ascunsă nu mai intră în medie; o revezi cu „Arată părerile ascunse”."
         : "La ofertele tale poți apăsa „Ascunde” sau „Afișează din nou”; la ofertele unui club doar clubul poate ascunde. O părere ascunsă nu mai intră în medie; o revezi cu „Arată părerile ascunse”.",
-      "Părerile sunt private: le văd doar organizatorul, antrenorii ofertei și administratorii. Părinții primesc formularul a doua zi după tabără și, la cursuri, după 6 ședințe.",
+      "Părerile sunt private: le văd doar organizatorul, antrenorii ofertei și administratorii. Părinții primesc formularul a doua zi după tabără și, la cursuri, după 6 ședințe cu prezență, apoi cel mult o dată la 3 luni.",
     ],
     path: "/pareri",
     label: "Deschide Păreri",

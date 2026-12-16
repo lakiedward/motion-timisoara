@@ -201,11 +201,14 @@ describe('December 15 guides', () => {
     'Cum comut între antrenor și club?',
     'Cum trec între club și antrenor?',
     'Cum schimb între panoul de club și cel de antrenor?',
-  ])('CLUB: %s opens the switch guide, which says a club-only account cannot switch', async (question) => {
-    const answer = await ask('CLUB', question)
-    expect(answer).toMatchObject({ kind: 'guide', guide: { id: 'club.coach-view' } })
-    if (answer.kind === 'guide') expect(answer.guide.answer).toContain('nu poate comuta')
-  })
+  ])(
+    'CLUB: %s opens the switch guide, which says a club-only account cannot switch',
+    async (question) => {
+      const answer = await ask('CLUB', question)
+      expect(answer).toMatchObject({ kind: 'guide', guide: { id: 'club.coach-view' } })
+      if (answer.kind === 'guide') expect(answer.guide.answer).toContain('nu poate comuta')
+    },
+  )
 
   test.each([
     'Cum dau înapoi accesul unui antrenor?',
@@ -228,7 +231,9 @@ describe('December 15 guides', () => {
 
   test('the age guide states 0–99, empty maximum and the camp limit', () => {
     for (const id of ['coach.offer-age', 'club.offer-age']) {
-      const text = JSON.stringify(allowedGuide(id, id.startsWith('coach') ? 'COACH' : 'CLUB', 'web'))
+      const text = JSON.stringify(
+        allowedGuide(id, id.startsWith('coach') ? 'COACH' : 'CLUB', 'web'),
+      )
       expect(text).toContain('între 0 și 99')
       expect(text).toContain('fără limită')
       expect(text).toContain('25 de ani')
@@ -251,6 +256,39 @@ describe('December 15 guides', () => {
       guide: { id: `${role.toLowerCase()}.feedback` },
     })
   })
+
+  test.each(
+    (['CLUB', 'COACH'] as const).flatMap((role) =>
+      [
+        'Cum am rating Stripe?',
+        'Cum fac review la prezență?',
+        'Cum scriu un anunț cu feedback pentru părinți?',
+        'Ce părere ai despre prețul cursului?',
+        'Stripe îmi cere review la cont',
+        'De ce e contul Stripe în review?',
+        'Vreau un review la cont',
+        'Am un feedback la aplicație',
+        'Cum trimit feedback echipei Motion?',
+        'Cum trimit părerea mea despre aplicație?',
+        'Părerea mea: aplicația e lentă',
+        'Cum dau feedback unui copil?',
+        'Vreau să las un feedback părintelui',
+        'Ce cred părinții despre prețuri?',
+      ].map((question) => [role, question] as const),
+    ),
+  )('%s: %s does not open the feedback guide', async (role, question) => {
+    expect(JSON.stringify(await ask(role, question))).not.toContain('.feedback')
+  })
+
+  test.each(['CLUB', 'COACH'] as const)(
+    '%s: a Stripe rating question keeps card payments',
+    async (role) => {
+      expect(await ask(role, 'Cum am rating Stripe?')).toMatchObject({
+        kind: 'guide',
+        guide: { id: `${role.toLowerCase()}.card-payments` },
+      })
+    },
+  )
 
   test('the feedback guide uses the screen texts and opens Păreri', () => {
     for (const role of ['COACH', 'CLUB'] as const) {
