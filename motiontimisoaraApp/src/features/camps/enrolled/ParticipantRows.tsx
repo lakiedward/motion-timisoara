@@ -9,6 +9,7 @@ import { plural } from '@/lib/plural'
 import { cn } from '@/lib/utils'
 import type { CampPortalBaza } from '../camp-portal'
 import { TON_CLASE, alerteCopil } from './child-alerts'
+import { HEALTH_COPY } from '@/features/account/child-health'
 import { participantAge } from './participant-list'
 
 function Contacte({ copil }: { copil: CopilInscris }) {
@@ -85,6 +86,9 @@ function ParticipantRow({
           {eAdult ? 'Adult' : varsta !== null ? plural(varsta, 'an', 'ani') : 'Vârstă necunoscută'}
           {!eAdult && copil.marimeTricou ? ` · tricou ${copil.marimeTricou}` : ''}
         </p>
+        {!eAdult && !copil.alergii?.trim() && !copil.afectiuni && !copil.restrictiiAlimentare && (
+          <p className="text-muted-foreground text-sm">{HEALTH_COPY.organizerEmpty}</p>
+        )}
         {cuText.map(({ tip, detaliu }) => (
           <p key={tip.cheie} className="text-sm">
             <span className="text-muted-foreground">{tip.eticheta}: </span>
