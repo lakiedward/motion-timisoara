@@ -165,7 +165,7 @@ export default function AdminDashboard() {
             disabled={retrying}
             onClick={() => void onRetry()}
           >
-            {retrying ? 'Se reîncarcă…' : 'Reîncearcă'}
+            {retrying ? 'Se reîncearcă…' : 'Reîncearcă'}
           </Button>
         </div>
       ) : (
@@ -181,7 +181,7 @@ export default function AdminDashboard() {
                 disabled={retrying}
                 onClick={() => void onRetry()}
               >
-                {retrying ? 'Se reîncarcă…' : 'Reîncearcă'}
+                {retrying ? 'Se reîncearcă…' : 'Reîncearcă'}
               </Button>
             </div>
           ) : null}

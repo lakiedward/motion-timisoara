@@ -289,7 +289,7 @@ test('o incarcare esuata da mesaj propriu si reincercare, nu ecranul de lista go
   expect(screen.queryByText('Niciun club înregistrat.')).not.toBeInTheDocument()
 })
 
-test('Reîncearcă e dezactivat cu Se reîncarcă…, apoi mută focusul pe H1', async () => {
+test('Reîncearcă e dezactivat cu Se reîncearcă…, apoi mută focusul pe H1', async () => {
   let resolveRetry: ((value: AdminClub[]) => void) | undefined
   mockedClubs.mockRejectedValueOnce(new Error('500')).mockImplementationOnce(
     () =>
@@ -299,7 +299,7 @@ test('Reîncearcă e dezactivat cu Se reîncarcă…, apoi mută focusul pe H1',
   )
   renderPage()
   await userEvent.click(await screen.findByRole('button', { name: 'Reîncearcă' }))
-  const busy = await screen.findByRole('button', { name: 'Se reîncarcă…' })
+  const busy = await screen.findByRole('button', { name: 'Se reîncearcă…' })
   expect(busy).toBeDisabled()
   resolveRetry!(listaNesortata())
   expect(await screen.findByText('Alpha Club')).toBeInTheDocument()
