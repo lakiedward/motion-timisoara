@@ -387,8 +387,6 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
       "comutatorul de panouri",
       "club asteapta aprobarea",
       "cui verificat la anaf",
-      "clubul meu a fost respins",
-      "retrimit clubul la verificare",
     ],
     steps: [
       "Deschide „Panou” și, la „Adaugă”, apasă „Creează clubul propriu”. Dacă ai deja club, butonul nu mai apare: treci pe „Club” din comutator.",

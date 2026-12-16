@@ -85,8 +85,10 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
 
   if (
     /\b(respin\w*|retras\w*|retrimi\w*|reverific\w*)\b/.test(q) &&
-    /\b(club\w*|aprobar\w*|verificar\w*)\b/.test(q) &&
-    !/\b(plat\w*|card\w*|inscri\w*|cerer\w*|parint\w*|copi[il]\w*|antrenor\w*)\b/.test(q) &&
+    /\b(club\w*|aprobar\w*|verificar\w*|motiv\w*)\b/.test(q) &&
+    !/\b(plat\w*|card\w*|stripe|inscri\w*|cerer\w*|parint\w*|copi[il]\w*|antrenor\w*|invitati\w*|curs\w*|ofert\w*)\b/.test(
+      q,
+    ) &&
     (find('club-rejected') || find('own-club'))
   )
     return open(find('club-rejected') ? 'club-rejected' : 'own-club')

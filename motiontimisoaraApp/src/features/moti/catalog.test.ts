@@ -245,14 +245,37 @@ describe('December 15 guides', () => {
     expect(await ask(role, question)).toMatchObject({ kind: 'guide', guide: { id } })
   })
 
-  test.each([
-    ['CLUB', 'De ce a fost respinsă plata cu cardul?'],
-    ['CLUB', 'Un părinte și-a retras copilul din club'],
-    ['CLUB', 'Cum resping o cerere de înscriere?'],
-  ] as const)('%s: %s does not open the rejected club guide', async (role, question) => {
+  test.each(
+    (['CLUB', 'COACH'] as const).flatMap((role) =>
+      [
+        'Plata a fost respinsă',
+        'Cardul a fost respins',
+        'Cererea de înscriere a fost respinsă',
+        'Antrenorul a fost respins',
+        'De ce a fost respinsă plata cu cardul?',
+        'Stripe a respins verificarea clubului',
+        'Invitația clubului a fost respinsă',
+        'Am retras cursul din club, mai apare?',
+        'Cum retrag oferta clubului?',
+        'Un părinte și-a retras copilul din club',
+        'Cum resping o cerere de înscriere?',
+      ].map((question) => [role, question] as const),
+    ),
+  )('%s: %s does not open a rejected club guide', async (role, question) => {
     const answer = await ask(role, question)
-    expect(answer.kind === 'guide' ? answer.guide.id : answer.kind).not.toBe('club.club-rejected')
+    expect(JSON.stringify(answer)).not.toContain('club-rejected')
+    expect(answer.kind === 'guide' ? answer.guide.id : answer.kind).not.toBe('coach.own-club')
   })
+
+  test.each(['CLUB', 'COACH'] as const)(
+    '%s: a rejected card payment still opens card payments',
+    async (role) => {
+      expect(await ask(role, 'De ce a fost respinsă plata cu cardul?')).toMatchObject({
+        kind: 'guide',
+        guide: { id: `${role.toLowerCase()}.card-payments` },
+      })
+    },
+  )
 
   test('the rejected club guide uses the screen texts and keeps existing enrollments', () => {
     const guide = allowedGuide('club.club-rejected', 'CLUB', 'web')
