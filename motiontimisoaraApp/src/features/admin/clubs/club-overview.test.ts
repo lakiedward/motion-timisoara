@@ -74,6 +74,8 @@ test('the query also finds a club by CUI, with or without RO and spaces, and by 
   expect(names('49252540')).toEqual(['Delfinii'])
   expect(names('RO49252540')).toEqual(['Delfinii'])
   expect(names('ro 4925 2540')).toEqual(['Delfinii'])
+  expect(names('RO-49252540')).toEqual(['Delfinii'])
+  expect(names('49.252.540')).toEqual(['Delfinii'])
   expect(names('12345674')).toEqual(['Rechinii'])
   expect(names('RO12345674')).toEqual(['Rechinii'])
   expect(names('4925')).toEqual(['Club 4925', 'Delfinii'])

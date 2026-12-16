@@ -31,7 +31,7 @@ export function summarizeClubs(clubs: AdminClub[], courses: AdminCourse[]): Club
     })
 }
 
-const CUI_QUERY = /^\s*(ro)?[\d\s]{2,}$/i
+const CUI_QUERY = /^\s*(ro)?[\s.-]*\d[\d\s.-]+$/i
 
 function cuiDigits(value: string) {
   return value.replace(/^\s*ro/i, '').replace(/\D/g, '')

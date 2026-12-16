@@ -199,9 +199,9 @@ test('cautarea dupa CUI, cu sau fara RO, gaseste clubul si in De aprobat', async
   renderPage()
   await asteaptaLista()
   const camp = screen.getByLabelText(/Caută cluburi după nume, oraș, email, CUI/)
-  expect(camp).toHaveAttribute('placeholder', 'Caută după nume, oraș, email sau CUI')
+  expect(camp).toHaveAttribute('placeholder', 'Caută nume, oraș, email sau CUI')
 
-  await userEvent.type(camp, 'RO 49252540')
+  await userEvent.type(camp, 'RO-49252540')
   const deAprobat = await screen.findByRole('region', { name: 'De aprobat' })
   await waitFor(() => expect(within(deAprobat).getByText('Club Nou')).toBeInTheDocument())
   expect(screen.queryByText('Alpha Club')).not.toBeInTheDocument()
