@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ban, Check, CircleX, Clock, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
@@ -6,9 +6,9 @@ import { toast } from 'sonner'
 import { approveClub } from '@/api/admin'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { ClampedReason } from '@/components/ClampedReason'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { plural } from '@/lib/plural'
-import { cn } from '@/lib/utils'
 import { ClubCompanyDetails } from './ClubCompanyDetails'
 import { ClubDecisionDialog } from './ClubDecisionDialog'
 import { ClubRow, EditClubAction } from './ClubGroupCard'
@@ -16,41 +16,6 @@ import { previousRejection, rejectionLabel, rejectionMeta } from './club-decisio
 import type { ClubSummary } from './club-overview'
 
 const ACTION = 'h-touch-target min-h-touch-target lg:h-9 lg:min-h-9'
-
-function ClampedReason({ text }: { text: string }) {
-  const ref = useRef<HTMLSpanElement>(null)
-  const [expanded, setExpanded] = useState(false)
-  const [overflows, setOverflows] = useState(false)
-
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el || expanded) return
-    const check = () => setOverflows(el.scrollHeight > el.clientHeight + 1)
-    check()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(check)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [text, expanded])
-
-  return (
-    <span className="flex flex-col items-start">
-      <span ref={ref} className={cn('text-foreground break-words', !expanded && 'line-clamp-2')}>
-        {text}
-      </span>
-      {(overflows || expanded) && (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((value) => !value)}
-          className="text-primary min-h-touch-target text-sm font-semibold lg:min-h-8"
-        >
-          {expanded ? 'Mai puțin' : 'Mai mult'}
-        </button>
-      )}
-    </span>
-  )
-}
 
 function RejectionNote({ club }: { club: ClubSummary }) {
   return (

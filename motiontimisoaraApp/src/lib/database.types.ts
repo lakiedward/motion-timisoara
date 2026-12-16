@@ -4577,6 +4577,10 @@ enrollment_monthly_packages: {
         }
         Returns: undefined
       }
+      mark_offer_feedback_seen: {
+        Args: { p_offer_id: string; p_offer_kind: string }
+        Returns: undefined
+      }
       mark_parent_announcements_seen: {
         Args: { p_as_of: string; p_expected_user_id: string }
         Returns: undefined
@@ -4665,6 +4669,18 @@ enrollment_monthly_packages: {
           score: number
           value_text: string
           would_recommend: string
+        }[]
+      }
+      my_offer_feedback_summary: {
+        Args: never
+        Returns: {
+          answer_count: number
+          average_score: number
+          last_answer_at: string
+          new_count: number
+          offer_id: string
+          offer_kind: string
+          offer_title: string
         }[]
       }
       my_open_feedback_rounds: {

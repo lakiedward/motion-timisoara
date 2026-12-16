@@ -20,6 +20,9 @@ vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({ user: { name: 'Audit Admin', role: mocks.role } }),
 }))
 vi.mock('@/api/auth', () => ({ signOut: mocks.signOut }))
+vi.mock('@/features/feedback-organizer/FeedbackNavBadge', () => ({
+  default: () => <span data-testid="feedback-badge" />,
+}))
 vi.mock('@/layout/native/native-runtime', () => ({
   usesNativeNavigation: mocks.nativeNavigation,
 }))

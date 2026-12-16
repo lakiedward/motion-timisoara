@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { countyForCity, normalizeCounty } from '@/lib/geography/romanian-places'
+import { ClubDecisionNotice } from '../ClubApproval'
 import ClubAddressFields from './ClubAddressFields'
 import ClubImageField from './ClubImageField'
 import { clubProfileSchema, normalizeWebsite, type ClubProfileValues } from './clubProfileSchema'
@@ -172,6 +173,7 @@ export default function ClubProfilePage({ portal = 'club' }: { portal?: 'club' |
           {isAdmin ? null : <ConnectedAssistantsLink />}
         </div>
       </div>
+      {isAdmin ? null : <ClubDecisionNotice />}
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
         <FormSection title="Date publice">
           {field('name', 'Nume club', 'text', true)}

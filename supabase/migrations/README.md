@@ -403,8 +403,17 @@ the club is pending again in the admin list, and writes `audit_logs` action `clu
 row. Types: `resubmit_club` added. Isolated test: `pwsh -NoProfile -File supabase/tests/admin-club-rejection/run.ps1`
 (`resubmit.sql` runs after `contract.sql`).
 
-00181 (`codex/feat-feedback-organizer`, PR #540) and 00182 (`codex/feat-admin-audit-owner-resubmit`, PR #541) are
-held by open branches.
+`00181_feedback_organizer_inbox.sql` (branch `codex/feat-feedback-organizer`) is NOT applied remotely yet. Apply it
+after 00173 (feedback tables, `private.caller_feedback_access`); independent of 00174–00180. Adds
+`private.feedback_offer_reads` (per account and offer, when the account last opened the answers; RLS on, no client
+grants, cascades with the profile), `public.my_offer_feedback_summary()` (offers the caller reads as OWNER or COACH:
+title, visible answers, average, new visible answers since the last visit, latest answer; admin access alone returns
+nothing) and `public.mark_offer_feedback_seen(text, uuid)` (any account with access; 42501 otherwise). Both refuse
+anonymous and inactive accounts. EXECUTE for authenticated and service_role. No existing object changes; both
+functions are added to `database.types.ts`. Isolated test: `pwsh -NoProfile -File
+supabase/tests/camp-course-feedback/run.ps1` (`organizer.sql` runs after `contract.sql`).
+
+00182 (`codex/feat-admin-audit-owner-resubmit`, PR #541) is held by an open branch.
 
 `00183_admin_clubs_previous_rejection.sql` (branch `codex/feat-admin-club-rejection-history`) is NOT applied
 remotely yet. Apply it after 00180, whose `private.club_rejection_history` it reads; independent of 00181 and
