@@ -5,12 +5,20 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 
 import ChildFormPage from './ChildFormPage'
-import { createChild, getChild, updateChild } from '@/api/account'
+import {
+  createChild,
+  getChild,
+  getMyChildHealthPending,
+  setChildHealthConsent,
+  updateChild,
+} from '@/api/account'
 
 vi.mock('@/api/account', () => ({
   getChild: vi.fn(),
   createChild: vi.fn(),
   updateChild: vi.fn(),
+  getMyChildHealthPending: vi.fn(),
+  setChildHealthConsent: vi.fn(),
 }))
 
 vi.mock('@/lib/auth-context', () => ({
@@ -22,6 +30,8 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 const mockedGet = vi.mocked(getChild)
 const mockedUpdate = vi.mocked(updateChild)
 const mockedCreate = vi.mocked(createChild)
+const mockedPending = vi.mocked(getMyChildHealthPending)
+const mockedConsent = vi.mocked(setChildHealthConsent)
 
 const COPIL_ID = 'ce7a424e-85d8-40cf-9565-983eb2929cb5'
 
@@ -41,6 +51,8 @@ const copil = {
   swim_level: null,
   medical_notes: null,
   dietary_restrictions: null,
+  health_consent_at: '2026-12-15T23:30:00Z',
+  health_consent_version: '1.0',
 }
 
 function renderForm(ruta = `/account/child/${COPIL_ID}`) {
@@ -68,6 +80,8 @@ beforeEach(() => {
   mockedGet.mockResolvedValue(copil as never)
   mockedUpdate.mockResolvedValue(copil as never)
   mockedCreate.mockResolvedValue(copil as never)
+  mockedPending.mockResolvedValue([])
+  mockedConsent.mockResolvedValue('2026-12-16T10:00:00Z')
 })
 
 test('nivelul scris cu diacritice apare ales în listă', async () => {

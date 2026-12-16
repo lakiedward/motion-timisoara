@@ -172,6 +172,40 @@ test.each([
   },
 )
 
+test.each([true, false])(
+  'an organizer without card payments disables the card option (cash allowed: %s)',
+  async (allowCash) => {
+    mocks.validate.mockResolvedValue({
+      allowCash,
+      cardAvailable: false,
+      capacity: { available: 10 },
+      results: [{
+        childId: 'bebe', eligible: true, amount: 10000, currency: 'RON', priceVersion: 'c'.repeat(64),
+      }],
+    })
+    const user = userEvent.setup()
+    renderWizard()
+    await user.click(await screen.findByRole('checkbox', { name: /Bebe/ }))
+    await user.click(screen.getByRole('button', { name: 'Continuă' }))
+    const card = screen.getByRole('radio', {
+      name: 'Card bancar (indisponibil — organizatorul nu primește încă plăți cu cardul)',
+    })
+    expect(card).toBeDisabled()
+    if (allowCash) {
+      expect(screen.getByRole('radio', { name: /Cash, la antrenor/ })).toBeChecked()
+    } else {
+      expect(card).not.toBeChecked()
+      expect(screen.queryByRole('radio', { checked: true })).toBeNull()
+      expect(screen.queryByText(/pagina securizată Stripe/)).toBeNull()
+      expect(
+        screen.getByText(/Nu există o metodă de plată disponibilă pentru această înscriere/),
+      ).toBeInTheDocument()
+    }
+    await user.click(screen.getByRole('checkbox', { name: /Confirm suma finală/ }))
+    expect(screen.getByRole('button', { name: 'Continuă' })).toHaveProperty('disabled', !allowCash)
+  },
+)
+
 test('a parent can enroll themselves as an adult without selecting a child', async () => {
   mocks.validate.mockResolvedValue({
     allowCash: false,

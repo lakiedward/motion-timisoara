@@ -126,6 +126,93 @@ test('o plată fără contul Stripe al organizatorului se rambursează din contu
   expect(within(sheet).queryByText(/îl suportă antrenorul sau clubul/)).not.toBeInTheDocument()
 })
 
+test.each([
+  ['COACH', 'Matei Ionescu', 'Matei Ionescu (antrenor)', /Partea antrenorului Matei Ionescu se retrage.*îl suportă antrenorul\./],
+  ['CLUB', 'Club Delfinii', 'Club Delfinii (club)', /Partea clubului Club Delfinii se retrage.*îl suportă clubul\./],
+  ['UNKNOWN', 'Cont Stripe necunoscut', 'Cont Stripe necunoscut', /nu e al niciunui club sau antrenor din Motion\. Verifică în Stripe/],
+] as const)('primitorul %s apare în detaliu și în textul de rambursare', async (kind, name, label, note) => {
+  const user = userEvent.setup()
+  vi.mocked(getAdminPayments).mockResolvedValue([
+    adminPayment({ receiver_kind: kind, receiver_name: name }),
+  ])
+  renderPage()
+
+  expect(await screen.findByText(new RegExp(`· către ${label.replace(/[()]/g, '\\$&')}$`))).toBeInTheDocument()
+  await user.click(await screen.findByRole('button', { name: /Detalii plată Andreea Popescu/ }))
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getByText(label)).toBeInTheDocument()
+  await user.click(within(sheet).getByRole('button', { name: 'Rambursează' }))
+  expect(within(sheet).getByText(note)).toBeInTheDocument()
+  expect(within(sheet).queryByText(/îl suportă antrenorul sau clubul/)).not.toBeInTheDocument()
+})
+
+test('detaliul arată costul Stripe reținut de platformă și ce ajunge la organizator, estimat până la decontare', async () => {
+  const user = userEvent.setup()
+  vi.mocked(getAdminPayments).mockResolvedValue([
+    adminPayment({ platform_fee_amount: 1234, organizer_payout_amount: 46766 }),
+    adminPayment({
+      id: 'p2',
+      payer_name: 'Ioana Pop',
+      stripe_fee_amount: null,
+      platform_fee_amount: 2500,
+      organizer_payout_amount: 45500,
+    }),
+    adminPayment({ id: 'p3', payer_name: 'Dan Cash', method: 'CASH', stripe_fee_amount: null }),
+  ])
+  renderPage()
+
+  await user.click(await screen.findByRole('button', { name: /Detalii plată Andreea Popescu/ }))
+  let sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getByText('Cost Stripe reținut de platformă').nextSibling).toHaveTextContent(/^12,34 lei$/)
+  expect(within(sheet).getByText('Ajunge la organizator').nextSibling).toHaveTextContent(/^467,66 lei$/)
+  expect(within(sheet).queryByText('Sumele finale apar după decontarea Stripe.')).not.toBeInTheDocument()
+  await user.keyboard('{Escape}')
+
+  await user.click(await screen.findByRole('button', { name: /Detalii plată Ioana Pop/ }))
+  sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getByText('Cost Stripe reținut de platformă').nextSibling).toHaveTextContent(
+    /^cel mult 25,00 lei$/,
+  )
+  expect(within(sheet).getByText('Ajunge la organizator').nextSibling).toHaveTextContent(/^cel puțin 455,00 lei$/)
+  expect(within(sheet).getByText('Sumele finale apar după decontarea Stripe.')).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+
+  await user.click(await screen.findByRole('button', { name: /Detalii plată Dan Cash/ }))
+  sheet = await screen.findByRole('dialog')
+  expect(within(sheet).queryByText('Cost Stripe reținut de platformă')).not.toBeInTheDocument()
+  expect(within(sheet).queryByText('Ajunge la organizator')).not.toBeInTheDocument()
+})
+
+test('după o rambursare, suma pentru organizator scade cu partea retrasă din transfer', async () => {
+  const user = userEvent.setup()
+  vi.mocked(getAdminPayments).mockResolvedValue([
+    adminPayment({ amount: 48000, amount_refunded: 20000, platform_fee_amount: 1234, organizer_payout_amount: 46766 }),
+  ])
+  renderPage()
+
+  await user.click(await screen.findByRole('button', { name: /Detalii plată Andreea Popescu/ }))
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).queryByText('Ajunge la organizator')).not.toBeInTheDocument()
+  expect(within(sheet).getByText('Ajunge la organizator după rambursări').nextSibling).toHaveTextContent(
+    /^267,66 lei$/,
+  )
+  expect(within(sheet).getByText('Cost Stripe reținut de platformă').nextSibling).toHaveTextContent(/^12,34 lei$/)
+})
+
+test('după rambursarea totală, organizatorul rămâne cu costul Stripe de plătit', async () => {
+  const user = userEvent.setup()
+  vi.mocked(getAdminPayments).mockResolvedValue([
+    adminPayment({ amount: 48000, amount_refunded: 48000, platform_fee_amount: 1234, organizer_payout_amount: 46766 }),
+  ])
+  renderPage()
+
+  await user.click(await screen.findByRole('button', { name: /Detalii plată Andreea Popescu/ }))
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getByText('Ajunge la organizator după rambursări').nextSibling).toHaveTextContent(
+    /^−12,34 lei \(costul Stripe rămâne la organizator\)$/,
+  )
+})
+
 test('rambursarea totală poate anula și înscrierea', async () => {
   const user = userEvent.setup()
   vi.mocked(getAdminPayments).mockResolvedValue([adminPayment()])

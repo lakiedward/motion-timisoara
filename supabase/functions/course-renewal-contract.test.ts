@@ -51,7 +51,8 @@ class FakeDb {
       { id: "child-x", name: "Copil X", parent_id: "other" },
     ],
     courses: [{ id: "course", price_per_session: 1500, currency: "RON", eur_ron_rate_micros: null, active: true,
-      rules_file_storage_path: null, rules_file_name: null }],
+      rules_file_storage_path: null, rules_file_name: null, coach_id: "coach", club_id: null }],
+    coach_profiles: [{ user_id: "coach", stripe_account_id: "acct_coach", stripe_onboarding_complete: true, stripe_charges_enabled: true, stripe_payouts_enabled: true }],
     enrollments: [
       { id: "enr-active", kind: "COURSE", entity_id: "course", child_id: "child-a", status: "ACTIVE", remaining_sessions: 0 },
       { id: "enr-pending", kind: "COURSE", entity_id: "course", child_id: "child-a", status: "PENDING", remaining_sessions: 0 },
@@ -121,6 +122,7 @@ Deno.test("an active course enrollment gets a renewal quote at today's price per
   equal(body.renewal.priceVersion, expected.priceVersion, "Same snapshot as the server will accept");
   equal(body.renewal.name, "Copil A", "Child name");
   equal(body.renewal.openPayment, null, "No open payment");
+  equal(body.cardAvailable, true, "A connected coach takes cards");
 });
 
 Deno.test("a renewal is refused for another family, an unpaid enrollment or an invalid quantity", async () => {
@@ -170,6 +172,19 @@ Deno.test("a card renewal needs billing details", async () => {
   equal((await response.json()).requiresPaymentIntent, true, "Card checkout follows");
   equal(db.rpcCalls.find((item) => item.name === "start_course_renewal")!.args.p_billing, billing, "Billing sent");
   equal(db.broadcasts.length, 0, "No cash notification for card");
+});
+
+Deno.test("a card renewal is refused before saving when the coach cannot receive cards", async () => {
+  const { create, validate, db } = setup();
+  db.tables.coach_profiles[0].stripe_payouts_enabled = false;
+  const validation = await (await validate({ renewEnrollmentId: UUIDS["enr-active"], sessionPackageSize: 4 })).json();
+  equal(validation.cardAvailable, false, "The quote tells the app the card is unavailable");
+  const quote = validation.renewal;
+  const response = await create({ renewEnrollmentId: UUIDS["enr-active"], sessionPackageSize: 4, paymentMethod: "CARD",
+    priceVersion: quote.priceVersion, billingDetails: billing, acceptance: { termsVersion: TERMS_VERSION, rulesFingerprint: "none" } });
+  equal(response.status, 409, "Card renewal refused");
+  equal((await response.json()).code, "CARD_UNAVAILABLE", "Card renewal code");
+  equal(db.rpcCalls.some((item) => item.name === "start_course_renewal"), false, "Nothing saved");
 });
 
 Deno.test("an offer without platform access and database refusals keep their codes", async () => {

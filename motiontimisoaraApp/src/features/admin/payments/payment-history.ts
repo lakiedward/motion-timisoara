@@ -46,6 +46,12 @@ function zoned(date: Date) {
   }
 }
 
+export function receiverLabel(payment: AdminPayment) {
+  if (payment.receiver_kind === 'CLUB') return `${payment.receiver_name} (club)`
+  if (payment.receiver_kind === 'COACH') return `${payment.receiver_name} (antrenor)`
+  return payment.receiver_name
+}
+
 export function bucharestDay(value: string | Date): string {
   return zoned(typeof value === 'string' ? new Date(value) : value).day
 }

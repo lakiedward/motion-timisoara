@@ -4,6 +4,8 @@ import { formatRonOffer } from '@/lib/money'
 import { stripeConfigured } from '@/lib/stripe'
 import type { PaymentMethod } from '@/api/checkout'
 
+export const ORGANIZER_NO_CARD = '(indisponibil — organizatorul nu primește încă plăți cu cardul)'
+
 export const RADIO =
   'accent-primary focus-visible:outline-ring size-4 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2'
 
@@ -13,6 +15,7 @@ type PaymentMethodsProps = {
   cashBlocked: boolean
   paymentAvailable: boolean
   cardAvailable?: boolean
+  cardNote?: string
   switchMethod: (method: PaymentMethod) => void
 }
 
@@ -22,6 +25,7 @@ export function CheckoutPaymentMethods({
   cashBlocked,
   paymentAvailable,
   cardAvailable = stripeConfigured,
+  cardNote = '(indisponibil)',
   switchMethod,
 }: PaymentMethodsProps) {
   return (
@@ -32,11 +36,11 @@ export function CheckoutPaymentMethods({
           type="radio"
           name="payment-method"
           className={RADIO}
-          checked={method === 'CARD'}
+          checked={method === 'CARD' && cardAvailable}
           disabled={!cardAvailable}
           onChange={() => switchMethod('CARD')}
         />
-        <span>Card bancar {!cardAvailable && '(indisponibil)'}</span>
+        <span>Card bancar {!cardAvailable && cardNote}</span>
       </label>
       {allowCash && (
         <label className="min-h-touch-target flex items-center gap-3 text-sm">
@@ -44,7 +48,7 @@ export function CheckoutPaymentMethods({
             type="radio"
             name="payment-method"
             className={RADIO}
-            checked={method === 'CASH'}
+            checked={method === 'CASH' && !cashBlocked}
             disabled={cashBlocked}
             onChange={() => switchMethod('CASH')}
           />
@@ -79,7 +83,7 @@ export function CheckoutPaymentStep({
     <section className="space-y-6">
       {summary}
       <CheckoutPaymentMethods {...methods} />
-      {methods.method === 'CARD' ? (
+      {!methods.paymentAvailable ? null : methods.method === 'CARD' ? (
         <PaymentEntry childCount={childCount} />
       ) : (
         <p className="bg-muted text-muted-foreground rounded-xl p-5 text-sm">

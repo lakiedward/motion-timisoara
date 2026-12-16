@@ -5,6 +5,7 @@ import { type CourseChoice, resolveCourseChoice, sessionsChoice } from "../_shar
 import { offerAcceptsEnrollments, SUBSCRIPTION_INACTIVE_MESSAGE } from "../_shared/subscription-access.ts";
 import { requireOfferClubApproved } from "../_shared/club-approval.ts";
 import { validateRenewal } from "./renewal.ts";
+import { cardRecipientRefusal } from "../_shared/payment-recipient.ts";
 
 interface ValidateRequest {
   kind: "COURSE" | "CAMP" | "ACTIVITY";
@@ -257,12 +258,14 @@ export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRol
     }
 
     const requested = results.filter((r) => r.eligible).length;
+    const cardAvailable = !(await cardRecipientRefusal(supabaseAdmin, kind, entityId));
 
     return json({
       results,
       adult,
       capacity: { available, requested, sufficient: available === null || available >= requested },
       allowCash,
+      cardAvailable,
     });
   };
 }

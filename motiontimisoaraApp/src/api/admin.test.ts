@@ -114,11 +114,21 @@ test('getAdminStats preferă RPC-ul admin_stats când există', async () => {
       },
       error: null,
     },
+    admin_clubs: {
+      data: [
+        { id: 'a', approved_at: null, rejected_at: null },
+        { id: 'b', approved_at: null, rejected_at: null },
+        { id: 'c', approved_at: null, rejected_at: '2026-12-01T00:00:00Z' },
+        { id: 'd', approved_at: '2026-12-01T00:00:00Z', rejected_at: null },
+      ],
+      error: null,
+    },
   }
   await expect(getAdminStats()).resolves.toEqual({
     users: { value: 20, error: null, capped: false },
     coaches: { value: 8, error: null, capped: false },
     clubs: { value: 3, error: null, capped: false },
+    pendingClubs: { value: 2, error: null, capped: false },
     courses: { value: 9, error: null, capped: false },
     camps: { value: 4, error: null, capped: false },
     competitions: { value: 1, error: null, capped: false },
@@ -168,12 +178,14 @@ test('getAdminStats cade pe admin_users când filtrul created_at e refuzat', asy
       ],
       error: null,
     },
+    admin_clubs: { data: [{ id: 'a', approved_at: null, rejected_at: null }], error: null },
   }
 
   await expect(getAdminStats(now)).resolves.toEqual({
     users: { value: 11, error: null, capped: false },
     coaches: { value: 4, error: null, capped: false },
     clubs: { value: 3, error: null, capped: false },
+    pendingClubs: { value: 1, error: null, capped: false },
     courses: { value: 7, error: null, capped: false },
     camps: { value: 2, error: null, capped: false },
     competitions: { value: 1, error: null, capped: false },
@@ -215,6 +227,10 @@ test('getAdminStats nu aruncă dacă o numărătoare eșuează', async () => {
     error: 'Nu am putut încărca numărul de tabere.',
   })
   expect(result.newUsers7d).toEqual({ value: 2, error: null, capped: false })
+  expect(result.pendingClubs).toEqual({
+    value: null,
+    error: 'Nu am putut încărca cluburile de aprobat.',
+  })
 })
 
 test('getAllCourses atașează fiecărui curs înscrierile active și în așteptare', async () => {

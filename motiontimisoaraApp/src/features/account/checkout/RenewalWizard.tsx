@@ -20,7 +20,11 @@ import type { Offering } from '../CheckoutPage'
 import { CheckoutBillingFields } from './CheckoutBillingFields'
 import { CheckoutOrderSummary } from './CheckoutOrderSummary'
 import { CheckoutPackagePicker } from './CheckoutPackagePicker'
-import { CheckoutPaymentMethods, CheckoutPaymentStep } from './CheckoutPaymentStep'
+import {
+  CheckoutPaymentMethods,
+  CheckoutPaymentStep,
+  ORGANIZER_NO_CARD,
+} from './CheckoutPaymentStep'
 import { CheckoutRulesConsent } from './CheckoutRulesConsent'
 import { CheckoutSteps } from './CheckoutSteps'
 import { TERMS_VERSION, acceptanceResetCode } from './checkout-acceptance'
@@ -71,7 +75,9 @@ export default function RenewalWizard({
   const choice = effectiveChoice(offering.coursePackages, chosen)
   const [accepted, setAccepted] = useState(false)
   const [acceptedVersion, setAcceptedVersion] = useState<string | null>(null)
-  const [method, setMethod] = useState<PaymentMethod>(stripeConfigured ? initialMethod : 'CASH')
+  const [chosenMethod, setMethod] = useState<PaymentMethod>(
+    stripeConfigured ? initialMethod : 'CASH',
+  )
   const [billing, setBilling] = useState<BillingDetails>(() => ({
     name: user?.name ?? '',
     email: user?.email ?? '',
@@ -92,7 +98,12 @@ export default function RenewalWizard({
   const priced = quoteIsPriced(quote) && !blocked && !validation.isPlaceholderData
   const total = priced ? quote!.amount! : 0
   const allowCash = validation.data?.allowCash ?? true
-  const paymentAvailable = stripeConfigured || allowCash
+  const organizerTakesCard = validation.data?.cardAvailable !== false
+  const cardReady = stripeConfigured && organizerTakesCard
+  const method: PaymentMethod =
+    chosenMethod === 'CARD' && !cardReady && allowCash ? 'CASH' : chosenMethod
+  const cardNote = organizerTakesCard ? undefined : ORGANIZER_NO_CARD
+  const paymentAvailable = cardReady || allowCash
   const steps = method === 'CARD' ? ['Pachet', 'Facturare', 'Plată'] : ['Pachet', 'Plată']
   const lastStep = steps.length - 1
   const hasAccepted = accepted && acceptedVersion === (quote?.priceVersion ?? null)
@@ -105,7 +116,7 @@ export default function RenewalWizard({
       if (!quote || !priced || !hasAccepted) {
         throw new Error('Verifică din nou pachetul și suma înainte de plată.')
       }
-      if (method === 'CARD' && (!billingValid || !payment.ready)) {
+      if (method === 'CARD' && (!cardReady || !billingValid || !payment.ready)) {
         throw new Error('Plata nu este pregătită. Verifică datele de facturare și reîncearcă.')
       }
       if (saved.current) throw new Error('Cumpărarea este deja salvată. Reia plata din Înscrieri.')
@@ -286,6 +297,8 @@ export default function RenewalWizard({
               method={method}
               allowCash={allowCash}
               cashBlocked={false}
+              cardAvailable={cardReady}
+              cardNote={cardNote}
               paymentAvailable={paymentAvailable}
               switchMethod={setMethod}
             />
@@ -329,6 +342,8 @@ export default function RenewalWizard({
         method={method}
         allowCash={allowCash}
         cashBlocked={false}
+        cardAvailable={cardReady}
+        cardNote={cardNote}
         paymentAvailable={paymentAvailable}
         switchMethod={switchMethod}
         cashNote="Ședințele se adaugă după ce antrenorul confirmă că a primit"
@@ -395,7 +410,7 @@ export default function RenewalWizard({
                     !priced ||
                     !hasAccepted ||
                     !paymentAvailable ||
-                    (method === 'CARD' && !payment.ready)
+                    (method === 'CARD' && (!cardReady || !payment.ready))
                   }
                 >
                   {busy && <Loader2 className="size-4 animate-spin" />}

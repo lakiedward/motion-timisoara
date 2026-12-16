@@ -26,6 +26,7 @@ export type RenewalQuote = ChildValidation & {
 export interface RenewalValidation {
   renewal: RenewalQuote
   allowCash: boolean
+  cardAvailable?: boolean
 }
 
 export interface RenewalResult {

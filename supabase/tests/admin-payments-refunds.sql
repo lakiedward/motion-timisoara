@@ -46,9 +46,10 @@ BEGIN
 END;
 $$;
 
-CREATE TABLE public.clubs (id UUID PRIMARY KEY, owner_user_id UUID, name TEXT, email TEXT);
-CREATE TABLE public.courses (id UUID PRIMARY KEY, name TEXT, coach_id UUID, club_id UUID);
-CREATE TABLE public.activities (id UUID PRIMARY KEY, name TEXT, coach_id UUID, club_id UUID);
+CREATE TABLE public.clubs (id UUID PRIMARY KEY, owner_user_id UUID, name TEXT, email TEXT, created_at TIMESTAMPTZ DEFAULT now(), stripe_account_id TEXT);
+CREATE TABLE public.courses (id UUID PRIMARY KEY, name TEXT, coach_id UUID, club_id UUID, payment_recipient TEXT NOT NULL DEFAULT 'COACH');
+CREATE TABLE public.coach_profiles (user_id UUID PRIMARY KEY, stripe_account_id TEXT);
+CREATE TABLE public.activities (id UUID PRIMARY KEY, name TEXT, coach_id UUID, club_id UUID, payment_recipient TEXT NOT NULL DEFAULT 'COACH');
 CREATE TABLE public.camps (id UUID PRIMARY KEY, title TEXT, coach_id UUID, club_id UUID);
 CREATE TABLE public.competitions (id UUID PRIMARY KEY, title TEXT, coach_id UUID, club_id UUID);
 CREATE TABLE public.children (id UUID PRIMARY KEY, parent_id UUID, name TEXT);
@@ -58,17 +59,40 @@ CREATE TABLE public.enrollments (
 CREATE TABLE public.payments (
     id UUID PRIMARY KEY, enrollment_id UUID, method TEXT, amount BIGINT, currency TEXT DEFAULT 'RON',
     status TEXT, gateway_txn_id TEXT, billing_name TEXT, billing_email TEXT,
-    stripe_fee_amount BIGINT, stripe_destination_account TEXT,
+    stripe_fee_amount BIGINT, stripe_destination_account TEXT, platform_fee_amount BIGINT, coach_payout_amount BIGINT,
     created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now(), paid_at TIMESTAMPTZ
 );
 CREATE TABLE public.subscription_plans (code TEXT, subscriber_type TEXT, name TEXT);
 CREATE TABLE public.subscriptions (id UUID PRIMARY KEY, club_id UUID, coach_user_id UUID);
+CREATE TABLE public.audit_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(), actor_user_id UUID, target_entity_id UUID NOT NULL,
+    target_entity_type TEXT NOT NULL, action TEXT NOT NULL, timestamp TIMESTAMPTZ NOT NULL DEFAULT now(),
+    metadata JSONB
+);
+CREATE FUNCTION private.write_admin_audit(
+    p_actor UUID, p_action TEXT, p_entity_type TEXT, p_entity_id UUID, p_details JSONB DEFAULT '{}'::JSONB
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+    INSERT INTO public.audit_logs (actor_user_id, target_entity_id, target_entity_type, action, metadata)
+    VALUES (p_actor, p_entity_id, p_entity_type, p_action,
+            coalesce(p_details, '{}'::JSONB) || jsonb_build_object('source', 'admin'));
+END;
+$$;
+REVOKE ALL ON FUNCTION private.write_admin_audit(UUID, TEXT, TEXT, UUID, JSONB) FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO service_role;
 GRANT UPDATE ON public.payments, public.enrollments TO service_role;
 
 \i /tmp/migrations/00119_admin_payments_refunds.sql
 \i /tmp/migrations/00120_admin_payments_receiver.sql
 \i /tmp/migrations/00124_active_admin_guards.sql
+\i /tmp/migrations/00186_admin_payments_actual_receiver.sql
+\i /tmp/migrations/00187_admin_payments_commission.sql
+\i /tmp/migrations/00190_admin_refund_audit.sql
 
 INSERT INTO public.profiles (id, role, name, email) VALUES
     ('00000000-0000-0000-0000-0000000000a1', 'ADMIN', 'Laki Admin', 'admin@example.test'),
@@ -93,6 +117,24 @@ INSERT INTO public.payments (id, enrollment_id, method, amount, status, gateway_
     ('00000000-0000-0000-0000-0000000000f3', '00000000-0000-0000-0000-000000000e03', 'CARD', 20000, 'PENDING', NULL, NULL, NULL),
     ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-000000000e03', 'CARD', 10000, 'SUCCEEDED', 'cs_test_one', 'acct_club', '2026-11-03T10:00:00Z');
 UPDATE public.payments SET created_at = '2026-10-01T08:00:00Z' WHERE id = '00000000-0000-0000-0000-0000000000f3';
+UPDATE public.clubs SET stripe_account_id = 'acct_club';
+UPDATE public.courses SET payment_recipient = 'CLUB';
+UPDATE public.payments SET platform_fee_amount = 1200, coach_payout_amount = 38800 WHERE id = '00000000-0000-0000-0000-0000000000f1';
+INSERT INTO public.coach_profiles VALUES ('00000000-0000-0000-0000-0000000000c1', 'acct_coach');
+INSERT INTO public.courses VALUES
+    ('00000000-0000-0000-0000-00000000c002', 'Alergare', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-00000000cb01', 'COACH');
+INSERT INTO public.enrollments VALUES
+    ('00000000-0000-0000-0000-000000000e04', 'COURSE', '00000000-0000-0000-0000-00000000c002', '00000000-0000-0000-0000-0000000000e1', NULL, 'ACTIVE'),
+    ('00000000-0000-0000-0000-000000000e05', 'COURSE', '00000000-0000-0000-0000-00000000c001', '00000000-0000-0000-0000-0000000000e1', NULL, 'ACTIVE'),
+    ('00000000-0000-0000-0000-000000000e06', 'CAMP', '00000000-0000-0000-0000-00000000ca01', '00000000-0000-0000-0000-0000000000e1', NULL, 'ACTIVE');
+INSERT INTO public.camps VALUES
+    ('00000000-0000-0000-0000-00000000ca01', 'Tabără', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-00000000cb01');
+INSERT INTO public.payments (id, enrollment_id, method, amount, status, gateway_txn_id, stripe_destination_account, paid_at) VALUES
+    ('00000000-0000-0000-0000-0000000000f5', '00000000-0000-0000-0000-000000000e04', 'CARD', 15000, 'SUCCEEDED', 'cs_test_coach', 'acct_coach', '2026-10-15T10:00:00Z'),
+    ('00000000-0000-0000-0000-0000000000f6', '00000000-0000-0000-0000-000000000e05', 'CARD', 15000, 'SUCCEEDED', 'cs_test_gone', 'acct_gone', '2026-10-15T11:00:00Z'),
+    ('00000000-0000-0000-0000-0000000000f7', '00000000-0000-0000-0000-000000000e04', 'CASH', 5000, 'SUCCEEDED', NULL, NULL, '2026-10-15T12:00:00Z'),
+    ('00000000-0000-0000-0000-0000000000f8', '00000000-0000-0000-0000-000000000e05', 'CASH', 5000, 'SUCCEEDED', NULL, NULL, '2026-10-15T13:00:00Z'),
+    ('00000000-0000-0000-0000-0000000000f9', '00000000-0000-0000-0000-000000000e06', 'CASH', 5000, 'SUCCEEDED', NULL, NULL, '2026-10-15T14:00:00Z');
 INSERT INTO public.subscription_plans VALUES ('CLUB', 'CLUB', 'Club');
 INSERT INTO public.subscriptions VALUES ('00000000-0000-0000-0000-00000000aa01', '00000000-0000-0000-0000-00000000cb01', NULL);
 INSERT INTO public.subscription_invoices (id, subscription_id, subscriber_type, plan_code, stripe_invoice_id,
@@ -222,6 +264,75 @@ END;
 $$;
 RESET ROLE;
 
+DO $$
+DECLARE
+    v_kinds TEXT;
+BEGIN
+    IF (SELECT count(*) FROM public.audit_logs WHERE action = 'payment.refund') <> 5 THEN
+        RAISE EXCEPTION 'Five admin refunds succeeded, so five log rows: %',
+            (SELECT jsonb_agg(metadata) FROM public.audit_logs);
+    END IF;
+    SELECT string_agg(concat_ws(':', target_entity_type, metadata ->> 'method', metadata ->> 'amount',
+                                metadata ->> 'refund_kind'), ',' ORDER BY metadata ->> 'amount', metadata ->> 'method')
+      INTO v_kinds
+      FROM public.audit_logs WHERE action = 'payment.refund';
+    IF v_kinds <> 'payments:CARD:10000:total,payments:CASH:2500:partial,payments:CARD:30000:partial,subscription_invoices:CARD:34900:total,payments:CASH:5000:total' THEN
+        RAISE EXCEPTION 'Refund log rows are wrong: %', v_kinds;
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.audit_logs WHERE action = 'payment.refund'
+               AND (actor_user_id <> '00000000-0000-0000-0000-0000000000a1' OR metadata ? 'reason'
+                    OR metadata ->> 'source' <> 'admin' OR metadata ->> 'refund_id' IS NULL)) THEN
+        RAISE EXCEPTION 'Refund rows must name the admin, keep the refund id and leave out the reason';
+    END IF;
+    UPDATE public.payment_refunds SET status = 'succeeded' WHERE status = 'succeeded';
+    IF (SELECT count(*) FROM public.audit_logs WHERE action = 'payment.refund') <> 5 THEN
+        RAISE EXCEPTION 'A refund that is already succeeded must not be logged again';
+    END IF;
+    UPDATE public.payment_refunds SET status = 'failed' WHERE stripe_refund_id = 're_test1';
+    IF (SELECT count(*) FROM public.audit_logs WHERE action = 'payment.refund_fail') <> 1
+       OR (SELECT metadata ->> 'refund_kind' FROM public.audit_logs WHERE action = 'payment.refund_fail') <> 'failed'
+       OR (SELECT (metadata ->> 'amount')::BIGINT FROM public.audit_logs WHERE action = 'payment.refund_fail') <> 30000
+       OR (SELECT actor_user_id FROM public.audit_logs WHERE action = 'payment.refund_fail') <> '00000000-0000-0000-0000-0000000000a1' THEN
+        RAISE EXCEPTION 'A succeeded refund that Stripe later fails must add a failed row: %',
+            (SELECT jsonb_agg(metadata) FROM public.audit_logs WHERE action = 'payment.refund_fail');
+    END IF;
+    UPDATE public.payment_refunds SET status = 'failed' WHERE stripe_refund_id = 're_test1';
+    UPDATE public.payment_refunds SET status = 'failed' WHERE stripe_refund_id = 're_dash1';
+    IF (SELECT count(*) FROM public.audit_logs WHERE action LIKE 'payment.refund%') <> 6 THEN
+        RAISE EXCEPTION 'A repeated failure or a failed Stripe dashboard refund must not be logged';
+    END IF;
+    UPDATE public.payment_refunds SET status = 'succeeded' WHERE stripe_refund_id = 're_test1';
+    IF (SELECT count(*) FROM public.audit_logs WHERE action = 'payment.refund') <> 6
+       OR (SELECT count(*) FROM public.audit_logs WHERE action = 'payment.refund_fail') <> 1 THEN
+        RAISE EXCEPTION 'A refund that succeeds again after a failure must be logged again';
+    END IF;
+END;
+$$;
+
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE
+    v_row RECORD;
+BEGIN
+    PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', true);
+    SELECT * INTO v_row FROM public.admin_audit_log(NULL, NULL, 'subscription_invoices', 50);
+    IF v_row.action <> 'payment.refund' OR v_row.actor_name <> 'Laki Admin' OR v_row.source <> 'admin'
+       OR v_row.details <> '{"amount": 34900, "currency": "RON", "method": "CARD", "refund_kind": "total"}'::JSONB THEN
+        RAISE EXCEPTION 'The log must show the refund amount and kind: %', row_to_json(v_row);
+    END IF;
+    IF (SELECT count(*) FROM public.admin_audit_log(NULL, NULL, 'payments', 50)) <> 6 THEN
+        RAISE EXCEPTION 'The payments filter must return the five payment refunds and the failed one';
+    END IF;
+    IF (SELECT details ->> 'refund_kind' FROM public.admin_audit_log(NULL, NULL, 'payments', 50)
+        WHERE action = 'payment.refund_fail') <> 'failed' THEN
+        RAISE EXCEPTION 'The failed refund row must carry its details';
+    END IF;
+    PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c1', true);
+    PERFORM pg_temp.expect_error($q$SELECT * FROM public.admin_audit_log()$q$, '42501');
+END;
+$$;
+RESET ROLE;
+
 SET LOCAL ROLE authenticated;
 DO $$
 DECLARE
@@ -231,7 +342,7 @@ BEGIN
     IF (SELECT count(*) FROM public.get_admin_payments('2026-11-01', '2026-11-05')) <> 4 THEN
         RAISE EXCEPTION 'ADMIN must see the three paid enrollments and the invoice in range';
     END IF;
-    IF (SELECT count(*) FROM public.get_admin_payments('2026-09-01', '2026-11-05')) <> 5 THEN
+    IF (SELECT count(*) FROM public.get_admin_payments('2026-09-01', '2026-11-05')) <> 10 THEN
         RAISE EXCEPTION 'A pending payment must appear at its creation time';
     END IF;
     IF (SELECT count(*) FROM public.get_admin_payments('2026-11-04', '2026-11-05')) <> 1 THEN
@@ -241,24 +352,49 @@ BEGIN
     WHERE id = '00000000-0000-0000-0000-0000000000f1';
     IF v_row.payer_name <> 'Părinte' OR v_row.payer_email <> 'parent@example.test' OR v_row.participant_name <> 'Ana'
        OR v_row.receiver_name <> 'Club Delfinii' OR v_row.offer_title <> 'Înot' OR v_row.amount_refunded <> 40000
-       OR jsonb_array_length(v_row.refunds) <> 2 OR v_row.enrollment_status <> 'CANCELLED' OR NOT v_row.transferred THEN
+       OR jsonb_array_length(v_row.refunds) <> 2 OR v_row.enrollment_status <> 'CANCELLED' OR NOT v_row.transferred
+       OR v_row.receiver_kind <> 'CLUB' OR v_row.platform_fee_amount <> 1200 OR v_row.organizer_payout_amount <> 38800 THEN
         RAISE EXCEPTION 'Payment row is incomplete: %', row_to_json(v_row);
     END IF;
     SELECT * INTO v_row FROM public.get_admin_payments('2026-11-01', '2026-11-05')
     WHERE id = '00000000-0000-0000-0000-0000000000f2';
-    IF v_row.payer_name <> 'Adult' OR NOT v_row.is_adult OR v_row.receiver_name <> 'Antrenor' OR v_row.transferred THEN
+    IF v_row.payer_name <> 'Adult' OR NOT v_row.is_adult OR v_row.receiver_name <> 'Antrenor' OR v_row.transferred
+       OR v_row.receiver_kind <> 'COACH' THEN
         RAISE EXCEPTION 'Adult cash row is incomplete: %', row_to_json(v_row);
     END IF;
     SELECT * INTO v_row FROM public.get_admin_payments('2026-09-01', '2026-11-05')
     WHERE id = '00000000-0000-0000-0000-0000000000f3';
-    IF v_row.receiver_name <> 'Motion România' OR v_row.transferred THEN
+    IF v_row.receiver_name <> 'Motion România' OR v_row.transferred OR v_row.receiver_kind <> 'PLATFORM' THEN
         RAISE EXCEPTION 'A card payment without a Connect account goes to the platform: %', row_to_json(v_row);
     END IF;
     SELECT * INTO v_row FROM public.get_admin_payments('2026-11-01', '2026-11-05')
     WHERE source = 'SUBSCRIPTION_INVOICE';
     IF v_row.payer_name <> 'Club Delfinii' OR v_row.offer_title <> 'Club' OR v_row.status <> 'REFUNDED'
-       OR v_row.kind <> 'CLUB' THEN
+       OR v_row.kind <> 'CLUB' OR v_row.receiver_kind <> 'PLATFORM' OR v_row.platform_fee_amount IS NOT NULL THEN
         RAISE EXCEPTION 'Invoice row is incomplete: %', row_to_json(v_row);
+    END IF;
+    SELECT * INTO v_row FROM public.get_admin_payments('2026-10-01', '2026-10-31') WHERE id = '00000000-0000-0000-0000-0000000000f5';
+    IF v_row.receiver_name <> 'Antrenor' OR v_row.receiver_kind <> 'COACH' OR NOT v_row.transferred THEN
+        RAISE EXCEPTION 'A club course paid to the coach account must name the coach: %', row_to_json(v_row);
+    END IF;
+    IF v_row.platform_fee_amount IS NOT NULL OR v_row.organizer_payout_amount IS NOT NULL THEN
+        RAISE EXCEPTION 'A payment without saved fees must return NULL fees: %', row_to_json(v_row);
+    END IF;
+    SELECT * INTO v_row FROM public.get_admin_payments('2026-10-01', '2026-10-31') WHERE id = '00000000-0000-0000-0000-0000000000f6';
+    IF v_row.receiver_name <> 'Cont Stripe necunoscut' OR v_row.receiver_kind <> 'UNKNOWN' OR NOT v_row.transferred THEN
+        RAISE EXCEPTION 'A destination that matches no club or coach must say so: %', row_to_json(v_row);
+    END IF;
+    SELECT * INTO v_row FROM public.get_admin_payments('2026-10-01', '2026-10-31') WHERE id = '00000000-0000-0000-0000-0000000000f7';
+    IF v_row.receiver_name <> 'Antrenor' OR v_row.receiver_kind <> 'COACH' OR v_row.transferred THEN
+        RAISE EXCEPTION 'Cash for a club course that pays the coach must name the coach: %', row_to_json(v_row);
+    END IF;
+    SELECT * INTO v_row FROM public.get_admin_payments('2026-10-01', '2026-10-31') WHERE id = '00000000-0000-0000-0000-0000000000f8';
+    IF v_row.receiver_name <> 'Club Delfinii' OR v_row.receiver_kind <> 'CLUB' OR v_row.transferred THEN
+        RAISE EXCEPTION 'Cash for a club course that pays the club must name the club: %', row_to_json(v_row);
+    END IF;
+    SELECT * INTO v_row FROM public.get_admin_payments('2026-10-01', '2026-10-31') WHERE id = '00000000-0000-0000-0000-0000000000f9';
+    IF v_row.receiver_name <> 'Club Delfinii' OR v_row.receiver_kind <> 'CLUB' THEN
+        RAISE EXCEPTION 'Cash for a club camp must name the club: %', row_to_json(v_row);
     END IF;
     IF (SELECT source FROM public.get_admin_payments('2026-11-01', '2026-11-05') LIMIT 1) <> 'SUBSCRIPTION_INVOICE' THEN
         RAISE EXCEPTION 'Newest payment must come first';
