@@ -1,6 +1,6 @@
--- 00187 — Separate, provable consent for a child's health data (GDPR art. 7 and art. 9(2)(a)).
+-- 00188 — Separate, provable consent for a child's health data (GDPR art. 7 and art. 9(2)(a)).
 --
--- Number 00187: 00185 is the highest number on master and 00186 is taken by PR #555.
+-- Number 00188: 00186 is the highest number on master and 00187 is taken by PR #556.
 --
 -- Spec: Livia Legal Motion, 2026-12-16 "acord separat pentru datele de sănătate ale copilului", variant A for
 -- existing data, approved by the owner on 2026-12-16.
@@ -9,7 +9,8 @@
 --    (allergies, medical_notes, dietary_restrictions) must be NULL, so organizers have nothing to read and
 --    children_select needs no column filter. swim_level stays outside the consent.
 -- 2. Only the server writes the consent columns: authenticated clients get 42501/health_consent_server_only.
--- 3. public.set_child_health_consent(child, given, version): parent of the child only; now() from the
+-- 3. public.set_child_health_consent(child, given, version): parent of the child only; only the current
+--    checkbox text version (1.0) is accepted, so the proof never cites a text that does not exist; now() from the
 --    database; GIVEN restores pending data (variant A); WITHDRAWN empties the fields in the same transaction.
 -- 4. public.child_consent_events: append-only proof (no health content); clients can only read their own.
 -- 5. Variant A: existing values move to public.child_health_pending (parent and admin only) and the fields in
@@ -130,8 +131,7 @@ BEGIN
         RAISE EXCEPTION 'Doar părintele copilului poate da acordul'
             USING ERRCODE = '42501', HINT = 'health_consent_parent_only';
     END IF;
-    IF p_child_id IS NULL OR p_given IS NULL OR p_version IS NULL
-        OR p_version !~ '^[0-9]{1,3}\.[0-9]{1,3}$' THEN
+    IF p_child_id IS NULL OR p_given IS NULL OR p_version IS DISTINCT FROM '1.0' THEN
         RAISE EXCEPTION 'Cerere invalidă' USING ERRCODE = '22023', HINT = 'invalid_request';
     END IF;
 

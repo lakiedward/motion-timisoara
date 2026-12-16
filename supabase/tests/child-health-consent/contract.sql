@@ -100,6 +100,10 @@ SELECT public.test_assert(
         = '22023/invalid_request',
     'an invalid version is refused');
 SELECT public.test_assert(
+    public.test_hint($$SELECT public.set_child_health_consent(public.test_uuid(102), true, '2.0')$$)
+        = '22023/invalid_request',
+    'a version other than the current checkbox text is refused');
+SELECT public.test_assert(
     public.test_hint($$SELECT public.set_child_health_consent(NULL, true, '1.0')$$) = '22023/invalid_request',
     'a null child is refused');
 SELECT public.test_assert(

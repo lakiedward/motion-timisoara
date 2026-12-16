@@ -448,21 +448,31 @@ after 00183, whose `admin_clubs()` it recreates with the same ADMIN check, rows,
 00184. The admin club list can then be searched by owner name or email. Types: `admin_clubs` returns the four
 columns. Isolated test: `pwsh -NoProfile -File supabase/tests/admin-club-rejection/run.ps1` (checks in `owner.sql`).
 
-`00187_child_health_consent.sql` (branch `codex/child-health-consent`) is NOT applied remotely yet. Apply it after
+`00186_admin_payments_actual_receiver.sql` (branch `codex/fix-admin-payment-receiver`) is NOT applied remotely
+yet. Apply it after 00124, whose `get_admin_payments(from, to)` it drops and creates again with the same ADMIN check,
+interval check, rows, order and grants. "Banii merg la" in Admin → Plăți now names the account that received the
+money: a card payment with a Connect destination is matched by `stripe_account_id` to the offer's club or coach
+(then to any club or coach with that account, else "Cont Stripe necunoscut"); a card payment without one stays
+"Motion România"; a cash payment follows `payment_recipient` of the course or activity (camps and competitions:
+their club, else their coach). New last column
+`receiver_kind` (PLATFORM, CLUB, COACH, UNKNOWN), used by the refund text. Types: `get_admin_payments` returns
+`receiver_kind`. Isolated test: `pwsh -NoProfile -File supabase/tests/run-admin-payments-refunds.ps1`.
+
+`00188_child_health_consent.sql` (branch `codex/child-health-consent`) is NOT applied remotely yet. Apply it after
 00106 (it recreates `delete_my_account()` with the same body plus the consent clean-up); independent of
-00184–00186. Apply it in the same release as the child form UI that asks for the consent: from this migration
+00184–00187. Apply it in the same release as the child form UI that asks for the consent: from this migration
 on, saving `allergies`, `medical_notes` or `dietary_restrictions` without consent fails with
 `23514/children_health_requires_consent`. Adds `children.health_consent_at` and `health_consent_version`
 (written only by the server, clients get `42501/health_consent_server_only`) and
 `public.set_child_health_consent(uuid, boolean, text)` (SECURITY DEFINER, `search_path = ''`, EXECUTE for
 authenticated only; parent of the child only: `42501/health_consent_parent_only`, `P0002/child_not_found`,
-`22023/invalid_request`; returns the server consent time, NULL after withdrawal). Adds the append-only
+`22023/invalid_request`, also for any text version other than the current `1.0`; returns the server consent time, NULL after withdrawal). Adds the append-only
 `public.child_consent_events` and, for variant A, `public.child_health_pending`: existing health values move
 there (parent and admin read them), the fields in `children` are emptied, and a pg_cron job
 (`child-health-pending-daily`, 22:30 UTC) deletes rows older than 30 days. `delete_my_account()` also removes
 consent events and pending data and clears the consent columns. Types: the two tables, the two columns and
 `set_child_health_consent`. Isolated test: `pwsh -NoProfile -File supabase/tests/child-health-consent/run.ps1`
-(replays every earlier migration, seeds health data, then applies 00187).
+(replays every earlier migration, seeds health data, then applies 00188).
 
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a

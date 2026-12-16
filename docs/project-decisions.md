@@ -330,4 +330,4 @@ reorganizing this document; correct obsolete facts with current evidence.
   `swim_level` stays outside the consent and `gdpr_consent_at` is no longer written. Existing data
   follows variant A: moved to `child_health_pending`, visible to the parent and admin only, restored
   on consent and deleted after 30 days. Owner approval of Livia Legal Motion's spec of 2026-12-16;
-  migration `00187_child_health_consent.sql`.
+  migration `00188_child_health_consent.sql`.

@@ -3,7 +3,7 @@ $migrationRoot = Join-Path $PSScriptRoot '../../migrations'
 $containerName = 'motion-child-health-consent-' + [Guid]::NewGuid().ToString('N')
 $image = 'supabase/postgres:17.6.1.063@sha256:178f0976b54a39237096bfa310c1a352dbc82fb1b08dda45cdb8acb5d40c1426'
 $database = 'child_health_consent_test'
-$migration = '00187_child_health_consent.sql'
+$migration = '00188_child_health_consent.sql'
 
 function Invoke-TestDocker {
     param([string[]] $DockerArguments)
@@ -29,7 +29,7 @@ try {
     foreach ($file in @('bootstrap.sql', 'replay.sh', 'seed.sql', 'contract.sql')) {
         Invoke-TestDocker -DockerArguments @('cp', (Join-Path $PSScriptRoot $file), "${containerName}:/tmp/$file")
     }
-    Invoke-TestDocker -DockerArguments @('exec', $containerName, 'sh', '/tmp/replay.sh', $database, '00187')
+    Invoke-TestDocker -DockerArguments @('exec', $containerName, 'sh', '/tmp/replay.sh', $database, '00188')
     Invoke-TestSql -Path '/tmp/seed.sql'
     Invoke-TestSql -Path "/tmp/migrations/$migration"
     Invoke-TestSql -Path '/tmp/contract.sql'

@@ -11,7 +11,7 @@ CREATE FUNCTION public.test_uuid(v INTEGER) RETURNS UUID LANGUAGE sql IMMUTABLE 
 $$;
 GRANT EXECUTE ON FUNCTION public.test_uuid(INTEGER) TO anon, authenticated, service_role;
 
--- Data saved before 00187 (variant A moves it to child_health_pending).
+-- Data saved before 00188 (variant A moves it to child_health_pending).
 -- 1 PARENT A: child 101 (allergies + blank diet), 102 (no health data), 103 (medical notes only)
 -- 2 PARENT B: child 201 (diet only)
 -- 3 COACH   4 ADMIN

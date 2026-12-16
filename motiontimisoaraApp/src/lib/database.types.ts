@@ -4496,6 +4496,7 @@ enrollment_monthly_packages: {
           participant_name: string
           payer_email: string
           payer_name: string
+          receiver_kind: string
           receiver_name: string
           refunds: Json
           source: string
