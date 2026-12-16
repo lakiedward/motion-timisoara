@@ -4818,6 +4818,7 @@ enrollment_monthly_packages: {
           isSetofReturn: false
         }
       }
+      resubmit_club: { Args: { p_club_id: string }; Returns: undefined }
       revoke_push_device: { Args: { p_binding_id: string }; Returns: undefined }
       rotate_coach_entrance_code: {
         Args: { p_coach_id?: string }

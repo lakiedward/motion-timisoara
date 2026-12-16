@@ -391,6 +391,18 @@ so "not found" raises SQLSTATE `PT404` (PostgREST answers HTTP 404) instead of `
 HINT are unchanged. Signatures, SECURITY DEFINER, `search_path` and grants are unchanged; types do not change.
 Isolated test: `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`.
 
+`00180_club_resubmit.sql` (branch `codex/feat-club-resubmit`) is NOT applied remotely yet. Apply it after 00176
+(rejection columns, `guard_club_approval`) and 00169/00170 (`private.caller_owns_club`, `audit_logs` use).
+Adds `public.resubmit_club(uuid)` (EXECUTE for authenticated and service_role): the active owner of a rejected
+or withdrawn club (CLUB account or owning coach) moves the current rejection to the new
+`private.club_rejection_history` (RLS on, no client grants, cascades with the club), clears the rejection so
+the club is pending again in the admin list, and writes `audit_logs` action `club.resubmit` with source `owner`
+(no reason text). Errors: `22023/invalid_request`, `PT404/club_not_found`, `42501/club_forbidden`,
+`P0001/club_not_rejected` (pending, already resubmitted, or approved). Replaces `guard_club_approval` with the
+00176 rule plus one exception: the owner may clear a rejection only when the same transaction wrote its history
+row. Types: `resubmit_club` added. Isolated test: `pwsh -NoProfile -File supabase/tests/admin-club-rejection/run.ps1`
+(`resubmit.sql` runs after `contract.sql`).
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

@@ -18,6 +18,7 @@ on:
       - 'supabase/tests/admin-club-invitations/**'
       - 'supabase/migrations/00176_club_rejection.sql'
       - 'supabase/tests/admin-club-rejection/**'
+      - 'supabase/migrations/00180_club_resubmit.sql'
       - 'supabase/functions/admin-set-user-enabled/**'
       - 'supabase/functions/moti-guide/**'
       - 'supabase/functions/_shared/moti/**'
