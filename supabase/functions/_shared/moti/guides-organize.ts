@@ -212,12 +212,14 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
       "primesc bani online",
       "plata online",
       "contul bancar pentru incasari",
+      "parintii nu pot plati cu cardul",
       ...(portal === "coach" ? ["stripe pentru club"] : []),
     ],
     steps: [
       "Deschide „Panou” din meniu.",
       "Apasă „Plăți cu cardul”.",
       "Apasă „Configurează Stripe” (sau „Continuă configurarea”) și urmează pașii Stripe.",
+      "Până conectezi Stripe, părinții nu pot alege „Card bancar” la tabere și cursuri, nici la înscriere, nici la reînnoire. Văd „organizatorul nu primește încă plăți cu cardul”.",
       ...(portal === "coach"
         ? ["Dacă ai și club, clubul are Stripe separat: treci pe „Club” și configurezi acolo „Plăți cu cardul”."]
         : []),
