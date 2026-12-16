@@ -9,6 +9,10 @@
 --
 -- public.child_health_reminder_log keeps one row per parent (primary key), so a parent is never emailed twice;
 -- a failed send is retried at most 3 times. It holds no email address and no health data. Service role only.
+--
+-- The job runs hourly from 08:05 to 17:05 UTC, so every retry of a parent (at most 3 attempts, the stale PENDING
+-- reclaim after 1 hour included) lands within the 24 hours of the Resend idempotency key of the first attempt.
+-- The SQL gate skips the HTTP call when every due parent already has a final row (SENT, SKIPPED or 3 attempts).
 
 CREATE TABLE public.child_health_reminder_log (
     parent_id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -49,7 +53,14 @@ AS $$
 DECLARE
     v_key TEXT;
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM public.child_health_pending WHERE delete_after <= now() + INTERVAL '7 days') THEN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.child_health_pending p
+        WHERE p.delete_after <= now() + INTERVAL '7 days'
+          AND NOT EXISTS (
+              SELECT 1 FROM public.child_health_reminder_log l
+              WHERE l.parent_id = p.parent_id AND (l.status IN ('SENT', 'SKIPPED') OR l.attempts >= 3)
+          )
+    ) THEN
         RETURN;
     END IF;
     SELECT decrypted_secret INTO v_key
@@ -76,9 +87,9 @@ REVOKE ALL ON FUNCTION public.call_send_health_consent_reminders() FROM PUBLIC, 
 SELECT cron.unschedule('child-health-reminders')
 WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'child-health-reminders');
 
--- 08:05 UTC is 10:05 (winter) or 11:05 (summer) in Bucharest.
+-- 08:05-17:05 UTC hourly is 10:05-19:05 (winter) or 11:05-20:05 (summer) in Bucharest.
 SELECT cron.schedule(
     'child-health-reminders',
-    '5 8 * * *',
+    '5 8-17 * * *',
     $cron$SELECT public.call_send_health_consent_reminders();$cron$
 );

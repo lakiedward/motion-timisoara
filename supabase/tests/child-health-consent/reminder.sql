@@ -4,8 +4,8 @@
 SET client_min_messages = warning;
 
 SELECT public.test_assert(EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'child-health-reminders'
-        AND command LIKE '%call_send_health_consent_reminders%'),
-    'reminder: the daily job is scheduled');
+        AND command LIKE '%call_send_health_consent_reminders%' AND schedule = '5 8-17 * * *'),
+    'reminder: the job runs hourly in a same-day window so retries stay within the 24h idempotency key');
 
 INSERT INTO public.child_health_reminder_log (parent_id, status, attempts) VALUES (public.test_uuid(1), 'PENDING', 1);
 SELECT public.test_assert(
@@ -42,6 +42,15 @@ SELECT public.test_assert(
 SELECT public.test_assert(
     public.test_hint('SELECT public.call_send_health_consent_reminders()') = 'OK',
     'reminder: without due pending data the caller does nothing');
+
+INSERT INTO public.child_health_pending (child_id, parent_id, allergies, delete_after)
+    VALUES (public.test_uuid(101), public.test_uuid(1), 'arahide', now() + INTERVAL '3 days');
+SELECT public.test_assert(
+    public.test_count($$SELECT 1 FROM net.http_request_queue$$) = 0
+        AND public.test_hint('SELECT public.call_send_health_consent_reminders()') = 'OK'
+        AND public.test_count($$SELECT 1 FROM net.http_request_queue$$) = 0,
+    'reminder: a due parent whose reminder is already SENT triggers no call');
+DELETE FROM public.child_health_pending WHERE child_id = public.test_uuid(101);
 
 \o
 SELECT count(*) AS passed FROM public.test_results;
