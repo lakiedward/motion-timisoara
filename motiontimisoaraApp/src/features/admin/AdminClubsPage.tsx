@@ -101,7 +101,7 @@ export default function AdminClubsPage() {
           value={query}
           onChange={(e) => set({ query: e.target.value })}
           placeholder="Caută nume, oraș, email sau CUI"
-          aria-label="Caută cluburi după nume, oraș, email, CUI sau firmă"
+          aria-label="Caută cluburi după nume, oraș, email, CUI, firmă sau proprietar"
         />
         <PageNewLink to="/admin/codes">Club nou</PageNewLink>
       </PageHeader>

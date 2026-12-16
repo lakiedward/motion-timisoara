@@ -431,6 +431,13 @@ plus the latest history row of each club: `previous_rejection_kind`, `previous_r
 The admin "De aprobat" list shows them for a resubmitted club. Types: `admin_clubs` returns the six columns.
 Isolated test: `pwsh -NoProfile -File supabase/tests/admin-club-rejection/run.ps1` (checks in `resubmit.sql`).
 
+`00185_admin_clubs_owner.sql` (branch `codex/feat-admin-club-search-owner`) is NOT applied remotely yet. Number
+00185 because 00184 belongs to PR #546 (feedback); the two are independent. Apply it after 00183, whose
+`admin_clubs()` it recreates with the same ADMIN check, rows, order, grants and columns, plus `owner_user_id`,
+`owner_name`, `owner_email` and `owner_role` of the account that owns the club (NULL when the owner profile is
+gone). The admin club list can then be searched by owner name or email. Types: `admin_clubs` returns the four
+columns. Isolated test: `pwsh -NoProfile -File supabase/tests/admin-club-rejection/run.ps1` (checks in `owner.sql`).
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

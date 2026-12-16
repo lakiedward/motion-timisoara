@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Highlight } from '@/features/admin/courses/CourseParts'
 import { plural } from '@/lib/plural'
 import { cn } from '@/lib/utils'
-import type { ClubGroup, ClubSummary } from './club-overview'
+import { clubOwnerMatch, type ClubGroup, type ClubSummary } from './club-overview'
 
 export const CLUB_PREVIEW_LIMIT = 4
 
@@ -68,6 +68,7 @@ export function ClubRow({
   action?: ReactNode
   details?: ReactNode
 }) {
+  const owner = clubOwnerMatch(club, query)
   return (
     <li className="flex min-h-16 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 md:px-5">
       <span className="bg-accent text-primary grid size-10 shrink-0 place-items-center rounded-full">
@@ -86,6 +87,11 @@ export function ClubRow({
             <Highlight text={dashIfMissing(club.email)} query={query} />
           </span>
         </span>
+        {owner && (
+          <span className="text-muted-foreground block text-sm break-all">
+            Proprietar: <Highlight text={owner} query={query} />
+          </span>
+        )}
         {details}
       </span>
       {coursesKnown && (

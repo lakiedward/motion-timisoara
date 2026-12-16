@@ -214,6 +214,36 @@ test('cautarea dupa CUI, cu sau fara RO, gaseste clubul si in De aprobat', async
   expect(screen.queryByText('Alpha Club')).not.toBeInTheDocument()
 })
 
+test('cautarea dupa proprietar gaseste clubul si arata randul Proprietar doar la potrivire', async () => {
+  mockedClubs.mockResolvedValue(
+    listaNesortata().map((c) =>
+      c.id === 'z'
+        ? { ...c, owner_user_id: 'u-z', owner_name: 'Ion Popescu', owner_email: 'ion.popescu@mail.ro', owner_role: 'COACH' }
+        : c,
+    ),
+  )
+  renderPage()
+  await asteaptaLista()
+  const camp = screen.getByLabelText('Caută cluburi după nume, oraș, email, CUI, firmă sau proprietar')
+  expect(screen.queryByText(/Proprietar:/)).not.toBeInTheDocument()
+
+  await userEvent.type(camp, 'popescu')
+  await waitFor(() => expect(numeClub('Zebra Club')).toBeInTheDocument())
+  expect(screen.queryByText('Alpha Club')).not.toBeInTheDocument()
+  expect(screen.getByText(/Proprietar:/)).toHaveTextContent(/^Proprietar: Ion Popescu$/)
+
+  await userEvent.clear(camp)
+  await userEvent.type(camp, '@mail.ro')
+  await waitFor(() =>
+    expect(screen.getByText(/Proprietar:/)).toHaveTextContent(/^Proprietar: ion\.popescu@mail\.ro$/),
+  )
+
+  await userEvent.clear(camp)
+  await userEvent.type(camp, 'zebra')
+  await waitFor(() => expect(numeClub('Zebra Club')).toBeInTheDocument())
+  expect(screen.queryByText(/Proprietar:/)).not.toBeInTheDocument()
+})
+
 test('filtrul Oraș păstrează doar cluburile din orașul ales', async () => {
   mockedClubs.mockResolvedValue(listaNesortata())
   renderPage()

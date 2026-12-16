@@ -44,9 +44,23 @@ export function matchesClubQuery(club: AdminClub, query: string) {
     const digits = cuiDigits(query)
     if (digits && cuiDigits(club.company_cui).includes(digits)) return true
   }
-  return fold(
-    `${club.name} ${club.city ?? ''} ${club.email ?? ''} ${club.company_name ?? ''}`,
-  ).includes(needle)
+  return (
+    fold(`${club.name} ${club.city ?? ''} ${club.email ?? ''} ${club.company_name ?? ''}`).includes(
+      needle,
+    ) || matchesClubOwner(club, query)
+  )
+}
+
+export function matchesClubOwner(club: AdminClub, query: string) {
+  return clubOwnerMatch(club, query) !== null
+}
+
+export function clubOwnerMatch(club: AdminClub, query: string): string | null {
+  const needle = fold(query.trim())
+  if (!needle) return null
+  if (club.owner_name && fold(club.owner_name).includes(needle)) return club.owner_name
+  if (club.owner_email && fold(club.owner_email).includes(needle)) return club.owner_email
+  return null
 }
 
 export function filterClubs(clubs: ClubSummary[], filters: ClubFilters) {
