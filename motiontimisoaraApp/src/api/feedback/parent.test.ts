@@ -5,6 +5,7 @@ import {
   FeedbackError,
   feedbackErrorMessage,
   getMyFeedbackAnswers,
+  getMyFeedbackRoundState,
   getMyOpenFeedbackRounds,
   submitFeedbackAnswer,
 } from './parent'
@@ -173,4 +174,29 @@ test('dismiss calls the RPC and maps its error', async () => {
   await expect(dismissFeedbackRound('r1')).rejects.toMatchObject({
     code: 'feedback_round_not_found',
   })
+})
+
+test('round state is read through my_feedback_round_state', async () => {
+  rpc.mockResolvedValue({ data: 'closed', error: null })
+  await expect(getMyFeedbackRoundState('r1')).resolves.toBe('closed')
+  expect(rpc).toHaveBeenCalledWith('my_feedback_round_state', { p_round_id: 'r1' })
+})
+
+test('a round of another parent becomes a not-found feedback error', async () => {
+  rpc.mockResolvedValue({ data: null, error: { code: 'PT404', hint: 'feedback_round_not_found' } })
+  await expect(getMyFeedbackRoundState('r1')).rejects.toMatchObject({
+    name: 'FeedbackError',
+    code: 'feedback_round_not_found',
+  })
+})
+
+test('a network failure of the round state keeps the original error for retry', async () => {
+  const failure = { message: 'network', hint: null }
+  rpc.mockResolvedValue({ data: null, error: failure })
+  await expect(getMyFeedbackRoundState('r1')).rejects.toBe(failure)
+})
+
+test('an unknown round state is rejected', async () => {
+  rpc.mockResolvedValue({ data: 'weird', error: null })
+  await expect(getMyFeedbackRoundState('r1')).rejects.toThrow('feedback_state_unknown')
 })

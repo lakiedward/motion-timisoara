@@ -1056,6 +1056,9 @@
     },
     "feedback/parent.ts#dismissFeedbackRound": {
       "excluded": "Parent only: the parent answers the feedback form in the app. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
+    },
+    "feedback/parent.ts#getMyFeedbackRoundState": {
+      "excluded": "Parent only: the parent answers the feedback form in the app. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
     }
   }
 }

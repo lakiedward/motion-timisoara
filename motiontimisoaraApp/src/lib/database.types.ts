@@ -4672,6 +4672,7 @@ enrollment_monthly_packages: {
           would_recommend: string
         }[]
       }
+      my_feedback_round_state: { Args: { p_round_id: string }; Returns: string }
       my_offer_feedback_summary: {
         Args: never
         Returns: {

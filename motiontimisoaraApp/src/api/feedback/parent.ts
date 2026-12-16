@@ -155,6 +155,35 @@ export async function submitFeedbackAnswer(input: FeedbackSubmission): Promise<s
   return data
 }
 
+export type FeedbackRoundState =
+  | 'answered'
+  | 'not_open'
+  | 'closed'
+  | 'not_enrolled'
+  | 'dismissed'
+  | 'open'
+
+const ROUND_STATES: FeedbackRoundState[] = [
+  'answered',
+  'not_open',
+  'closed',
+  'not_enrolled',
+  'dismissed',
+  'open',
+]
+
+export async function getMyFeedbackRoundState(roundId: string): Promise<FeedbackRoundState> {
+  const { data, error } = await supabase.rpc('my_feedback_round_state', { p_round_id: roundId })
+  if (error) {
+    const code = feedbackErrorCode(error)
+    if (code === 'feedback_round_not_found' || code === 'feedback_parent_only')
+      throw new FeedbackError(code)
+    throw error
+  }
+  if (!ROUND_STATES.includes(data as FeedbackRoundState)) throw new Error('feedback_state_unknown')
+  return data as FeedbackRoundState
+}
+
 export async function dismissFeedbackRound(roundId: string): Promise<void> {
   const { error } = await supabase.rpc('dismiss_feedback_round', { p_round_id: roundId })
   if (error) throw new FeedbackError(feedbackErrorCode(error))

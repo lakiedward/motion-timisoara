@@ -5,10 +5,9 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 import {
   FeedbackError,
-  getMyFeedbackAnswers,
+  getMyFeedbackRoundState,
   getMyOpenFeedbackRounds,
   submitFeedbackAnswer,
-  type FeedbackAnswer,
   type FeedbackRound,
 } from '@/api/feedback/parent'
 import FeedbackFormPage from './FeedbackFormPage'
@@ -16,12 +15,12 @@ import FeedbackFormPage from './FeedbackFormPage'
 vi.mock('@/api/feedback/parent', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/feedback/parent')>()),
   getMyOpenFeedbackRounds: vi.fn(),
-  getMyFeedbackAnswers: vi.fn(),
+  getMyFeedbackRoundState: vi.fn(),
   submitFeedbackAnswer: vi.fn(),
 }))
 
 const list = vi.mocked(getMyOpenFeedbackRounds)
-const answers = vi.mocked(getMyFeedbackAnswers)
+const roundState = vi.mocked(getMyFeedbackRoundState)
 const submit = vi.mocked(submitFeedbackAnswer)
 
 const camp: FeedbackRound = {
@@ -58,7 +57,7 @@ function renderPage(roundId: string) {
 beforeEach(() => {
   vi.resetAllMocks()
   list.mockResolvedValue([camp, course])
-  answers.mockResolvedValue([])
+  roundState.mockResolvedValue('closed')
 })
 
 test('camp form asks exactly the camp questions, with privacy and child-data notes', async () => {
@@ -191,18 +190,66 @@ test('a network failure keeps the form and shows the message', async () => {
 
 test('opening an answered round from an old push shows the thank-you state', async () => {
   list.mockResolvedValue([])
-  answers.mockResolvedValue([{ roundId: camp.roundId } as FeedbackAnswer])
+  roundState.mockResolvedValue('answered')
   renderPage(camp.roundId)
   expect(
     await screen.findByRole('heading', { name: 'Ai trimis deja părerea. Mulțumim!' }),
   ).toBeInTheDocument()
+  expect(roundState).toHaveBeenCalledWith(camp.roundId)
 })
 
-test('opening a closed or dismissed round explains it is no longer available', async () => {
+test.each([
+  ['closed', 'Formularul nu mai este disponibil', 'Formularul de păreri s-a închis.'],
+  ['not_open', 'Formularul nu este încă deschis', 'Formularul de păreri nu este încă deschis.'],
+  [
+    'not_enrolled',
+    'Formularul nu mai este disponibil',
+    'Nu mai ai o înscriere activă la această ofertă.',
+  ],
+  [
+    'dismissed',
+    'Formularul nu mai este disponibil',
+    'Ai ascuns această cerere de părere din panou.',
+  ],
+] as const)(
+  'a round opened by link in state %s says why it is unavailable',
+  async (state, title, text) => {
+    list.mockResolvedValue([])
+    roundState.mockResolvedValue(state)
+    renderPage(camp.roundId)
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
+    expect(screen.getByText(text)).toBeInTheDocument()
+  },
+)
+
+test('a round of another parent asks the server and shows not found or no access', async () => {
   list.mockResolvedValue([])
-  renderPage(camp.roundId)
+  roundState.mockRejectedValue(new FeedbackError('feedback_round_not_found'))
+  renderPage(course.roundId)
   expect(
-    await screen.findByRole('heading', { name: 'Formularul nu mai este disponibil' }),
+    await screen.findByRole('heading', { name: 'Formularul nu există sau nu ai acces' }),
+  ).toBeInTheDocument()
+  expect(roundState).toHaveBeenCalledTimes(1)
+  expect(roundState).toHaveBeenCalledWith(course.roundId)
+})
+
+test('a link that is not a round id shows not found without asking the server', async () => {
+  renderPage('abc')
+  expect(
+    await screen.findByRole('heading', { name: 'Formularul nu există sau nu ai acces' }),
+  ).toBeInTheDocument()
+  expect(roundState).not.toHaveBeenCalled()
+})
+
+test('a failed state read shows retry and then the real state', async () => {
+  list.mockResolvedValue([])
+  roundState.mockRejectedValueOnce(new Error('offline'))
+  roundState.mockRejectedValueOnce(new Error('offline'))
+  roundState.mockResolvedValue('answered')
+  renderPage(camp.roundId)
+  fireEvent.click(await screen.findByRole('button', { name: 'Reîncearcă' }, { timeout: 3000 }))
+  expect(
+    await screen.findByRole('heading', { name: 'Ai trimis deja părerea. Mulțumim!' }),
   ).toBeInTheDocument()
 })
 
