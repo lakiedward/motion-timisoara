@@ -258,9 +258,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
         </p>
         <p>
           Unii furnizori pot prelucra date în afara Uniunii Europene, de exemplu în SUA. Printre ei
-          sunt OpenAI, Resend și, dacă îi conectezi, furnizorul asistentului AI ales. Atunci transferul se
-          face cu garanțiile cerute de GDPR: decizia de adecvare pentru cadrul UE–SUA privind
-          protecția datelor sau clauzele contractuale standard ale Comisiei Europene.
+          sunt OpenAI, Resend și, dacă îi conectezi, furnizorul asistentului AI ales. Atunci
+          transferul se face cu garanțiile cerute de GDPR: decizia de adecvare pentru cadrul UE–SUA
+          privind protecția datelor sau clauzele contractuale standard ale Comisiei Europene.
         </p>
       </>
     ),
