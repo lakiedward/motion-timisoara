@@ -36,7 +36,7 @@ function act(p: Partial<AdminActivity> & { id: string; name: string }): AdminAct
   } as AdminActivity
 }
 
-const delfin = { id: 'c1', name: 'Clubul Delfinul' }
+const delfin = { id: 'c1', name: 'Clubul Delfinul', approved_at: '2026-09-01T00:00:00Z' }
 const all = [
   act({ id: '1', name: 'Atelier ciclism', club_id: 'c1', club: delfin, enrolled: 3 }),
   act({ id: '2', name: 'Tură pe Bega', club_id: 'c1', club: delfin, activity_date: '2026-10-01' }),

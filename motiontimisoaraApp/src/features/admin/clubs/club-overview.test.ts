@@ -13,6 +13,10 @@ const club = (id: string, name: string, city: string | null, email: string | nul
   id,
   name,
   approved_at: '2026-09-01T00:00:00Z',
+  rejected_at: null,
+  rejection_kind: null,
+  rejection_reason: null,
+  rejected_by_name: null,
   city,
   email,
   phone: null,
@@ -50,6 +54,33 @@ test('filterClubs combines city and diacritic-insensitive query', () => {
   expect(names({ query: 'miscare@' })).toEqual(['Mișcare'])
   expect(names({ query: 'timisoara' })).toEqual(['Alpha'])
   expect(names({ city: 'arad', query: 'alpha' })).toEqual([])
+})
+
+test('the query also finds a club by CUI, with or without RO and spaces, and by company name', () => {
+  const withCompany = summarizeClubs(
+    [
+      {
+        ...club('c', 'Delfinii', 'Arad', null),
+        company_cui: '49252540',
+        company_name: 'SPORT ACVATIC S.R.L.',
+      },
+      { ...club('d', 'Rechinii', 'Arad', null), company_cui: 'RO 12345674', company_name: null },
+      club('e', 'Club 4925', 'Arad', null),
+    ],
+    [],
+  )
+  const names = (query: string) =>
+    filterClubs(withCompany, { ...NO_CLUB_FILTERS, query }).map((c) => c.name)
+  expect(names('49252540')).toEqual(['Delfinii'])
+  expect(names('RO49252540')).toEqual(['Delfinii'])
+  expect(names('ro 4925 2540')).toEqual(['Delfinii'])
+  expect(names('RO-49252540')).toEqual(['Delfinii'])
+  expect(names('49.252.540')).toEqual(['Delfinii'])
+  expect(names('12345674')).toEqual(['Rechinii'])
+  expect(names('RO12345674')).toEqual(['Rechinii'])
+  expect(names('4925')).toEqual(['Club 4925', 'Delfinii'])
+  expect(names('sport acvatic')).toEqual(['Delfinii'])
+  expect(names('99999999')).toEqual([])
 })
 
 test('city counts cover the whole list; clubs without a city sort last', () => {

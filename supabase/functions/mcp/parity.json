@@ -36,13 +36,16 @@
     "ratings.ts",
     "coach-registration/index.ts",
     "coach-registration/club-membership.ts",
+    "coach-registration/own-club.ts",
     "stripe-connect.ts",
     "subscriptions/billing.ts",
     "live-location/discovery.ts",
     "live-location/index.ts",
     "live-location/target.ts",
     "live-location/transport.ts",
-    "moti.ts"
+    "moti.ts",
+    "feedback/organizer.ts",
+    "feedback/parent.ts"
   ],
   "toolsWithoutSiteFunction": {
     "delete_location": "The site only deactivates locations. RLS policy locations_delete, the FK restrictions and the shared-location guard already allow deleting an unused own location."
@@ -189,6 +192,9 @@
       "tools": [
         "get_my_account"
       ]
+    },
+    "club.ts#resubmitClub": {
+      "excluded": "Owner resubmits a rejected club on the site (button on the rejection screen and the club profile). The MCP tool resubmit_club comes in Matei's paired PR after #538 and #539 merge."
     },
     "club.ts#updateClub": {
       "tools": [
@@ -944,6 +950,9 @@
     "coach-registration/club-membership.ts#previewClubInvitation": {
       "excluded": "Public preview for the /invitatie link page, read before sign-in; an assistant has no invitation link to open."
     },
+    "coach-registration/own-club.ts#createOwnClub": {
+      "excluded": "Account onboarding flow, done in the app: the coach checks the club's CUI with ANAF and the club then waits for admin approval."
+    },
     "stripe-connect.ts#isStripeUnavailable": {
       "excluded": "UI helper for Stripe errors; Stripe flows are outside v1."
     },
@@ -1006,6 +1015,45 @@
     },
     "moti.ts#motiAiEnabled": {
       "excluded": "Moti is in-app help that opens the app's own screens; an assistant connected through MCP works on the data with its own tools and has no screens to open."
+    },
+    "feedback/organizer.ts#offerKindOf": {
+      "excluded": "Helper for the organizer feedback page, without data access."
+    },
+    "feedback/organizer.ts#offerSlugOf": {
+      "excluded": "Helper for the organizer feedback page, without data access."
+    },
+    "feedback/organizer.ts#totalNewFeedback": {
+      "excluded": "Helper for the organizer feedback badge, without data access."
+    },
+    "feedback/organizer.ts#getOfferFeedbackSummary": {
+      "excluded": "Organizer feedback inbox is on the site only. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
+    },
+    "feedback/organizer.ts#getOfferFeedback": {
+      "excluded": "Organizer feedback inbox is on the site only. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
+    },
+    "feedback/organizer.ts#markOfferFeedbackSeen": {
+      "excluded": "Organizer feedback inbox is on the site only. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
+    },
+    "feedback/organizer.ts#setOfferFeedbackHidden": {
+      "excluded": "Organizer feedback inbox is on the site only. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
+    },
+    "feedback/parent.ts#feedbackErrorCode": {
+      "excluded": "Error message helper for the parent feedback form, without data access."
+    },
+    "feedback/parent.ts#feedbackErrorMessage": {
+      "excluded": "Error message helper for the parent feedback form, without data access."
+    },
+    "feedback/parent.ts#getMyOpenFeedbackRounds": {
+      "excluded": "Parent only: the parent answers the feedback form in the app. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
+    },
+    "feedback/parent.ts#getMyFeedbackAnswers": {
+      "excluded": "Parent only: the parent answers the feedback form in the app. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
+    },
+    "feedback/parent.ts#submitFeedbackAnswer": {
+      "excluded": "Parent only: the parent answers the feedback form in the app. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
+    },
+    "feedback/parent.ts#dismissFeedbackRound": {
+      "excluded": "Parent only: the parent answers the feedback form in the app. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
     }
   }
 }

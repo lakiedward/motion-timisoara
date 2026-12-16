@@ -4,6 +4,7 @@ import { loadRenewalTarget, MAX_RENEWAL_SESSIONS, renewalQuote, validRenewalRequ
 import { buildCheckoutAcceptance, type ClientAcceptance } from "../_shared/checkout-acceptance.ts";
 import { resolveCourseChoice } from "../_shared/course-package.ts";
 import { offerAcceptsEnrollments, subscriptionInactiveBody } from "../_shared/subscription-access.ts";
+import { requireOfferClubApproved } from "../_shared/club-approval.ts";
 
 interface RenewalRequest {
   renewEnrollmentId?: unknown;
@@ -16,7 +17,7 @@ interface RenewalRequest {
 }
 
 const BILLING_FIELDS = ["name", "email", "addressLine1", "city", "postalCode"];
-const KNOWN_CODES = ["PRICE_CHANGED", "SUBSCRIPTION_INACTIVE", "RENEWAL_IN_PROGRESS"];
+const KNOWN_CODES = ["PRICE_CHANGED", "SUBSCRIPTION_INACTIVE", "CLUB_NOT_APPROVED", "RENEWAL_IN_PROGRESS"];
 const SHOWN_DETAILS = [...KNOWN_CODES, "RENEWAL_REFUSED"];
 
 function validBilling(value: unknown): value is Record<string, string> {
@@ -40,6 +41,12 @@ export async function createRenewal(db: SupabaseClient, parentId: string, body: 
     return enrollmentJson({ error: "Completează datele de facturare" }, 400);
   }
   const target = await loadRenewalTarget(db, parentId, body.renewEnrollmentId);
+  try {
+    await requireOfferClubApproved(db, "COURSE", target.courseId);
+  } catch (response) {
+    if (response instanceof Response) return response;
+    throw response;
+  }
   let accepts: boolean;
   try {
     accepts = await offerAcceptsEnrollments(db, "COURSE", target.courseId);

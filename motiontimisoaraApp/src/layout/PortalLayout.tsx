@@ -19,6 +19,8 @@ import { cn } from '@/lib/utils'
 import type { PortalNavItem } from '@/layout/navigation'
 import { usesNativeNavigation } from '@/layout/native/native-runtime'
 import { MotiButton } from '@/features/moti/MotiButton'
+import { PortalViewSwitch } from '@/features/own-club/PortalViewSwitch'
+import FeedbackNavBadge from '@/features/feedback-organizer/FeedbackNavBadge'
 
 export type { PortalNavItem } from '@/layout/navigation'
 
@@ -130,6 +132,7 @@ function NavList({
             >
               <item.icon className="size-4.5" aria-hidden="true" />
               {item.label}
+              {item.badge === 'feedback' ? <FeedbackNavBadge /> : null}
             </NavLink>
           ))}
         </div>
@@ -253,6 +256,7 @@ export function PortalLayout({
   if (usesNativeNavigation()) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-6">
+        <PortalViewSwitch />
         <Outlet />
       </div>
     )
@@ -335,6 +339,7 @@ export function PortalLayout({
       </header>
 
       <main className="mx-auto max-w-6xl p-6">
+        <PortalViewSwitch />
         <Outlet />
       </main>
     </div>

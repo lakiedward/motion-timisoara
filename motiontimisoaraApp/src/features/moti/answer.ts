@@ -14,12 +14,13 @@ import {
   MOTI_QUESTION_MAX,
 } from '../../../../supabase/functions/_shared/moti/privacy'
 import { matchLocally } from './match'
-import { resolveTopic } from './topics'
+import { coachInviteShare, resolveTopic } from './topics'
 
 export interface MotiContext {
   role: MotiRole
   platform: MotiPlatform
   screen: MotiScreen
+  as?: 'club'
 }
 
 export type ChoiceReason = 'unsure' | 'vague' | 'category' | 'rate' | 'duration'
@@ -37,7 +38,7 @@ function fallback(local: ReturnType<typeof matchLocally>, reason: ChoiceReason):
   return { kind: 'choices', guides: [], reason }
 }
 
-type Ask = (question: string, screen: MotiScreen) => Promise<MotiReply>
+type Ask = (question: string, screen: MotiScreen, as?: 'club') => Promise<MotiReply>
 
 export async function answerWith(
   text: string,
@@ -47,14 +48,19 @@ export async function answerWith(
   const question = text.trim().slice(0, MOTI_QUESTION_MAX)
   if (!question) return { kind: 'none' }
   if (looksSensitive(question)) return { kind: 'sensitive', source: 'local' }
-  const capability = missingCapability(question)
-  if (capability) return { kind: 'none', missing: capability }
   const guides = visibleGuides(context.role, context.platform)
+  const capability = missingCapability(question)
+  if (capability) {
+    const invite = capability.id === 'export' ? undefined : coachInviteShare(question, guides)
+    return invite ?? { kind: 'none', missing: capability }
+  }
   const topic = resolveTopic(question, guides)
   if (topic) return topic
   const local = matchLocally(question, guides)
   if (local.kind === 'match') return { kind: 'guide', guide: local.guide }
-  const reply = await ask(question, context.screen)
+  const reply = context.as
+    ? await ask(question, context.screen, context.as)
+    : await ask(question, context.screen)
   if (reply.status === 'sensitive') return { kind: 'sensitive', source: 'server' }
   if (reply.status === 'match' && reply.guideId) {
     const guide = allowedGuide(reply.guideId, context.role, context.platform)

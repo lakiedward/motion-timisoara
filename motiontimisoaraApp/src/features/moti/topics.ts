@@ -21,6 +21,23 @@ function asksToChangeSessionPrice(question: string): boolean {
   )
 }
 
+export function coachInviteShare(
+  text: string,
+  guides: readonly MotiGuide[],
+): MotiAnswer | undefined {
+  const guide = guides.find((g) => g.id === 'club.coach-add')
+  if (!guide) return undefined
+  const q = normalize(text)
+  if (!/\b(link\w*|invitati\w*)\b/.test(q)) return undefined
+  const coach = /\bantrenor\w*\b/.test(q)
+  const invitation = /\binvitati\w*\b/.test(q)
+  const other =
+    /\b(curs\w*|activitat\w*|tab[ae]r\w*|concurs\w*|anunt\w*|parint\w*|famili\w*|copi[il]\w*|oferta\w*|inscri\w*|plat\w*|locati\w*|program\w*|orar\w*|poz\w*)\b/.test(
+      q,
+    )
+  return coach || (invitation && !other) ? { kind: 'guide', guide } : undefined
+}
+
 export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAnswer | undefined {
   const q = normalize(text)
   const find = (key: string) => guides.find((g) => g.id.endsWith('.' + key))
@@ -66,6 +83,25 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
     )
   }
 
+  if (
+    find('own-club') &&
+    (/\bclub\w* propri\w*\b/.test(q) ||
+      /\b(fac|creez|deschid|infiintez|pornesc)\w* (si )?(un |o )?(cont (de |pentru )?)?club(ul)?\b/.test(q) ||
+      (/\b(comut\w*|trec\w*|schimb\w*)\b/.test(q) &&
+        /\b(intre|panou\w*)\b/.test(q) &&
+        /\bantrenor\b/.test(q) &&
+        /\bclub\b/.test(q)))
+  )
+    return open('own-club')
+  if (
+    find('coach-view') &&
+    (/\b(panou\w* (de )?antrenor|(revin|inapoi|comut\w*) (la|pe) antrenor)\b/.test(q) ||
+      (/\b(comut\w*|trec\w*|schimb\w*)\b/.test(q) &&
+        /\bintre\b/.test(q) &&
+        /\bantrenor\b/.test(q) &&
+        /\bclub\w*\b/.test(q)))
+  )
+    return open('coach-view')
   if (
     /\bcoleg\w*\b/.test(q) &&
     /\b(acces\w*|intr[aeu]\w*|cont(ul|uri)?|cod\w*|invit\w*|adaug\w*)\b/.test(q)

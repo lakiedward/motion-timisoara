@@ -53,7 +53,7 @@ function act(p: Partial<AdminActivity> & { id: string; name: string }): AdminAct
   } as AdminActivity
 }
 
-const delfin = { id: 'c1', name: 'Clubul Delfinul' }
+const delfin = { id: 'c1', name: 'Clubul Delfinul', approved_at: '2026-09-01T00:00:00Z' }
 const clubRows = Array.from({ length: 5 }, (_, i) =>
   act({
     id: `c${i}`,

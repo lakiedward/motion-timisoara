@@ -5,6 +5,13 @@ import { vi } from 'vitest'
 
 import ClubLayout from './ClubLayout'
 
+vi.mock(
+  '@/features/own-club/use-acting-as',
+  async () => (await import('@/test/own-club')).withoutOwnedClub,
+)
+vi.mock('@/features/feedback-organizer/FeedbackNavBadge', () => ({
+  default: () => <span data-testid="feedback-badge" />,
+}))
 vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({
     user: {
@@ -53,6 +60,7 @@ test('club chrome keeps the portal nav links and logo to public home', () => {
     'Prezență',
     'Încasări cash',
     'Anunțuri',
+    'Păreri',
   ]
   const hrefs = [
     '/club',
@@ -66,6 +74,7 @@ test('club chrome keeps the portal nav links and logo to public home', () => {
     '/club/attendance',
     '/club/payments',
     '/club/announcements',
+    '/club/pareri',
   ]
   const nav = screen.getByRole('navigation', { name: 'Navigare club' })
   const links = within(nav).getAllByRole('link')
@@ -75,7 +84,7 @@ test('club chrome keeps the portal nav links and logo to public home', () => {
     'CursuriActivitățiTabereConcursuri',
   )
   expect(within(nav).getByRole('group', { name: 'Organizare' })).toHaveTextContent(
-    'LocațiiAntrenoriPrezențăÎncasări cashAnunțuri',
+    'LocațiiAntrenoriPrezențăÎncasări cashAnunțuriPăreri',
   )
   expect(screen.getAllByRole('link', { name: /motion românia/i })[0]).toHaveAttribute('href', '/')
   expect(screen.getByRole('button', { name: 'Deconectare' })).toBeInTheDocument()
@@ -97,7 +106,9 @@ test('menu, logout and close meet the 44px tap class; CLUB label is in chrome', 
   const user = userEvent.setup()
   renderLayout()
   expect(screen.getByRole('button', { name: 'Meniu' }).className).toMatch(/size-touch-target/)
-  expect(screen.getByRole('button', { name: 'Deconectare' }).className).toMatch(/min-h-touch-target/)
+  expect(screen.getByRole('button', { name: 'Deconectare' }).className).toMatch(
+    /min-h-touch-target/,
+  )
   expect(screen.getByRole('button', { name: 'Deconectare' }).className).toMatch(
     /focus-visible:outline-ring/,
   )

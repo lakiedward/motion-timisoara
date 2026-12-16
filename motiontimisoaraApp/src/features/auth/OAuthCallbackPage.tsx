@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 import { AuthLayout } from './AuthLayout'
 import { loginDestination, useReturnUrl, welcomeChildPath, withReturnUrl } from './return-url'
+import { portalHome } from '@/features/own-club/portal-view'
 import { isCoachContinuation } from './coach/continuation'
 import { CircleAlert } from 'lucide-react'
 import { AuthFields } from './AuthFields'
@@ -57,7 +58,7 @@ export default function OAuthCallbackPage() {
         reset({ name: u.name, phone: '' })
         setPhase('complete-profile')
       } else {
-        navigate(loginDestination(u.role, returnUrl), { replace: true })
+        navigate(loginDestination(u.role, returnUrl, portalHome(u)), { replace: true })
       }
     }
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -93,7 +94,9 @@ export default function OAuthCallbackPage() {
     }
     await refresh()
     navigate(
-      pending.role === 'PARENT' ? welcomeChildPath(returnUrl) : loginDestination(pending.role, returnUrl),
+      pending.role === 'PARENT'
+        ? welcomeChildPath(returnUrl)
+        : loginDestination(pending.role, returnUrl, portalHome(pending)),
       { replace: true },
     )
   }
@@ -154,7 +157,8 @@ export default function OAuthCallbackPage() {
           Adaugă un număr de telefon ca să te putem contacta despre înscrierile copiilor.
           {pending?.email && (
             <span className="mt-1 block">
-              Conectat ca <span className="text-foreground font-medium break-all">{pending.email}</span>
+              Conectat ca{' '}
+              <span className="text-foreground font-medium break-all">{pending.email}</span>
             </span>
           )}
         </>

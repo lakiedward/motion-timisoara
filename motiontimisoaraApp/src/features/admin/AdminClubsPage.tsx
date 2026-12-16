@@ -10,6 +10,7 @@ import { plural } from '@/lib/plural'
 import { CourseFilterBar } from './courses/CourseFilterBar'
 import { ClubGroupCard } from './clubs/ClubGroupCard'
 import { PendingClubsCard } from './clubs/PendingClubsCard'
+import { ClubDecisionDialog } from './clubs/ClubDecisionDialog'
 import {
   NO_CLUB_FILTERS,
   clubCityCounts,
@@ -18,6 +19,7 @@ import {
   hasClubFilters,
   summarizeClubs,
   type ClubGroup,
+  type ClubSummary,
 } from './clubs/club-overview'
 import { FilterSearch } from '@/components/catalog-filters/FilterSearch'
 
@@ -42,6 +44,8 @@ export default function AdminClubsPage() {
   const [retrying, setRetrying] = useState(false)
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const [withdrawTarget, setWithdrawTarget] = useState<ClubSummary | null>(null)
+  const [withdrawOpen, setWithdrawOpen] = useState(false)
   const clubsQuery = useQuery({ queryKey: ['admin-clubs'], queryFn: getAllClubs, retry: false })
   const coursesQuery = useQuery({
     queryKey: ['admin-courses'],
@@ -56,7 +60,8 @@ export default function AdminClubsPage() {
     [clubs, coursesQuery.data],
   )
   const visible = useMemo(() => filterClubs(summaries, filters), [summaries, filters])
-  const pending = useMemo(() => visible.filter((c) => !c.approved_at), [visible])
+  const pending = useMemo(() => visible.filter((c) => !c.approved_at && !c.rejected_at), [visible])
+  const rejected = useMemo(() => visible.filter((c) => !c.approved_at && c.rejected_at), [visible])
   const approved = useMemo(() => visible.filter((c) => c.approved_at), [visible])
   const cities = useMemo(() => clubCityCounts(summaries), [summaries])
   const groups = useMemo<ClubGroup[]>(
@@ -95,8 +100,8 @@ export default function AdminClubsPage() {
           className="order-last w-full md:order-none md:w-80"
           value={query}
           onChange={(e) => set({ query: e.target.value })}
-          placeholder="Caută după nume, oraș sau email"
-          aria-label="Caută cluburi după nume, oraș sau email"
+          placeholder="Caută nume, oraș, email sau CUI"
+          aria-label="Caută cluburi după nume, oraș, email, CUI sau firmă"
         />
         <PageNewLink to="/admin/codes">Club nou</PageNewLink>
       </PageHeader>
@@ -154,6 +159,7 @@ export default function AdminClubsPage() {
           ) : (
             <div className="grid gap-3">
               <PendingClubsCard clubs={pending} query={query} coursesKnown={coursesKnown} />
+              <PendingClubsCard clubs={rejected} query={query} coursesKnown={coursesKnown} rejected />
               {groups.map((g, i) => (
                 <ClubGroupCard
                   key={g.key}
@@ -164,12 +170,22 @@ export default function AdminClubsPage() {
                   expanded={expanded.has(g.key)}
                   onOpenChange={(open) => setToggled((t) => ({ ...t, [toggleKey(g)]: open }))}
                   onExpand={() => setExpanded((e) => new Set(e).add(g.key))}
+                  onWithdraw={(club) => {
+                    setWithdrawTarget(club)
+                    setWithdrawOpen(true)
+                  }}
                 />
               ))}
             </div>
           )}
         </>
       )}
+      <ClubDecisionDialog
+        club={withdrawTarget}
+        decision="withdraw"
+        open={withdrawOpen}
+        onOpenChange={setWithdrawOpen}
+      />
     </div>
   )
 }

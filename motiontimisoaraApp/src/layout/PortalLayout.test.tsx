@@ -7,6 +7,10 @@ import { vi } from 'vitest'
 import { PortalLayout, type PortalNavItem } from './PortalLayout'
 import { coachNavigation } from './navigation'
 
+vi.mock(
+  '@/features/own-club/use-acting-as',
+  async () => (await import('@/test/own-club')).withoutOwnedClub,
+)
 vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({
     user: {
@@ -26,6 +30,9 @@ vi.mock('@/lib/auth-context', () => ({
 
 vi.mock('@/api/auth', () => ({
   signOut: vi.fn(),
+}))
+vi.mock('@/features/feedback-organizer/FeedbackNavBadge', () => ({
+  default: () => <span data-testid="feedback-badge" />,
 }))
 
 const NAV: PortalNavItem[] = [
@@ -104,6 +111,7 @@ test('coach navigation groups offers and organisation under labelled groups', ()
     'Prezență',
     'Încasări cash',
     'Anunțuri',
+    'Păreri',
   ])
   const offers = within(nav).getByRole('group', { name: 'Oferte' })
   expect(within(offers).getAllByRole('link')).toHaveLength(4)
@@ -112,7 +120,10 @@ test('coach navigation groups offers and organisation under labelled groups', ()
     within(organisation)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual(['Locații', 'Prezență', 'Încasări cash', 'Anunțuri'])
+  ).toEqual(['Locații', 'Prezență', 'Încasări cash', 'Anunțuri', 'Păreri'])
+  expect(within(organisation).getByRole('link', { name: 'Păreri' })).toContainElement(
+    screen.getByTestId('feedback-badge'),
+  )
   expect(screen.getByRole('link', { name: 'Panou' })).toHaveAttribute('aria-current', 'page')
 })
 
@@ -132,7 +143,9 @@ test('menu button, logout and close control meet the 44px tap class', async () =
   const user = userEvent.setup()
   renderLayout()
   expect(screen.getByRole('button', { name: 'Meniu' }).className).toMatch(/size-touch-target/)
-  expect(screen.getByRole('button', { name: 'Deconectare' }).className).toMatch(/min-h-touch-target/)
+  expect(screen.getByRole('button', { name: 'Deconectare' }).className).toMatch(
+    /min-h-touch-target/,
+  )
   expect(screen.getByRole('button', { name: 'Deconectare' }).className).toMatch(
     /focus-visible:outline-ring/,
   )

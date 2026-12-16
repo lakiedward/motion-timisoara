@@ -11,6 +11,10 @@ import { MotiProvider } from './MotiProvider'
 
 const auth = vi.hoisted(() => ({ role: 'CLUB' as string }))
 
+vi.mock(
+  '@/features/own-club/use-acting-as',
+  async () => (await import('@/test/own-club')).withoutOwnedClub,
+)
 vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({
     user: { id: 'u1', email: 'x@y.test', name: 'Club Test', role: auth.role },

@@ -22,6 +22,7 @@ describe('push destination contract', () => {
     ['course', `/cursuri/${uuid}`],
     ['camp', '/tabere/tabara--vara-'],
     ['camp', '/tabere'],
+    ['feedback', `/account/pareri/${uuid}`],
   ])('accepts %s destination %s', (kind, path) => {
     expect(parsePushPayload({ ...payload, kind, path }, now)?.path).toBe(path)
   })
@@ -53,6 +54,13 @@ describe('push destination contract', () => {
       ),
     ).toBeNull()
     expect(parsePushPayload({ ...payload, kind: 'admin' }, now)).toBeNull()
+    expect(
+      parsePushPayload(
+        { ...payload, kind: 'feedback', path: '/account/pareri/22222222-2222-4222-8222-222222222222' },
+        now,
+      ),
+    ).toBeNull()
+    expect(parsePushPayload({ ...payload, kind: 'feedback', path: '/account/pareri' }, now)).toBeNull()
   })
 
   it.each([

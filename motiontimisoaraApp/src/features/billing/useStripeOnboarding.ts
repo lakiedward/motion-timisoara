@@ -8,6 +8,7 @@ import {
   refreshStripeStatus,
   startStripeOnboarding,
 } from '@/api/stripe-connect'
+import { useClubAs } from '@/features/own-club/club-acting'
 import { SCOPES, type StripeScope } from './stripe-scopes'
 
 export type StripePhase = 'idle' | 'verifying' | 'verified' | 'redirecting'
@@ -20,6 +21,8 @@ export function useStripeOnboarding(scope: StripeScope) {
   const qc = useQueryClient()
   const isReturn = location.pathname.endsWith('/complete')
   const isRefresh = location.pathname.endsWith('/refresh')
+  const clubAs = useClubAs()
+  const as = scope === 'club' ? clubAs : undefined
 
   const query = useQuery({
     queryKey: config.queryKey,
@@ -53,20 +56,20 @@ export function useStripeOnboarding(scope: StripeScope) {
     setBusy(true)
     setActionError(null)
     try {
-      const url = await startStripeOnboarding()
+      const url = await startStripeOnboarding(as)
       window.location.assign(url)
     } catch (err) {
       fail('onboarding', err, 'Nu am putut deschide configurarea Stripe.')
       setPhase('idle')
       setBusy(false)
     }
-  }, [fail])
+  }, [fail, as])
 
   const verify = useCallback(async () => {
     setPhase('verifying')
     setActionError(null)
     try {
-      const status = await refreshStripeStatus()
+      const status = await refreshStripeStatus(as)
       setVerifiedComplete(Boolean(status?.onboardingComplete))
       await qc.invalidateQueries({ queryKey: config.queryKey })
       setPhase('verified')
@@ -74,19 +77,19 @@ export function useStripeOnboarding(scope: StripeScope) {
       fail('verify', err, 'Nu am putut verifica contul Stripe.')
       setPhase('idle')
     }
-  }, [fail, qc, config.queryKey])
+  }, [fail, qc, config.queryKey, as])
 
   const openDashboard = useCallback(async () => {
     setBusy(true)
     setActionError(null)
     try {
-      const { url } = await getStripeDashboardLink()
+      const { url } = await getStripeDashboardLink(as)
       window.location.assign(url)
     } catch (err) {
       fail('dashboard', err, 'Nu am putut deschide dashboard-ul Stripe.')
       setBusy(false)
     }
-  }, [fail])
+  }, [fail, as])
 
   useEffect(() => {
     if (started.current) return

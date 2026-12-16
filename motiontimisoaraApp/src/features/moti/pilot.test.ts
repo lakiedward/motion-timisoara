@@ -235,7 +235,7 @@ describe.each(['COACH', 'CLUB'] as const)('Moti %s: one role per account', (role
     const answer = await answerQuestion(question, ctx)
     expect(answer).toMatchObject({ kind: 'guide', guide: { id } })
     if (answer.kind === 'guide') {
-      expect(answer.guide.answer).toContain('un singur rol')
+      expect(answer.guide.answer).toContain('cont de părinte separat')
       expect(answer.guide.answer).toContain('alt email')
       expect(answer.guide.steps.join(' ')).toContain('„Deconectare”')
       expect(answer.guide.steps.join(' ')).toContain('„Creează cont de părinte”')

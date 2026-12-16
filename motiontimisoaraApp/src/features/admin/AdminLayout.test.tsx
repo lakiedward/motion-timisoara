@@ -5,6 +5,10 @@ import { vi } from 'vitest'
 
 import AdminLayout from './AdminLayout'
 
+vi.mock(
+  '@/features/own-club/use-acting-as',
+  async () => (await import('@/test/own-club')).withoutOwnedClub,
+)
 vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({
     user: {

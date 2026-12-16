@@ -316,3 +316,11 @@ reorganizing this document; correct obsolete facts with current evidence.
   example "Radstadt" → Austria, Salzburg. Course, activity and camp details and the map popup
   add "city, region, country" only for locations abroad. The MCP location tools accept
   `country`.
+- 2026-12-15 — Admin actions are recorded in `public.audit_logs`, which becomes append-only for
+  clients (migration `00170_admin_audit_log.sql`). Admin RPCs write through
+  `private.write_admin_audit`; direct admin edits on eleven panel tables are recorded by a trigger
+  with changed column names only, never values; service-role Edge functions use
+  `log_admin_action_as`. `/admin/audit` shows the log read-only. Every new admin action that
+  touches accounts, roles, clubs, approvals, invitations, payments or personal data records a
+  named action here — the project lead ordered it as the base for the admin gaps of #509, #510
+  and #513. See `docs/superpowers/specs/2026-12-15-admin-audit-log.md`.

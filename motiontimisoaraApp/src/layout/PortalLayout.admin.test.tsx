@@ -12,10 +12,17 @@ const mocks = vi.hoisted(() => ({
   role: 'ADMIN',
 }))
 
+vi.mock(
+  '@/features/own-club/use-acting-as',
+  async () => (await import('@/test/own-club')).withoutOwnedClub,
+)
 vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({ user: { name: 'Audit Admin', role: mocks.role } }),
 }))
 vi.mock('@/api/auth', () => ({ signOut: mocks.signOut }))
+vi.mock('@/features/feedback-organizer/FeedbackNavBadge', () => ({
+  default: () => <span data-testid="feedback-badge" />,
+}))
 vi.mock('@/layout/native/native-runtime', () => ({
   usesNativeNavigation: mocks.nativeNavigation,
 }))
@@ -69,10 +76,12 @@ test('admin navigation keeps the accepted destinations in order', () => {
     ['Concursuri', '/admin/competitions'],
     ['Anunțuri', '/admin/announcements'],
     ['Prezență', '/admin/attendance'],
+    ['Păreri', '/admin/feedback'],
     ['Plăți', '/admin/payments'],
     ['Abonamente', '/admin/subscriptions'],
     ['Sporturi', '/admin/sports'],
     ['Coduri invitație', '/admin/codes'],
+    ['Jurnal', '/admin/audit'],
   ])
 })
 
@@ -88,8 +97,10 @@ test.each([
   ['/admin/announcements/new', 'Anunțuri'],
   ['/admin/attendance', 'Prezență'],
   ['/admin/payments', 'Plăți'],
+  ['/admin/feedback', 'Păreri'],
   ['/admin/sports', 'Sporturi'],
   ['/admin/codes', 'Coduri invitație'],
+  ['/admin/audit', 'Jurnal'],
 ])('route %s highlights only %s', (path, label) => {
   renderPortal({ path })
   const links = within(screen.getByRole('navigation')).getAllByRole('link')

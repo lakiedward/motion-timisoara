@@ -1,8 +1,18 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, CreditCard, GraduationCap, MapPin, Plus, Tent, Trophy } from 'lucide-react'
+import {
+  Building2,
+  CalendarDays,
+  CreditCard,
+  GraduationCap,
+  MapPin,
+  Plus,
+  Tent,
+  Trophy,
+} from 'lucide-react'
 
 import { useAuth } from '@/lib/auth-context'
+import { useOwnedClub } from '@/features/own-club/use-acting-as'
 import {
   getCoachSessions,
   getMyActivities,
@@ -16,6 +26,7 @@ import { DashboardGrid, DashboardGroup, DashboardRow } from '@/components/dashbo
 import { countRowProps } from '@/components/dashboard/dashboard-count'
 import { CardPaymentsMonthCard } from '@/features/payments/CardPaymentsMonthCard'
 import { CashPaymentsNotice } from '@/features/payments/CashPaymentsNotice'
+import FeedbackDashboardRow from '@/features/feedback-organizer/FeedbackDashboardRow'
 import { CoachSubscriptionBanner } from '@/features/coach/subscription/CoachSubscriptionBanner'
 import { NATIVE_BUILD, subscriptionSalesAllowed } from '@/lib/store-compliance'
 import { plural } from '@/lib/plural'
@@ -60,6 +71,8 @@ export default function CoachDashboard() {
     queryFn: getCoachSessions,
     retry: false,
   })
+  const owned = useOwnedClub()
+  const canCreateClub = user?.role === 'COACH' && !owned.loading && !owned.error && !owned.ownedClub
   const sessions = useMemo(() => toSessionList(sessionsQuery.data), [sessionsQuery.data])
   const nowSession = useCurrentSession(sessions)
   const stripeComplete = stripeQuery.data?.onboardingComplete ?? false
@@ -158,6 +171,7 @@ export default function CoachDashboard() {
               'Unde ții antrenamentele',
             )}
           />
+          <FeedbackDashboardRow to="/coach/pareri" testId="coach-stat-pareri" />
           <DashboardRow
             to="/coach/stripe"
             testId="coach-stat-stripe"
@@ -200,6 +214,14 @@ export default function CoachDashboard() {
             icon={Plus}
             label="Concurs nou"
           />
+          {canCreateClub ? (
+            <DashboardRow
+              to="/coach/club-nou"
+              testId="coach-new-club"
+              icon={Building2}
+              label="Creează clubul propriu"
+            />
+          ) : null}
         </DashboardGroup>
       </DashboardGrid>
     </div>

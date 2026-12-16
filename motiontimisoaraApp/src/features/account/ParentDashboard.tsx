@@ -14,6 +14,7 @@ import { LiveLocationBanner } from '@/features/live-location/parent/LiveLocation
 import { DashboardChildrenList } from './DashboardChildrenList'
 import { ProfileCompletionCard } from './ProfileCompletionCard'
 import { EntranceScanBanner } from './entrance/EntranceScanBanner'
+import { FeedbackPromptCards } from './feedback/FeedbackPromptCards'
 
 export default function ParentDashboard() {
   const { user } = useAuth()
@@ -38,6 +39,8 @@ export default function ParentDashboard() {
       {children.length > 0 && <EntranceScanBanner />}
 
       <LiveLocationBanner />
+
+      <FeedbackPromptCards />
 
       <ProfileCompletionCard />
 

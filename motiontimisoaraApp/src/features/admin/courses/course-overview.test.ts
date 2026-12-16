@@ -64,7 +64,11 @@ test('numaratorii pe stare si pe sport', () => {
 test('cautarea acopera cursul, antrenorul si clubul, fara diacritice', () => {
   const lista = [
     curs({ id: 'Înot copii' }),
-    curs({ id: 'x', club_id: 'c1', club: { name: 'CSM Timișoara' } }),
+    curs({
+      id: 'x',
+      club_id: 'c1',
+      club: { name: 'CSM Timișoara', approved_at: '2026-09-01T00:00:00Z' },
+    }),
   ]
   const cauta = (query: string) =>
     filterCourses(lista, { status: 'all', sport: '', query }).map((c) => c.id)
@@ -78,10 +82,15 @@ test('gruparea pe organizator pastreaza rezumatul intreg chiar daca filtrul ascu
     curs({
       id: 'a',
       club_id: 'c1',
-      club: { name: 'Club' },
+      club: { name: 'Club', approved_at: '2026-09-01T00:00:00Z' },
       enrollments: { active: 4, pending: 0 },
     }),
-    curs({ id: 'b', club_id: 'c1', club: { name: 'Club' }, active: false }),
+    curs({
+      id: 'b',
+      club_id: 'c1',
+      club: { name: 'Club', approved_at: '2026-09-01T00:00:00Z' },
+      active: false,
+    }),
     curs({ id: 'c' }),
     curs({ id: 'd', coach_id: 'k2', coach: { name: 'Bogdan' }, active: false }),
   ]

@@ -6,11 +6,13 @@ import {
   CreditCard,
   Dumbbell,
   GraduationCap,
+  History,
   Info,
   LayoutDashboard,
   Mail,
   MapPin,
   Megaphone,
+  MessageSquareText,
   Tent,
   Ticket,
   Trophy,
@@ -27,6 +29,7 @@ export interface PortalNavItem {
   icon: LucideIcon
   end?: boolean
   group?: string
+  badge?: 'feedback'
 }
 
 export const coachNavigation: PortalNavItem[] = [
@@ -39,6 +42,13 @@ export const coachNavigation: PortalNavItem[] = [
   { to: '/coach/attendance', label: 'Prezență', icon: ClipboardCheck, group: 'Organizare' },
   { to: '/coach/payments', label: 'Încasări cash', icon: Banknote, group: 'Organizare' },
   { to: '/coach/announcements', label: 'Anunțuri', icon: Megaphone, group: 'Organizare' },
+  {
+    to: '/coach/pareri',
+    label: 'Păreri',
+    icon: MessageSquareText,
+    group: 'Organizare',
+    badge: 'feedback',
+  },
   ...subscriptionOnly([
     { to: '/coach/abonament', label: 'Abonament', icon: CreditCard, group: 'Organizare' },
   ]),
@@ -56,6 +66,13 @@ export const clubNavigation: PortalNavItem[] = [
   { to: '/club/attendance', label: 'Prezență', icon: ClipboardCheck, group: 'Organizare' },
   { to: '/club/payments', label: 'Încasări cash', icon: Banknote, group: 'Organizare' },
   { to: '/club/announcements', label: 'Anunțuri', icon: Megaphone, group: 'Organizare' },
+  {
+    to: '/club/pareri',
+    label: 'Păreri',
+    icon: MessageSquareText,
+    group: 'Organizare',
+    badge: 'feedback',
+  },
   ...subscriptionOnly([
     { to: '/club/abonament', label: 'Abonament', icon: CreditCard, group: 'Organizare' },
   ]),
@@ -72,10 +89,12 @@ export const adminNavigation: PortalNavItem[] = [
   { to: '/admin/competitions', label: 'Concursuri', icon: Trophy },
   { to: '/admin/announcements', label: 'Anunțuri', icon: Megaphone },
   { to: '/admin/attendance', label: 'Prezență', icon: ClipboardCheck },
+  { to: '/admin/feedback', label: 'Păreri', icon: MessageSquareText },
   { to: '/admin/payments', label: 'Plăți', icon: Wallet },
   ...webOnly([{ to: '/admin/subscriptions', label: 'Abonamente', icon: CreditCard }]),
   { to: '/admin/sports', label: 'Sporturi', icon: Dumbbell },
   { to: '/admin/codes', label: 'Coduri invitație', icon: Ticket },
+  { to: '/admin/audit', label: 'Jurnal', icon: History },
 ]
 
 export const publicNavigation: PortalNavItem[] = [

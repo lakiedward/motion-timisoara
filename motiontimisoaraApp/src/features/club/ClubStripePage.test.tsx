@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { vi } from 'vitest'
 
 import ClubStripePage from './ClubStripePage'
+import { ClubActingContext } from '@/features/own-club/club-acting'
 import { getMyClub, type Club } from '@/api/club'
 import {
   getStripeDashboardLink,
@@ -60,6 +61,10 @@ function club(overrides: Partial<Club> = {}): Club {
     owner_user_id: 'owner',
     approved_at: '2026-09-01T00:00:00Z',
     approved_by: null,
+    rejected_at: null,
+    rejected_by: null,
+    rejection_kind: null,
+    rejection_reason: null,
     city: 'Timișoara',
     address: null,
     anaf_checked_name: null,
@@ -131,7 +136,7 @@ test('return route refreshes Connect status and does not start onboarding', asyn
 
   renderPage('/club/stripe/onboarding/complete')
   expect(await screen.findByRole('heading', { name: 'Configurare plăți' })).toBeInTheDocument()
-  await waitFor(() => expect(mockedRefresh).toHaveBeenCalled())
+  await waitFor(() => expect(mockedRefresh).toHaveBeenCalledWith(undefined))
   expect(mockedStart).not.toHaveBeenCalled()
 })
 
@@ -256,4 +261,27 @@ test('a club load failure offers a retry', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Nu am putut încărca clubul.')
   await userEvent.click(screen.getByRole('button', { name: /reîncearcă/i }))
   expect(await screen.findByRole('heading', { name: 'Configurare plăți' })).toBeInTheDocument()
+})
+
+test('a coach who owns the club verifies the Stripe return as club', async () => {
+  mockedGetMyClub.mockResolvedValue(club())
+  mockedRefresh.mockResolvedValue({
+    hasAccount: true,
+    onboardingComplete: true,
+    chargesEnabled: true,
+    payoutsEnabled: true,
+    requiresAction: false,
+  })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={['/club/stripe/onboarding/complete']}>
+        <ClubActingContext.Provider value="club">
+          <ClubStripePage />
+        </ClubActingContext.Provider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await waitFor(() => expect(mockedRefresh).toHaveBeenCalledWith('club'))
+  expect(mockedStart).not.toHaveBeenCalled()
 })

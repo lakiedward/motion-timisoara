@@ -12,8 +12,17 @@ on:
       - 'supabase/tests/location-reverse/**'
       - 'supabase/migrations/00168_preview_club_invitation.sql'
       - 'supabase/tests/club-invitation-preview/**'
+      - 'supabase/migrations/00170_admin_audit_log.sql'
+      - 'supabase/tests/admin-audit-log/**'
+      - 'supabase/migrations/00172_admin_club_invitations.sql'
+      - 'supabase/tests/admin-club-invitations/**'
+      - 'supabase/migrations/00176_club_rejection.sql'
+      - 'supabase/tests/admin-club-rejection/**'
+      - 'supabase/migrations/00180_club_resubmit.sql'
+      - 'supabase/functions/admin-set-user-enabled/**'
       - 'supabase/functions/moti-guide/**'
       - 'supabase/functions/_shared/moti/**'
+      - 'supabase/functions/mcp/**'
       - 'supabase/migrations/00161_moti_guide_budget.sql'
       - 'supabase/migrations/00162_moti_unconfirmed_calls.sql'
       - 'supabase/migrations/00163_free_organizer_accounts.sql'
@@ -134,6 +143,20 @@ on:
       - 'supabase/functions/create-own-club-contract.test.ts'
       - 'supabase/functions/_shared/acting-as.ts'
       - 'supabase/tests/club-owned-by-coach/**'
+      - 'supabase/migrations/00173_camp_course_feedback.sql'
+      - 'supabase/tests/camp-course-feedback/**'
+      - 'supabase/migrations/00181_feedback_organizer_inbox.sql'
+      - 'supabase/migrations/00174_admin_feedback_list.sql'
+      - 'supabase/tests/admin-feedback-list/**'
+      - 'supabase/migrations/00177_club_approval_gate.sql'
+      - 'supabase/tests/club-approval-gate/**'
+      - 'supabase/functions/_shared/club-approval.ts'
+      - 'supabase/functions/_shared/competition-registration.ts'
+      - 'supabase/functions/club-approval-contract.test.ts'
+      - 'supabase/functions/create-competition-registration/**'
+      - 'supabase/functions/validate-competition-registration/**'
+      - 'supabase/migrations/00178_viewer_helpers_active_account.sql'
+      - 'supabase/tests/viewer-active-account/**'
   workflow_dispatch:
 
 concurrency:
@@ -205,6 +228,19 @@ jobs:
       - name: Verify club invitation preview SQL
         shell: pwsh
         run: ./supabase/tests/club-invitation-preview/run.ps1
+      - name: Verify admin audit log SQL
+        shell: pwsh
+        run: ./supabase/tests/admin-audit-log/run.ps1
+      - name: Verify admin club invitation codes SQL
+        shell: pwsh
+        run: ./supabase/tests/admin-club-invitations/run.ps1
+      - name: Verify admin club rejection SQL
+        shell: pwsh
+        run: ./supabase/tests/admin-club-rejection/run.ps1
+      - name: Verify admin account activation contract
+        run: deno test --no-lock --node-modules-dir=none supabase/functions/admin-set-user-enabled/contract.test.ts
+      - name: Type-check admin account activation function
+        run: deno check --no-lock --node-modules-dir=none supabase/functions/admin-set-user-enabled/index.ts
       - name: Verify sport deletion
         shell: pwsh
         run: ./supabase/tests/sport-deletion/run.ps1
@@ -251,9 +287,9 @@ jobs:
         shell: pwsh
         run: ./supabase/tests/run-podium-minor-names.ps1
       - name: Verify enrollment and payment-intent contracts
-        run: deno test --no-lock supabase/functions/enrollment-contract.test.ts supabase/functions/_shared/price-snapshot.test.ts supabase/functions/_shared/payment-intent.test.ts supabase/functions/_shared/payment-charge.test.ts supabase/functions/bnr-rate-contract.test.ts supabase/functions/_shared/stripe-return-url.test.ts supabase/functions/_shared/stripe.test.ts supabase/functions/_shared/checkout-session.test.ts supabase/functions/_shared/stripe-fee-settlement.test.ts supabase/functions/_shared/active-role.test.ts supabase/functions/_shared/payment-current.test.ts supabase/functions/course-renewal-contract.test.ts supabase/functions/course-package-contract.test.ts supabase/functions/course-monthly-package-contract.test.ts supabase/functions/course-day-package-contract.test.ts
+        run: deno test --no-lock supabase/functions/enrollment-contract.test.ts supabase/functions/_shared/price-snapshot.test.ts supabase/functions/_shared/payment-intent.test.ts supabase/functions/_shared/payment-charge.test.ts supabase/functions/bnr-rate-contract.test.ts supabase/functions/_shared/stripe-return-url.test.ts supabase/functions/_shared/stripe.test.ts supabase/functions/_shared/checkout-session.test.ts supabase/functions/_shared/stripe-fee-settlement.test.ts supabase/functions/_shared/active-role.test.ts supabase/functions/_shared/payment-current.test.ts supabase/functions/course-renewal-contract.test.ts supabase/functions/course-package-contract.test.ts supabase/functions/course-monthly-package-contract.test.ts supabase/functions/course-day-package-contract.test.ts supabase/functions/club-approval-contract.test.ts
       - name: Type-check Stripe Connect function
-        run: deno check --no-lock supabase/functions/stripe-connect/index.ts supabase/functions/stripe-webhook/index.ts supabase/functions/create-enrollment/index.ts supabase/functions/validate-enrollment/index.ts supabase/functions/create-payment-intent/index.ts supabase/functions/create-checkout-session/index.ts
+        run: deno check --no-lock supabase/functions/stripe-connect/index.ts supabase/functions/stripe-webhook/index.ts supabase/functions/create-enrollment/index.ts supabase/functions/validate-enrollment/index.ts supabase/functions/create-payment-intent/index.ts supabase/functions/create-checkout-session/index.ts supabase/functions/create-competition-registration/index.ts supabase/functions/validate-competition-registration/index.ts
       - name: Verify subscription price sync contract
         run: deno test --no-lock --allow-read=motiontimisoaraApp/src supabase/functions/sync-subscription-prices/contract.test.ts
       - name: Type-check subscription price sync function
@@ -335,6 +371,19 @@ jobs:
       - name: Verify a coach who owns a club gets club rights only on that club
         shell: pwsh
         run: ./supabase/tests/club-owned-by-coach/run.ps1
+      - name: Verify parent feedback for camps and courses SQL
+        shell: pwsh
+        run: ./supabase/tests/camp-course-feedback/run.ps1
+      - name: Verify offers of unapproved clubs are hidden and closed to new enrollments
+        shell: pwsh
+        run: ./supabase/tests/club-approval-gate/run.ps1
+
+      - name: Verify admin feedback list SQL
+        shell: pwsh
+        run: ./supabase/tests/admin-feedback-list/run.ps1
+      - name: Verify viewer helpers serve only active accounts
+        shell: pwsh
+        run: ./supabase/tests/viewer-active-account/run.ps1
 
   build:
     runs-on: ubuntu-latest

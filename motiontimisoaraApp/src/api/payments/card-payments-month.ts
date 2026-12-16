@@ -11,8 +11,10 @@ export type CardPaymentsMonth = {
   unsettledCount: number
 }
 
-export async function getCardPaymentsMonth(): Promise<CardPaymentsMonth> {
-  const { data, error } = await supabase.rpc('get_card_payments_month')
+export async function getCardPaymentsMonth(as?: 'club'): Promise<CardPaymentsMonth> {
+  const { data, error } = as
+    ? await supabase.rpc('get_card_payments_month', { p_as: as })
+    : await supabase.rpc('get_card_payments_month')
   if (error) throw new Error('Nu am putut încărca plățile online.', { cause: error })
   const row = data?.[0]
   if (!row) throw new Error('Nu am putut încărca plățile online.')

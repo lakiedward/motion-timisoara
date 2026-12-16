@@ -7,14 +7,14 @@ export type AdminActivity = Tables<'activities'> & {
   sport: Pick<Tables<'sports'>, 'id' | 'name'> | null
   coach: Pick<Tables<'profiles'>, 'id' | 'name'> | null
   location: Pick<Tables<'locations'>, 'id' | 'name'> | null
-  club: Pick<Tables<'clubs'>, 'id' | 'name'> | null
+  club: Pick<Tables<'clubs'>, 'id' | 'name' | 'approved_at'> | null
   enrolled: number
 }
 
 export type ActivityOwner = { clubId: string | null; coachId: string }
 
 const ADMIN_ACTIVITY_SELECT =
-  '*, sport:sports(id,name), coach:profiles!activities_coach_id_fkey(id,name), location:locations(id,name), club:clubs(id,name)'
+  '*, sport:sports(id,name), coach:profiles!activities_coach_id_fkey(id,name), location:locations(id,name), club:clubs(id,name,approved_at)'
 
 async function getActivityEnrollmentRows() {
   const rows: { entity_id: string }[] = []

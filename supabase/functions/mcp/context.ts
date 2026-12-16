@@ -8,8 +8,18 @@ export type Caller = {
   clientId: string;
   role: Role;
   clubId: string | null;
+  ownedClubId?: string | null;
+  clubPending?: boolean;
+  clubRejection?: ClubRejection | null;
   name: string;
   email: string;
+};
+
+export type ClubRejection = {
+  kind: "REJECTED" | "WITHDRAWN";
+  reason: string;
+  rejectedAt: string | null;
+  clubName: string;
 };
 
 export type ToolContext = Caller & {
@@ -76,6 +86,26 @@ export async function revokeOwnGrant(
   return "failed";
 }
 
+type ClubRow = {
+  id: string;
+  name?: string | null;
+  approved_at?: string | null;
+  rejected_at?: string | null;
+  rejection_kind?: string | null;
+  rejection_reason?: string | null;
+};
+
+function rejectionOf(club: ClubRow | null): ClubRejection | null {
+  if (!club || club.approved_at || !club.rejection_reason) return null;
+  if (club.rejection_kind !== "REJECTED" && club.rejection_kind !== "WITHDRAWN") return null;
+  return {
+    kind: club.rejection_kind,
+    reason: club.rejection_reason,
+    rejectedAt: club.rejected_at ?? null,
+    clubName: club.name ?? "",
+  };
+}
+
 export async function resolveCaller(
   db: SupabaseClient,
   token: string,
@@ -110,17 +140,18 @@ export async function resolveCaller(
   if (profile.enabled !== true) {
     return { status: 403, error: "access_denied", description: ROLE_REFUSED };
   }
-  let clubId: string | null = null;
-  if (profile.role === "CLUB") {
-    const { data: clubs, error: clubError } = await db.rpc("my_club");
-    if (clubError) return { status: 401, error: "invalid_token", description: TOKEN_REFUSED };
-    clubId = ((clubs as { id: string }[] | null) ?? [])[0]?.id ?? null;
-  }
+  const { data: clubs, error: clubError } = await db.rpc("my_club");
+  if (clubError) return { status: 401, error: "invalid_token", description: TOKEN_REFUSED };
+  const ownClub = ((clubs as ClubRow[] | null) ?? [])[0] ?? null;
+  const ownClubId = ownClub?.id ?? null;
   return {
     userId: claims.sub,
     clientId,
     role: profile.role,
-    clubId,
+    clubId: profile.role === "CLUB" ? ownClubId : null,
+    ownedClubId: profile.role === "COACH" ? ownClubId : null,
+    clubPending: !!ownClub && !ownClub.approved_at,
+    clubRejection: rejectionOf(ownClub),
     name: profile.name,
     email: profile.email,
   };

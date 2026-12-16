@@ -16,6 +16,20 @@ export async function getMyClub(): Promise<Club | null> {
   if (error) throw error
   return (data as Club[] | null)?.[0] ?? null
 }
+
+const RESUBMIT_ERRORS: Record<string, string> = {
+  club_not_rejected: 'Clubul a fost deja retrimis la verificare.',
+  club_forbidden: 'Doar proprietarul clubului poate cere o nouă verificare.',
+  club_not_found: 'Clubul nu există.',
+}
+
+export async function resubmitClub(id: string) {
+  const { error } = await supabase.rpc('resubmit_club', { p_club_id: id })
+  if (error) {
+    const known = error.hint ? RESUBMIT_ERRORS[error.hint] : undefined
+    throw new Error(known ?? 'Nu am putut retrimite clubul. Încearcă din nou.', { cause: error })
+  }
+}
 export interface ClubProfileInput {
   name: string
   description: string | null
@@ -55,6 +69,7 @@ export interface CreateManagedCoachInput {
   phone?: string
   bio?: string
   sportIds?: string[]
+  as?: 'club'
 }
 export interface CreateManagedCoachResult {
   userId: string
@@ -64,7 +79,9 @@ export interface CreateManagedCoachResult {
 export async function createManagedCoach(
   input: CreateManagedCoachInput,
 ): Promise<CreateManagedCoachResult> {
-  const { data, error } = await supabase.functions.invoke('create-managed-coach', { body: input })
+  const { as, ...fields } = input
+  const body = as ? { ...fields, as } : fields
+  const { data, error } = await supabase.functions.invoke('create-managed-coach', { body })
   if (error) {
     let msg = 'Nu am putut crea antrenorul.'
     const ctx = (

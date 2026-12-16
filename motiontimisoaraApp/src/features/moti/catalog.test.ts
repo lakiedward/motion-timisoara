@@ -13,6 +13,7 @@ import {
   suggestionsFor,
   visibleGuides,
 } from '../../../../supabase/functions/_shared/moti/catalog'
+import { answerWith } from './answer'
 import { matchLocally } from './match'
 
 const routesSource = ['src/routes/router.tsx', 'src/routes/subscription-routes.tsx']
@@ -117,3 +118,125 @@ test.each(['COACH', 'CLUB'] as const)(
     }
   },
 )
+
+describe('December 15 guides', () => {
+  const offline = async () => ({ status: 'unavailable' as const })
+  const ask = (role: 'COACH' | 'CLUB', question: string) =>
+    answerWith(question, { role, platform: 'web', screen: 'dashboard' }, offline)
+
+  test.each([
+    ['COACH', 'Cum îmi fac un club?', 'coach.own-club'],
+    ['COACH', 'Vreau să creez clubul propriu', 'coach.own-club'],
+    ['COACH', 'Cum comut între antrenor și club?', 'coach.own-club'],
+    ['COACH', 'Unde e Stripe pentru club?', 'coach.card-payments'],
+    ['COACH', 'Am primit un link de la club', 'coach.join-club'],
+    ['CLUB', 'Cum trimit un link de invitație unui antrenor?', 'club.coach-add'],
+    ['COACH', 'Pot face un curs pentru adulți?', 'coach.offer-age'],
+    ['CLUB', 'Unde pun vârsta maximă?', 'club.offer-age'],
+    ['CLUB', 'Care e limita de vârstă la activitate?', 'club.offer-age'],
+    ['CLUB', 'Cum trimit linkul de invitație pe WhatsApp?', 'club.coach-add'],
+    ['CLUB', 'Pot trimite invitația prin SMS unui antrenor?', 'club.coach-add'],
+    ['CLUB', 'Cum trec un antrenor din curs în altul la club?', 'club.coach-add'],
+    ['CLUB', 'Cum revin la antrenor?', 'club.coach-view'],
+    ['CLUB', 'Unde e panoul de antrenor?', 'club.coach-view'],
+    ['CLUB', 'Cum comut înapoi pe antrenor?', 'club.coach-view'],
+  ] as const)('%s: %s → %s', async (role, question, id) => {
+    expect(await ask(role, question)).toMatchObject({ kind: 'guide', guide: { id } })
+  })
+
+  test.each([
+    ['COACH', 'Cum îmi fac cont de club?', 'coach.own-club'],
+    ['COACH', 'Cum trec între panoul de antrenor și cel de club?', 'coach.own-club'],
+  ] as const)('%s: %s → %s', async (role, question, id) => {
+    expect(await ask(role, question)).toMatchObject({ kind: 'guide', guide: { id } })
+  })
+
+  test.each([
+    ['CLUB', 'Cum schimb un antrenor în club?'],
+    ['CLUB', 'Cum trec un antrenor din curs în altul la club?'],
+    ['COACH', 'Cum schimb un antrenor în club?'],
+  ] as const)('%s: %s does not open the own club guide', async (role, question) => {
+    const answer = await ask(role, question)
+    expect(answer.kind === 'guide' ? answer.guide.id : answer.kind).not.toBe('coach.own-club')
+  })
+
+  test('a club account asking for its own club gets no coach guide', async () => {
+    const answer = await ask('CLUB', 'Cum îmi fac un club?')
+    expect(JSON.stringify(answer)).not.toContain('own-club')
+  })
+
+  test('own club guide is only for coaches and opens the form', () => {
+    expect(allowedGuide('coach.own-club', 'COACH', 'native')?.destination.path).toBe(
+      '/coach/club-nou',
+    )
+    expect(allowedGuide('coach.own-club', 'CLUB', 'web')).toBeUndefined()
+  })
+
+  test('the club guide names the invitation link rules', () => {
+    const steps = allowedGuide('club.coach-add', 'CLUB', 'web')?.steps.join(' ') ?? ''
+    expect(steps).toContain('„Creează link de invitație”')
+    expect(steps).toContain('o singură dată, timp de 14 zile')
+    expect(steps).toContain('WhatsApp, SMS sau email')
+    expect(steps).toContain('unde există; altfel mesajul se copiază')
+  })
+
+  test.each([
+    ['CLUB', 'Trimit un anunț pe WhatsApp'],
+    ['CLUB', 'Pot trimite SMS părinților?'],
+    ['CLUB', 'Pot trimite linkul cursului pe WhatsApp părinților?'],
+    ['COACH', 'Pot trimite linkul cursului pe WhatsApp părinților?'],
+    ['COACH', 'Trimit invitația prin SMS'],
+    ['COACH', 'Cum trimit linkul pe WhatsApp?'],
+    ['CLUB', 'Cum trimit linkul pe WhatsApp?'],
+    ['CLUB', 'Pot exporta invitațiile în Excel?'],
+    ['CLUB', 'Pot trimite linkul de înscriere pe WhatsApp?'],
+    ['CLUB', 'Trimit un link de plată pe WhatsApp'],
+    ['CLUB', 'Trimit linkul locației pe WhatsApp'],
+  ] as const)('%s: %s is still a missing feature', async (role, question) => {
+    expect(await ask(role, question)).toMatchObject({ kind: 'none', missing: {} })
+  })
+
+  test.each([
+    'Cum comut între antrenor și club?',
+    'Cum trec între club și antrenor?',
+    'Cum schimb între panoul de club și cel de antrenor?',
+  ])('CLUB: %s opens the switch guide, which says a club-only account cannot switch', async (question) => {
+    const answer = await ask('CLUB', question)
+    expect(answer).toMatchObject({ kind: 'guide', guide: { id: 'club.coach-view' } })
+    if (answer.kind === 'guide') expect(answer.guide.answer).toContain('nu poate comuta')
+  })
+
+  test.each([
+    'Cum dau înapoi accesul unui antrenor?',
+    'Cum revine un antrenor eliminat?',
+    'Cum trec un antrenor de la un curs la altul?',
+  ])('CLUB: %s does not open the way back to the coach panel', async (question) => {
+    const answer = await ask('CLUB', question)
+    expect(answer.kind === 'guide' ? answer.guide.id : answer.kind).not.toBe('club.coach-view')
+  })
+
+  test('COACH: moving a coach between courses does not open the own club guide', async () => {
+    const answer = await ask('COACH', 'Cum trec un antrenor din curs în altul la club?')
+    expect(answer.kind === 'guide' ? answer.guide.id : answer.kind).not.toBe('coach.own-club')
+  })
+
+  test('only club accounts get the way back to the coach panel', () => {
+    expect(allowedGuide('club.coach-view', 'CLUB', 'web')?.destination.path).toBe('/club')
+    expect(allowedGuide('club.coach-view', 'COACH', 'web')).toBeUndefined()
+  })
+
+  test('the age guide states 0–99, empty maximum and the camp limit', () => {
+    for (const id of ['coach.offer-age', 'club.offer-age']) {
+      const text = JSON.stringify(allowedGuide(id, id.startsWith('coach') ? 'COACH' : 'CLUB', 'web'))
+      expect(text).toContain('între 0 și 99')
+      expect(text).toContain('fără limită')
+      expect(text).toContain('25 de ani')
+    }
+  })
+
+  test('no guide mentions a Motion subscription in its answer or steps', () => {
+    for (const guide of MOTI_GUIDES) {
+      expect(`${guide.answer} ${guide.steps.join(' ')}`, guide.id).not.toMatch(/abonament/i)
+    }
+  })
+})

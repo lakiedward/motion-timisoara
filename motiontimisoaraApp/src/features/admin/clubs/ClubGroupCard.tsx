@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Building2, ChevronDown, GraduationCap, Pencil } from 'lucide-react'
+import { Ban, Building2, ChevronDown, GraduationCap, Pencil } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 
@@ -30,16 +30,26 @@ export function ClubCourseCount({ club }: { club: ClubSummary }) {
   )
 }
 
-export function EditClubAction({ club }: { club: Pick<ClubSummary, 'id' | 'name'> }) {
+export function EditClubAction({
+  club,
+  compact = false,
+}: {
+  club: Pick<ClubSummary, 'id' | 'name'>
+  compact?: boolean
+}) {
   return (
     <Button
       asChild
       variant="outline"
       size="sm"
-      className="h-touch-target min-h-touch-target lg:h-9 lg:min-h-9"
+      className={cn(
+        'h-touch-target min-h-touch-target lg:h-9 lg:min-h-9',
+        compact && 'max-md:px-3',
+      )}
     >
       <Link to={`/admin/clubs/${club.id}/edit`} aria-label={`Editează ${club.name}`}>
-        <Pencil aria-hidden="true" /> Editează
+        <Pencil aria-hidden="true" />
+        <span className={compact ? 'max-md:sr-only' : undefined}>Editează</span>
       </Link>
     </Button>
   )
@@ -90,6 +100,27 @@ export function ClubRow({
   )
 }
 
+export function WithdrawApprovalAction({
+  club,
+  onWithdraw,
+}: {
+  club: ClubSummary
+  onWithdraw: (club: ClubSummary) => void
+}) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="h-touch-target min-h-touch-target lg:h-9 lg:min-h-9"
+      aria-label={`Retrage aprobarea pentru ${club.name}`}
+      onClick={() => onWithdraw(club)}
+    >
+      <Ban aria-hidden="true" /> Retrage
+    </Button>
+  )
+}
+
 export function ClubGroupCard({
   group,
   open,
@@ -98,6 +129,7 @@ export function ClubGroupCard({
   coursesKnown,
   onOpenChange,
   onExpand,
+  onWithdraw,
 }: {
   group: ClubGroup
   open: boolean
@@ -106,6 +138,7 @@ export function ClubGroupCard({
   coursesKnown: boolean
   onOpenChange: (open: boolean) => void
   onExpand: () => void
+  onWithdraw: (club: ClubSummary) => void
 }) {
   const searching = query.trim().length > 0
   const shown = expanded || searching ? group.clubs : group.clubs.slice(0, CLUB_PREVIEW_LIMIT)
@@ -153,7 +186,12 @@ export function ClubGroupCard({
                 club={club}
                 query={query}
                 coursesKnown={coursesKnown}
-                action={<EditClubAction club={club} />}
+                action={
+                  <>
+                    <EditClubAction club={club} />
+                    <WithdrawApprovalAction club={club} onWithdraw={onWithdraw} />
+                  </>
+                }
               />
             ))}
           </ul>

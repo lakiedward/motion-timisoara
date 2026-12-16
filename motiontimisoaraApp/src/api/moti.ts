@@ -26,11 +26,15 @@ function parseReply(data: unknown): MotiReply {
   return { status: status as MotiStatus }
 }
 
-export async function askMoti(question: string, screen: MotiScreen): Promise<MotiReply> {
+export async function askMoti(
+  question: string,
+  screen: MotiScreen,
+  as?: 'club',
+): Promise<MotiReply> {
   if (!motiAiEnabled()) return { status: 'unavailable' }
   try {
     const { data, error } = await supabase.functions.invoke('moti-guide', {
-      body: { question, screen },
+      body: as ? { question, screen, as } : { question, screen },
     })
     if (error) return { status: 'unavailable' }
     return parseReply(data)

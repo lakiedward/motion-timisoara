@@ -23,6 +23,10 @@ function setup(overrides: Partial<AdminSetEnabledServices> = {}) {
       calls.push(`profile:${id}:${enabled}`);
       return Promise.resolve();
     },
+    recordAudit: (adminId, id, enabled) => {
+      calls.push(`audit:${adminId}:${id}:${enabled}`);
+      return Promise.resolve();
+    },
     ...overrides,
   };
   return { calls, handler: adminSetEnabledHandler(services) };
@@ -66,14 +70,14 @@ Deno.test("deactivation bans the account in Auth before the profile changes", as
   const response = await handler(post({ userId: COACH_ID, enabled: false }));
   assertEquals(response.status, 200);
   assertEquals(await response.json(), { userId: COACH_ID, enabled: false });
-  assertEquals(calls, [`ban:${COACH_ID}:true`, `profile:${COACH_ID}:false`]);
+  assertEquals(calls, [`ban:${COACH_ID}:true`, `profile:${COACH_ID}:false`, `audit:${ADMIN_ID}:${COACH_ID}:false`]);
 });
 
 Deno.test("reactivation lifts the Auth ban before the profile changes", async () => {
   const { calls, handler } = setup();
   const response = await handler(post({ userId: COACH_ID, enabled: true }));
   assertEquals(response.status, 200);
-  assertEquals(calls, [`ban:${COACH_ID}:false`, `profile:${COACH_ID}:true`]);
+  assertEquals(calls, [`ban:${COACH_ID}:false`, `profile:${COACH_ID}:true`, `audit:${ADMIN_ID}:${COACH_ID}:true`]);
 });
 
 Deno.test("an admin cannot deactivate their own account", async () => {
@@ -116,4 +120,17 @@ Deno.test("an invalid body is rejected before any lookup", async () => {
   });
   assertEquals((await handler(post({ userId: COACH_ID }))).status, 400);
   assertEquals(calls, []);
+});
+
+Deno.test("a failed audit write keeps the completed change and its success answer", async () => {
+  const { calls, handler } = setup({ recordAudit: () => Promise.reject(new Error("log down")) });
+  const response = await handler(post({ userId: COACH_ID, enabled: false }));
+  assertEquals(response.status, 200);
+  assertEquals(calls, [`ban:${COACH_ID}:true`, `profile:${COACH_ID}:false`]);
+});
+
+Deno.test("a failed profile save records nothing in the audit log", async () => {
+  const { calls, handler } = setup({ setProfileEnabled: () => Promise.reject(new Error("db down")) });
+  assertEquals((await handler(post({ userId: COACH_ID, enabled: true }))).status, 503);
+  assertEquals(calls, [`ban:${COACH_ID}:false`]);
 });

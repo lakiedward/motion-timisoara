@@ -106,7 +106,7 @@ installed sources matched the merge, and a request without a token returned 401.
 Netlify published `a90eaf0` at 09:32 UTC. The public attendance page serves the
 updated bundle. Course and camp behavior were verified with isolated data.
 
-`00158_mcp_action_log.sql` and `00159_delete_unused_location.sql` (branch `feat/mcp-server`) are NOT applied remotely yet.
+`00158_mcp_action_log.sql` and `00159_delete_unused_location.sql` (branch `feat/mcp-server`) are applied remotely as `20261210100023` and `20261210100027`.
 00158 adds `public.mcp_action_log`, the journal of changes made by AI assistants
 through the `mcp` Edge Function: user, OAuth client, tool, target id, outcome.
 Users insert and read only their own rows (ADMIN reads all); there is no update
@@ -116,7 +116,7 @@ used by the MCP tool `delete_location`: it locks the location and refuses it whi
 a camp or competition still uses it. Applying them is a live step that needs the
 owner's approval; see `docs/superpowers/specs/2026-12-09-mcp-server-antrenori-cluburi.md`.
 
-`00160_photo_upload_links.sql` (branch `feat/mcp-photos`) is NOT applied remotely yet.
+`00160_photo_upload_links.sql` (branch `feat/mcp-photos`) is applied remotely as `20261211140211`.
 It does three things. First, `activity_photos` gallery paths may end in `.jpg`, `.png`
 or `.webp`. Second, a trigger caps every course, camp and activity gallery at 12 photos
 in the database (SQLSTATE 23514, HINT `gallery_full`); the parent row is locked, so
@@ -132,7 +132,7 @@ gallery in one transaction. All three are SECURITY INVOKER, so the table policie
 the gate.
 Applying it is a live step; see `docs/superpowers/specs/2026-12-10-mcp-poze.md`.
 
-`00161_moti_guide_budget.sql` (branch `feat/moti-guide-backend`) is NOT applied remotely yet.
+`00161_moti_guide_budget.sql` (branch `feat/moti-guide-backend`) is applied remotely as `20261214090352`.
 It backs the `moti-guide` Edge Function (AI help for coaches and clubs).
 `public.moti_budget_months` holds the global monthly AI budget in micro-USD (cap 5 USD,
 CHECK forbids a higher cap), the 80 % alert time and `overrun_at`, which stops the month if a real cost ever passes its reservation. `public.moti_pilot` starts one active pilot stop: 40 model calls or 0.26 USD of cumulative reservations. `public.moti_rate_limits` holds
@@ -144,7 +144,7 @@ the cap; `moti_settle(date, bigint, bigint)` replaces a reservation with the rea
 All three are SECURITY DEFINER with `search_path = ''`, EXECUTE only for `service_role`.
 Applying it is a live step; see `docs/superpowers/specs/2026-12-12-moti-guide-backend.md`.
 
-`00162_moti_unconfirmed_calls.sql` (local branch `feat/moti-unconfirmed-calls`, after 00161) is NOT applied remotely yet.
+`00162_moti_unconfirmed_calls.sql` (local branch `feat/moti-unconfirmed-calls`, after 00161) is applied remotely as `20261214090402`.
 It adds `public.moti_calls` (month, amounts, state, times; no user or text): `moti_reserve` writes each
 model call as `pending` in the same transaction as its reservation and allows one pending call at a
 time, so a call whose confirmation never arrives blocks every instance (`busy`, then `unconfirmed`
@@ -153,13 +153,17 @@ after 30 s). `moti_settle(uuid, bigint)` replaces the month-based version and re
 bigint)` is the manual reconciliation of an unconfirmed call. All SECURITY DEFINER, service_role only.
 See `docs/superpowers/specs/2026-12-12-moti-unconfirmed-calls.md`.
 
-`00163_free_organizer_accounts.sql` (branch `codex/feat-free-accounts-no-subscriptions`) is NOT applied remotely yet.
+`00163_free_organizer_accounts.sql` (PR #504) is applied remotely as `20261214145619`.
 Coach and club accounts are free (owner decision 2026-12-14). `private.subscriber_has_access_at`
 returns true for every well formed subscriber and `private.club_coach_limit` returns NULL, so
 visibility, new enrollments, course renewals, package checkout and the club coach limit no longer
 depend on `subscription_settings.launch_at`, a plan or a Checkout hold. Tables, triggers and rows
 stay. Isolated test: `pwsh -NoProfile -File supabase/tests/run-free-organizer-accounts.ps1`.
 Remote state on 2026-12-14 (read only): `launch_at` NULL, so the rules were already dormant.
+Applied on 2026-12-14 from master `fe5932b9` as remote version `20261214145619`
+(`free_organizer_accounts`) after the owner's approval. The ledger statement md5 equals the
+blob (`49bc8a44d9e73622c52f8790fd3ff924`), both installed function bodies match the file,
+and SECURITY DEFINER, `search_path = ''` and the existing grants are unchanged.
 
 `00164_course_activity_age_limit.sql` (PR #508) — applied as `20261214165453` (`course_activity_age_limit`).
 CHECK constraints on `courses` and `activities`: `age_from` and `age_to` are NULL or 0–25, and the
@@ -175,31 +179,43 @@ checkout use the date in Europe/Bucharest and the current limits, including an i
 maximum of 25 when unset. No public type or grant changes. Isolated test:
 `pwsh -NoProfile -File supabase/tests/run-course-package-checkout.ps1`.
 
-`00166_course_activity_age_limit_99.sql` is NOT applied remotely yet. Owner decision 2026-12-15
+`00166_course_activity_age_limit_99.sql` (PR #511) is applied remotely as `20261215104241`. Owner decision 2026-12-15
 reverses the 25-year cap: it drops and re-adds the 00164 range constraints as 0–99 (the order
 constraint stays) and edits only the default maximum in the 00165 save check, so a blank maximum
 means no upper limit while explicit limits still apply. It stops if the deployed
 `save_enrollment_batch` no longer contains the 00165 lines (checked read only on 2026-12-15: match;
 0 courses or activities above 25). Publish `validate-enrollment`, `create-enrollment` and `mcp`
 with it. Isolated tests: both scripts above.
+Applied on 2026-12-15 from master `17f65833` as remote version `20261215104241`
+(`course_activity_age_limit_99`) after the owner's approval. The ledger statement md5 equals the
+blob (`d0293a4d29e50ca3bde289928cb4c3e6`); the four range constraints are 0–99 and validated,
+`save_enrollment_batch` has the new maximum and no `LEAST`, and its grants are unchanged.
+`validate-enrollment`, `create-enrollment`, `mcp` and `moti-guide` were published from the same commit.
 
-`00167_location_country.sql` (PR #514) is NOT applied remotely yet. Apply it after 00166 and before
-00168 (order set by the project lead); it is independent of both. Adds
+`00167_location_country.sql` (PR #514) is applied remotely as `20261215111217`. It was applied after
+00166 and 00168; it is independent of both. Adds
 `locations.country` (ISO 3166-1 alpha-2, NOT NULL, default `RO`, CHECK `^[A-Z]{2}$`), so every
 existing row and every old client stays Romanian. For other countries `county` is the free-text
 region. Grants on `locations` are table-level, so nothing else changes. Checked on an isolated
 PostgreSQL 16: an existing row becomes `RO`, `AT` is accepted, `at`, `AUT` and NULL are refused.
+Applied on 2026-12-15 from master `54148220` as remote version `20261215111217`
+(`location_country`) after the owner's approval. The ledger statement md5 equals the blob
+(`6d4b578dbe024fb96dacb86f4a238eb7`); the column is NOT NULL with default `RO`, the CHECK is
+validated and all 3 existing locations are `RO`. `mcp` and `moti-guide` were published from the same commit.
 
-`00168_preview_club_invitation.sql` (branch `codex/feat-club-invitation-link`) is NOT applied remotely yet.
-00166 (PR #511) and 00167 (PR #514) go into master first. Adds `public.preview_club_invitation(code)`,
+`00168_preview_club_invitation.sql` (PR #513) is applied remotely as `20261215104247`. Adds `public.preview_club_invitation(code)`,
 SECURITY DEFINER, executable by anon and authenticated: it returns only `status`
 (`valid`/`expired`/`used`/`invalid`) and the club name for the `/invitatie/:code` page. Redemption is
 unchanged. Until it is applied, the page works without the club name. Isolated test:
 `pwsh -NoProfile -File supabase/tests/club-invitation-preview/run.ps1`.
+Applied on 2026-12-15 from master `17f65833` as remote version `20261215104247`
+(`preview_club_invitation`) after the owner's approval. The ledger statement md5 equals the blob
+(`c8fe42bc042b75f8eb0ff747a197c4b3`), the installed function body matches the file, and
+SECURITY DEFINER, `search_path = ''` and EXECUTE for anon and authenticated are as in the file.
 
-`00169_club_owned_by_coach.sql` (branch `codex/feat-club-owner-coach-db`) is NOT applied remotely yet.
-It comes after 00166 and 00168 (on master, applied remotely on 2026-12-15) and after 00167, still
-reserved by open PR #514; it does not
+`00169_club_owned_by_coach.sql` (branch `codex/feat-club-owner-coach-db`) is applied remotely as `20261215132900`.
+It comes after 00166 and 00168 (on master, applied remotely on 2026-12-15) and after 00167
+(PR #514, applied remotely on 2026-12-15); it does not
 depend on them. A COACH account may own a club through `clubs.owner_user_id`; `profiles.role`
 stays COACH (spec `docs/superpowers/specs/2026-12-15-club-from-coach-account.md`). New
 `private.caller_owns_club(uuid)` (owner and `caller_is_active()`, no client grants). Club rights
@@ -219,10 +235,19 @@ only: a COACH with a coach profile and no club gets a club pending approval, its
 `pwsh -NoProfile -File supabase/tests/club-owned-by-coach/run.ps1`; add `-Baseline` to replay
 without 00169 and check that CLUB, member and coach results were the same before.
 
-`00170` is reserved for the admin audit log (teammate branch); it is not in this checkout yet.
+`00170_admin_audit_log.sql` (branch `codex/feat-admin-audit-log`) is applied remotely as `20261215132904`.
+It comes after 00167 (PR #514) and 00169 (PR #515), both on master. Makes `public.audit_logs`
+append-only for clients (drops the ADMIN insert/update/delete policies and revokes those
+privileges from anon and authenticated; SELECT for ADMIN stays; service-role writes such as
+`contact-form` keep working). Adds `private.write_admin_audit`, the trigger
+`audit_admin_write` on eleven admin-edited tables (records active-ADMIN writes with changed
+column names only), `public.log_admin_action_as` (service_role only) and
+`public.admin_audit_log` (ADMIN only). Replaces `approve_club` so it records `club.approve`.
+Deploy `admin-set-user-enabled` after it. See `docs/superpowers/specs/2026-12-15-admin-audit-log.md`.
+Isolated test: `pwsh -NoProfile -File supabase/tests/admin-audit-log/run.ps1`.
 
-`00171_club_anaf_state.sql` (branch `codex/feat-club-owner-coach-edge`) is NOT applied remotely yet.
-Apply it after 00169 (and after 00170 when that lands; it does not depend on 00170). Adds
+`00171_club_anaf_state.sql` (branch `codex/feat-club-owner-coach-edge`) is applied remotely as `20261215132905`.
+Apply it after 00169 and 00170 (it does not depend on 00170). Adds
 `clubs.anaf_verified_at` (timestamptz) and `clubs.anaf_checked_name` (text, at most 300 characters),
 written only by the server after the ANAF lookup: `register-club` and the new `create-own-club`
 Edge function. Like the `company_*` columns (00035) they have no column SELECT grant for anon or
@@ -232,8 +257,8 @@ extended by the admin pair PR. New BEFORE INSERT/UPDATE trigger `clubs_anaf_stat
 columns (INSERT clears them, UPDATE raises 42501); service role and SECURITY DEFINER paths pass.
 Replaces `public.create_own_club` from 00169 with an 11-argument version that takes
 `p_anaf_checked_name` (NULL when ANAF was unreachable) before `p_sport_ids` and sets
-`anaf_verified_at = now()` only when the name is given; the 10-argument signature is dropped (00169 was
-not applied remotely), EXECUTE stays service_role only. Replaces `get_card_payments_month()` with
+`anaf_verified_at = now()` only when the name is given; the 10-argument signature from 00169 is dropped
+(on live, 00169 and 00171 were applied together, so only the 11-argument version exists), EXECUTE stays service_role only. Replaces `get_card_payments_month()` with
 `get_card_payments_month(p_as text DEFAULT NULL)`: NULL keeps the old rule by role, `'club'` for a
 COACH reads the Stripe account of the club he owns (42501 when he owns none), `'coach'` for a CLUB
 is refused (42501), any other value raises `INVALID_REQUEST` (22023); EXECUTE stays authenticated
@@ -242,6 +267,151 @@ only, and calls without arguments keep working. Publish `register-club`, `create
 writes the new columns, so it must not be deployed before this migration). Isolated test:
 `pwsh -NoProfile -File supabase/tests/club-owned-by-coach/run.ps1` (the `-Baseline` run removes 00169
 and 00171).
+
+`00172_admin_club_invitations.sql` (branch `codex/feat-admin-club-invitations`) is NOT applied remotely yet.
+Apply it after 00170 (already applied remotely), whose `private.write_admin_audit` it calls. Adds
+`public.admin_club_invitations(boolean)` and `public.admin_revoke_club_invitation(uuid)`, both ADMIN only
+(EXECUTE for authenticated). Revocation sets `expires_at = now()` and records `club_invitation.revoke`;
+no table, policy or redemption function changes. See
+`docs/superpowers/specs/2026-12-15-admin-club-invitations.md`. Isolated test:
+`pwsh -NoProfile -File supabase/tests/admin-club-invitations/run.ps1`.
+
+`00173_camp_course_feedback.sql` (branch `codex/feat-camp-course-feedback-db`) is NOT applied remotely yet.
+00172 is taken by `codex/feat-admin-club-invitations` (PR #522); the two are independent. Apply it after
+00169 (`private.caller_owns_club`) and 00170 (`private.write_admin_audit`). Parent feedback, PR 1 of spec
+`docs/superpowers/specs/2026-12-15-camp-course-feedback.md`. Adds `public.feedback_rounds` (one round per
+parent per offer: `offer_kind` CAMP/COURSE with `camp_id` or `course_id`, `round_number`, `opens_at`,
+`closes_at`, `dismissed_at`) and `public.feedback_answers` (score 1–5, `liked_text`/`change_text`/`value_text`
+at most 500 characters, `would_recommend` YES/NO/UNSURE, `hidden_at`; unique per round and parent). RLS:
+SELECT only, for the parent (own rows), the offer's organizer and active ADMIN; no client writes.
+RPCs (EXECUTE for authenticated, not anon): parent `my_open_feedback_rounds()`, `submit_feedback_answer(...)`,
+`dismiss_feedback_round(uuid)`, `my_feedback_answers()`; organizer `list_offer_feedback(kind, id, include_hidden)`
+(owner = club owner, including a COACH who owns the club, or the coach of an offer without a club; assigned
+coach = `courses.coach_id` or an accepted `camp_coaches` row, read only; ADMIN) with parent name and averages
+per offer and per round number; `set_feedback_answer_hidden(uuid, boolean)` (owner or ADMIN) and
+`admin_delete_feedback_answer(uuid)` (ADMIN, both admin actions go to the audit log). Errors carry a Romanian
+message and a stable `HINT` (`feedback_parent_only`, `feedback_round_not_found`, `feedback_already_sent`,
+`feedback_not_open`, `feedback_closed`, `feedback_not_enrolled`, `feedback_invalid_score`,
+`feedback_text_too_long`, `feedback_invalid_field`, `feedback_forbidden`, `feedback_answer_not_found`,
+`invalid_request`). pg_cron job `feedback-rounds-daily` (`15 22 * * *` UTC) runs
+`private.run_daily_feedback_jobs()`: camp rounds open at 00:00 Bucharest the day after `period_end` for 14
+days; a course round opens once the parent's children with an ACTIVE enrollment were PRESENT at 6 distinct
+started sessions of the course, then every 3 months while enrolled, each for 14 days; answers older than 24
+months and rounds closed more than 24 months ago are deleted. A trigger erases a parent's feedback when
+`profiles.deleted_at` is set (soft account deletion). No push is enqueued yet (PR 2). Isolated test (replays
+every migration): `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`.
+
+`00174_admin_feedback_list.sql` (branch `codex/feat-admin-feedback-list`) is NOT applied remotely yet. Apply it
+after 00173 (it reads `feedback_answers.hidden_by` and `feedback_rounds`), in the same release as the feedback
+feature. Adds `public.admin_feedback_answers(query, offer_kind, hidden_only, max_score, before, before_id, limit)`:
+ADMIN only (EXECUTE for authenticated, not anon), read only, newest first with keyset paging on
+`(created_at, id)`; search over offer title, club name and the parent's name or email (the email is never
+returned). No table, policy or grant on the feedback tables changes. See
+`docs/superpowers/specs/2026-12-15-admin-feedback-list.md`. Isolated test (replays every migration):
+`pwsh -NoProfile -File supabase/tests/admin-feedback-list/run.ps1`.
+
+`00175_feedback_round_push.sql` (branch `codex/feat-feedback-parent`) is NOT applied remotely yet.
+Apply it after 00173 (it does not depend on 00172 or 00174; 00174 touches neither push nor feedback_rounds). Parent feedback, PR 2 of spec
+`docs/superpowers/specs/2026-12-15-camp-course-feedback.md`: one push to the parent when a feedback round
+opens, through the existing outbox (00057/00110). Allows `private.push_events.source_type = 'feedback_round'`;
+new AFTER INSERT trigger `capture_feedback_round_push` on `public.feedback_rounds`
+(`private.capture_feedback_round_push()`) adds one event per round (the job's ON CONFLICT DO NOTHING fires no
+trigger for an existing round, and `push_events_initial_idx` forbids a second event), held until 10:00
+Bucharest when the round opens between 20:00 and 10:00 and expiring after 24 hours or when the round closes.
+New `private.feedback_push_message(...)`; `private.push_message(...)` is replaced with one extra branch that
+delegates to it: the round must belong to the receiver, be open, not dismissed, not answered, and the parent
+still enrolled; otherwise the delivery is skipped. Payload kind `feedback`, `entityId` = round id, path
+`/account/pareri/<round id>`. Only opted-in parent devices receive it (unchanged preference rules). No email,
+no public table or RPC change (types unchanged). Ship with the `dispatch-push` Edge function (accepts the new
+kind), the web app/service worker and an Android build that knows the kind; older Android builds drop the
+payload silently. Isolated test: `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`.
+
+00176 (`codex/feat-admin-club-rejection`, PR #531) is held by an open branch: club rejection and approval withdrawal
+(adds `clubs.rejected_at`, `rejected_by`, `rejection_reason`, `rejection_kind`; redefines `approve_club` and
+`admin_clubs`; does not touch `offer_listed`).
+
+`00176_club_rejection.sql` (branch `codex/feat-admin-club-rejection`) is NOT applied remotely yet. Apply it
+after 00170 (already applied remotely), whose `private.write_admin_audit` it calls. 00174 is in master
+and 00175 is taken by PR #527; the three are independent. Adds `clubs.rejected_at`, `rejected_by` (`ON DELETE SET NULL`
+to `profiles`), `rejection_reason` (10–500 characters) and `rejection_kind` (`REJECTED` or `WITHDRAWN`), with
+checks that the four are set together and never on an approved club. SELECT on the four columns is revoked
+from anon and authenticated; the owner reads them through `my_club()`, the admin through `admin_clubs()`
+(recreated with `rejected_at`, `rejection_kind`, `rejection_reason`, `rejected_by_name`). `guard_club_approval`
+also protects the new columns. New ADMIN-only RPCs (EXECUTE for authenticated): `reject_club(uuid, text)` for a
+pending club (HINT `club_already_approved` otherwise) and `unapprove_club(uuid, text)` for an approved one
+(clears the approval, HINT `club_not_approved` otherwise); a bad reason gets HINT `club_rejection_reason`.
+Both write `club.reject` / `club.unapprove` to the audit log; `approve_club` clears the rejection. After a
+withdrawal the club's offers close through 00177 (`offer_listed` and the enrollment/payment triggers); apply
+00177 with or before 00176.
+See `docs/superpowers/specs/2026-12-15-admin-club-rejection.md`. Isolated test:
+`pwsh -NoProfile -File supabase/tests/admin-club-rejection/run.ps1`.
+
+`00177_club_approval_gate.sql` (branch `codex/fix-unapproved-club-offers`) is NOT applied remotely yet.
+Independent of 00174–00176. Offers of a club with `approved_at IS NULL` (pending, or approval withdrawn) are
+no longer public and take no new enrollment or checkout; offers with `club_id IS NULL` are unchanged.
+Adds `private.offer_club_approved(uuid)` (not executable by clients). Replaces `public.offer_listed` (00116;
+same signature, SECURITY DEFINER, `search_path`, grants) so its public branch also needs an approved club; the
+COACH/CLUB/ADMIN branch and the parent's own-enrollment branch stay, so organizer panels, admin and the parent's
+existing enrollments and payments read as before. Adds `public.enrollment_offer_club_approved(kind, entity_id)`
+(service_role only), used by `validate-enrollment`, `create-enrollment` (including renewals and packages),
+`validate-`/`create-competition-registration`, `create-payment-intent` and `create-checkout-session`, which answer
+409 `{ code: "CLUB_NOT_APPROVED", error: "Clubul organizator nu este aprobat momentan. Înscrierile sunt oprite." }`.
+New BEFORE INSERT triggers `enforce_enrollment_club_approved` on `enrollments` and
+`enforce_payment_club_approved` on `payments` raise 23514 with DETAIL `CLUB_NOT_APPROVED`, so every checkout RPC
+(enrollment batch, competition registration, course renewal) refuses new rows; existing rows are never updated.
+Deploy those six Edge functions after the migration. Isolated test (replays every migration):
+`pwsh -NoProfile -File supabase/tests/club-approval-gate/run.ps1` (`-Baseline` replays without 00177 and
+expects the contract to fail).
+
+`00178_viewer_helpers_active_account.sql` (branch `codex/fix-viewer-active-account`) is NOT applied remotely yet.
+Apply it after 00116 (which created the two helpers) and 00129 (`private.caller_is_active`). It is independent of
+00175–00177: 00177 redefines `offer_listed` but keeps calling the helpers, so either order works. Replaces
+`private.viewer_reads_all_organizers()` and `private.viewer_enrolled_offers()` so both also require
+`private.caller_is_active()`: a disabled (`enabled = false`) or soft-deleted (`deleted_at` set) COACH, CLUB or ADMIN
+no longer reads offers, clubs and coach profiles of organizers without access through `offer_listed`,
+`club_listed` and `coach_listed`, and such a parent no longer reads them through their enrollments. Signatures,
+SECURITY DEFINER, `search_path = ''` and privileges (no EXECUTE for PUBLIC, anon, authenticated) are unchanged;
+the `*_listed` functions, policies and owner branches are not redefined. Real effect today: every organizer has
+access (00163), and with 00177 on master the offers of an unapproved club (`approved_at IS NULL`) are visible
+only through these two branches, so the fix hides those courses, camps, activities and competitions from disabled
+or soft-deleted organizers and parents (a parent's enrolled course stays visible through
+`my_children_course_ids()`, which does not check the account). It also closes the hole for a return of the
+subscription rules. Isolated test (replays every migration; part 1 checks the unapproved club with the master
+rules, part 2 restores the 00107 access rule to create an organizer without access):
+`pwsh -NoProfile -File supabase/tests/viewer-active-account/run.ps1`; `-Baseline` replays without 00178 and
+expects the first failure `unapproved club: inactive organizer 11 reads none of its offers`.
+
+`00179_feedback_push_title_and_not_found.sql` (branch `codex/fix-feedback-push-and-status`) is NOT applied remotely
+yet. Apply it after 00173 and 00175 (both applied remotely); independent of 00176–00178. Replaces
+`private.feedback_push_message` so a camp or course name longer than 60 characters is cut at the last whole word
+(trailing spaces and punctuation dropped, then "…"; when that keeps fewer than 30 characters it is cut at 59), and
+runs of white space become one space; the body still fits the 200 UTF-16 units of dispatch-push. Replaces
+`submit_feedback_answer`, `dismiss_feedback_round`, `set_feedback_answer_hidden` and `admin_delete_feedback_answer`
+so "not found" raises SQLSTATE `PT404` (PostgREST answers HTTP 404) instead of `P0002` (HTTP 500); message and
+HINT are unchanged. Signatures, SECURITY DEFINER, `search_path` and grants are unchanged; types do not change.
+Isolated test: `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`.
+
+`00180_club_resubmit.sql` (branch `codex/feat-club-resubmit`) is NOT applied remotely yet. Apply it after 00176
+(rejection columns, `guard_club_approval`) and 00169/00170 (`private.caller_owns_club`, `audit_logs` use).
+Adds `public.resubmit_club(uuid)` (EXECUTE for authenticated and service_role): the active owner of a rejected
+or withdrawn club (CLUB account or owning coach) moves the current rejection to the new
+`private.club_rejection_history` (RLS on, no client grants, cascades with the club), clears the rejection so
+the club is pending again in the admin list, and writes `audit_logs` action `club.resubmit` with source `owner`
+(no reason text). Errors: `22023/invalid_request`, `PT404/club_not_found`, `42501/club_forbidden`,
+`P0001/club_not_rejected` (pending, already resubmitted, or approved). Replaces `guard_club_approval` with the
+00176 rule plus one exception: the owner may clear a rejection only when the same transaction wrote its history
+row. Types: `resubmit_club` added. Isolated test: `pwsh -NoProfile -File supabase/tests/admin-club-rejection/run.ps1`
+(`resubmit.sql` runs after `contract.sql`).
+
+`00181_feedback_organizer_inbox.sql` (branch `codex/feat-feedback-organizer`) is NOT applied remotely yet. Apply it
+after 00173 (feedback tables, `private.caller_feedback_access`); independent of 00174–00180. Adds
+`private.feedback_offer_reads` (per account and offer, when the account last opened the answers; RLS on, no client
+grants, cascades with the profile), `public.my_offer_feedback_summary()` (offers the caller reads as OWNER or COACH:
+title, visible answers, average, new visible answers since the last visit, latest answer; admin access alone returns
+nothing) and `public.mark_offer_feedback_seen(text, uuid)` (any account with access; 42501 otherwise). Both refuse
+anonymous and inactive accounts. EXECUTE for authenticated and service_role. No existing object changes; both
+functions are added to `database.types.ts`. Isolated test: `pwsh -NoProfile -File
+supabase/tests/camp-course-feedback/run.ps1` (`organizer.sql` runs after `contract.sql`).
 
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a

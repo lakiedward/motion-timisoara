@@ -1,4 +1,5 @@
 import type { AdminCourse } from '@/api/admin'
+import { clubClosed } from '@/features/admin/clubs/club-closed'
 
 export type StatusFilter = 'active' | 'inactive' | 'attention' | 'all'
 export type OrganizerKind = 'club' | 'coach'
@@ -7,6 +8,7 @@ export type OrganizerGroup = {
   key: string
   kind: OrganizerKind
   name: string
+  closed: boolean
   courses: AdminCourse[]
   activeCount: number
   totalCount: number
@@ -97,6 +99,7 @@ export function groupByOrganizer(all: AdminCourse[], visible: AdminCourse[]): Or
       groups.get(org.key) ??
       ({
         ...org,
+        closed: clubClosed(course),
         courses: [],
         activeCount: 0,
         totalCount: 0,

@@ -25,6 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { StatusView } from '@/components/ui/status-view'
 import { useAuth } from '@/lib/auth-context'
 import { CardPaymentsMonthCard } from '@/features/payments/CardPaymentsMonthCard'
+import FeedbackDashboardRow from '@/features/feedback-organizer/FeedbackDashboardRow'
 import { CashPaymentsNotice } from '@/features/payments/CashPaymentsNotice'
 
 export default function ClubDashboard() {
@@ -189,6 +190,7 @@ export default function ClubDashboard() {
               'Unde se țin cursurile',
             )}
           />
+          <FeedbackDashboardRow to={`${base}/pareri`} testId="club-stat-pareri" />
           <DashboardRow
             to={`${base}/stripe`}
             testId="club-stat-stripe"

@@ -1,4 +1,5 @@
 import type { TabaraAdmin } from '@/api/camps-admin'
+import { clubClosed } from '@/features/admin/clubs/club-closed'
 import { fold, type OrganizerKind } from '@/features/admin/courses/course-overview'
 import { campStatus, type CampStatusFilter } from '@/features/camps/list/camp-list'
 import { plural } from '@/lib/plural'
@@ -13,6 +14,7 @@ export type CampOrganizerGroup = {
   key: string
   kind: OrganizerKind
   name: string
+  closed: boolean
   camps: TabaraAdmin[]
   openCount: number
   totalCount: number
@@ -88,7 +90,14 @@ export function groupCampsByOrganizer(
   const groups = new Map<string, CampOrganizerGroup>()
   for (const camp of all) {
     const org = organizerOf(camp)
-    const g = groups.get(org.key) ?? { ...org, camps: [], openCount: 0, totalCount: 0, enrolled: 0 }
+    const g = groups.get(org.key) ?? {
+      ...org,
+      closed: clubClosed(camp),
+      camps: [],
+      openCount: 0,
+      totalCount: 0,
+      enrolled: 0,
+    }
     g.totalCount += 1
     if (campStatus(camp, today) !== 'ended') {
       g.openCount += 1

@@ -1,1 +1,2 @@
 motiontimisoaraApp/patches/*.patch text eol=lf -whitespace
+supabase/tests/**/*.sh text eol=lf

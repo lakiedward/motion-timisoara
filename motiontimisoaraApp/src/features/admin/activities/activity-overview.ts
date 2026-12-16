@@ -1,4 +1,5 @@
 import type { AdminActivity } from '@/api/activities/admin-activities'
+import { clubClosed } from '@/features/admin/clubs/club-closed'
 import { fold } from '@/features/admin/courses/course-overview'
 import { plural } from '@/lib/plural'
 
@@ -11,6 +12,7 @@ export type ActivityGroup = {
   key: string
   kind: ActivityOrganizerKind
   name: string
+  closed: boolean
   activities: AdminActivity[]
   upcomingCount: number
   totalCount: number
@@ -123,6 +125,7 @@ export function groupActivitiesByOrganizer(
     const o = organizerOf(a)
     const g = groups.get(o.key) ?? {
       ...o,
+      closed: clubClosed(a),
       activities: [],
       upcomingCount: totals.get(o.key)?.upcoming ?? 0,
       totalCount: totals.get(o.key)?.total ?? 0,

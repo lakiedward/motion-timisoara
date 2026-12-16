@@ -19,6 +19,7 @@ const SECTION_PREFIXES: [string, string][] = [
   ['/account/announcements', '/account/announcements'],
   ['/account/profile', '/account/profile'],
   ['/account/locatie', '/account'],
+  ['/account/pareri/', '/account'],
 ]
 
 export function activeAccountTab(pathname: string): string | null {

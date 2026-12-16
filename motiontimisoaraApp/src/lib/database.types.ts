@@ -1240,6 +1240,10 @@ export type Database = {
           phone: string | null
           public_email: string | null
           public_email_consent: boolean
+          rejected_at: string | null
+          rejected_by: string | null
+          rejection_kind: string | null
+          rejection_reason: string | null
           stripe_account_id: string | null
           stripe_charges_enabled: boolean
           stripe_onboarding_complete: boolean
@@ -1274,6 +1278,10 @@ export type Database = {
           phone?: string | null
           public_email?: string | null
           public_email_consent?: boolean
+          rejected_at?: string | null
+          rejected_by?: string | null
+          rejection_kind?: string | null
+          rejection_reason?: string | null
           stripe_account_id?: string | null
           stripe_charges_enabled?: boolean
           stripe_onboarding_complete?: boolean
@@ -1308,6 +1316,10 @@ export type Database = {
           phone?: string | null
           public_email?: string | null
           public_email_consent?: boolean
+          rejected_at?: string | null
+          rejected_by?: string | null
+          rejection_kind?: string | null
+          rejection_reason?: string | null
           stripe_account_id?: string | null
           stripe_charges_enabled?: boolean
           stripe_onboarding_complete?: boolean
@@ -1326,6 +1338,13 @@ export type Database = {
             foreignKeyName: "clubs_owner_user_id_fkey"
             columns: ["owner_user_id"]
             isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clubs_rejected_by_fkey"
+            columns: ["rejected_by"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -2589,6 +2608,124 @@ enrollment_monthly_packages: {
             columns: ["child_id"]
             isOneToOne: false
             referencedRelation: "children"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      feedback_answers: {
+        Row: {
+          change_text: string | null
+          created_at: string
+          hidden_at: string | null
+          hidden_by: string | null
+          id: string
+          liked_text: string | null
+          parent_id: string
+          round_id: string
+          score: number
+          value_text: string | null
+          would_recommend: string | null
+        }
+        Insert: {
+          change_text?: string | null
+          created_at?: string
+          hidden_at?: string | null
+          hidden_by?: string | null
+          id?: string
+          liked_text?: string | null
+          parent_id: string
+          round_id: string
+          score: number
+          value_text?: string | null
+          would_recommend?: string | null
+        }
+        Update: {
+          change_text?: string | null
+          created_at?: string
+          hidden_at?: string | null
+          hidden_by?: string | null
+          id?: string
+          liked_text?: string | null
+          parent_id?: string
+          round_id?: string
+          score?: number
+          value_text?: string | null
+          would_recommend?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_answers_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feedback_answers_round_fkey"
+            columns: ["round_id", "parent_id"]
+            isOneToOne: false
+            referencedRelation: "feedback_rounds"
+            referencedColumns: ["id", "parent_id"]
+          },
+        ]
+      }
+      feedback_rounds: {
+        Row: {
+          camp_id: string | null
+          closes_at: string
+          course_id: string | null
+          created_at: string
+          dismissed_at: string | null
+          id: string
+          offer_kind: string
+          opens_at: string
+          parent_id: string
+          round_number: number
+        }
+        Insert: {
+          camp_id?: string | null
+          closes_at: string
+          course_id?: string | null
+          created_at?: string
+          dismissed_at?: string | null
+          id?: string
+          offer_kind: string
+          opens_at: string
+          parent_id: string
+          round_number: number
+        }
+        Update: {
+          camp_id?: string | null
+          closes_at?: string
+          course_id?: string | null
+          created_at?: string
+          dismissed_at?: string | null
+          id?: string
+          offer_kind?: string
+          opens_at?: string
+          parent_id?: string
+          round_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_rounds_camp_id_fkey"
+            columns: ["camp_id"]
+            isOneToOne: false
+            referencedRelation: "camps"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feedback_rounds_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feedback_rounds_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -3908,6 +4045,40 @@ enrollment_monthly_packages: {
         }
         Returns: Json
       }
+      admin_audit_log: {
+        Args: {
+          p_before?: string
+          p_before_id?: string
+          p_entity_type?: string
+          p_limit?: number
+        }
+        Returns: {
+          action: string
+          actor_name: string
+          actor_user_id: string
+          columns: string[]
+          created_at: string
+          entity_id: string
+          entity_type: string
+          id: string
+        }[]
+      }
+      admin_club_invitations: {
+        Args: { p_include_inactive?: boolean }
+        Returns: {
+          club_id: string
+          club_name: string
+          code: string
+          created_at: string
+          created_by_name: string
+          current_uses: number
+          expires_at: string
+          id: string
+          max_uses: number
+          revoked_at: string
+          status: string
+        }[]
+      }
       admin_clubs: {
         Args: never
         Returns: {
@@ -3921,8 +4092,48 @@ enrollment_monthly_packages: {
           id: string
           name: string
           phone: string
+          rejected_at: string
+          rejected_by_name: string
+          rejection_kind: string
+          rejection_reason: string
         }[]
       }
+      admin_delete_feedback_answer: {
+        Args: { p_answer_id: string }
+        Returns: undefined
+      }
+      admin_feedback_answers: {
+        Args: {
+          p_before?: string
+          p_before_id?: string
+          p_hidden_only?: boolean
+          p_limit?: number
+          p_max_score?: number
+          p_offer_kind?: string
+          p_query?: string
+        }
+        Returns: {
+          answer_id: string
+          change_text: string
+          club_id: string
+          club_name: string
+          created_at: string
+          hidden_at: string
+          hidden_by_name: string
+          liked_text: string
+          offer_id: string
+          offer_kind: string
+          offer_title: string
+          parent_id: string
+          parent_name: string
+          round_id: string
+          round_number: number
+          score: number
+          value_text: string
+          would_recommend: string
+        }[]
+      }
+      admin_revoke_club_invitation: { Args: { p_id: string }; Returns: boolean }
       admin_stats: {
         Args: never
         Returns: {
@@ -4113,6 +4324,10 @@ enrollment_monthly_packages: {
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
       delete_my_account: { Args: never; Returns: Json }
       delete_unused_location: { Args: { p_location_id: string }; Returns: string }
+      dismiss_feedback_round: {
+        Args: { p_round_id: string }
+        Returns: undefined
+      }
       enrollment_camp_adult_offer: {
         Args: { p_camp_id: string }
         Returns: Json
@@ -4322,6 +4537,44 @@ enrollment_monthly_packages: {
         Returns: number
       }
       join_club_by_invitation: { Args: { p_code: string }; Returns: Json }
+      list_offer_feedback: {
+        Args: {
+          p_include_hidden?: boolean
+          p_offer_id: string
+          p_offer_kind: string
+        }
+        Returns: {
+          answer_id: string
+          can_moderate: boolean
+          change_text: string
+          created_at: string
+          hidden_at: string
+          liked_text: string
+          offer_answer_count: number
+          offer_average_score: number
+          parent_name: string
+          round_answer_count: number
+          round_average_score: number
+          round_id: string
+          round_number: number
+          score: number
+          value_text: string
+          would_recommend: string
+        }[]
+      }
+      log_admin_action_as: {
+        Args: {
+          p_action: string
+          p_actor: string
+          p_entity_id: string
+          p_entity_type: string
+        }
+        Returns: undefined
+      }
+      mark_offer_feedback_seen: {
+        Args: { p_offer_id: string; p_offer_kind: string }
+        Returns: undefined
+      }
       mark_parent_announcements_seen: {
         Args: { p_as_of: string; p_expected_user_id: string }
         Returns: undefined
@@ -4375,6 +4628,10 @@ enrollment_monthly_packages: {
           phone: string | null
           public_email: string | null
           public_email_consent: boolean
+          rejected_at: string | null
+          rejected_by: string | null
+          rejection_kind: string | null
+          rejection_reason: string | null
           stripe_account_id: string | null
           stripe_charges_enabled: boolean
           stripe_onboarding_complete: boolean
@@ -4391,6 +4648,48 @@ enrollment_monthly_packages: {
       my_club_coach_user_ids: { Args: never; Returns: string[] }
       my_club_ids: { Args: never; Returns: string[] }
       my_covering_club_ids: { Args: never; Returns: string[] }
+      my_feedback_answers: {
+        Args: never
+        Returns: {
+          answer_id: string
+          change_text: string
+          created_at: string
+          liked_text: string
+          offer_id: string
+          offer_kind: string
+          offer_title: string
+          round_id: string
+          round_number: number
+          score: number
+          value_text: string
+          would_recommend: string
+        }[]
+      }
+      my_offer_feedback_summary: {
+        Args: never
+        Returns: {
+          answer_count: number
+          average_score: number
+          last_answer_at: string
+          new_count: number
+          offer_id: string
+          offer_kind: string
+          offer_title: string
+        }[]
+      }
+      my_open_feedback_rounds: {
+        Args: never
+        Returns: {
+          child_names: string[]
+          closes_at: string
+          offer_id: string
+          offer_kind: string
+          offer_title: string
+          opens_at: string
+          round_id: string
+          round_number: number
+        }[]
+      }
       my_profile: {
         Args: never
         Returns: {
@@ -4514,6 +4813,10 @@ enrollment_monthly_packages: {
         }
         Returns: undefined
       }
+      reject_club: {
+        Args: { p_club_id: string; p_reason: string }
+        Returns: undefined
+      }
       respond_to_competition_invitation: {
         Args: { p_accept: boolean; p_competition_id: string }
         Returns: {
@@ -4531,6 +4834,7 @@ enrollment_monthly_packages: {
           isSetofReturn: false
         }
       }
+      resubmit_club: { Args: { p_club_id: string }; Returns: undefined }
       revoke_push_device: { Args: { p_binding_id: string }; Returns: undefined }
       rotate_coach_entrance_code: {
         Args: { p_coach_id?: string }
@@ -4691,6 +4995,10 @@ enrollment_monthly_packages: {
         Returns: undefined
       }
       set_my_push_enabled: { Args: { p_enabled: boolean }; Returns: Json }
+      set_feedback_answer_hidden: {
+        Args: { p_answer_id: string; p_hidden: boolean }
+        Returns: undefined
+      }
       start_course_renewal: {
         Args: {
           p_acceptance: Json
@@ -4706,9 +5014,24 @@ enrollment_monthly_packages: {
         Args: { p_club_id: string; p_coach_user_id: string }
         Returns: boolean
       }
+      submit_feedback_answer: {
+        Args: {
+          p_change_text?: string
+          p_liked_text?: string
+          p_round_id: string
+          p_score: number
+          p_value_text?: string
+          p_would_recommend?: string
+        }
+        Returns: string
+      }
       suma_componentelor_categoriei: {
         Args: { p_components: Json }
         Returns: number
+      }
+      unapprove_club: {
+        Args: { p_club_id: string; p_reason: string }
+        Returns: undefined
       }
       valid_competition_price_snapshot: {
         Args: { p_amount: number; p_currency: string; p_snapshot: Json }
