@@ -194,6 +194,9 @@ test.each([true, false])(
     if (allowCash) {
       expect(screen.getByRole('radio', { name: /Cash, la antrenor/ })).toBeChecked()
     } else {
+      expect(card).not.toBeChecked()
+      expect(screen.queryByRole('radio', { checked: true })).toBeNull()
+      expect(screen.queryByText(/pagina securizată Stripe/)).toBeNull()
       expect(
         screen.getByText(/Nu există o metodă de plată disponibilă pentru această înscriere/),
       ).toBeInTheDocument()

@@ -4492,10 +4492,12 @@ enrollment_monthly_packages: {
           kind: string
           method: string
           offer_title: string
+          organizer_payout_amount: number
           paid_at: string
           participant_name: string
           payer_email: string
           payer_name: string
+          platform_fee_amount: number
           receiver_kind: string
           receiver_name: string
           refunds: Json

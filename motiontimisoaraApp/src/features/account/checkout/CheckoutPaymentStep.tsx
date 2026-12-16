@@ -36,7 +36,7 @@ export function CheckoutPaymentMethods({
           type="radio"
           name="payment-method"
           className={RADIO}
-          checked={method === 'CARD'}
+          checked={method === 'CARD' && cardAvailable}
           disabled={!cardAvailable}
           onChange={() => switchMethod('CARD')}
         />
@@ -48,7 +48,7 @@ export function CheckoutPaymentMethods({
             type="radio"
             name="payment-method"
             className={RADIO}
-            checked={method === 'CASH'}
+            checked={method === 'CASH' && !cashBlocked}
             disabled={cashBlocked}
             onChange={() => switchMethod('CASH')}
           />
@@ -83,7 +83,7 @@ export function CheckoutPaymentStep({
     <section className="space-y-6">
       {summary}
       <CheckoutPaymentMethods {...methods} />
-      {methods.method === 'CARD' ? (
+      {!methods.paymentAvailable ? null : methods.method === 'CARD' ? (
         <PaymentEntry childCount={childCount} />
       ) : (
         <p className="bg-muted text-muted-foreground rounded-xl p-5 text-sm">
