@@ -286,6 +286,19 @@ BEGIN
     IF (SELECT count(*) FROM public.audit_logs WHERE action = 'payment.refund') <> 5 THEN
         RAISE EXCEPTION 'A refund that is already succeeded must not be logged again';
     END IF;
+    UPDATE public.payment_refunds SET status = 'failed' WHERE stripe_refund_id = 're_test1';
+    IF (SELECT count(*) FROM public.audit_logs WHERE action = 'payment.refund_fail') <> 1
+       OR (SELECT metadata ->> 'refund_kind' FROM public.audit_logs WHERE action = 'payment.refund_fail') <> 'failed'
+       OR (SELECT (metadata ->> 'amount')::BIGINT FROM public.audit_logs WHERE action = 'payment.refund_fail') <> 30000
+       OR (SELECT actor_user_id FROM public.audit_logs WHERE action = 'payment.refund_fail') <> '00000000-0000-0000-0000-0000000000a1' THEN
+        RAISE EXCEPTION 'A succeeded refund that Stripe later fails must add a failed row: %',
+            (SELECT jsonb_agg(metadata) FROM public.audit_logs WHERE action = 'payment.refund_fail');
+    END IF;
+    UPDATE public.payment_refunds SET status = 'failed' WHERE stripe_refund_id = 're_test1';
+    UPDATE public.payment_refunds SET status = 'failed' WHERE stripe_refund_id = 're_dash1';
+    IF (SELECT count(*) FROM public.audit_logs WHERE action LIKE 'payment.refund%') <> 6 THEN
+        RAISE EXCEPTION 'A repeated failure or a failed Stripe dashboard refund must not be logged';
+    END IF;
 END;
 $$;
 
@@ -300,8 +313,12 @@ BEGIN
        OR v_row.details <> '{"amount": 34900, "currency": "RON", "method": "CARD", "refund_kind": "total"}'::JSONB THEN
         RAISE EXCEPTION 'The log must show the refund amount and kind: %', row_to_json(v_row);
     END IF;
-    IF (SELECT count(*) FROM public.admin_audit_log(NULL, NULL, 'payments', 50)) <> 4 THEN
-        RAISE EXCEPTION 'The payments filter must return the four payment refunds';
+    IF (SELECT count(*) FROM public.admin_audit_log(NULL, NULL, 'payments', 50)) <> 5 THEN
+        RAISE EXCEPTION 'The payments filter must return the four payment refunds and the failed one';
+    END IF;
+    IF (SELECT details ->> 'refund_kind' FROM public.admin_audit_log(NULL, NULL, 'payments', 50)
+        WHERE action = 'payment.refund_fail') <> 'failed' THEN
+        RAISE EXCEPTION 'The failed refund row must carry its details';
     END IF;
     PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c1', true);
     PERFORM pg_temp.expect_error($q$SELECT * FROM public.admin_audit_log()$q$, '42501');

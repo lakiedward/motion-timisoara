@@ -10,12 +10,15 @@
 --   It runs inside the same transaction as the status change, so it covers every path: a cash refund
 --   (inserted as succeeded), a card refund settled by admin-refund-payment and one settled later by the Stripe
 --   webhook. A failed or pending refund writes nothing; a refund that reaches succeeded twice is logged once,
---   because the trigger only fires when the status changes to succeeded. Refunds made in the Stripe dashboard
+--   because the trigger only fires when the status changes to succeeded. Stripe can report a refund as
+--   succeeded and later as failed (test card 4000 0000 0000 5126, Tudor's QA of #564): that change writes a
+--   second row, payment.refund_fail with refund_kind failed, so the log never shows a refund that did not happen
+--   without the row that cancels it. Refunds made in the Stripe dashboard
 --   (origin STRIPE) have no admin and stay out of the admin log. The reason is not copied: it can hold personal
 --   details, and the payment detail already shows it to the admin.
 -- public.admin_audit_log(...)
 --   Same arguments, checks, rows, order and grants as 00182, plus a last column "details": for payment.refund
---   rows the amount, currency, method and refund_kind; NULL for every other action. The return type changes, so
+--   and payment.refund_fail rows the amount, currency, method and refund_kind; NULL for every other action. The return type changes, so
 --   the function is dropped and created again.
 
 CREATE OR REPLACE FUNCTION private.audit_admin_refund()
@@ -27,11 +30,13 @@ AS $$
 DECLARE
     v_total BIGINT;
     v_refunded BIGINT;
+    v_reversed BOOLEAN;
 BEGIN
-    IF NEW.status <> 'succeeded' OR NEW.origin <> 'ADMIN' OR NEW.admin_user_id IS NULL THEN
+    IF NEW.origin <> 'ADMIN' OR NEW.admin_user_id IS NULL THEN
         RETURN NULL;
     END IF;
-    IF TG_OP = 'UPDATE' AND OLD.status = 'succeeded' THEN
+    v_reversed := TG_OP = 'UPDATE' AND OLD.status = 'succeeded' AND NEW.status IN ('failed', 'canceled');
+    IF NOT v_reversed AND (NEW.status <> 'succeeded' OR (TG_OP = 'UPDATE' AND OLD.status = 'succeeded')) THEN
         RETURN NULL;
     END IF;
 
@@ -51,7 +56,7 @@ BEGIN
 
     PERFORM private.write_admin_audit(
         NEW.admin_user_id,
-        'payment.refund',
+        CASE WHEN v_reversed THEN 'payment.refund_fail' ELSE 'payment.refund' END,
         CASE WHEN NEW.payment_id IS NOT NULL THEN 'payments' ELSE 'subscription_invoices' END,
         coalesce(NEW.payment_id, NEW.subscription_invoice_id),
         jsonb_build_object(
@@ -59,7 +64,10 @@ BEGIN
             'amount', NEW.amount,
             'currency', NEW.currency,
             'method', NEW.method,
-            'refund_kind', CASE WHEN v_total IS NOT NULL AND v_refunded >= v_total THEN 'total' ELSE 'partial' END
+            'refund_kind', CASE
+                WHEN v_reversed THEN 'failed'
+                WHEN v_total IS NOT NULL AND v_refunded >= v_total THEN 'total'
+                ELSE 'partial' END
         )
     );
     RETURN NULL;
@@ -107,7 +115,7 @@ BEGIN
                l.target_entity_id,
                coalesce(ARRAY(SELECT jsonb_array_elements_text(l.metadata -> 'columns')), '{}'),
                l.metadata ->> 'source',
-               CASE WHEN l.action = 'payment.refund' THEN
+               CASE WHEN l.action IN ('payment.refund', 'payment.refund_fail') THEN
                    jsonb_build_object(
                        'amount', l.metadata -> 'amount',
                        'currency', l.metadata -> 'currency',

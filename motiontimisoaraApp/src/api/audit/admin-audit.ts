@@ -8,7 +8,7 @@ export type AdminAuditRefund = {
   amount: number
   currency: string
   method: 'CARD' | 'CASH'
-  kind: 'total' | 'partial'
+  kind: 'total' | 'partial' | 'failed'
 }
 
 export type AdminAuditEntry = {
@@ -38,7 +38,7 @@ function refundFrom(details: Json | undefined): AdminAuditRefund | undefined {
     amount,
     currency: typeof currency === 'string' ? currency : 'RON',
     method: method === 'CASH' ? 'CASH' : 'CARD',
-    kind: kind === 'total' ? 'total' : 'partial',
+    kind: kind === 'total' || kind === 'failed' ? kind : 'partial',
   }
 }
 

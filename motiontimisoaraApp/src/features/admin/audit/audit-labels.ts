@@ -30,6 +30,7 @@ const NAMED_ACTIONS: Record<string, string> = {
   'feedback_answer.unhide': 'Părere afișată din nou',
   'feedback_answer.delete': 'Părere ștearsă',
   'payment.refund': 'Rambursare',
+  'payment.refund_fail': 'Rambursare eșuată în Stripe',
 }
 
 const FEMININE = new Set([
@@ -67,8 +68,14 @@ export function entityLabel(entityType: string) {
   return ENTITY_LABELS[entityType] ?? entityType
 }
 
+const REFUND_LABELS = {
+  total: 'Rambursare totală',
+  partial: 'Rambursare parțială',
+  failed: 'Rambursare eșuată în Stripe',
+} as const
+
 export function actionLabel(entry: Pick<AdminAuditEntry, 'action' | 'entityType' | 'refund'>) {
-  if (entry.refund) return entry.refund.kind === 'total' ? 'Rambursare totală' : 'Rambursare parțială'
+  if (entry.refund) return REFUND_LABELS[entry.refund.kind]
   const named = NAMED_ACTIONS[entry.action]
   if (named) return named
   const operation = OPERATIONS[entry.action.split('.').pop() ?? '']
