@@ -37,6 +37,8 @@ import AdminSportsPage from '@/features/admin/AdminSportsPage'
 import AdminInviteCodesPage from '@/features/admin/AdminInviteCodesPage'
 import AdminAuditPage from '@/features/admin/audit/AdminAuditPage'
 import AdminFeedbackPage from '@/features/admin/feedback/AdminFeedbackPage'
+import OfferFeedbackPage from '@/features/feedback-organizer/OfferFeedbackPage'
+import OrganizerFeedbackPage from '@/features/feedback-organizer/OrganizerFeedbackPage'
 import AdminProfilePage from '@/features/admin/AdminProfilePage'
 import ParentProfilePage from '@/features/account/profile/ParentProfilePage'
 import ClubLayout from '@/features/club/ClubLayout'
@@ -219,6 +221,11 @@ export const router = createBrowserRouter([
               { path: '/coach', element: <CoachDashboard /> },
               { path: '/coach/courses', element: <CoachCoursesPage /> },
               { path: '/coach/announcements', element: <CoachAnnouncementsPage /> },
+              { path: '/coach/pareri', element: <OrganizerFeedbackPage baza="/coach/pareri" /> },
+              {
+                path: '/coach/pareri/:kind/:id',
+                element: <OfferFeedbackPage baza="/coach/pareri" />,
+              },
               { path: '/coach/courses/new', element: <CourseFormPage /> },
               { path: '/coach/courses/:id/edit', element: <CourseFormPage /> },
               { path: '/coach/activities', element: <CoachActivitiesPage /> },
@@ -446,6 +453,11 @@ export const router = createBrowserRouter([
                   { path: '/club/stripe/onboarding/refresh', element: <ClubStripePage /> },
                   { path: '/club/coaches', element: <ClubCoachesPage /> },
                   { path: '/club/announcements', element: <ClubAnnouncementsPage /> },
+                  { path: '/club/pareri', element: <OrganizerFeedbackPage baza="/club/pareri" /> },
+                  {
+                    path: '/club/pareri/:kind/:id',
+                    element: <OfferFeedbackPage baza="/club/pareri" />,
+                  },
                   { path: '/club/attendance', element: <ClubAttendancePage /> },
                   { path: '/club/payments', element: <CashPaymentsPage /> },
                   { path: '/club/courses', element: <ClubCoursesPage /> },

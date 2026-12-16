@@ -44,6 +44,7 @@
     "live-location/target.ts",
     "live-location/transport.ts",
     "moti.ts",
+    "feedback/organizer.ts",
     "feedback/parent.ts"
   ],
   "toolsWithoutSiteFunction": {
@@ -1014,6 +1015,27 @@
     },
     "moti.ts#motiAiEnabled": {
       "excluded": "Moti is in-app help that opens the app's own screens; an assistant connected through MCP works on the data with its own tools and has no screens to open."
+    },
+    "feedback/organizer.ts#offerKindOf": {
+      "excluded": "Helper for the organizer feedback page, without data access."
+    },
+    "feedback/organizer.ts#offerSlugOf": {
+      "excluded": "Helper for the organizer feedback page, without data access."
+    },
+    "feedback/organizer.ts#totalNewFeedback": {
+      "excluded": "Helper for the organizer feedback badge, without data access."
+    },
+    "feedback/organizer.ts#getOfferFeedbackSummary": {
+      "excluded": "Organizer feedback inbox is on the site only. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
+    },
+    "feedback/organizer.ts#getOfferFeedback": {
+      "excluded": "Organizer feedback inbox is on the site only. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
+    },
+    "feedback/organizer.ts#markOfferFeedbackSeen": {
+      "excluded": "Organizer feedback inbox is on the site only. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
+    },
+    "feedback/organizer.ts#setOfferFeedbackHidden": {
+      "excluded": "Organizer feedback inbox is on the site only. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
     },
     "feedback/parent.ts#feedbackErrorCode": {
       "excluded": "Error message helper for the parent feedback form, without data access."
