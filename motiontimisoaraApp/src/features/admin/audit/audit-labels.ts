@@ -1,4 +1,5 @@
 import type { AdminAuditEntry } from '@/api/audit/admin-audit'
+import { formatMoney } from '@/lib/money'
 
 export const ENTITY_LABELS: Record<string, string> = {
   profiles: 'Utilizator',
@@ -13,6 +14,8 @@ export const ENTITY_LABELS: Record<string, string> = {
   locations: 'Locație',
   sports: 'Sport',
   feedback_answers: 'Părere',
+  payments: 'Plată',
+  subscription_invoices: 'Factură abonament',
 }
 
 const NAMED_ACTIONS: Record<string, string> = {
@@ -26,9 +29,18 @@ const NAMED_ACTIONS: Record<string, string> = {
   'feedback_answer.hide': 'Părere ascunsă',
   'feedback_answer.unhide': 'Părere afișată din nou',
   'feedback_answer.delete': 'Părere ștearsă',
+  'payment.refund': 'Rambursare',
 }
 
-const FEMININE = new Set(['coach_profiles', 'activities', 'camps', 'locations', 'feedback_answers'])
+const FEMININE = new Set([
+  'coach_profiles',
+  'activities',
+  'camps',
+  'locations',
+  'feedback_answers',
+  'payments',
+  'subscription_invoices',
+])
 
 const OPERATIONS: Record<string, { masculine: string; feminine: string }> = {
   insert: { masculine: 'adăugat', feminine: 'adăugată' },
@@ -55,13 +67,20 @@ export function entityLabel(entityType: string) {
   return ENTITY_LABELS[entityType] ?? entityType
 }
 
-export function actionLabel(entry: Pick<AdminAuditEntry, 'action' | 'entityType'>) {
+export function actionLabel(entry: Pick<AdminAuditEntry, 'action' | 'entityType' | 'refund'>) {
+  if (entry.refund) return entry.refund.kind === 'total' ? 'Rambursare totală' : 'Rambursare parțială'
   const named = NAMED_ACTIONS[entry.action]
   if (named) return named
   const operation = OPERATIONS[entry.action.split('.').pop() ?? '']
   if (!operation) return entry.action
   const form = FEMININE.has(entry.entityType) ? operation.feminine : operation.masculine
   return `${entityLabel(entry.entityType)} ${form}`
+}
+
+export function refundLine(entry: Pick<AdminAuditEntry, 'refund'>) {
+  if (!entry.refund) return null
+  const method = entry.refund.method === 'CASH' ? 'numerar' : 'card'
+  return `Sumă: ${formatMoney(entry.refund.amount, entry.refund.currency)} · ${method}`
 }
 
 export function actorLabel(entry: Pick<AdminAuditEntry, 'actorName' | 'source'>) {
