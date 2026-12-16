@@ -249,8 +249,30 @@ UPDATE public.camps SET title = repeat(U&'\+01F600', 150)
     WHERE id = (SELECT camp_id FROM public.feedback_rounds WHERE id = public.test_round('CAMP', 7003, 4));
 SELECT public.test_assert((SELECT char_length(p ->> 'body')
         + (SELECT count(*) FROM string_to_table(p ->> 'body', NULL) ch WHERE ascii(ch) > 65535) <= 200
-        AND p ->> 'body' = 'Cum a fost tabăra ' || repeat(U&'\+01F600', 60) || '? Spune-ne în 1 minut.'
+        AND p ->> 'body' = 'Cum a fost tabăra ' || repeat(U&'\+01F600', 59) || '…? Spune-ne în 1 minut.'
     FROM public.test_push_payload(public.test_round('CAMP', 7003, 4), 4) p), 'push: an emoji title is cut so the body fits the 200 UTF-16 units of dispatch-push');
+UPDATE public.camps SET title = 'Tabara de vara pentru copii pasionati de inot si ciclism pentru toata familia'
+    WHERE id = (SELECT camp_id FROM public.feedback_rounds WHERE id = public.test_round('CAMP', 7003, 4));
+SELECT public.test_assert((SELECT p ->> 'body' = 'Cum a fost tabăra Tabara de vara pentru copii pasionati de inot si ciclism…? Spune-ne în 1 minut.'
+    FROM public.test_push_payload(public.test_round('CAMP', 7003, 4), 4) p), 'push: a long name is cut at the last whole word, with no space before the question mark');
+UPDATE public.camps SET title = 'Tabara de vara pentru copii pasionati de inot si ciclism, la mare'
+    WHERE id = (SELECT camp_id FROM public.feedback_rounds WHERE id = public.test_round('CAMP', 7003, 4));
+SELECT public.test_assert((SELECT p ->> 'body' = 'Cum a fost tabăra Tabara de vara pentru copii pasionati de inot si ciclism…? Spune-ne în 1 minut.'
+    FROM public.test_push_payload(public.test_round('CAMP', 7003, 4), 4) p), 'push: punctuation left at the cut is dropped');
+UPDATE public.camps SET title = repeat('a', 70)
+    WHERE id = (SELECT camp_id FROM public.feedback_rounds WHERE id = public.test_round('CAMP', 7003, 4));
+SELECT public.test_assert((SELECT p ->> 'body' = 'Cum a fost tabăra ' || repeat('a', 59) || '…? Spune-ne în 1 minut.'
+    FROM public.test_push_payload(public.test_round('CAMP', 7003, 4), 4) p), 'push: one very long word is cut at 59 characters');
+UPDATE public.camps SET title = repeat('b', 60)
+    WHERE id = (SELECT camp_id FROM public.feedback_rounds WHERE id = public.test_round('CAMP', 7003, 4));
+SELECT public.test_assert((SELECT p ->> 'body' = 'Cum a fost tabăra ' || repeat('b', 60) || '? Spune-ne în 1 minut.'
+    FROM public.test_push_payload(public.test_round('CAMP', 7003, 4), 4) p), 'push: a name of exactly 60 characters is not cut');
+UPDATE public.courses SET name = E'  Curs\n de   inot  '
+    WHERE id = (SELECT course_id FROM public.feedback_rounds WHERE id = public.test_round('COURSE', 2002, 4));
+SELECT public.test_assert((SELECT p ->> 'body' = 'Cum merge cursul Curs de inot? Spune-ne în 1 minut.'
+    FROM public.test_push_payload(public.test_round('COURSE', 2002, 4), 4) p), 'push: runs of white space in the name become one space');
+UPDATE public.courses SET name = 'Curs independent'
+    WHERE id = (SELECT course_id FROM public.feedback_rounds WHERE id = public.test_round('COURSE', 2002, 4));
 UPDATE public.camps SET title = 'Tabara independenta'
     WHERE id = (SELECT camp_id FROM public.feedback_rounds WHERE id = public.test_round('CAMP', 7003, 4));
 SELECT public.test_assert(public.test_push_payload(public.test_round('CAMP', 7003, 4), 7) IS NULL, 'push: a round is never sent to another parent');
@@ -284,7 +306,7 @@ SELECT public.test_assert((SELECT liked_text = repeat('b', 500) AND change_text 
     FROM public.my_feedback_answers() WHERE offer_id = public.test_uuid(7001)), 'submit: texts are trimmed and blanks become NULL');
 SELECT public.test_assert(public.test_try(format('SELECT public.submit_feedback_answer(%L, 2, NULL, %L)', public.test_round('COURSE', 2001, 4), 'mai multe exercitii')) = 'OK', 'submit: P1 answers course B round 1');
 SELECT public.test_act_as(7);
-SELECT public.test_assert(public.test_hint(format('SELECT public.submit_feedback_answer(%L, 5)', public.test_round('COURSE', 2002, 4))) = 'P0002/feedback_round_not_found', 'submit: another parent''s round is not found');
+SELECT public.test_assert(public.test_hint(format('SELECT public.submit_feedback_answer(%L, 5)', public.test_round('COURSE', 2002, 4))) = 'PT404/feedback_round_not_found', 'submit: another parent''s round is not found');
 SELECT public.test_assert(public.test_try(format('SELECT public.submit_feedback_answer(%L, 2)', public.test_round('CAMP', 7002, 7))) = 'OK', 'submit: P2 answers camp A');
 SELECT public.test_assert(public.test_try(format('SELECT public.submit_feedback_answer(%L, 4, NULL, %L, %L)', public.test_round('COURSE', 2003, 7), 'program', 'video')) = 'OK', 'submit: P2 answers course A');
 SELECT public.test_act_as(8);
@@ -320,7 +342,7 @@ DELETE FROM public.feedback_rounds WHERE id IN (public.test_uuid(9901), public.t
 -- Dismiss ("Nu acum").
 SET ROLE authenticated;
 SELECT public.test_act_as(7);
-SELECT public.test_assert(public.test_hint(format('SELECT public.dismiss_feedback_round(%L)', public.test_round('COURSE', 2002, 4))) = 'P0002/feedback_round_not_found', 'dismiss: another parent''s round is not found');
+SELECT public.test_assert(public.test_hint(format('SELECT public.dismiss_feedback_round(%L)', public.test_round('COURSE', 2002, 4))) = 'PT404/feedback_round_not_found', 'dismiss: another parent''s round is not found');
 SELECT public.test_act_as(4);
 SELECT public.test_assert(public.test_try(format('SELECT public.dismiss_feedback_round(%L)', public.test_round('COURSE', 2002, 4))) = 'OK', 'dismiss: P1 dismisses the personal course round');
 SELECT public.test_assert(public.test_count('SELECT * FROM public.my_open_feedback_rounds()') = 1, 'dismiss: the round does not come back in the same round');
@@ -430,6 +452,7 @@ SELECT public.test_act_as(1);
 SELECT public.test_assert(public.test_hint(format('SELECT public.set_feedback_answer_hidden(%L, true)', public.test_answer('CAMP', 7001, 8))) = '42501/feedback_forbidden', 'another club cannot hide');
 SELECT public.test_act_as(2);
 SELECT public.test_assert(public.test_try(format('SELECT public.set_feedback_answer_hidden(%L, true)', public.test_answer('CAMP', 7001, 8))) = 'OK', 'club owner hides an answer');
+SELECT public.test_assert(public.test_hint(format('SELECT public.set_feedback_answer_hidden(%L, true)', public.test_uuid(1))) = 'PT404/feedback_answer_not_found', 'hiding an unknown answer reports not found');
 RESET ROLE;
 CREATE TEMP TABLE test_hidden_snapshot AS
     SELECT hidden_at, hidden_by FROM public.feedback_answers WHERE id = public.test_answer('CAMP', 7001, 8);
@@ -459,7 +482,7 @@ SELECT public.test_assert(public.test_try(format('SELECT public.set_feedback_ans
 SELECT public.test_assert(public.test_try(format('SELECT public.set_feedback_answer_hidden(%L, true)', public.test_answer('COURSE', 2003, 7))) = 'OK', 'admin hiding again is accepted');
 SELECT public.test_assert(public.test_try(format('SELECT public.set_feedback_answer_hidden(%L, false)', public.test_answer('CAMP', 7001, 8))) = 'OK', 'admin showing a visible answer is accepted');
 SELECT public.test_assert(public.test_try(format('SELECT public.admin_delete_feedback_answer(%L)', public.test_answer('CAMP', 7002, 7))) = 'OK', 'admin deletes an answer');
-SELECT public.test_assert(public.test_hint(format('SELECT public.admin_delete_feedback_answer(%L)', public.test_uuid(1))) = 'P0002/feedback_answer_not_found', 'deleting an unknown answer reports not found');
+SELECT public.test_assert(public.test_hint(format('SELECT public.admin_delete_feedback_answer(%L)', public.test_uuid(1))) = 'PT404/feedback_answer_not_found', 'deleting an unknown answer reports not found');
 RESET ROLE;
 SELECT public.test_assert(public.test_answer('CAMP', 7002, 7) IS NULL AND public.test_round('CAMP', 7002, 7) IS NOT NULL, 'the delete removes the answer, not the round');
 SELECT public.test_assert((SELECT count(*) FROM public.audit_logs WHERE action IN ('feedback_answer.hide', 'feedback_answer.delete')

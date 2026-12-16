@@ -381,6 +381,16 @@ rules, part 2 restores the 00107 access rule to create an organizer without acce
 `pwsh -NoProfile -File supabase/tests/viewer-active-account/run.ps1`; `-Baseline` replays without 00178 and
 expects the first failure `unapproved club: inactive organizer 11 reads none of its offers`.
 
+`00179_feedback_push_title_and_not_found.sql` (branch `codex/fix-feedback-push-and-status`) is NOT applied remotely
+yet. Apply it after 00173 and 00175 (both applied remotely); independent of 00176–00178. Replaces
+`private.feedback_push_message` so a camp or course name longer than 60 characters is cut at the last whole word
+(trailing spaces and punctuation dropped, then "…"; when that keeps fewer than 30 characters it is cut at 59), and
+runs of white space become one space; the body still fits the 200 UTF-16 units of dispatch-push. Replaces
+`submit_feedback_answer`, `dismiss_feedback_round`, `set_feedback_answer_hidden` and `admin_delete_feedback_answer`
+so "not found" raises SQLSTATE `PT404` (PostgREST answers HTTP 404) instead of `P0002` (HTTP 500); message and
+HINT are unchanged. Signatures, SECURITY DEFINER, `search_path` and grants are unchanged; types do not change.
+Isolated test: `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
