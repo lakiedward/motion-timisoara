@@ -71,7 +71,7 @@ GRANT UPDATE ON public.payments, public.enrollments TO service_role;
 \i /tmp/migrations/00120_admin_payments_receiver.sql
 \i /tmp/migrations/00124_active_admin_guards.sql
 \i /tmp/migrations/00186_admin_payments_actual_receiver.sql
-\i /tmp/migrations/00190_payment_partial_refund_status.sql
+\i /tmp/migrations/00191_payment_partial_refund_status.sql
 
 INSERT INTO public.profiles (id, role, name, email) VALUES
     ('00000000-0000-0000-0000-0000000000a1', 'ADMIN', 'Laki Admin', 'admin@example.test'),
@@ -359,7 +359,7 @@ INSERT INTO public.payments (id, enrollment_id, method, amount, status, amount_r
     ('00000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-000000000e04', 'CARD', 5000, 'SUCCEEDED', 0, now()),
     ('00000000-0000-0000-0000-0000000000b4', '00000000-0000-0000-0000-000000000e04', 'CARD', 5000, 'PENDING', 0, NULL),
     ('00000000-0000-0000-0000-0000000000b5', '00000000-0000-0000-0000-000000000e04', 'CARD', 5000, 'REFUNDED', 2000, now());
-\i /tmp/migrations/00190_payment_partial_refund_status.sql
+\i /tmp/migrations/00191_payment_partial_refund_status.sql
 DO $$
 BEGIN
     IF (SELECT array_agg(status ORDER BY id) FROM public.payments WHERE id::TEXT LIKE '00000000-0000-0000-0000-0000000000b%')

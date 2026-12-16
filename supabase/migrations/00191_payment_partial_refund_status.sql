@@ -1,7 +1,7 @@
--- 00190 — A partially refunded payment is PARTIAL, a fully refunded one REFUNDED (Tudor's Stripe test, 2026-12-16).
+-- 00191 — A partially refunded payment is PARTIAL, a fully refunded one REFUNDED (Tudor's Stripe test, 2026-12-16).
 --
--- Number 00190: 00186 is the highest number on master; 00187 (PR #556), 00188 (PR #557) and 00189 (PR #559)
--- are taken by open PRs.
+-- Number 00191, reserved in Shared/Motion/migratii-rezervate.md: 00187 (PR #556), 00188 (PR #557), 00189 (PR #559)
+-- and 00190 (PR #564) are taken by open PRs.
 --
 -- Until now private.refresh_refunded_total only switched a payment to REFUNDED when the full amount was refunded,
 -- so a partial refund left payments.status = 'SUCCEEDED' while the admin history showed „Rambursată parțial”.

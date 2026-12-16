@@ -481,7 +481,7 @@ SELECT public.test_assert((SELECT collected FROM public.get_card_payments_month(
 RESET ROLE;
 UPDATE public.payments SET status = 'PARTIAL', amount_refunded = 5000 WHERE id = public.test_uuid(9101);
 SET ROLE authenticated;
-SELECT public.test_assert((SELECT collected FROM public.get_card_payments_month('club')) = 30000, 'a: a partially refunded card payment (00190 PARTIAL) still counts in the month');
+SELECT public.test_assert((SELECT collected FROM public.get_card_payments_month('club')) = 30000, 'a: a partially refunded card payment (00191 PARTIAL) still counts in the month');
 RESET ROLE;
 UPDATE public.payments SET status = 'SUCCEEDED', amount_refunded = 0 WHERE id = public.test_uuid(9101);
 SET ROLE authenticated;
