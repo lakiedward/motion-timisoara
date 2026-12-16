@@ -45,3 +45,29 @@ export function rejectionMeta(club: Pick<AdminClub, 'rejected_at' | 'rejected_by
   const when = DATE.format(new Date(club.rejected_at))
   return club.rejected_by_name ? `${when}, de ${club.rejected_by_name}` : when
 }
+
+export type PreviousRejection = {
+  badge: string
+  resubmittedOn: string
+  decision: string
+  reason: string | null
+}
+
+export function previousRejection(club: AdminClub): PreviousRejection | null {
+  if (club.approved_at || club.rejected_at || !club.resubmitted_at) return null
+  const count = club.resubmit_count ?? 1
+  const label =
+    club.previous_rejection_kind === 'WITHDRAWN' ? 'Aprobare retrasă anterior' : 'Respins anterior'
+  const meta = club.previous_rejected_at
+    ? rejectionMeta({
+        rejected_at: club.previous_rejected_at,
+        rejected_by_name: club.previous_rejected_by_name ?? null,
+      })
+    : ''
+  return {
+    badge: count > 1 ? `Retrimis de ${count} ori` : 'Retrimis la verificare',
+    resubmittedOn: DATE.format(new Date(club.resubmitted_at)),
+    decision: meta ? `${label}: ${meta}` : label,
+    reason: club.previous_rejection_reason ?? null,
+  }
+}

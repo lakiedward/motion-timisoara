@@ -42,6 +42,17 @@ SELECT public.test_assert(public.test_hint($$SELECT public.resubmit_club(public.
 SELECT public.test_act_as(1);
 SELECT public.test_assert((SELECT approved_at IS NULL AND rejected_at IS NULL AND rejection_reason IS NULL FROM public.admin_clubs() WHERE id = public.test_uuid(1002)),
     'resubmit: the admin sees the club pending again');
+SELECT public.test_assert((SELECT previous_rejection_kind = 'WITHDRAWN' AND previous_rejection_reason = 'Datele ANAF tot nu se potrivesc'
+        AND previous_rejected_by_name = 'Admin Unu' AND previous_rejected_at < resubmitted_at AND resubmit_count = 1
+    FROM public.admin_clubs() WHERE id = public.test_uuid(1002)),
+    'previous rejection: the admin sees the old kind, reason, author and when it was resubmitted');
+SELECT public.test_assert((SELECT previous_rejection_kind IS NULL AND previous_rejection_reason IS NULL AND previous_rejected_at IS NULL
+        AND previous_rejected_by_name IS NULL AND resubmitted_at IS NULL AND resubmit_count = 0
+    FROM public.admin_clubs() WHERE id = public.test_uuid(1001)),
+    'previous rejection: a club never resubmitted has no history fields');
+SELECT public.test_act_as(3);
+SELECT public.test_assert(public.test_hint('SELECT * FROM public.admin_clubs()') LIKE '42501/%',
+    'previous rejection: the owner cannot read admin_clubs');
 RESET ROLE;
 SELECT public.test_assert((SELECT count(*) = 1 AND bool_and(rejection_kind = 'WITHDRAWN' AND rejection_reason = 'Datele ANAF tot nu se potrivesc'
         AND rejected_by = public.test_uuid(1) AND resubmitted_by = public.test_uuid(3) AND rejected_at < resubmitted_at)
@@ -62,6 +73,13 @@ SELECT public.test_assert((SELECT count(*) FROM private.club_rejection_history W
     AND (SELECT rejection_kind = 'REJECTED' AND rejection_reason = 'Lipsește certificatul de înregistrare'
          FROM private.club_rejection_history WHERE club_id = public.test_uuid(1002) ORDER BY resubmitted_at DESC, rejected_at DESC LIMIT 1),
     'resubmit: each resubmission keeps its own reason');
+SET ROLE authenticated;
+SELECT public.test_act_as(1);
+SELECT public.test_assert((SELECT previous_rejection_kind = 'REJECTED' AND previous_rejection_reason = 'Lipsește certificatul de înregistrare'
+        AND resubmit_count = 2 AND rejected_at IS NULL
+    FROM public.admin_clubs() WHERE id = public.test_uuid(1002)),
+    'previous rejection: the admin sees the latest one and the number of resubmits');
+RESET ROLE;
 
 SET ROLE authenticated;
 SELECT public.test_act_as(1);

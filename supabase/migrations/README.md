@@ -413,6 +413,16 @@ anonymous and inactive accounts. EXECUTE for authenticated and service_role. No 
 functions are added to `database.types.ts`. Isolated test: `pwsh -NoProfile -File
 supabase/tests/camp-course-feedback/run.ps1` (`organizer.sql` runs after `contract.sql`).
 
+00182 (`codex/feat-admin-audit-owner-resubmit`, PR #541) is held by an open branch.
+
+`00183_admin_clubs_previous_rejection.sql` (branch `codex/feat-admin-club-rejection-history`) is NOT applied
+remotely yet. Apply it after 00180, whose `private.club_rejection_history` it reads; independent of 00181 and
+00182. Drops and recreates `public.admin_clubs()` with the same ADMIN check, rows, order and grants as 00176,
+plus the latest history row of each club: `previous_rejection_kind`, `previous_rejection_reason`,
+`previous_rejected_at`, `previous_rejected_by_name`, `resubmitted_at` and `resubmit_count` (0 without history).
+The admin "De aprobat" list shows them for a resubmitted club. Types: `admin_clubs` returns the six columns.
+Isolated test: `pwsh -NoProfile -File supabase/tests/admin-club-rejection/run.ps1` (checks in `resubmit.sql`).
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
