@@ -1,6 +1,7 @@
 import { z } from "npm:zod@4.3.6";
-import { defineTool } from "../lib/define.ts";
-import { fromDb, ToolError } from "../lib/errors.ts";
+import type { ToolContext } from "../context.ts";
+import { CLUB_PENDING, defineTool } from "../lib/define.ts";
+import { type DbError, fromDb, ToolError } from "../lib/errors.ts";
 import { id, link, requireClubIfClub } from "./shared.ts";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -85,7 +86,42 @@ export const profileTools = [
       return { id: clubId, updated: Object.keys(changes) };
     },
   }),
+  defineTool({
+    name: "resubmit_club",
+    title: "Retrimite clubul la verificare",
+    description:
+      "Pentru un club respins sau cu aprobarea retrasă: după ce ai corectat profilul clubului, îl trimite din nou la verificarea unui administrator Motion, ca butonul „Retrimite la verificare” de pe site. Clubul trece din nou în așteptare.",
+    input: z.object({}),
+    kind: "write",
+    roles: ["CLUB"],
+    run: async (_args, ctx) => {
+      const clubId = requireClubIfClub(ctx)!;
+      const { error } = await ctx.db.rpc("resubmit_club", { p_club_id: clubId });
+      if (error) throw resubmitError(error, ctx);
+      return { id: clubId, resubmitted: true, message: CLUB_RESUBMITTED, approval: CLUB_PENDING };
+    },
+  }),
 ];
+
+export const CLUB_RESUBMITTED = "Clubul a fost retrimis la verificare.";
+export const RESUBMIT_ALREADY = "Clubul a fost deja retrimis la verificare.";
+export const RESUBMIT_FAILED = "Nu am putut retrimite clubul. Încearcă din nou.";
+
+export const RESUBMIT_APPROVED = "Clubul este aprobat, nu trebuie retrimis la verificare.";
+
+export function resubmitError(error: DbError, ctx: Pick<ToolContext, "clubPending" | "clubRejection">): ToolError {
+  switch (error.hint) {
+    case "club_not_rejected":
+      if (ctx.clubRejection) return new ToolError(RESUBMIT_ALREADY, "CLUB_NOT_REJECTED");
+      return new ToolError(ctx.clubPending ? CLUB_PENDING : RESUBMIT_APPROVED, "CLUB_NOT_REJECTED");
+    case "club_forbidden":
+      return new ToolError("Doar proprietarul clubului poate cere o nouă verificare.", "CLUB_FORBIDDEN");
+    case "club_not_found":
+      return new ToolError("Clubul nu există.", "NOT_FOUND");
+    default:
+      return new ToolError(RESUBMIT_FAILED, "RESUBMIT_FAILED");
+  }
+}
 
 export const clubTeamTools = [
   defineTool({
