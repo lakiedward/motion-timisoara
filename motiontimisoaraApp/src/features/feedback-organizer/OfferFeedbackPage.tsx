@@ -24,6 +24,7 @@ import OrganizerFeedbackRow from './OrganizerFeedbackRow'
 import { useFeedbackSummary } from './use-feedback-summary'
 
 const TOUCH = 'h-touch-target min-h-touch-target lg:h-9 lg:min-h-9'
+const FIRST_PAGE = 10
 
 function Stats({ data, kind }: { data: OfferFeedback; kind: FeedbackOfferKind }) {
   if (data.averageScore === null) return null
@@ -73,6 +74,7 @@ export default function OfferFeedbackPage({ baza }: { baza: string }) {
   const kind = offerKindOf(params.kind)
   const id = params.id ?? ''
   const [showHidden, setShowHidden] = useState(false)
+  const [showAll, setShowAll] = useState(false)
   const summary = useFeedbackSummary()
   const offer = summary.data?.find((item) => item.offerKind === kind && item.offerId === id)
   const query = useQuery({
@@ -107,6 +109,7 @@ export default function OfferFeedbackPage({ baza }: { baza: string }) {
   const data = query.data
   const hiddenCount = data?.answers.filter((answer) => answer.hiddenAt).length ?? 0
   const answers = (data?.answers ?? []).filter((answer) => showHidden || !answer.hiddenAt)
+  const shown = showAll ? answers : answers.slice(0, FIRST_PAGE)
 
   return (
     <div className="min-w-0">
@@ -144,7 +147,7 @@ export default function OfferFeedbackPage({ baza }: { baza: string }) {
             />
           ) : (
             <ul className="bg-card divide-y rounded-xl border" aria-label="Păreri primite">
-              {answers.map((answer) => (
+              {shown.map((answer) => (
                 <OrganizerFeedbackRow
                   key={answer.id}
                   answer={answer}
@@ -154,6 +157,17 @@ export default function OfferFeedbackPage({ baza }: { baza: string }) {
                 />
               ))}
             </ul>
+          )}
+          {shown.length < answers.length && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className={`${TOUCH} mt-3 w-full sm:w-auto`}
+              onClick={() => setShowAll(true)}
+            >
+              Vezi toate ({answers.length})
+            </Button>
           )}
           <p className="text-muted-foreground mt-3 text-xs">
             Părerile sunt private. Nu le cita public fără acordul părintelui.

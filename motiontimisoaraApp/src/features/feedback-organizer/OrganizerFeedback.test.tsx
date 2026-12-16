@@ -232,3 +232,20 @@ test('a forbidden offer shows the error and an unknown kind shows a missing page
   expect(screen.getByText('Pagina nu există.')).toBeInTheDocument()
   expect(loadOffer).toHaveBeenCalledTimes(1)
 })
+
+test('a long offer shows the ten newest answers, then all on request', async () => {
+  loadOffer.mockResolvedValue(
+    feedback({
+      answers: Array.from({ length: 12 }, (_, i) =>
+        answer({ id: `a-${i}`, parentName: `Părinte ${i}` }),
+      ),
+    }),
+  )
+  renderAt('/club/pareri/tabara/camp-1')
+  const list = await screen.findByRole('list', { name: 'Păreri primite' })
+  expect(within(list).getAllByRole('listitem')).toHaveLength(10)
+  expect(screen.queryByText('Părinte 10')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Vezi toate (12)' }))
+  expect(within(list).getAllByRole('listitem')).toHaveLength(12)
+  expect(screen.queryByRole('button', { name: /Vezi toate/ })).not.toBeInTheDocument()
+})
