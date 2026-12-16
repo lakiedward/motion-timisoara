@@ -20,6 +20,7 @@ import type { PortalNavItem } from '@/layout/navigation'
 import { usesNativeNavigation } from '@/layout/native/native-runtime'
 import { MotiButton } from '@/features/moti/MotiButton'
 import { PortalViewSwitch } from '@/features/own-club/PortalViewSwitch'
+import FeedbackNavBadge from '@/features/feedback-organizer/FeedbackNavBadge'
 
 export type { PortalNavItem } from '@/layout/navigation'
 
@@ -131,6 +132,7 @@ function NavList({
             >
               <item.icon className="size-4.5" aria-hidden="true" />
               {item.label}
+              {item.badge === 'feedback' ? <FeedbackNavBadge /> : null}
             </NavLink>
           ))}
         </div>
