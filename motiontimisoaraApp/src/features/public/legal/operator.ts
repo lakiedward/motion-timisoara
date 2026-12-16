@@ -8,6 +8,7 @@ export const PRIVACY_EMAIL = 'office@motionromania.ro'
 export const OPERATOR_NAME = 'TITUS CLUB SWIM&FUN S.R.L.'
 export const OPERATOR_CUI = '49252540'
 export const OPERATOR_REG_COM = 'J35/4752/2023'
+export const OPERATOR_ADDRESS_SHORT = 'Str. Arieș nr. 2, Ghiroda, Timiș'
 
 export const OPERATOR_FIELDS: OperatorField[] = [
   { label: 'Denumire', value: OPERATOR_NAME },

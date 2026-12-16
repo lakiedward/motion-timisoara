@@ -1,7 +1,12 @@
 import { Link } from 'react-router-dom'
 
 import { Logo } from '@/components/Logo'
-import { OPERATOR_CUI, OPERATOR_NAME, OPERATOR_REG_COM } from '@/features/public/legal/operator'
+import {
+  OPERATOR_ADDRESS_SHORT,
+  OPERATOR_CUI,
+  OPERATOR_NAME,
+  OPERATOR_REG_COM,
+} from '@/features/public/legal/operator'
 import { NATIVE_BUILD, subscriptionSalesAllowed } from '@/lib/store-compliance'
 
 const GROUPS = [
@@ -75,13 +80,12 @@ export function Footer() {
         <div className="text-muted-foreground mx-auto max-w-7xl space-y-2 px-4 py-6 text-center text-sm">
           <p>© {year} Motion România. Toate drepturile rezervate.</p>
           <p className="text-xs">
-            {OPERATOR_NAME} · CUI {OPERATOR_CUI} · {OPERATOR_REG_COM} · Str. Arieș nr. 2, Ghiroda,
-            Timiș ·{' '}
+            {OPERATOR_NAME} · CUI {OPERATOR_CUI} · {OPERATOR_REG_COM} · {OPERATOR_ADDRESS_SHORT} ·{' '}
             <a
               href="https://anpc.ro"
               target="_blank"
               rel="noreferrer"
-              className="hover:text-foreground min-h-touch-target inline-flex items-center underline underline-offset-4"
+              className="hover:text-foreground min-h-touch-target min-w-touch-target inline-flex items-center justify-center underline underline-offset-4"
             >
               ANPC
             </a>{' '}
