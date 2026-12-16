@@ -31,10 +31,22 @@ export function summarizeClubs(clubs: AdminClub[], courses: AdminCourse[]): Club
     })
 }
 
+const CUI_QUERY = /^\s*(ro)?[\s.-]*\d[\d\s.-]+$/i
+
+function cuiDigits(value: string) {
+  return value.replace(/^\s*ro/i, '').replace(/\D/g, '')
+}
+
 export function matchesClubQuery(club: AdminClub, query: string) {
   const needle = fold(query.trim())
   if (!needle) return true
-  return fold(`${club.name} ${club.city ?? ''} ${club.email ?? ''}`).includes(needle)
+  if (CUI_QUERY.test(query) && club.company_cui) {
+    const digits = cuiDigits(query)
+    if (digits && cuiDigits(club.company_cui).includes(digits)) return true
+  }
+  return fold(
+    `${club.name} ${club.city ?? ''} ${club.email ?? ''} ${club.company_name ?? ''}`,
+  ).includes(needle)
 }
 
 export function filterClubs(clubs: ClubSummary[], filters: ClubFilters) {
