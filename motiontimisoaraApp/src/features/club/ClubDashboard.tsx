@@ -130,7 +130,7 @@ export default function ClubDashboard() {
             testId="club-stat-cursuri"
             icon={GraduationCap}
             label="Cursuri"
-            {...countRowProps(coursesQuery, 'Cursuri', 'Adaugă primul curs', 'Cursurile clubului')}
+            {...countRowProps(coursesQuery, 'Cursuri', 'Creează primul curs', 'Cursurile clubului')}
           />
           <DashboardRow
             to={`${base}/activities`}
@@ -140,7 +140,7 @@ export default function ClubDashboard() {
             {...countRowProps(
               activitiesQuery,
               'Activități',
-              'Adaugă prima activitate',
+              'Creează prima activitate',
               'Evenimente de o zi',
             )}
           />
@@ -149,7 +149,7 @@ export default function ClubDashboard() {
             testId="club-stat-tabere"
             icon={Tent}
             label="Tabere"
-            {...countRowProps(campsQuery, 'Tabere', 'Adaugă prima tabără', 'Taberele clubului')}
+            {...countRowProps(campsQuery, 'Tabere', 'Creează prima tabără', 'Taberele clubului')}
           />
           <DashboardRow
             to={`${base}/competitions`}
@@ -159,7 +159,7 @@ export default function ClubDashboard() {
             {...countRowProps(
               competitionsQuery,
               'Concursuri',
-              'Adaugă primul concurs',
+              'Creează primul concurs',
               'Concursurile clubului',
             )}
           />
