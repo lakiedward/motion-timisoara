@@ -32,6 +32,8 @@ Deno.test("camp-deposit-terms covers both organizer roles", () => {
     assert(steps.includes("nu aplică automat"));
     assert(steps.includes("înainte de bifă"));
     assert(steps.includes("Verifică din nou"));
+    assert(steps.includes("„Reîncearcă” reîncarcă oferta"));
+    assert(steps.includes("selecția copilului și a adultului se păstrează"));
     assert(steps.includes("confirmă din nou"));
   }
 });

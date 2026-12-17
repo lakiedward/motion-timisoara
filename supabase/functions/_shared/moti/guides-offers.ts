@@ -294,6 +294,8 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
       "Apasă „Continuă”, verifică și apasă „Salvează”. Aceste texte nu aplică automat penalități, anulări sau restituiri.",
       "Condițiile completate apar în oferta publică. Părintele poate deschide „Condițiile avansului” înainte de bifă și la confirmare.",
       "Dacă prețul sau condițiile se schimbă, părintele apasă „Verifică din nou”, recitește detaliile actualizate și confirmă din nou.",
+      "Dacă oferta sau eligibilitatea nu se poate verifica, selecția copilului și a adultului se păstrează. Părintele nu poate continua încă.",
+      "„Reîncearcă” reîncarcă oferta și verifică din nou eligibilitatea. După verificare, părintele recitește detaliile și bifează din nou.",
     ],
     path: "/camps",
     label: "Deschide Tabere",

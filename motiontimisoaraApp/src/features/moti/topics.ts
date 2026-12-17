@@ -180,7 +180,10 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
     ((refund && (deposit || camp || /\bce sume se restituie\b/.test(q))) ||
       (/\bretrag\w* participant\w*\b/.test(q) && /\banular\w* de catre organizator\b/.test(q)) ||
       (deadline && (deposit || /\b(restul|soldul)\b/.test(q))) ||
-      (deposit && /\b(conditi\w*|neplat\w*|penalit\w*|retrag\w*|anular\w*|verifica din nou)\b/.test(q)))
+      ((camp || deposit) &&
+        /\b(reincearca|nu am putut (actualiza oferta|verifica eligibilitatea))\b/.test(q)) ||
+      (deposit &&
+        /\b(conditi\w*|neplat\w*|penalit\w*|retrag\w*|anular\w*|verifica din nou)\b/.test(q)))
   )
     return open('camp-deposit-terms')
 

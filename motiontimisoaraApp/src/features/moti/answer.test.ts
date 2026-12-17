@@ -92,6 +92,9 @@ describe.each([coach, club])('camp-deposit-terms offline $role', (context) => {
     'Cum primesc banii înapoi la anularea taberei?',
     'Unde citește părintele condițiile avansului?',
     'Ce fac dacă s-au schimbat condițiile avansului?',
+    'Ce face „Reîncearcă” la înscrierea în tabără?',
+    'Nu am putut actualiza oferta la tabără, pierd selecția?',
+    'Nu am putut verifica eligibilitatea la tabăra cu avans',
     'Cum descriu retragerea participantului pentru tabăra cu avans?',
   ])('%s', async (question) => {
     const ask = vi.fn(async () => ({ status: 'unavailable' as const }))
