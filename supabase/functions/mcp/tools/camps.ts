@@ -3,7 +3,7 @@ import type { ToolContext } from "../context.ts";
 import { defineTool } from "../lib/define.ts";
 import { fromDb, ToolError } from "../lib/errors.ts";
 import { setHeroFromUrl } from "../lib/hero.ts";
-import { currency, deleteOffer, eurRate, heroUrl, id, link, panel, requireClubIfClub, resolveRate } from "./shared.ts";
+import { ageOn, currency, deleteOffer, eurRate, heroUrl, id, link, panel, requireClubIfClub, resolveRate } from "./shared.ts";
 
 const component = z.object({
   name: z.string().trim().min(1).max(120).describe("Ce acoperă suma (ex. Cazare, Masă, Transport)."),
@@ -265,16 +265,23 @@ export const campTools = [
     name: "list_camp_enrollments",
     title: "Înscrierile la o tabără",
     description:
-      "Participanții înscriși (activi sau în așteptare): nume, dată de naștere, copil sau adult, stare. Datele medicale și de contact rămân doar pe site.",
+      "Participanții înscriși (activi sau în așteptare): nume, vârsta copilului la începutul taberei, copil sau adult, stare, data înscrierii. Data nașterii, datele medicale și de contact rămân doar pe site.",
     input: z.object({ campId: id("taberei") }),
     kind: "read",
     roles: ["COACH", "CLUB"],
     run: async ({ campId }, ctx) => {
-      const { data, error } = await ctx.db.from("enrollments")
-        .select("id, status, created_at, child:children(id, name, birth_date), adult:profiles!enrollments_adult_profile_id_fkey(id, name)")
-        .eq("kind", "CAMP").eq("entity_id", campId).in("status", ["ACTIVE", "PENDING"])
-        .order("created_at");
-      if (error) throw fromDb(error);
+      const [camp, enrollments] = await Promise.all([
+        ctx.db.from("camps").select("period_start").eq("id", campId).maybeSingle(),
+        ctx.db.from("enrollments")
+          .select("id, status, created_at, child:children(id, name, birth_date), adult:profiles!enrollments_adult_profile_id_fkey(id, name)")
+          .eq("kind", "CAMP").eq("entity_id", campId).in("status", ["ACTIVE", "PENDING"])
+          .order("created_at"),
+      ]);
+      if (camp.error) throw fromDb(camp.error);
+      if (enrollments.error) throw fromDb(enrollments.error);
+      const start = (camp.data as { period_start?: string | null } | null)?.period_start;
+      const ageDate = start ? new Date(`${start}T00:00:00Z`) : ctx.now();
+      const data = enrollments.data;
       type Row = {
         id: string; status: string; created_at: string;
         child: { id: string; name: string; birth_date: string | null } | null;
@@ -287,7 +294,7 @@ export const campTools = [
           enrolledAt: r.created_at,
           kind: r.child ? "child" : "adult",
           name: r.child?.name ?? r.adult?.name ?? "—",
-          birthDate: r.child?.birth_date ?? null,
+          age: r.child ? ageOn(r.child.birth_date, ageDate) : null,
         })),
         detailsLink: link(ctx, `${panel(ctx)}/camps/${campId}/enrolled`),
       };

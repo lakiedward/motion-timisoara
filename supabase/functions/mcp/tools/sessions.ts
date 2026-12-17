@@ -3,7 +3,7 @@ import type { ToolContext } from "../context.ts";
 import { defineTool } from "../lib/define.ts";
 import { fromDb, ToolError } from "../lib/errors.ts";
 import { civilDateInZone } from "../lib/occurrences.ts";
-import { id, requireClubIfClub } from "./shared.ts";
+import { ageOn, id, requireClubIfClub } from "./shared.ts";
 
 const ATTENDANCE_MESSAGES: Record<string, string> = {
   MANUAL_OVERRIDE: "Prezența a fost modificată manual. Verifică în catalog.",
@@ -25,14 +25,6 @@ export function sessionsAvailable(remaining: number | null, packages: DatedPacka
     .filter((p) => p.valid_from <= sessionDate && sessionDate <= p.valid_until)
     .reduce((sum, p) => sum + (p.sessions - p.sessions_used), 0);
   return Math.max(remaining ?? 0, 0) + dated;
-}
-
-function ageOn(birthDate: string | null, on: Date): number | null {
-  if (!birthDate) return null;
-  const [y, m, d] = birthDate.split("-").map(Number);
-  let age = on.getUTCFullYear() - y;
-  if (on.getUTCMonth() + 1 < m || (on.getUTCMonth() + 1 === m && on.getUTCDate() < d)) age--;
-  return age;
 }
 
 async function counts(ctx: ToolContext, courseIds: string[], occurrenceIds: string[]) {

@@ -884,6 +884,35 @@ Deno.test("through the MCP server a tool for the other account type is refused i
   );
   assert(!JSON.stringify(unknown).includes(COACH_TOOL_FOR_CLUB), "an unknown tool stays the SDK's answer");
 });
+Deno.test("list_camp_enrollments gives the child's age at the camp start, never the birth date", async () => {
+  const tool = (allTools as ToolDef[]).find((t) => t.name === "list_camp_enrollments")!;
+  const rows = [
+    { id: "e1", status: "ACTIVE", created_at: "2026-12-01T10:00:00Z", child: { id: "c1", name: "Ana Pop", birth_date: "2016-07-11" }, adult: null },
+    { id: "e2", status: "PENDING", created_at: "2026-12-02T10:00:00Z", child: { id: "c2", name: "Ion Pop", birth_date: "2016-07-10" }, adult: null },
+    { id: "e3", status: "ACTIVE", created_at: "2026-12-03T10:00:00Z", child: null, adult: { id: "a1", name: "Maria Pop" } },
+  ];
+  const db = (periodStart: string | null) => ({
+    from: (table: string) => {
+      const query = {
+        select: () => query,
+        eq: () => query,
+        in: () => query,
+        order: () => Promise.resolve({ data: rows, error: null }),
+        maybeSingle: () => Promise.resolve({ data: table === "camps" ? { period_start: periodStart } : null, error: null }),
+      };
+      return query;
+    },
+  });
+  const run = async (periodStart: string | null) =>
+    JSON.parse((await runTool(tool, { campId: OWNED_CLUB }, { ...context("COACH"), db: db(periodStart) } as unknown as ToolContext)).content[0].text)
+      .participants as Logged[];
+  const atStart = await run("2027-07-10");
+  assertEquals(atStart.map((p) => [p.name, p.kind, p.age]), [["Ana Pop", "child", 10], ["Ion Pop", "child", 11], ["Maria Pop", "adult", null]]);
+  assert(atStart.every((p) => !("birthDate" in p)), "no birth date leaves the tool");
+  assert(!JSON.stringify(atStart).includes("2016-07"), "no birth date in any field");
+  assertEquals((await run(null)).map((p) => p.age), [10, 10, null]);
+});
+
 Deno.test("card payments ask for the chosen Stripe account only when a coach owns a club", async () => {
   const tool = paymentTools.find((t) => t.name === "get_card_payments_month")! as unknown as ToolDef;
   const calls: unknown[][] = [];
