@@ -119,7 +119,7 @@ FOR EACH ROW EXECUTE FUNCTION private.capture_payment_notice();
 
 CREATE FUNCTION private.capture_schedule_notice() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE offer text; entity uuid;
+DECLARE offer text; entity uuid; batch uuid:=gen_random_uuid();
 BEGIN
  IF TG_TABLE_NAME='course_occurrences' THEN
    offer:='COURSE'; entity:=coalesce(NEW.course_id,OLD.course_id);
@@ -128,14 +128,14 @@ BEGIN
  ELSIF TG_TABLE_NAME='activities' THEN offer:='ACTIVITY'; entity:=NEW.id;
  ELSE offer:='CAMP'; entity:=NEW.id; END IF;
  -- The editor inserts new slots then deletes old ones in a second request.
- -- Group edits for the same offer and recipient within one minute.
+ -- Only group unread edits for the same offer and recipient within one minute.
  PERFORM pg_advisory_xact_lock(hashtextextended('schedule:'||entity::text,0));
- PERFORM private.notify_account(coalesce(ch.parent_id,e.adult_profile_id),'PARENT','schedule',entity::text||':'||txid_current()::text)
+ PERFORM private.notify_account(coalesce(ch.parent_id,e.adult_profile_id),'PARENT','schedule',entity::text||':'||batch::text)
  FROM public.enrollments e LEFT JOIN public.children ch ON ch.id=e.child_id
  WHERE e.kind=offer AND e.entity_id=entity AND e.status='ACTIVE'
    AND NOT EXISTS (SELECT FROM private.notification_inbox n
       WHERE n.recipient=coalesce(ch.parent_id,e.adult_profile_id) AND n.audience='PARENT'
-        AND n.kind='schedule' AND n.event_key LIKE entity::text||':%'
+        AND n.kind='schedule' AND n.read_at IS NULL AND n.event_key LIKE entity::text||':%'
         AND n.created_at>now()-interval '1 minute');
  RETURN NULL;
 END $$;
