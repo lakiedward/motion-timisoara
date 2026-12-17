@@ -45,6 +45,7 @@ import { TERMS_VERSION, acceptanceResetCode } from './checkout-acceptance'
 import { processEnrollmentPayments, paymentResultMessage } from '@/api/payments/process'
 import { startStripeCheckout } from '@/api/payments/checkout-session'
 import {
+  campPaymentPlan,
   orderLines,
   checkoutIsFree,
   checkoutParticipantCount,
@@ -135,17 +136,10 @@ export default function CheckoutWizard({
   const adult = kind === 'CAMP' ? (validation?.adult ?? null) : null
   const selfSelected = includeSelf && !!adult && adult.eligible !== false
   const quotes = [...selected.map(verdictFor), ...(selfSelected ? [adult] : [])]
-  const installments =
-    kind === 'CAMP' && (offering.depositRequired || quotes.some((q) => q?.depositAmount))
-  const validDeposits =
-    !installments ||
-    quotes.every(
-      (q) =>
-        q?.amount === 0 ||
-        (Number.isSafeInteger(q?.depositAmount) &&
-          (q?.depositAmount ?? 0) > 0 &&
-          (q?.depositAmount ?? 0) < (q?.amount ?? 0)),
-    )
+  const { installments, mixed, validDeposits } = campPaymentPlan(
+    kind === 'CAMP' ? quotes : [],
+    !!offering.depositRequired,
+  )
   const allowCash = validation?.allowCash ?? kind !== 'CAMP'
   const cashBlocked =
     selected.some((cid) => verdictFor(cid)?.severity === 'warning') ||
@@ -505,9 +499,11 @@ export default function CheckoutWizard({
         (!pricesReady || (accepted && !hasAccepted)) && (
           <div role="alert" className="text-destructive space-y-2 text-sm">
             <p>
-              {pricesReady
-                ? 'Prețurile s-au schimbat. Revino la Detalii și confirmă suma.'
-                : 'Prețul sau eligibilitatea unui participant nu este disponibilă. Verifică din nou selecția.'}
+              {mixed
+                ? 'Reia plata cu cardul separat de înscrierile cu avans.'
+                : pricesReady
+                  ? 'Prețurile s-au schimbat. Revino la Detalii și confirmă suma.'
+                  : 'Prețul sau eligibilitatea unui participant nu este disponibilă. Verifică din nou selecția.'}
             </p>
             <Button
               variant="outline"

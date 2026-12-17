@@ -497,3 +497,48 @@ test.each(['COURSE', 'ACTIVITY'] as const)(
     expect(mocks.create).not.toHaveBeenCalled()
   },
 )
+
+test.each(['child', 'adult'])(
+  'resume existing %s card payment after deposit configuration',
+  async (who) => {
+    const user = userEvent.setup()
+    const prior = {
+      eligible: true,
+      amount: 40000,
+      currency: 'RON',
+      priceVersion: 'old-card',
+      severity: 'warning',
+      depositAmount: 0,
+    }
+    const current = {
+      eligible: true,
+      amount: 40000,
+      currency: 'RON',
+      priceVersion: 'new-deposit',
+      depositAmount: 10000,
+    }
+    mocks.validate.mockResolvedValue({
+      allowCash: true,
+      cardAvailable: true,
+      capacity: { available: 10 },
+      results: [{ childId: 'bebe', name: 'Bebe', ...(who === 'child' ? prior : current) }],
+      adult: { adultProfileId: 'parent', name: 'Maria', ...(who === 'adult' ? prior : current) },
+    })
+    renderWizard({ depositRequired: true })
+    const child = await screen.findByRole('checkbox', { name: /Bebe/ })
+    const adult = await screen.findByRole('checkbox', { name: /Maria/ })
+    await user.click(child)
+    await user.click(adult)
+    expect(screen.getByText(/Reia plata cu cardul separat/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Continuă' })).toBeDisabled()
+    await user.click(who === 'child' ? adult : child)
+    await user.click(screen.getByRole('button', { name: 'Continuă' }))
+    expect(screen.getByRole('radio', { name: /Card bancar/ })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /Cash, la antrenor/ })).toBeDisabled()
+    await user.click(screen.getByRole('checkbox', { name: /Confirm suma finală/ }))
+    await user.click(screen.getByRole('button', { name: 'Continuă' }))
+    expect(screen.getAllByRole('textbox').length).toBeGreaterThan(0)
+    expect(mocks.checkout).not.toHaveBeenCalled()
+    expect(mocks.create).not.toHaveBeenCalled()
+  },
+)

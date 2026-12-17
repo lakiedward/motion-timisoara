@@ -95,3 +95,22 @@ export function orderLines(
       : []),
   ]
 }
+
+export function campPaymentPlan(
+  quotes: (Pick<ChildValidation, 'amount' | 'depositAmount'> | undefined)[],
+  configured: boolean,
+) {
+  // A prior card payment keeps its explicit zero even if new bookings require a deposit.
+  const paying = quotes.filter((q) => (q?.amount ?? 0) > 0)
+  const installments = paying.some((q) => (q?.depositAmount ?? 0) > 0)
+  const mixed = installments && paying.some((q) => q?.depositAmount === 0)
+  const validDeposits = paying.every((q) => {
+    const part = q?.depositAmount
+    if (part === undefined) return !configured && !installments
+    return (
+      Number.isSafeInteger(part) &&
+      (installments ? part > 0 && part < (q?.amount ?? 0) : part === 0)
+    )
+  })
+  return { installments, mixed, validDeposits }
+}
