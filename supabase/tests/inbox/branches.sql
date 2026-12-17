@@ -40,6 +40,9 @@ BEGIN
    (TABLE actual EXCEPT ALL TABLE wanted) UNION ALL (TABLE wanted EXCEPT ALL TABLE actual)
  ), 'unexpected or missing inbox event';
 END $$;
+-- Seed the future session before enrollment so only the later time change can notify.
+INSERT INTO public.course_occurrences(id,course_id,starts_at,ends_at)
+VALUES(pg_temp.u(55),pg_temp.u(8),now()+interval '1 day',now()+interval '25 hours');
 INSERT INTO public.enrollments(id,kind,entity_id,child_id,status,remaining_sessions,purchased_sessions)
 VALUES(pg_temp.u(12),'COURSE',pg_temp.u(8),pg_temp.u(6),'ACTIVE',0,3),
 (pg_temp.u(22),'ACTIVITY',pg_temp.u(20),pg_temp.u(6),'ACTIVE',0,0),
@@ -85,16 +88,27 @@ UPDATE public.enrollments SET status='CANCELLED' WHERE id=pg_temp.u(41);
 INSERT INTO expected VALUES (1,'cancellation',pg_temp.event(41)),(2,'withdrawal',pg_temp.event(41));
 SELECT pg_temp.check_inbox();
 INSERT INTO public.club_announcements(id,club_id,author_user_id,title,content)
-VALUES(pg_temp.u(51),pg_temp.u(11),pg_temp.u(3),'Test','Test');
+VALUES(pg_temp.u(51),pg_temp.u(11),pg_temp.u(3),'Test','Reducere 25%');
+INSERT INTO public.course_announcements(id,course_id,author_user_id,content)
+VALUES(pg_temp.u(54),pg_temp.u(8),pg_temp.u(2),'Ora schimbata');
 INSERT INTO public.attendance(id,occurrence_id,child_id,status)
-SELECT pg_temp.u(52),id,pg_temp.u(6),'PRESENT' FROM public.course_occurrences WHERE course_id=pg_temp.u(8);
+SELECT pg_temp.u(52),id,pg_temp.u(6),'PRESENT' FROM public.course_occurrences WHERE course_id=pg_temp.u(8) AND ends_at<now();
 INSERT INTO public.feedback_rounds(id,offer_kind,camp_id,parent_id,round_number,opens_at,closes_at)
 VALUES(pg_temp.u(50),'CAMP',pg_temp.u(21),pg_temp.u(1),1,now(),now()+interval '2 days');
-UPDATE private.push_events SET not_before=now() WHERE source_type IN ('club_announcement','feedback_round','attendance');
+UPDATE private.push_events SET not_before=now() WHERE source_type IN ('course_announcement','club_announcement','feedback_round','attendance');
 INSERT INTO expected
 SELECT 1,k,(SELECT id::text FROM private.push_events WHERE source_type=t AND source_id=pg_temp.u(i))
-FROM (VALUES ('announcement','club_announcement',51),('attendance','attendance',52),('feedback','feedback_round',50)) v(k,t,i);
+FROM (VALUES ('attendance','attendance',52),('feedback','feedback_round',50)) v(k,t,i);
 SELECT private.import_notifications();
+SELECT pg_temp.check_inbox();
+SELECT private.import_notifications();
+SELECT pg_temp.check_inbox();
+DO $$ BEGIN
+ ASSERT NOT EXISTS (SELECT FROM private.notification_inbox WHERE kind='announcement');
+END $$;
+UPDATE public.course_occurrences SET starts_at=starts_at+interval '1 hour',ends_at=ends_at+interval '1 hour'
+WHERE id=pg_temp.u(55);
+INSERT INTO expected VALUES (1,'schedule',pg_temp.u(8)::text);
 SELECT pg_temp.check_inbox();
 SELECT private.import_notifications();
 SELECT pg_temp.check_inbox();
@@ -112,4 +126,11 @@ SELECT pg_temp.check_inbox();
 UPDATE public.clubs SET approved_at=NULL;
 INSERT INTO expected VALUES (4,'club_approval',pg_temp.event(11));
 SELECT pg_temp.check_inbox();
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub',pg_temp.u(1)::text,true);
+DO $$ BEGIN
+ ASSERT public.get_parent_announcement_feed()->'items' @>
+   '[{"source":"coach","content":"Ora schimbata"},{"source":"club","content":"Reducere 25%"}]'::jsonb;
+END $$;
+RESET ROLE;
 ROLLBACK;
