@@ -271,7 +271,14 @@ describe('opt-out and account isolation', () => {
     f.deps.write.mockRejectedValueOnce(new Error('storage'))
     f.deps.setEnabled.mockRejectedValueOnce(new Error('offline'))
     await f.coordinator.disable(userA)
+    expect(f.coordinator.getSnapshot()).toMatchObject({ status: 'error', pendingDisable: true })
+    const switched = f.coordinator.retryPendingDisable(userB)
+    const clean = { status: 'disabled', busy: false, pendingDisable: false, error: null }
+    expect(f.coordinator.getSnapshot()).toMatchObject(clean)
+    await switched
+    expect(f.coordinator.getSnapshot()).toMatchObject(clean)
     await f.coordinator.retryPendingDisable(userB)
+    expect(f.coordinator.getSnapshot()).toMatchObject(clean)
     expect(f.deps.setEnabled).toHaveBeenCalledTimes(1)
     await f.coordinator.retryPendingDisable(userA)
     await f.coordinator.retryPendingDisable(userA)

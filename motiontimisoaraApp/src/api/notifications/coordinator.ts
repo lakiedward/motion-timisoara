@@ -245,6 +245,17 @@ export function createPushCoordinator(deps: PushDependencies) {
 
   // Unsupported browsers can still have an outstanding account-wide opt-out.
   async function retryPendingDisable(id: string) {
+    if (userId !== id) {
+      // Reset the visible state before reading storage. Keep other accounts' pending stops.
+      ++version
+      revokeBindings()
+      userId = id
+      session = null
+      binding = null
+      registeredToken = null
+      consumed.clear()
+      publish({ status: 'disabled', busy: false, error: null, pendingDisable: false })
+    }
     const expected = version
     if (!pendingDisables.has(id)) {
       const stored = await deps.read().catch(() => null)
