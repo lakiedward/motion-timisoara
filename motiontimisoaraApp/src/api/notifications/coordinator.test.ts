@@ -246,6 +246,43 @@ describe('opt-out and account isolation', () => {
     expect(f.coordinator.getSnapshot()).toMatchObject({ status: 'error', pendingDisable: true })
   })
 
+  it('retries a lost local marker before restoring a stale binding after reconnect', async () => {
+    f.seed({ binding: { userId: userA, sessionId, bindingId }, pendingDisableUserId: null })
+    f.deps.preferences.mockResolvedValue({ enabled: true })
+    f.deps.write.mockRejectedValueOnce(new Error('storage'))
+    f.deps.setEnabled.mockRejectedValueOnce(new Error('offline'))
+    await f.coordinator.disable(userA)
+    expect(f.saved().binding?.userId).toBe(userA)
+    expect(f.coordinator.getSnapshot().pendingDisable).toBe(true)
+    await f.coordinator.restore(userA)
+    expect(f.deps.setEnabled.mock.calls).toEqual([
+      [active, false],
+      [active, false],
+    ])
+    expect(f.deps.configure).not.toHaveBeenCalled()
+    expect(f.deps.register).not.toHaveBeenCalled()
+    expect(f.saved()).toEqual(EMPTY_PUSH_STATE)
+    expect(f.coordinator.getSnapshot()).toMatchObject({ status: 'disabled', pendingDisable: false })
+    await f.coordinator.restore(userA)
+    expect(f.deps.setEnabled).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps an unwritten opt-out scoped to its owner across account switches', async () => {
+    f.deps.write.mockRejectedValueOnce(new Error('storage'))
+    f.deps.setEnabled.mockRejectedValueOnce(new Error('offline'))
+    await f.coordinator.disable(userA)
+    f.deps.session.mockResolvedValueOnce({ ...active, userId: userB })
+    await f.coordinator.restore(userB)
+    expect(f.deps.setEnabled).toHaveBeenCalledExactlyOnceWith(active, false)
+    f.deps.read.mockRejectedValueOnce(new Error('storage'))
+    await f.coordinator.restore(userA)
+    expect(f.deps.setEnabled.mock.calls).toEqual([
+      [active, false],
+      [active, false],
+    ])
+    expect(f.coordinator.getSnapshot().pendingDisable).toBe(false)
+  })
+
   it('retries the server even when pending local cleanup fails', async () => {
     f.seed({ binding: null, pendingDisableUserId: userA })
     f.deps.clear.mockRejectedValue(new Error('cleanup'))

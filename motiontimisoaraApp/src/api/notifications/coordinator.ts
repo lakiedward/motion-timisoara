@@ -48,6 +48,8 @@ export function createPushCoordinator(deps: PushDependencies) {
   let restoring: { userId: string; version: number; promise: Promise<void> } | null = null
   const listeners = new Set<() => void>()
   const consumed = new Set<string>()
+  // A failed storage write can leave a valid-looking old binding on disk.
+  const pendingDisables = new Set<string>()
 
   function publish(next: Partial<PushSnapshot>) {
     snapshot = { ...snapshot, ...next }
@@ -174,15 +176,20 @@ export function createPushCoordinator(deps: PushDependencies) {
         const active = await deps.session(nextUserId)
         assertCurrent(expected)
         session = active
-        const stored = await deps.read()
+        if (active.userId !== nextUserId) throw new Error('Push session mismatch')
+        const stored = pendingDisables.has(nextUserId)
+          ? { binding: null, pendingDisableUserId: nextUserId }
+          : await deps.read()
         assertCurrent(expected)
         if (stored.pendingDisableUserId === nextUserId) {
+          pendingDisables.add(nextUserId)
           const cleanup = localAttempt(() => deps.clear())
           await deps.setEnabled(active, false)
           if (!(await cleanup)) throw new Error('Pending push cleanup')
           assertCurrent(expected)
           await deps.write({ ...EMPTY_PUSH_STATE })
           assertCurrent(expected)
+          pendingDisables.delete(nextUserId)
           publish({ status: 'disabled', busy: false, error: null, pendingDisable: false })
           return
         }
@@ -223,7 +230,10 @@ export function createPushCoordinator(deps: PushDependencies) {
         await configure(active, stored.binding.bindingId, expected)
       } catch {
         const stored = await deps.read().catch(() => EMPTY_PUSH_STATE)
-        await fail(expected, stored.pendingDisableUserId === nextUserId)
+        await fail(
+          expected,
+          pendingDisables.has(nextUserId) || stored.pendingDisableUserId === nextUserId,
+        )
       }
     })
     restoring = { userId: nextUserId, version: expected, promise }
@@ -234,6 +244,7 @@ export function createPushCoordinator(deps: PushDependencies) {
   }
 
   function enable(nextUserId: string) {
+    if (pendingDisables.has(nextUserId)) return restore(nextUserId)
     const expected = ++version
     userId = nextUserId
     binding = null
@@ -278,6 +289,7 @@ export function createPushCoordinator(deps: PushDependencies) {
   }
 
   function disable(nextUserId: string) {
+    pendingDisables.add(nextUserId)
     const expected = ++version
     userId = nextUserId
     revokeBindings()
@@ -299,6 +311,7 @@ export function createPushCoordinator(deps: PushDependencies) {
         assertCurrent(expected)
         await deps.write({ ...EMPTY_PUSH_STATE })
         assertCurrent(expected)
+        pendingDisables.delete(nextUserId)
         publish({ status: 'disabled', busy: false, error: null, pendingDisable: false })
       } catch {
         if (current(expected)) await fail(expected, true)
