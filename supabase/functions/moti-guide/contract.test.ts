@@ -616,6 +616,20 @@ Deno.test("camp directions name Participanți and keep both search phrases in bo
   }
 });
 
+Deno.test("assistant notification access uses the active profile and both confirmation labels", () => {
+  for (const role of ["COACH", "CLUB"] as const) {
+    const portal = role.toLowerCase();
+    const access = guidesForRole(role).find((g) => g.id === portal + ".assistant-inbox-access");
+    assert(access);
+    assertEquals(access.platforms, ["web"]);
+    assertEquals(access.destination.path, "/" + portal + "/profile");
+    assert(access.steps[0].includes("Asistenți conectați"));
+    assert(access.steps[0].includes(role === "COACH" ? "Profilul meu" : "Profil club"));
+    assert(access.steps[1].includes("Acces oprit") && access.steps[1].includes("Permite accesul la notificări"));
+    assert(access.steps[2].includes("Acces permis") && access.steps[2].includes("Oprește accesul la notificări"));
+  }
+});
+
 Deno.test("web notifications keep history separate from optional browser alerts", () => {
   for (const role of ["COACH", "CLUB"] as const) {
     const guides = guidesForRole(role);

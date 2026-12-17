@@ -68,6 +68,13 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
   ) {
     return notice('Motion nu oferă apeluri video în aplicație.')
   }
+  // Changing an assistant's grant is separate from changing browser permissions.
+  if (
+    /\b(asistent\w*|mcp)\b/.test(q) &&
+    /\b(notificar\w*|acces (oprit|permis)|asistenti conectati)\b/.test(q) &&
+    !/\b(browser\w*|prezent\w*|absent\w*|sms|whatsapp)\b/.test(q)
+  )
+    return open('assistant-inbox-access')
   if (
     /\b(notificar\w*|clopotel\w*|alert[ae]\w*|marche(?:z|aza) (?:pe )?toate ca citite)\b/.test(q) &&
     !/\b(sms|whatsapp|email|trimit\w*|expediez|anunt\w*)\b/.test(q)
