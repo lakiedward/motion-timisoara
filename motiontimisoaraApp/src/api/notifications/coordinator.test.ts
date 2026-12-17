@@ -267,6 +267,23 @@ describe('opt-out and account isolation', () => {
     expect(f.deps.setEnabled).toHaveBeenCalledTimes(2)
   })
 
+  it('only retries an outstanding stop on browsers without push support', async () => {
+    f.deps.write.mockRejectedValueOnce(new Error('storage'))
+    f.deps.setEnabled.mockRejectedValueOnce(new Error('offline'))
+    await f.coordinator.disable(userA)
+    await f.coordinator.retryPendingDisable(userB)
+    expect(f.deps.setEnabled).toHaveBeenCalledTimes(1)
+    await f.coordinator.retryPendingDisable(userA)
+    await f.coordinator.retryPendingDisable(userA)
+    expect(f.deps.setEnabled.mock.calls).toEqual([
+      [active, false],
+      [active, false],
+    ])
+    expect(f.deps.configure).not.toHaveBeenCalled()
+    expect(f.deps.preferences).not.toHaveBeenCalled()
+    expect(f.coordinator.getSnapshot()).toMatchObject({ pendingDisable: false, error: null })
+  })
+
   it('keeps an unwritten opt-out scoped to its owner across account switches', async () => {
     f.deps.write.mockRejectedValueOnce(new Error('storage'))
     f.deps.setEnabled.mockRejectedValueOnce(new Error('offline'))

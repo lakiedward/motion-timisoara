@@ -243,6 +243,18 @@ export function createPushCoordinator(deps: PushDependencies) {
     return promise
   }
 
+  // Unsupported browsers can still have an outstanding account-wide opt-out.
+  async function retryPendingDisable(id: string) {
+    const expected = version
+    if (!pendingDisables.has(id)) {
+      const stored = await deps.read().catch(() => null)
+      if (!current(expected) || stored?.pendingDisableUserId !== id) return
+      pendingDisables.add(id)
+    }
+    if (userId === id && snapshot.busy) return
+    await restore(id)
+  }
+
   function enable(nextUserId: string) {
     if (pendingDisables.has(nextUserId)) return restore(nextUserId)
     const expected = ++version
@@ -429,6 +441,7 @@ export function createPushCoordinator(deps: PushDependencies) {
     clearForSignOut,
     pauseForAuthentication,
     retryRevocations,
+    retryPendingDisable,
     refreshToken,
     consume,
     authorizedPayload,
