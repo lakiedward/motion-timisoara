@@ -21,7 +21,7 @@ export function supabaseEmailStore(db: SupabaseClient): EmailStore {
 
     async subscriptions() {
       const { data, error } = await db.from("subscriptions").select(
-        "id,subscriber_type,coach_user_id,club_id,plan_code,status,trial_end,current_period_end,past_due_since,cancel_at_period_end,stripe_subscription_id,updated_at",
+        "id,subscriber_type,coach_user_id,club_id,plan_code,status,trial_end,current_period_end,past_due_since,cancel_at_period_end,cancellation_recorded_at,stripe_subscription_id,updated_at",
       );
       fail("subscriptions", error);
       return (data ?? []) as EmailSubscription[];
@@ -29,21 +29,26 @@ export function supabaseEmailStore(db: SupabaseClient): EmailStore {
 
     async invoices(since) {
       const { data, error } = await db.from("subscription_invoices").select(
-        "stripe_invoice_id,subscription_id,status,amount,currency,hosted_invoice_url,period_end,paid_at,updated_at",
+        "stripe_invoice_id,subscription_id,status,amount,currency,hosted_invoice_url,period_end,paid_at,first_failed_at,updated_at",
       ).gte("updated_at", since).in("status", ["PAID", "FAILED"]);
       fail("subscription_invoices", error);
       return (data ?? []) as EmailInvoice[];
     },
 
     async recentlyEnded(since) {
-      const { data, error } = await db.from("subscription_email_log").select("subscription_id")
+      const { data, error } = await db.from("subscription_email_log").select("subscription_id,status,updated_at")
         .eq("kind", "SUBSCRIPTION_ENDED").in("status", ["SENT", "PENDING"]).gte("created_at", since);
       fail("subscription_email_log ended", error);
-      return new Set((data ?? []).map((row: { subscription_id: string }) => row.subscription_id));
+      // Stale reservations go through claim's compare-and-swap and attempt cap.
+      const cutoff = Date.now() - STALE_PENDING_MS;
+      return new Set((data ?? [])
+        .filter((row: { status: string; updated_at: string }) =>
+          row.status === "SENT" || !(Date.parse(row.updated_at) < cutoff))
+        .map((row: { subscription_id: string }) => row.subscription_id));
     },
 
     async recipient(subscription) {
-      let userId = subscription.coach_user_id;
+      let userId = subscription.subscriber_type === "COACH" ? subscription.coach_user_id : null;
       let clubName: string | null = null;
       if (subscription.subscriber_type === "CLUB" && subscription.club_id) {
         const { data, error } = await db.from("clubs").select("name,owner_user_id")
@@ -52,12 +57,12 @@ export function supabaseEmailStore(db: SupabaseClient): EmailStore {
         userId = data?.owner_user_id ?? null;
         clubName = data?.name ?? null;
       }
-      if (!userId) return { email: null, name: null, clubName };
-      const { data, error } = await db.from("profiles").select("email,name,enabled").eq("id", userId).maybeSingle();
+      if (!userId) return { email: null, name: null, clubName, isTest: null };
+      const { data, error } = await db.from("profiles").select("email,name,enabled,deleted_at,is_test_account").eq("id", userId).maybeSingle();
       fail("profiles", error);
-      if (!data || data.enabled === false) return { email: null, name: null, clubName };
+      if (!data || data.enabled !== true || data.deleted_at !== null) return { email: null, name: null, clubName, isTest: null };
       const firstName = typeof data.name === "string" ? data.name.trim().split(/\s+/)[0] || null : null;
-      return { email: data.email ?? null, name: firstName, clubName };
+      return { email: data.email ?? null, name: firstName, clubName, isTest: data.is_test_account };
     },
 
     async plan(subscription) {
