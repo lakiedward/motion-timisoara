@@ -887,3 +887,21 @@ Deno.test("the birthday after the maximum is the first ineligible day; a blank m
   equal(enrollmentAgeReason(range, participant, "2026-12-14"), "Vârsta maximă pentru Copil A este de 25 de ani.");
   equal(enrollmentAgeReason({ age_from: null, age_to: null }, { name: "Adult", birth_date: "1950-01-01" }, "2026-12-14"), null);
 });
+
+Deno.test("camp deposits bind the quote, exclude free seats and reject card creation", async () => {
+  const context = fixture();
+  const camp = context.db.tables.camps[0];
+  Object.assign(camp, { deposit_mode: "PERCENT", deposit_value: 25, currency: "EUR", eur_ron_rate_micros: 5123456 });
+  context.db.prices = { "child-a": 10002, "child-b": 0 };
+  context.db.adultPrice = { amount: 10002, currency: "EUR", eur_ron_rate_micros: 5123456 };
+  const data = await (await context.validate()).json();
+  equal([data.cardAvailable, data.results[0].depositAmount, data.results[1].depositAmount, data.adult.depositAmount],
+    [false, 12814, 0, 12814]);
+  const { versions } = await quote(context);
+  equal((await context.create(undefined, versions)).status, 409);
+  camp.deposit_value = 30;
+  equal((await context.create(undefined, versions, { paymentMethod: "CASH" })).status, 409);
+  equal(context.db.attempts.length, 0);
+  const updated = await quote(context);
+  equal((await context.create(undefined, updated.versions, { paymentMethod: "CASH" })).status, 200);
+});

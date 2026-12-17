@@ -7,6 +7,7 @@ import { offerAcceptsEnrollments, subscriptionInactiveBody } from "../_shared/su
 import { requireOfferClubApproved } from "../_shared/club-approval.ts";
 import { createRenewal } from "./renewal.ts";
 import { cardRecipientRefusal } from "../_shared/payment-recipient.ts";
+import { campTerms } from "../_shared/camp-deposit.ts";
 
 interface EnrollmentRequest {
   kind: "COURSE" | "CAMP" | "ACTIVITY";
@@ -197,7 +198,7 @@ export function createEnrollmentHandler({ db: supabaseAdmin, getUser, getUserRol
     } else if (kind === "CAMP") {
       const { data: camp } = await supabaseAdmin
         .from("camps")
-        .select("currency, eur_ron_rate_micros, capacity, allow_cash")
+        .select("currency, eur_ron_rate_micros, capacity, allow_cash, deposit_mode, deposit_value")
         .eq("id", entityId)
         .single();
       if (!camp) {
@@ -308,17 +309,20 @@ export function createEnrollmentHandler({ db: supabaseAdmin, getUser, getUserRol
     if (quotes.some((price) => price.reason)) {
       return enrollmentJson({ error: quotes.find((price) => price.reason)!.reason }, 409);
     }
-    if (quotes.some((price) => body.priceVersions?.[quoteSubjectKey(price)] !== price.priceVersion)) {
+    if (quotes.some((price) => body.priceVersions?.[quoteSubjectKey(price)] !== campTerms(price, offer).priceVersion)) {
       return enrollmentJson({ error: "Prețul s-a schimbat. Revino la Detalii și verifică din nou suma.", code: "PRICE_CHANGED" }, 409);
     }
     if (paymentMethod === "CARD" && quotes.some((price) => (price.amount ?? 0) > 0)) {
+      if (quotes.some((q) => campTerms(q, offer).depositAmount > 0)) {
+        return enrollmentJson({ error: "Avansul se confirmă manual." }, 409);
+      }
       const refusal = await cardRecipientRefusal(supabaseAdmin, kind, entityId);
       if (refusal) return refusal;
     }
 
     const acceptance = await buildCheckoutAcceptance(supabaseAdmin, kind, entityId, body.acceptance);
     const batch = await saveEnrollmentBatch(supabaseAdmin, {
-      parentId: user.id, kind, entityId, paymentMethod, quotes, billingDetails, acceptance,
+      parentId: user.id, kind, entityId, paymentMethod, quotes, offer, billingDetails, acceptance,
     });
     if (paymentMethod === "CASH" && batch.prices.some((price) => price.amount > 0)) {
       await notifyCashEnrollments(supabaseAdmin, batch, { kind, entityId, sessionPackageSize: choice.quantity, children });

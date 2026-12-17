@@ -16,6 +16,7 @@ export interface ExistingEnrollment {
 }
 
 export interface EnrollmentPayment {
+  deposit_amount?: number;
   id: string;
   enrollment_id: string;
   amount: number;
@@ -37,6 +38,8 @@ export interface EnrollmentChildPrice {
 }
 
 export interface EnrollmentOffer {
+  deposit_mode?: string;
+  deposit_value?: number;
   currency: string;
   eur_ron_rate_micros?: number | null;
   price?: number;
@@ -113,7 +116,7 @@ export async function getEnrollmentChildPrices(
     const result = await db
       .from("payments")
       .select(
-        "id, enrollment_id, amount, currency, status, gateway_txn_id, pricing_snapshot",
+        "id, enrollment_id, amount, currency, deposit_amount, status, gateway_txn_id, pricing_snapshot",
       )
       .in("enrollment_id", pendingIds);
     if (result.error) {
@@ -296,7 +299,7 @@ export async function getEnrollmentAdultPrice(
     const result = await db
       .from("payments")
       .select(
-        "id, enrollment_id, amount, currency, status, gateway_txn_id, pricing_snapshot",
+        "id, enrollment_id, amount, currency, deposit_amount, status, gateway_txn_id, pricing_snapshot",
       )
       .in("enrollment_id", pendingIds);
     if (result.error) {
