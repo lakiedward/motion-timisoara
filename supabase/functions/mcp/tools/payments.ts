@@ -23,7 +23,7 @@ export const paymentTools = [
   defineTool({
     name: "confirm_cash_payment",
     title: "Confirmă o plată cash",
-    description: "Confirmă doar plata cash integrală fără avans (deposit_amount zero). Ireversibil: înscrierea devine plătită și părintele e anunțat.",
+    description: "Confirmă plata integrală în numerar fără avans (deposit_amount zero) numai după ce organizatorul confirmă explicit participantul și suma primită. Înscrierea devine plătită. Livrarea notificării nu este garantată.",
     input: z.object({ paymentId: id("plății (din list_cash_payments)") }),
     kind: "destructive",
     openWorld: true,
