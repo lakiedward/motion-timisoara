@@ -32,5 +32,5 @@ The trial end is `trial_end`, or `launch_at + launch_trial_days` for launch-prom
 ## Tradeoffs
 
 - Hourly polling instead of webhook-triggered sending delays a payment email by up to one hour (up to ~12 hours overnight). Accepted for simplicity and safety.
-- Existing SENT and SKIPPED keys stay terminal. Only events from the live cutoff onward qualify. Trial reminders use the 14/3 day threshold, cancellations use the subscription update time, invoices use payment or failure time, and expiration requires a dated end. Undated expirations stay suppressed.
+- Existing SENT and SKIPPED keys stay terminal. Only events from the live cutoff onward qualify. Trial reminders use the 14/3 day threshold, cancellations use the transition recorded by migration 00200 (no backfill), invoices use payment time or first creation for failures, and expiration requires a dated end. Undated expirations stay suppressed.
 - Stripe's hosted invoice page is linked as the payment receipt; the fiscal invoice is a separate flow (#622).

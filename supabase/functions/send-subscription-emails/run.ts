@@ -74,7 +74,7 @@ function eventTime(item: DueEmail, subscription: EmailSubscription): number {
   switch (item.kind) {
     case "TRIAL_ENDS_14": return date - 14 * 86_400_000;
     case "TRIAL_ENDS_3": return date - 3 * 86_400_000;
-    case "CANCELLATION_CONFIRMED": return Date.parse(subscription.updated_at);
+    case "CANCELLATION_CONFIRMED": return Date.parse(subscription.cancellation_recorded_at ?? "");
     default: return date;
   }
 }

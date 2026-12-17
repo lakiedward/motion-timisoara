@@ -3910,6 +3910,7 @@ enrollment_monthly_packages: {
       subscriptions: {
         Row: {
           cancel_at_period_end: boolean
+          cancellation_recorded_at: string | null
           checkout_expires_at: string | null
           checkout_plan_code: string | null
           club_id: string | null
@@ -3931,6 +3932,7 @@ enrollment_monthly_packages: {
         }
         Insert: {
           cancel_at_period_end?: boolean
+          cancellation_recorded_at?: string | null
           checkout_expires_at?: string | null
           checkout_plan_code?: string | null
           club_id?: string | null
@@ -3952,6 +3954,7 @@ enrollment_monthly_packages: {
         }
         Update: {
           cancel_at_period_end?: boolean
+          cancellation_recorded_at?: string | null
           checkout_expires_at?: string | null
           checkout_plan_code?: string | null
           club_id?: string | null
