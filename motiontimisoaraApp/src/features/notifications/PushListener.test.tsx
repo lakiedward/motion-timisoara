@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   invalidate: vi.fn(),
   restore: vi.fn(),
+  retryStop: vi.fn(),
   clear: vi.fn(),
   refreshToken: vi.fn(),
   listeners: new Map<string, Set<Handler>>(),
@@ -49,6 +50,7 @@ vi.mock('@/api/notifications', () => ({
   observePushAuth: () => mocks.unsubscribeAuth,
   pushNotifications: {
     restore: mocks.restore,
+    retryPendingDisable: mocks.retryStop,
     retryRevocations: vi.fn(),
     clearForSignOut: mocks.clear,
     refreshToken: mocks.refreshToken,
@@ -168,6 +170,19 @@ it('leaves one listener per event after StrictMode mounts and removes all on unm
   await waitFor(() =>
     expect([...mocks.listeners.values()].every((set) => set.size === 0)).toBe(true),
   )
+})
+
+it('retries only global stops online for the current unsupported browser account', () => {
+  mocks.supported = false
+  const view = render(<PushListener />)
+  window.dispatchEvent(new Event('online'))
+  mocks.auth = { user: { id: 'club-b', role: 'CLUB' }, loading: false }
+  view.rerender(<PushListener />)
+  window.dispatchEvent(new Event('online'))
+  view.unmount()
+  window.dispatchEvent(new Event('online'))
+  expect(mocks.retryStop.mock.calls).toEqual([['parent-a'], ['parent-a'], ['club-b'], ['club-b']])
+  expect(mocks.restore).not.toHaveBeenCalled()
 })
 
 it('does not attach native listeners or restore push preferences on web', () => {

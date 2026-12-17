@@ -46,7 +46,14 @@ export function PushListener() {
   }, [user, loading])
 
   useEffect(() => {
-    if (!supportsPush() || loading) return
+    if (loading) return
+    if (!supportsPush()) {
+      if (!userId) return
+      const retry = () => void pushNotifications.retryPendingDisable(userId)
+      retry()
+      window.addEventListener('online', retry)
+      return () => window.removeEventListener('online', retry)
+    }
     if ((role === 'PARENT' || supportsWebPush()) && userId) void pushNotifications.restore(userId)
     else {
       pendingTaps.clear()
