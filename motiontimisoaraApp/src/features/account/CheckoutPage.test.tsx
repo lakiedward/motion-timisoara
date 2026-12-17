@@ -64,56 +64,82 @@ vi.mock('@/api/account', async (original) => ({
   getMyChildren: async () => [{ id: 'a', name: 'Ana' }],
 }))
 vi.mock('./checkout/usePaymentAdapter', () => ({ usePaymentAdapter: () => ({ ready: false }) }))
-test('refreshes both the camp and the quote and requests fresh consent after terms change', async () => {
-  utilizator = { id: 'p', role: 'PARENT' }
-  let version = 'v1'
-  api.getCheckoutCamp.mockImplementation(async () => ({
-    id: 'c',
-    title: 'Tabără',
-    deposit_mode: 'PERCENT',
-    deposit_value: 25,
-    deposit_terms: { depositDue: version },
-    deposit_terms_version: version,
-  }))
-  api.validateEnrollment.mockImplementation(async () => ({
-    allowCash: true,
-    capacity: { available: 10 },
-    results: [
-      {
+test.each(['success', 'offer', 'validation'])(
+  'refreshes camp and quote and requires fresh consent after terms change (%s)',
+  async (failure) => {
+    vi.clearAllMocks()
+    utilizator = { id: 'p', role: 'PARENT' }
+    let version = 'v1'
+    api.getCheckoutCamp.mockImplementation(async () => ({
+      id: 'c',
+      title: 'Tabără',
+      deposit_mode: 'PERCENT',
+      deposit_value: 25,
+      deposit_terms: { depositDue: version },
+      deposit_terms_version: version,
+    }))
+    api.validateEnrollment.mockImplementation(async () => ({
+      allowCash: true,
+      capacity: { available: 10 },
+      adult: {
         eligible: true,
-        childId: 'a',
-        amount: 10000,
-        depositAmount: 2500,
+        adultProfileId: 'p',
+        name: 'Maria',
+        amount: 12000,
+        depositAmount: 3000,
         currency: 'RON',
-        priceVersion: 'd'.repeat(64),
+        priceVersion: 'b'.repeat(64),
         depositTermsVersion: version,
       },
-    ],
-  }))
-  const qc = deseneaza('/account/checkout?kind=CAMP&id=c')
-  fireEvent.click(await screen.findByRole('checkbox', { name: /Ana/ }))
-  const next = () => screen.getByRole('button', { name: 'Continuă' })
-  await waitFor(() => expect(next()).toBeEnabled())
-  fireEvent.click(next())
-  const consent = () => screen.getByRole('checkbox', { name: /Confirm suma/ })
-  fireEvent.click(consent())
-  expect(next()).toBeEnabled()
-  version = 'v2'
-  await act(async () => {
-    await qc.invalidateQueries({ queryKey: ['validate-enrollment'] })
-  })
-  expect(await screen.findByText(/condițiile avansului s-au schimbat/)).toBeVisible()
-  expect(next()).toBeDisabled()
-  const calls = api.validateEnrollment.mock.calls.length
-  fireEvent.click(screen.getByRole('button', { name: 'Verifică din nou' }))
-  await waitFor(() => expect(next()).toBeEnabled())
-  expect(api.getCheckoutCamp).toHaveBeenCalledTimes(2)
-  expect(api.validateEnrollment.mock.calls.length).toBeGreaterThan(calls)
-  fireEvent.click(next())
-  fireEvent.click(screen.getByText('Condițiile avansului'))
-  expect(screen.getByText('v2')).toBeVisible()
-  expect(consent()).not.toBeChecked()
-  expect(next()).toBeDisabled()
-  fireEvent.click(consent())
-  expect(next()).toBeEnabled()
-})
+      results: [
+        {
+          eligible: true,
+          childId: 'a',
+          amount: 10000,
+          depositAmount: 2500,
+          currency: 'RON',
+          priceVersion: 'd'.repeat(64),
+          depositTermsVersion: version,
+        },
+      ],
+    }))
+    const qc = deseneaza('/account/checkout?kind=CAMP&id=c')
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Ana/ }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Maria/ }))
+    const next = () => screen.getByRole('button', { name: 'Continuă' })
+    await waitFor(() => expect(next()).toBeEnabled())
+    fireEvent.click(next())
+    const consent = () => screen.getByRole('checkbox', { name: /Confirm suma/ })
+    fireEvent.click(consent())
+    expect(next()).toBeEnabled()
+    version = 'v2'
+    await act(async () => {
+      await qc.invalidateQueries({ queryKey: ['validate-enrollment'] })
+    })
+    expect(await screen.findByText(/condițiile avansului s-au schimbat/)).toBeVisible()
+    expect(next()).toBeDisabled()
+    const calls = api.validateEnrollment.mock.calls.length
+    if (failure === 'offer') api.getCheckoutCamp.mockRejectedValueOnce(new Error('offline'))
+    if (failure === 'validation') api.validateEnrollment.mockRejectedValueOnce(new Error('offline'))
+    fireEvent.click(screen.getByRole('button', { name: 'Verifică din nou' }))
+    if (failure !== 'success') {
+      const retry = await screen.findByRole('button', { name: 'Reîncearcă' })
+      expect(next()).toBeDisabled()
+      for (const name of [/Ana/, /Maria/])
+        expect(screen.getByRole('checkbox', { name })).toBeChecked()
+      fireEvent.click(retry)
+    }
+    await waitFor(() => expect(next()).toBeEnabled())
+    expect(api.getCheckoutCamp).toHaveBeenCalledTimes(failure === 'success' ? 2 : 3)
+    for (const name of [/Ana/, /Maria/])
+      expect(screen.getByRole('checkbox', { name })).toBeChecked()
+    expect(api.validateEnrollment.mock.calls.length).toBeGreaterThan(calls)
+    fireEvent.click(next())
+    fireEvent.click(screen.getByText('Condițiile avansului'))
+    expect(screen.getByText('v2')).toBeVisible()
+    expect(consent()).not.toBeChecked()
+    expect(next()).toBeDisabled()
+    fireEvent.click(consent())
+    expect(next()).toBeEnabled()
+  },
+)

@@ -79,16 +79,24 @@ export function CheckoutHeading({ title, label }: { title: string; label: string
 }
 
 export function CheckoutPriceIssue({
+  failed,
+  offerFailed,
+  error,
   mixed,
   termsChanged,
   pricesReady,
   onAction,
 }: {
+  failed: boolean
+  offerFailed?: boolean
+  error: unknown
   termsChanged: boolean
   mixed: boolean
   pricesReady: boolean
   onAction: () => void
 }) {
+  if (failed)
+    return <CheckoutRefreshIssue offerFailed={offerFailed} error={error} retry={onAction} />
   return (
     <div role="alert" className="text-destructive space-y-2 text-sm">
       <p>
@@ -102,6 +110,33 @@ export function CheckoutPriceIssue({
       </p>
       <Button variant="outline" onClick={onAction}>
         {mixed ? 'Modifică selecția' : 'Verifică din nou'}
+      </Button>
+    </div>
+  )
+}
+
+function CheckoutRefreshIssue({
+  offerFailed,
+  error,
+  retry,
+}: {
+  offerFailed?: boolean
+  error: unknown
+  retry: () => void
+}) {
+  return (
+    <div
+      role="alert"
+      className="border-destructive/40 bg-destructive/5 space-y-2 rounded-lg border p-3 text-sm"
+    >
+      <p className="text-destructive">
+        {offerFailed
+          ? 'Nu am putut actualiza oferta. Verifică din nou înainte de a continua.'
+          : 'Nu am putut verifica eligibilitatea: ' +
+            (error instanceof Error ? error.message : 'încearcă din nou.')}
+      </p>
+      <Button type="button" variant="outline" size="sm" onClick={retry}>
+        Reîncearcă
       </Button>
     </div>
   )

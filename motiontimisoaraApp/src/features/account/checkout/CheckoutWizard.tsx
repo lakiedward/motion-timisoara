@@ -63,7 +63,11 @@ export default function CheckoutWizard({
   kind,
   offering,
   initialMethod,
+  offerFailed,
+  refreshingOffer,
 }: {
+  offerFailed?: boolean
+  refreshingOffer?: boolean
   kind: EnrollmentKind
   offering: Offering
   initialMethod: PaymentMethod
@@ -129,10 +133,6 @@ export default function CheckoutWizard({
     enabled: kind === 'CAMP' || childIds.length > 0,
   })
 
-  function refreshOffer() {
-    void qc.invalidateQueries({ queryKey: ['checkout-offering'] })
-    void refetchValidation()
-  }
   const verdictFor = (childId: string) => validation?.results.find((r) => r.childId === childId)
   const adult = kind === 'CAMP' ? (validation?.adult ?? null) : null
   const selfSelected = includeSelf && !!adult && adult.eligible !== false
@@ -167,7 +167,9 @@ export default function CheckoutWizard({
   const priceFor = (childId: string) => verdictFor(childId)?.amount
   const childrenPriced = selected.every((childId) => quoteIsPriced(verdictFor(childId)))
   const adultPriced = !selfSelected || quoteIsPriced(adult)
-  const priced = validationReady && childrenPriced && adultPriced
+  const failed = Boolean(offerFailed || validationFailed)
+  const refreshing = refreshingOffer || validationFetching
+  const priced = !refreshing && !offerFailed && validationReady && childrenPriced && adultPriced
   const termsChanged = priced && !termsMatch(quotes, offering)
   const pricesReady = priced && validDeposits && !termsChanged
   const participantCount = checkoutParticipantCount(selected, selfSelected)
@@ -406,18 +408,6 @@ export default function CheckoutWizard({
             </>
           )}
 
-          {validationFailed && (
-            <div className="border-destructive/40 bg-destructive/5 space-y-2 rounded-lg border p-3 text-sm">
-              <p className="text-destructive">
-                Nu am putut verifica eligibilitatea:{' '}
-                {validationError instanceof Error ? validationError.message : 'încearcă din nou.'}
-              </p>
-              <Button type="button" variant="outline" size="sm" onClick={refreshOffer}>
-                Reîncearcă
-              </Button>
-            </div>
-          )}
-
           {validation && !capacityOk && (
             <p className="text-destructive text-sm">
               Locuri insuficiente: mai sunt {validation.capacity.available}, ai nevoie de{' '}
@@ -484,23 +474,28 @@ export default function CheckoutWizard({
             switchMethod={switchMethod}
           />
         ))}
-      {!validationFetching &&
-        participantCount > 0 &&
-        (!pricesReady || (accepted && !hasAccepted)) && (
+      {!refreshing &&
+        (failed || (participantCount > 0 && (!pricesReady || (accepted && !hasAccepted)))) && (
           <CheckoutPriceIssue
+            failed={failed}
+            offerFailed={offerFailed}
+            error={validationError}
             termsChanged={termsChanged}
-            mixed={mixed && validationReady}
+            mixed={mixed && !failed}
             pricesReady={pricesReady}
             onAction={() => {
-              setStep(pricesReady ? 1 : 0)
               setAccepted(false)
-              if (mixed && validationReady) {
+              setStep(pricesReady ? 1 : 0)
+              if (mixed && !failed) {
                 requestAnimationFrame(() =>
                   participants.current
                     ?.querySelector<HTMLInputElement>('input[data-deposit]:checked')
                     ?.focus(),
                 )
-              } else refreshOffer()
+              } else {
+                void qc.invalidateQueries({ queryKey: ['checkout-offering'] })
+                void refetchValidation()
+              }
             }}
           />
         )}

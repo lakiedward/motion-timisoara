@@ -70,6 +70,7 @@ export default function CheckoutPage() {
 
   const {
     data: offering,
+    isFetching,
     isLoading,
     isError,
     refetch,
@@ -154,7 +155,7 @@ export default function CheckoutPage() {
       </div>
     )
   }
-  if (isError) {
+  if (isError && (!offering || kind !== 'CAMP')) {
     return (
       <StatusView
         state="error"
@@ -189,6 +190,8 @@ export default function CheckoutPage() {
   return (
     <CheckoutWizard
       key={`${kind}:${offering.id}`}
+      offerFailed={isError}
+      refreshingOffer={kind === 'CAMP' && isFetching}
       kind={kind}
       offering={offering}
       initialMethod={readMethod(params.get('payment'))}
