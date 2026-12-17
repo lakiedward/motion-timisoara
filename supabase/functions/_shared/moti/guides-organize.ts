@@ -568,6 +568,24 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     label: "Deschide panoul",
   })),
   ...bothPortals((portal) => ({
+    key: "assistant-disconnect",
+    category: "Profil",
+    screens: ["profile"],
+    webOnly: true,
+    title: "Cum deconectez un asistent?",
+    answer: "Deconectarea îi oprește imediat accesul la cont. Dacă vrei să oprești doar accesul la notificări, apasă „Acces permis” și alege „Oprește accesul la notificări”.",
+    phrases: ["deconectez un asistent", "elimin un asistent conectat", "scot asistentul din cont"],
+    steps: [
+      portal === "coach"
+        ? "Deschide „Profilul meu” și mergi la „Asistenți conectați”."
+        : "Deschide „Profil club” și mergi la „Asistenți conectați”.",
+      "Lângă asistentul dorit, apasă „Deconectează”. Pe ecrane mici apare doar pictograma cu lanțul rupt.",
+      "Verifică numele din fereastra de confirmare și apasă „Deconectează”. Îl poți conecta din nou din aplicația lui.",
+    ],
+    path: "/profile",
+    label: portal === "coach" ? "Profilul meu" : "Deschide Profil club",
+  })),
+  ...bothPortals((portal) => ({
     key: "assistant-inbox-access",
     category: "Notificări",
     screens: ["profile"],

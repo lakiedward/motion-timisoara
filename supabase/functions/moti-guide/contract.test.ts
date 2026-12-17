@@ -616,6 +616,18 @@ Deno.test("camp directions name Participanți and keep both search phrases in bo
   }
 });
 
+Deno.test("disconnecting an assistant has its own web guide and confirmation", () => {
+  for (const role of ["COACH", "CLUB"] as const) {
+    const portal = role.toLowerCase();
+    const guide = guidesForRole(role).find((g) => g.id === portal + ".assistant-disconnect");
+    assert(guide);
+    assertEquals(guide.platforms, ["web"]);
+    assertEquals(guide.destination.path, "/" + portal + "/profile");
+    assert(guide.steps[0].includes("Asistenți conectați"));
+    assert(guide.steps[1].includes("Deconectează") && guide.steps[2].includes("Deconectează"));
+  }
+});
+
 Deno.test("assistant notification access uses the active profile and both confirmation labels", () => {
   for (const role of ["COACH", "CLUB"] as const) {
     const portal = role.toLowerCase();

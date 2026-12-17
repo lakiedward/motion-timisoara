@@ -127,6 +127,10 @@ describe('acting as club', () => {
 describe.each([coach, club])('Web notifications for $role', (context) => {
   test.each([
     'Cum dau asistentului acces la notificari?',
+    'Cum acord acces unui asistent la notificări în browser?',
+    'Cum permit unui asistent să citească notificările în browser?',
+    'Cum dau voie asistentului să vadă notificările în browser?',
+    'Cum opresc accesul la notificări fără să deconectez asistentul?',
     'Cum opresc accesul asistentului la notificari?',
     'Cum retrag accesul unui asistent la notificări?',
     'Cum retrag accesul asistentului la notificări în browser?',
@@ -147,6 +151,9 @@ describe.each([coach, club])('Web notifications for $role', (context) => {
   })
 
   test.each([
+    ['Cum deconectez un asistent?', 'assistant-disconnect'],
+    ['Cum deconectez complet asistentul din browser?', 'assistant-disconnect'],
+    ['Cum elimin un asistent conectat?', 'assistant-disconnect'],
     ['Cum opresc alertele în browser?', 'browser-alerts'],
     ['Cum citesc notificările?', 'notifications'],
     ['Unde văd notificările?', 'notifications'],
