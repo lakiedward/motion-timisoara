@@ -30,7 +30,11 @@ test('formularul e un Card plat cu titlul „Anunț nou” și unde ajunge anun�
   expect(card.className).toContain('rounded-xl')
   expect(card.className).not.toContain('shadow')
   expect(screen.getByText('Anunț nou')).toBeInTheDocument()
-  expect(screen.getByText('Ajunge la părinți în aplicație și ca notificare.')).toBeInTheDocument()
+  expect(
+    screen.getByText(
+      'Părinții văd mesajul în „Anunțuri”. Pentru a-i anunța pe web că s-a schimbat ora, modifică programul în Motion.',
+    ),
+  ).toBeInTheDocument()
 })
 
 test('erorile au iconița de alertă și cursorul merge pe primul câmp greșit', async () => {

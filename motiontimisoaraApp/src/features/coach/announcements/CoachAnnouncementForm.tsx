@@ -71,7 +71,8 @@ export default function CoachAnnouncementForm({ courses, onPublished, onCancel }
       <CardHeader>
         <CardTitle className="font-display text-lg">Anunț nou</CardTitle>
         <CardDescription>
-          Ajunge la părinții copiilor înscriși la curs, în aplicație și ca notificare.
+          Părinții copiilor înscriși la curs văd mesajul în „Anunțuri”. Pentru a-i anunța pe web că
+          s-a schimbat ora, modifică programul în Motion.
         </CardDescription>
       </CardHeader>
       <CardContent>

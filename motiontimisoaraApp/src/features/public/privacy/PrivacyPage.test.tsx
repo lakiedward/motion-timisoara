@@ -196,3 +196,10 @@ describe('PrivacyPage v1.5', () => {
     )
   })
 })
+
+it('separă programul de mesajele libere în istoricul părintelui', () => {
+  renderPage()
+  const item = screen.getByText(/ca părinte, actualizări despre înscrieri/)
+  expect(item).toHaveTextContent('anulări, program, prezență')
+  expect(item).not.toHaveTextContent(/anunțuri/)
+})

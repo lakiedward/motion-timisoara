@@ -179,7 +179,7 @@ test('cardul spune când un anunț e programat sau a expirat', () => {
   expect(programat).toHaveTextContent('Apare pe 24.10.2099, 09:00')
   expect(
     within(programat).getByText(
-      'Părinții încă nu văd anunțul. Notificarea pleacă la data publicării.',
+      'Anunțul devine vizibil la data publicării, fără notificare web.',
     ),
   ).toBeInTheDocument()
   const expirat = screen.getByRole('heading', { name: 'Expirat' }).closest('article')!

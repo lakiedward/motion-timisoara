@@ -117,7 +117,7 @@ export function ClubAnnouncementCard({
         </p>
       ) : stare === 'scheduled' ? (
         <p className="text-muted-foreground text-sm">
-          Părinții încă nu văd anunțul. Notificarea pleacă la data publicării.
+          Anunțul devine vizibil la data publicării, fără notificare web.
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2 border-t pt-3">
