@@ -78,6 +78,30 @@ describe('features Motion does not have', () => {
   )
 })
 
+describe.each([coach, club])('camp-deposit-terms offline $role', (context) => {
+  test.each([
+    'Unde completez condițiile avansului?',
+    'Până când se plătește restul?',
+    'Cum stabilesc termenul avansului?',
+    'Cum stabilesc ce sume se restituie la anularea taberei?',
+    'Până când se plătește avansul?',
+    'Ce se întâmplă cu locul dacă o tranșă nu este plătită la timp?',
+    'Cum se rambursează avansul?',
+    'Ce sume se restituie, de către cine, cum și când?',
+    'Retragerea participantului și anularea de către organizator',
+    'Cum primesc banii înapoi la anularea taberei?',
+    'Unde citește părintele condițiile avansului?',
+    'Ce fac dacă s-au schimbat condițiile avansului?',
+    'Cum descriu retragerea participantului pentru tabăra cu avans?',
+  ])('%s', async (question) => {
+    const ask = vi.fn(async () => ({ status: 'unavailable' as const }))
+    const answer = await answerWith(question, context, ask)
+    expect(answer.kind).toBe('guide')
+    expect(ids(answer)).toEqual([context.role.toLowerCase() + '.camp-deposit-terms'])
+    expect(ask).not.toHaveBeenCalled()
+  })
+})
+
 describe.each([coach, club])('camp deposits $role', (context) => {
   test.each([
     ['Cum cer avans la tabără?', 'camp-deposit'],
