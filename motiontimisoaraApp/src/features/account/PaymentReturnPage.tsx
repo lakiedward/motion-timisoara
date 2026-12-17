@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { EnrollmentRequestError } from '@/api/checkout'
 import {
   EnrollmentPaymentUnavailableError,
+  enrollmentPaid,
   expiredCardPayment,
   getEnrollmentPayments,
 } from '@/api/payments/enrollments'
@@ -35,12 +36,9 @@ export default function PaymentReturnPage() {
     enabled: ids.length > 0,
     retry: false,
     refetchInterval: (query) =>
-      query.state.status === 'error' ||
-      query.state.data?.every((row) => row.payments[0].status === 'SUCCEEDED')
-        ? false
-        : 2000,
+      query.state.status === 'error' || query.state.data?.every(enrollmentPaid) ? false : 2000,
   })
-  const paid = Boolean(payments.data?.every((row) => row.payments[0].status === 'SUCCEEDED'))
+  const paid = Boolean(payments.data?.every(enrollmentPaid))
 
   useEffect(() => {
     if (result !== 'reusita') return

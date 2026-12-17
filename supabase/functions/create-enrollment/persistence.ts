@@ -17,7 +17,7 @@ export async function completedEnrollmentPrices(
     const payments = result.data?.filter((row) => row.enrollment_id === enrollment.id) ?? [];
     const payment = payments[0];
     const free = payment?.amount === 0;
-    if (payments.length !== 1 || payment.status !== "SUCCEEDED" || !payment.pricing_snapshot ||
+    if (payments.length !== 1 || !["SUCCEEDED", "PARTIAL"].includes(payment.status) || !payment.pricing_snapshot ||
       (!free && (payment.method !== "CARD" || !payment.gateway_txn_id))) {
       throw enrollmentJson({ error: "Înscrierea este deja procesată. Verifică în Înscrieri." }, 409);
     }

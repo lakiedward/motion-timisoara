@@ -16,7 +16,8 @@ export const paymentTools = [
       const { data, error } = await ctx.db.rpc("get_cash_payments");
       if (error) throw fromDb(error, "Nu am putut încărca plățile cash.");
       const rows = (data ?? []) as { status: string }[];
-      return { payments: status === "ALL" ? rows : rows.filter((r) => r.status === status) };
+      const wanted = status === "SUCCEEDED" ? ["SUCCEEDED", "PARTIAL"] : [status];
+      return { payments: status === "ALL" ? rows : rows.filter((r) => wanted.includes(r.status)) };
     },
   }),
   defineTool({

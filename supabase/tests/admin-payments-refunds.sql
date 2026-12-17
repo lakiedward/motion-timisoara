@@ -86,6 +86,22 @@ $$;
 REVOKE ALL ON FUNCTION private.write_admin_audit(UUID, TEXT, TEXT, UUID, JSONB) FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO service_role;
 GRANT UPDATE ON public.payments, public.enrollments TO service_role;
+CREATE FUNCTION public.save_enrollment_batch(p_parent UUID, p_kind TEXT, p_entity UUID, p_method TEXT, p_quotes JSONB, p_billing JSONB)
+RETURNS JSONB
+LANGUAGE plpgsql
+AS $stub$
+DECLARE
+    v_payment public.payments;
+    v_snapshot JSONB;
+BEGIN
+            IF p_kind IS NOT NULL THEN
+                IF v_payment.id IS NULL OR v_payment.status <> 'SUCCEEDED' OR v_snapshot IS NULL THEN
+                    RETURN NULL;
+                END IF;
+            END IF;
+    RETURN NULL;
+END;
+$stub$;
 
 \i /tmp/migrations/00119_admin_payments_refunds.sql
 \i /tmp/migrations/00120_admin_payments_receiver.sql
@@ -93,6 +109,7 @@ GRANT UPDATE ON public.payments, public.enrollments TO service_role;
 \i /tmp/migrations/00186_admin_payments_actual_receiver.sql
 \i /tmp/migrations/00187_admin_payments_commission.sql
 \i /tmp/migrations/00190_admin_refund_audit.sql
+\i /tmp/migrations/00191_payment_partial_refund_status.sql
 
 INSERT INTO public.profiles (id, role, name, email) VALUES
     ('00000000-0000-0000-0000-0000000000a1', 'ADMIN', 'Laki Admin', 'admin@example.test'),
@@ -189,8 +206,8 @@ BEGIN
 
     PERFORM public.settle_payment_refund(v_refund.id, 're_test1', 'succeeded', NULL);
     SELECT * INTO v_payment FROM public.payments WHERE id = '00000000-0000-0000-0000-0000000000f1';
-    IF v_payment.amount_refunded <> 30000 OR v_payment.status <> 'SUCCEEDED' THEN
-        RAISE EXCEPTION 'Partial refund must keep SUCCEEDED and count 30000: %', row_to_json(v_payment);
+    IF v_payment.amount_refunded <> 30000 OR v_payment.status <> 'PARTIAL' THEN
+        RAISE EXCEPTION 'Partial refund must set PARTIAL and count 30000: %', row_to_json(v_payment);
     END IF;
 
     v_second := public.begin_payment_refund('PAYMENT', '00000000-0000-0000-0000-0000000000f1', 10000,
@@ -200,7 +217,8 @@ BEGIN
     END IF;
     PERFORM public.settle_payment_refund(v_second.id, 're_test2', 'failed', 'card_declined');
     SELECT * INTO v_payment FROM public.payments WHERE id = '00000000-0000-0000-0000-0000000000f1';
-    IF v_payment.amount_refunded <> 30000 OR (SELECT status FROM public.enrollments WHERE id = '00000000-0000-0000-0000-000000000e01') <> 'ACTIVE' THEN
+    IF v_payment.amount_refunded <> 30000 OR v_payment.status <> 'PARTIAL'
+       OR (SELECT status FROM public.enrollments WHERE id = '00000000-0000-0000-0000-000000000e01') <> 'ACTIVE' THEN
         RAISE EXCEPTION 'A failed refund must not count or cancel';
     END IF;
     IF public.record_stripe_refund('re_test2', 'pi_x', 'cs_test_one', NULL, 10000, 'ron', 'succeeded', NULL) <> 'updated' THEN
@@ -220,6 +238,7 @@ BEGIN
         RAISE EXCEPTION 'A dashboard refund must be recorded';
     END IF;
     IF (SELECT amount_refunded FROM public.payments WHERE id = '00000000-0000-0000-0000-0000000000f4') <> 4000
+       OR (SELECT status FROM public.payments WHERE id = '00000000-0000-0000-0000-0000000000f4') <> 'PARTIAL'
        OR (SELECT origin FROM public.payment_refunds WHERE stripe_refund_id = 're_dash1') <> 'STRIPE' THEN
         RAISE EXCEPTION 'A dashboard refund must go to the checkout payment that still has money';
     END IF;
@@ -444,6 +463,23 @@ BEGIN
 END;
 $$;
 RESET ROLE;
+
+INSERT INTO public.payments (id, enrollment_id, method, amount, status, amount_refunded, paid_at) VALUES
+    ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-000000000e04', 'CARD', 10000, 'SUCCEEDED', 3000, now()),
+    ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-000000000e04', 'CARD', 5000, 'SUCCEEDED', 5000, now()),
+    ('00000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-000000000e04', 'CARD', 5000, 'SUCCEEDED', 0, now()),
+    ('00000000-0000-0000-0000-0000000000b4', '00000000-0000-0000-0000-000000000e04', 'CARD', 5000, 'PENDING', 0, NULL),
+    ('00000000-0000-0000-0000-0000000000b5', '00000000-0000-0000-0000-000000000e04', 'CARD', 5000, 'REFUNDED', 2000, now());
+\i /tmp/migrations/00191_payment_partial_refund_status.sql
+DO $$
+BEGIN
+    IF (SELECT array_agg(status ORDER BY id) FROM public.payments WHERE id::TEXT LIKE '00000000-0000-0000-0000-0000000000b%')
+        <> ARRAY['PARTIAL', 'REFUNDED', 'SUCCEEDED', 'PENDING', 'PARTIAL'] THEN
+        RAISE EXCEPTION 'Existing payments must get PARTIAL or REFUNDED from amount_refunded: %',
+            (SELECT array_agg(status ORDER BY id) FROM public.payments WHERE id::TEXT LIKE '00000000-0000-0000-0000-0000000000b%');
+    END IF;
+END;
+$$;
 
 ROLLBACK;
 \echo 'admin-payments-refunds: OK'
