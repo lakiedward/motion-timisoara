@@ -271,7 +271,7 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
       "Deschide „Tabere” din meniu și apasă „Tabără nouă”.",
       "La „Detalii” completează „Despre tabără”, „Perioada taberei”, „Loc și locuri” și poza.",
       "Apasă „Continuă”. La „Categorii și costuri” pui „Prețul pe categorie de vârstă”.",
-      "Apasă „Continuă”, verifică datele și apasă „Creează tabăra”.",
+      "Apasă „Continuă”, verifică datele și apasă „Salvează”.",
       "Galeria și antrenorii se adaugă după ce tabăra există, din „Editează”.",
     ],
     path: "/camps/new",

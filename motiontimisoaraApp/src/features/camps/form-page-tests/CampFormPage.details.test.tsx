@@ -24,7 +24,7 @@ test('draftul pornește pe Detalii, fără preț global', () => {
   )
   expect(screen.queryByLabelText(/Prețul taberei/)).not.toBeInTheDocument()
   expect(screen.queryByText(/Draft local/)).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Creează tabăra' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Salvează' })).not.toBeInTheDocument()
 })
 
 test('Continuă arată deodată erorile din Detalii și poza lipsă, cu focus pe primul câmp', async () => {
