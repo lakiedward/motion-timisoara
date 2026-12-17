@@ -147,6 +147,8 @@ on:
       - 'supabase/migrations/00173_camp_course_feedback.sql'
       - 'supabase/tests/camp-course-feedback/**'
       - 'supabase/migrations/00188_child_health_consent.sql'
+      - 'supabase/tests/inbox/**'
+      - 'supabase/migrations/00193_notification_inbox.sql'
       - 'supabase/tests/child-health-consent/**'
       - 'supabase/migrations/00189_child_health_reminder.sql'
       - 'supabase/migrations/00192_child_health_pending_blank_whitespace.sql'
@@ -385,6 +387,9 @@ jobs:
       - name: Verify parent feedback for camps and courses SQL
         shell: pwsh
         run: ./supabase/tests/camp-course-feedback/run.ps1
+      - name: Verify notification isolation
+        shell: pwsh
+        run: ./supabase/tests/inbox/run.ps1
       - name: Verify the separate consent for children's health data
         shell: pwsh
         run: ./supabase/tests/child-health-consent/run.ps1

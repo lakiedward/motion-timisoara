@@ -4118,6 +4118,21 @@ enrollment_monthly_packages: {
       [_ in never]: never
     }
     Functions: {
+      list_notifications: {
+        Args: { p_offset?: number; p_limit?: number }
+        Returns: {
+          id: string
+          kind: string
+          path: string
+          created_at: string
+          read_at: string | null
+        }[]
+      }
+      notification_unread_count: { Args: never; Returns: number }
+      mark_notifications_read: {
+        Args: { p_id: string | null; p_all?: boolean }
+        Returns: undefined
+      }
       activity_attendance_roster: {
         Args: { p_activity_id: string }
         Returns: {
