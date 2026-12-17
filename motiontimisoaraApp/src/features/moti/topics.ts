@@ -61,6 +61,21 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
       'Moti nu poate afișa datele private ale altui club. Poți consulta doar informațiile pe care clubul le-a publicat sau la care ai acces.',
     )
   }
+
+  const announcement = /\banunt\w*\b/.test(q)
+  const alert = /\b(notific\w*|alert\w*|push)\b/.test(q)
+  const timeChange =
+    /\b(schimb\w*|modific\w*|mut\w*|decal\w*)\b/.test(q) &&
+    /\b(ora|orei|orele|orelor|orar\w*|program(ul|ului)?)\b/.test(q)
+  if (
+    timeChange &&
+    (announcement || alert || /\bparint\w*\b/.test(q)) &&
+    !/\b(public\w*|post\w*|programat\w*|anuntului|concurs\w*|tab[ae]r\w*|activitat\w*)\b/.test(q)
+  )
+    return open('course-time')
+  if (announcement && (alert || /\b(programat\w*|postez|public|scriu|trimit)\b/.test(q)))
+    return open('announcement-new')
+
   if (
     /\b(apel\w* video|video ?(apel|call|conferint)\w*|conferint\w* video|sun\w* (pe |cu )?video)\b/.test(
       q,

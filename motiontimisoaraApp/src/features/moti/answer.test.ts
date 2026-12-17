@@ -112,6 +112,23 @@ describe('vague questions', () => {
   })
 })
 
+describe.each([coach, club])('announcements $role', (context) => {
+  test.each([
+    ['Primesc părinții notificare web când public un anunț?', 'announcement-new'],
+    ['Anunțul programat trimite notificare web?', 'announcement-new'],
+    ['Trimit anunțurile programate alerte în browser?', 'announcement-new'],
+    ['Cum trimit un anunț părinților?', 'announcement-new'],
+    ['Cum anunț părinții că s-a schimbat ora?', 'course-time'],
+    ['Cum notific părinții despre schimbarea orei cursului?', 'course-time'],
+    ['Cum anunt ca mut ora antrenamentului?', 'course-time'],
+  ])('%s', async (question, key) => {
+    const ask = vi.fn(async () => ({ status: 'unavailable' as const }))
+    const answer = await answerWith(question, context, ask)
+    expect(ids(answer)).toEqual([context.role.toLowerCase() + '.' + key])
+    expect(ask).not.toHaveBeenCalled()
+  })
+})
+
 describe('acting as club', () => {
   test('a coach in his club view asks the server with as=club, others without it', async () => {
     const ask = vi.fn(async () => ({ status: 'none' as const }))

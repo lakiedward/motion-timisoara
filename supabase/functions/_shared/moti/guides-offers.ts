@@ -32,6 +32,21 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
     path: "/courses/new",
     label: "Curs nou",
   })),
+  ...bothPortals(() => ({
+    key: "course-time",
+    category: "Cursuri",
+    screens: ["courses", "course-form"],
+    title: "Cum anunț părinții că s-a schimbat ora cursului?",
+    answer: "Modifică ora în „Cursuri” → „Editează” → „Program” și apasă „Salvează”. Un mesaj în „Anunțuri” nu trimite notificări web.",
+    phrases: ["anunt schimbarea orei", "notific parintii despre program", "anunt ca mut ora"],
+    steps: [
+      "Deschide „Cursuri” și apasă „Editează” pe rândul cursului.",
+      "La „Program” modifică ora pentru ziua dorită.",
+      "Apasă „Salvează”. Ședințele viitoare urmează programul nou.",
+    ],
+    path: "/courses",
+    label: "Deschide Cursuri",
+  })),
   ...bothPortals((portal) => ({
     key: "course-edit",
     category: "Cursuri",

@@ -598,6 +598,17 @@ Deno.test("a CLUB cannot ask as coach and an invalid subject is refused", async 
   }
 });
 
+Deno.test("Web announcements and course time changes have distinct instructions", () => {
+  for (const role of ["COACH", "CLUB"] as const) {
+    const guides = guidesForRole(role);
+    const news = guides.find((g) => g.id.endsWith(".announcement-new"));
+    const edit = guides.find((g) => g.id.endsWith(".course-time"));
+    assert(news?.answer.includes("programate, nu trimit notificări web"));
+    assert(edit?.steps.some((s) => s.includes("„Program”")));
+    assert(edit?.answer.includes("„Salvează”") && edit.answer.includes("nu trimite notificări web"));
+  }
+});
+
 Deno.test("camp directions name Participanți and keep both search phrases in both portals", () => {
   for (const role of ["COACH", "CLUB"] as const) {
     const guides = guidesForRole(role);

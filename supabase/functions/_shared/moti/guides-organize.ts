@@ -255,7 +255,7 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     category: "Anunțuri",
     screens: ["dashboard", "announcements"],
     title: "Cum trimit un anunț părinților?",
-    answer: "În Anunțuri apeși „Anunț nou”, alegi cursul și apeși „Publică”.",
+    answer: "În „Anunțuri” → „Anunț nou” alegi cursul și apeși „Publică”. Anunțurile, inclusiv cele programate, nu trimit notificări web.",
     phrases: [
       "trimit un anunt",
       "anunt nou",
@@ -271,6 +271,7 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
       "Apasă „Anunț nou”.",
       "Alege „Cursul” și scrie la „Ce s-a întâmplat sau ce urmează”. Poți adăuga până la 6 poze și o filmare.",
       "Apasă „Publică”.",
+      "Părinții văd mesajul în „Anunțuri” la publicare. Dacă se schimbă ora cursului, modifică programul în „Cursuri” → „Editează” → „Program”.",
     ],
     path: "/announcements",
     label: "Deschide Anunțuri",
@@ -281,7 +282,7 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     screens: ["dashboard", "announcements"],
     title: "Cum trimit un anunț părinților?",
     answer:
-      "În Anunțuri apeși „Anunț nou”, alegi cine primește și apeși „Publică”.",
+      "În „Anunțuri” → „Anunț nou” alegi cine primește și apeși „Publică”. Anunțurile, inclusiv cele programate, nu trimit notificări web.",
     phrases: [
       "trimit un anunt",
       "anunt nou",
@@ -297,6 +298,7 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
       "Apasă „Anunț nou”.",
       "Completează „Titlu”, „Conținut” și „Cine primește”. Poți folosi „Programează publicarea”.",
       "Apasă „Publică”.",
+      "Părinții văd mesajul în „Anunțuri” la publicare. Dacă se schimbă ora cursului, modifică programul în „Cursuri” → „Editează” → „Program”.",
     ],
     path: "/announcements",
     label: "Deschide Anunțuri",
