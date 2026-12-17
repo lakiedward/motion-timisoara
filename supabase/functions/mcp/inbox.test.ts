@@ -5,18 +5,22 @@ import { createHandler } from "./server.ts";
 import { allTools } from "./tools/index.ts";
 
 const uuid = "e1671a28-c136-4cf2-af42-abbf838df61f";
-const inbox = allTools.filter((tool) => tool.accountOnly);
+const inbox = allTools.filter((tool) => tool.requiresInboxAccess);
 const find = (name: string) => inbox.find((tool) => tool.name === name)!;
 
-function fixture(role: "COACH" | "CLUB") {
+function fixture(role: "COACH" | "CLUB", access: { allowed: boolean; error?: boolean } = { allowed: true }) {
   const calls: unknown[][] = [];
   const journal: unknown[] = [];
-  const row = { id: uuid, kind: "review", path: "/coach", created_at: "2026-12-01", read_at: null, event_key: "private" };
+  const row = { id: uuid, kind: "review", path: "/coach", created_at: "2026-12-01", read_at: null, event_key: "private", text: "private", device_id: uuid };
   const ctx = {
-    role, ownedClubId: role === "COACH" ? uuid : null,
+    role, inboxAllowed: access.allowed, ownedClubId: role === "COACH" ? uuid : null,
     userId: uuid, clientId: "local", now: () => new Date(),
     db: {
       rpc(...args: unknown[]) {
+        if (args[0] === "mcp_inbox_authorized") {
+          assertEquals(args[1], { p_role: role });
+          return { data: access.allowed, error: access.error ? { code: "42501" } : null };
+        }
         calls.push(args);
         return { data: args[0] === "list_notifications" ? [row] : 1, error: null };
       },
@@ -112,4 +116,59 @@ Deno.test("MCP transport rejects role overrides before writes and validates bulk
   }
   await (await call({})).text();
   assertEquals(calls, [["mark_notifications_read", { p_id: null, p_all: true }]]);
+});
+
+Deno.test("existing and new assistants retain ordinary tools, inbox requires explicit approval on each grant", async () => {
+  const access = { allowed: false, error: false };
+  const existing = fixture("COACH", access);
+  const recent = fixture("COACH", { allowed: false });
+  const url = "http://127.0.0.1/mcp";
+  const serve = createHandler({
+    resourceUrl: url, siteUrl: url, authorizationServer: url, tools: allTools,
+    clientFor: (token) => (token === "old" ? existing : recent).ctx.db,
+    resolve: () => Promise.resolve(existing.ctx),
+  });
+  async function send(token: string, name?: string) {
+    const response = await serve(new Request(url, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "MCP-Protocol-Version": "2025-06-18",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0", id: 2, method: name ? "tools/call" : "tools/list",
+        params: name ? { name, arguments: {} } : {},
+      }),
+    }));
+    const body = await response.text();
+    const json = body.startsWith("{") ? body : body.split("\n").filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5)).join("");
+    return JSON.parse(json);
+  }
+  async function visible(token: string) {
+    const names = (await send(token)).result.tools.map((tool: { name: string }) => tool.name);
+    assert(names.includes("get_my_account") && names.includes("list_courses"));
+    return inbox.filter((tool) => names.includes(tool.name)).length;
+  }
+  assertEquals(await visible("old"), 0);
+  assertEquals(await visible("new"), 0);
+  access.allowed = true;
+  assertEquals(await visible("old"), 4);
+  assertEquals(await visible("new"), 0);
+  assert(!(await send("old", "list_notifications")).result.isError);
+  access.error = true;
+  assertEquals(await visible("old"), 0);
+  access.error = false;
+  access.allowed = false;
+  for (const token of ["old", "new"]) {
+    for (const tool of inbox) {
+      const result = await send(token, tool.name);
+      assert(result.error || result.result.isError);
+    }
+  }
+  assertEquals(existing.calls, [["list_notifications", { p_offset: 0, p_limit: 30 }]]);
+  assertEquals(recent.calls, []);
+  assertEquals(existing.journal, []);
 });

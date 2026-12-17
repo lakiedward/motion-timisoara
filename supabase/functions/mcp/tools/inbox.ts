@@ -26,7 +26,7 @@ export const inboxTools = [
       limit: z.number().int().min(1).max(100).default(30),
     }),
     kind: "read",
-    accountOnly: true,
+    requiresInboxAccess: true,
     roles: ["COACH", "CLUB"],
     run: async ({ offset, limit }, ctx) => {
       const { data, error } = await ctx.db.rpc("list_notifications", { p_offset: offset, p_limit: limit });
@@ -44,7 +44,7 @@ export const inboxTools = [
     description: `Numără notificările necitite din ultimele 30 de zile. ${scope}`,
     input: z.strictObject({}),
     kind: "read",
-    accountOnly: true,
+    requiresInboxAccess: true,
     roles: ["COACH", "CLUB"],
     run: async (_, ctx) => {
       const { data, error } = await ctx.db.rpc("notification_unread_count");
@@ -55,20 +55,20 @@ export const inboxTools = [
   defineTool({
     name: "mark_notification_read",
     title: "Marchează o notificare ca citită",
-    description: `Marchează notificarea indicată ca citită dacă există în lista ta. ${scope}`,
+    description: `Marchează notificarea indicată ca citită dacă există în lista ta. Marcarea poate opri alerta web dacă nu a fost trimisă încă. ${scope}`,
     input: z.strictObject({ notificationId: id("notificării din list_notifications") }),
     kind: "write",
-    accountOnly: true,
+    requiresInboxAccess: true,
     roles: ["COACH", "CLUB"],
     run: ({ notificationId }, ctx) => mark(ctx, { p_id: notificationId, p_all: false }),
   }),
   defineTool({
     name: "mark_all_notifications_read",
     title: "Marchează toate notificările ca citite",
-    description: `Marchează ca citite toate notificările din ultimele 30 de zile, inclusiv cele din afara paginii curente. Cere confirmarea înainte. ${scope}`,
+    description: `Marchează ca citite toate notificările din ultimele 30 de zile, inclusiv cele din afara paginii curente. Marcarea poate opri alertele web care nu au fost trimise încă. Cere confirmarea înainte. ${scope}`,
     input: z.strictObject({}),
     kind: "destructive",
-    accountOnly: true,
+    requiresInboxAccess: true,
     roles: ["COACH", "CLUB"],
     run: (_, ctx) => mark(ctx, { p_id: null, p_all: true }),
   }),

@@ -111,6 +111,26 @@ function unauthorized(config: ServerConfig, failure: AuthFailure, withError = tr
   });
 }
 
+// Check both discovery and execution. Keep unrelated tools usable during
+// rollout or if the permission service is unavailable.
+async function inboxAllowed(req: Request, tools: ToolDef[], ctx: ToolContext): Promise<boolean> {
+  if (req.method !== "POST" || (ctx.role === "CLUB" && ctx.clubPending)) return false;
+  try {
+    const body = await req.clone().json();
+    const needsInbox = (Array.isArray(body) ? body : [body]).some((call) =>
+      call?.method === "tools/list" ||
+      (call?.method === "tools/call" && tools.some((tool) =>
+        tool.requiresInboxAccess && tool.name === call.params?.name
+      ))
+    );
+    if (!needsInbox) return false;
+    const { data, error } = await ctx.db.rpc("mcp_inbox_authorized", { p_role: ctx.role });
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}
+
 export function createHandler(config: ServerConfig) {
   const clientFor = config.clientFor ?? userClient;
   const resolve = config.resolve ?? resolveCaller;
@@ -140,6 +160,7 @@ export function createHandler(config: ServerConfig) {
     };
     const refused = await refusedAs(req, ctx, config.tools);
     if (refused) return withCors(refused);
+    ctx.inboxAllowed = await inboxAllowed(req, config.tools, ctx);
     const handler = createMcpHandler(() => {
       const server = new McpServer(
         { name: "motion-romania", title: "Motion România", version: "1.0.0" },
