@@ -404,6 +404,9 @@ for (const status of ["SUCCEEDED", "REFUNDED"]) {
 Deno.test("pending gateway payments preserve stored amounts despite changed camp pricing", async () => {
   const context = fixture();
   pending(context, "PENDING", "pi_existing");
+  Object.assign(context.db.tables.camps[0], { deposit_mode: "FIXED", deposit_value: 2500 });
+  const resumed = await (await context.validate(["child-a"])).json();
+  equal([resumed.cardAvailable, resumed.results[0].depositAmount], [true, 0]);
   context.db.prices["child-a"] = 50000;
   const original = structuredClone(context.db.tables.payments);
   const quoted = await quote(context, ["child-a"]);
@@ -667,6 +670,10 @@ Deno.test("a parent can enroll themselves alone when the camp has an adult tarif
   equal(context.db.tables.enrollments[0].adult_profile_id, "parent");
   equal(context.db.tables.enrollments[0].child_id, null);
   equal(context.db.rpcCalls, []);
+  Object.assign(context.db.tables.camps[0], { deposit_mode: "PERCENT", deposit_value: 20 });
+  const resumedAdult = await (await context.validate([])).json();
+  equal([resumedAdult.cardAvailable, resumedAdult.adult.depositAmount, resumedAdult.adult.priceVersion],
+    [true, 0, validated.adult.priceVersion]);
 });
 
 Deno.test("a parent can enroll a child and themselves in one camp batch", async () => {

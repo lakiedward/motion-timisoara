@@ -13,7 +13,7 @@ ALTER TABLE public.payments
     (deposit_amount=0 AND deposit_paid_at IS NULL) OR
     (deposit_amount>0 AND deposit_amount<amount AND method='CASH' AND currency='RON'
      AND gateway_txn_id IS NULL AND pricing_snapshot IS NOT NULL
-     AND (status='PENDING' OR deposit_paid_at IS NOT NULL)));
+     AND (status IN ('PENDING','FAILED') OR deposit_paid_at IS NOT NULL)));
 
 CREATE FUNCTION private.camp_deposit(c public.camps, tariff bigint)
 RETURNS bigint LANGUAGE plpgsql IMMUTABLE SET search_path='' AS $$
@@ -63,6 +63,11 @@ DO $patch$
 DECLARE
   f text;
 BEGIN
+  SELECT pg_get_functiondef(oid) INTO STRICT f FROM pg_proc WHERE pronamespace='public'::regnamespace
+    AND proname='delete_my_account' AND md5(replace(prosrc,chr(13),''))='779575688691206665d81e59780c9e6d';
+  EXECUTE replace(f,'v_retained := EXISTS (SELECT FROM public.payments',
+    'v_retained := EXISTS (SELECT FROM public.payments WHERE enrollment_id = ANY (v_enrollments) AND deposit_paid_at IS NOT NULL)
+        OR EXISTS (SELECT FROM public.payments');
   SELECT pg_get_functiondef(oid) INTO STRICT f FROM pg_proc WHERE pronamespace='public'::regnamespace
     AND proname='admin_audit_log' AND md5(replace(prosrc,chr(13),''))='6b86126b0639909f429891774721fbe8';
   EXECUTE replace(f,$old$CASE WHEN l.action IN ('payment.refund', 'payment.refund_fail')$old$,
