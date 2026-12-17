@@ -27,7 +27,9 @@ export const requirements = z.array(z.object({
 const campFields = {
   title: z.string().trim().min(3).max(150),
   description: z.string().trim().max(10_000).nullable().optional(),
-  rules: z.string().trim().max(20_000).nullable().optional().describe("Regulamentul, ca text."),
+  rules: z.string().trim().max(20_000).nullable().optional().describe(
+    "Regulamentul în format text. La editare, omite rules pentru a păstra textul. Trimite null sau text gol doar dacă utilizatorul cere ștergerea textului. Fișierul rămâne neschimbat.",
+  ),
   periodStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Prima zi, AAAA-LL-ZZ."),
   periodEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Ultima zi, AAAA-LL-ZZ."),
   locationId: id("locației").nullable().optional(),
@@ -121,7 +123,7 @@ async function saveCamp(ctx: ToolContext, campId: string, slug: string, args: Ca
     title: args.title,
     slug,
     description: args.description?.trim() ? args.description : null,
-    rules: args.rules?.trim() ? args.rules : null,
+    ...(args.rules !== undefined ? { rules: args.rules?.trim() || null } : {}),
     period_start: args.periodStart,
     period_end: args.periodEnd,
     location_id: args.locationId ?? null,
@@ -254,7 +256,9 @@ export const campTools = [
     name: "save_camp",
     title: "Creează sau modifică o tabără",
     description:
-      "Fără id creează o tabără nouă (poza principală obligatorie; tabăra devine publică imediat). Cu id înlocuiește detaliile și prețurile taberei existente: trimite toate câmpurile, luate din get_camp și schimbate unde trebuie.",
+      "Fără id creează o tabără nouă (poza principală obligatorie, tabăra devine publică imediat). Cu id înlocuiește detaliile și prețurile taberei existente. " +
+      "Preia datele din get_camp și trimite toate celelalte câmpuri actualizate. Omite rules dacă utilizatorul nu cere modificarea regulamentului în format text. " +
+      "Trimite null sau text gol, inclusiv doar spații, numai la cererea explicită de ștergere a textului. Fișierul și acceptările anterioare rămân neschimbate.",
     input: z.object({
       id: id("taberei, doar la modificare").optional(),
       ...campFields,
