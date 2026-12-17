@@ -65,6 +65,58 @@ function renderWizard(extra: Partial<Offering> = {}, kind: EnrollmentKind = 'CAM
   )
 }
 
+test('camp deposit uses accepted amounts per participant and never starts a card payment', async () => {
+  const user = userEvent.setup()
+  const quote = { eligible: true, currency: 'RON', priceVersion: 'd'.repeat(64) }
+  mocks.children.mockResolvedValue([
+    { id: 'a', name: 'Ana' },
+    { id: 'b', name: 'Bebe' },
+  ])
+  mocks.validate.mockResolvedValue({
+    allowCash: true,
+    cardAvailable: true,
+    capacity: { available: 10 },
+    results: [
+      { ...quote, childId: 'a', amount: 15000, depositAmount: 3750 },
+      { ...quote, childId: 'b', amount: 0, depositAmount: 0 },
+    ],
+    adult: { ...quote, adultProfileId: 'p', name: 'Maria', amount: 20000, depositAmount: 5000 },
+  })
+  renderWizard({ depositRequired: true })
+  for (const name of [/Ana/, /Bebe/, /Maria/])
+    await user.click(await screen.findByRole('checkbox', { name }))
+  await user.click(screen.getByRole('button', { name: 'Continuă' }))
+  expect(screen.getByText('Avans 87,50 lei')).toBeVisible()
+  const next = screen.getByRole('button', { name: 'Continuă' })
+  expect(next.closest('.max-sm\\:sticky')).toHaveClass('max-sm:bottom-0')
+  expect(next).toBeDisabled()
+  expect(screen.getByText(/Locul se rezervă la înscriere/)).toHaveTextContent(
+    'Locul se rezervă la înscriere. Înscrierea devine activă după confirmarea plății integrale.',
+  )
+  expect(screen.getByText('Bebe · Gratuit')).toBeVisible()
+  expect(screen.queryByText(/Card bancar/)).toBeNull()
+  await user.click(screen.getByRole('checkbox', { name: /Confirm suma finală/ }))
+  await user.click(screen.getByRole('button', { name: 'Continuă' }))
+  expect(screen.getByText('Rest după avans 262,50 lei')).toBeVisible()
+  expect(screen.getByText(/Locul se rezervă la înscriere/)).toHaveTextContent(
+    'Locul se rezervă la înscriere. Înscrierea devine activă după confirmarea plății integrale.',
+  )
+  expect(
+    screen.getByText(/organizatorul confirmă separat avansul și restul în numerar/),
+  ).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Înscriere cu obligație de plată' }))
+  await waitFor(() =>
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentMethod: 'CASH', includeSelf: true }),
+    ),
+  )
+  await waitFor(() =>
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      'Locul este rezervat. Plătește avansul în numerar organizatorului.',
+    ),
+  )
+  expect(mocks.checkout).not.toHaveBeenCalled()
+})
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.payment.ready = true
@@ -114,6 +166,7 @@ test('a free camp child can confirm Gratuit and enroll without card billing', as
   expect(await screen.findAllByText('Gratuit')).toHaveLength(2)
   expect(screen.getByText('Total').parentElement).toHaveTextContent('Gratuit')
   await user.click(screen.getByRole('checkbox', { name: /Confirm suma finală/ }))
+  expect(screen.queryByRole('button', { name: 'Înscriere cu obligație de plată' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Finalizează' })).toBeEnabled()
   expect(screen.queryByText('Facturare')).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Finalizează' }))
@@ -144,9 +197,15 @@ test.each([
     mocks.validate.mockResolvedValue({
       allowCash: true,
       capacity: { available: 10 },
-      results: [{
-        childId: 'bebe', eligible: true, amount: 10000, currency: 'RON', priceVersion: 'b'.repeat(64),
-      }],
+      results: [
+        {
+          childId: 'bebe',
+          eligible: true,
+          amount: 10000,
+          currency: 'RON',
+          priceVersion: 'b'.repeat(64),
+        },
+      ],
     })
     const user = userEvent.setup()
     renderWizard({}, kind)
@@ -162,7 +221,7 @@ test.each([
     await user.click(screen.getByRole('checkbox', { name: /Confirm suma finală/ }))
     await user.click(screen.getByRole('button', { name: 'Continuă' }))
     expect(screen.queryByText('Facturare')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Finalizează' }))
+    await user.click(screen.getByRole('button', { name: 'Înscriere cu obligație de plată' }))
     await waitFor(() => expect(mocks.create).toHaveBeenCalled())
     expect(mocks.create.mock.calls[0][0]).toMatchObject({
       paymentMethod: 'CASH',
@@ -179,9 +238,15 @@ test.each([true, false])(
       allowCash,
       cardAvailable: false,
       capacity: { available: 10 },
-      results: [{
-        childId: 'bebe', eligible: true, amount: 10000, currency: 'RON', priceVersion: 'c'.repeat(64),
-      }],
+      results: [
+        {
+          childId: 'bebe',
+          eligible: true,
+          amount: 10000,
+          currency: 'RON',
+          priceVersion: 'c'.repeat(64),
+        },
+      ],
     })
     const user = userEvent.setup()
     renderWizard()
@@ -351,8 +416,22 @@ test('a course with packages sells only its packages and sends the chosen packag
             packages: [5, 10, 20],
             currency: 'RON',
             coursePackages: [
-              { id: 'pkg-8', position: 0, sessions: 8, price: 32000, validity: 'NONE', validity_days: null },
-              { id: 'pkg-4', position: 1, sessions: 4, price: 18000, validity: 'NONE', validity_days: null },
+              {
+                id: 'pkg-8',
+                position: 0,
+                sessions: 8,
+                price: 32000,
+                validity: 'NONE',
+                validity_days: null,
+              },
+              {
+                id: 'pkg-4',
+                position: 1,
+                sessions: 4,
+                price: 18000,
+                validity: 'NONE',
+                validity_days: null,
+              },
             ],
           }}
           initialMethod="CASH"
@@ -382,7 +461,7 @@ test('a course with packages sells only its packages and sends the chosen packag
   await user.click(await screen.findByRole('checkbox', { name: /Confirm suma finală/ }))
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
   expect(await screen.findByText(/pachet de 4 ședințe/)).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Finalizează' }))
+  await user.click(screen.getByRole('button', { name: 'Înscriere cu obligație de plată' }))
   await waitFor(() => expect(mocks.create).toHaveBeenCalled())
   expect(mocks.create.mock.calls[0][0]).toMatchObject({
     kind: 'COURSE',
@@ -406,7 +485,13 @@ test.each(['COURSE', 'ACTIVITY'] as const)(
       capacity: { available: null, requested: 1, sufficient: true },
       results: [
         { childId: 'overage', eligible: false, severity: 'error', reason },
-        { childId: 'eligible', eligible: true, amount: 0, currency: 'RON', priceVersion: 'a'.repeat(64) },
+        {
+          childId: 'eligible',
+          eligible: true,
+          amount: 0,
+          currency: 'RON',
+          priceVersion: 'a'.repeat(64),
+        },
       ],
     })
 
@@ -421,3 +506,89 @@ test.each(['COURSE', 'ACTIVITY'] as const)(
     expect(mocks.create).not.toHaveBeenCalled()
   },
 )
+
+test.each(['child', 'adult'])(
+  'resume existing %s card payment after deposit configuration',
+  async (who) => {
+    const user = userEvent.setup()
+    const prior = {
+      eligible: true,
+      amount: 40000,
+      currency: 'RON',
+      priceVersion: 'old-card',
+      severity: 'warning',
+      depositAmount: 0,
+    }
+    const current = {
+      eligible: true,
+      amount: 40000,
+      currency: 'RON',
+      priceVersion: 'new-deposit',
+      depositAmount: 10000,
+    }
+    mocks.validate.mockResolvedValue({
+      allowCash: true,
+      cardAvailable: true,
+      capacity: { available: 10 },
+      results: [{ childId: 'bebe', name: 'Bebe', ...(who === 'child' ? prior : current) }],
+      adult: { adultProfileId: 'parent', name: 'Maria', ...(who === 'adult' ? prior : current) },
+    })
+    renderWizard({ depositRequired: true })
+    const child = await screen.findByRole('checkbox', { name: /Bebe/ })
+    const adult = await screen.findByRole('checkbox', { name: /Maria/ })
+    await user.click(child)
+    await user.click(adult)
+    expect(screen.getByText(/debifează participanții cu avans/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Continuă' })).toBeDisabled()
+    const deposit = who === 'child' ? adult : child
+    expect(deposit).toHaveAccessibleName(/Cu avans/)
+    const validations = mocks.validate.mock.calls.length
+    await user.click(screen.getByRole('button', { name: 'Modifică selecția' }))
+    await waitFor(() => expect(deposit).toHaveFocus())
+    expect(child).toBeChecked()
+    expect(adult).toBeChecked()
+    expect(mocks.validate).toHaveBeenCalledTimes(validations)
+    await user.click(deposit)
+    expect(screen.queryByText(/debifează participanții/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Continuă' }))
+    expect(screen.getByRole('radio', { name: /Card bancar/ })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /Cash, la antrenor/ })).toBeDisabled()
+    await user.click(screen.getByRole('checkbox', { name: /Confirm suma finală/ }))
+    await user.click(screen.getByRole('button', { name: 'Continuă' }))
+    expect(screen.getAllByRole('textbox').length).toBeGreaterThan(0)
+    expect(mocks.checkout).not.toHaveBeenCalled()
+    expect(mocks.create).not.toHaveBeenCalled()
+  },
+)
+
+test('retry a missing price without clearing selected participants', async () => {
+  const user = userEvent.setup()
+  mocks.validate.mockResolvedValue({
+    allowCash: true,
+    capacity: { available: 10 },
+    results: [{ childId: 'bebe', name: 'Bebe', eligible: true }],
+  })
+  renderWizard()
+  const child = await screen.findByRole('checkbox', { name: /Bebe/ })
+  await user.click(child)
+  const retry = await screen.findByRole('button', { name: 'Verifică din nou' })
+  const before = mocks.validate.mock.calls.length
+  mocks.validate.mockResolvedValue({
+    allowCash: true,
+    capacity: { available: 10 },
+    results: [
+      {
+        childId: 'bebe',
+        name: 'Bebe',
+        eligible: true,
+        amount: 0,
+        currency: 'RON',
+        priceVersion: 'updated',
+      },
+    ],
+  })
+  await user.click(retry)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Continuă' })).toBeEnabled())
+  expect(child).toBeChecked()
+  expect(mocks.validate).toHaveBeenCalledTimes(before + 1)
+})
