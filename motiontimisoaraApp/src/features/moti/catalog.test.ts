@@ -380,6 +380,31 @@ describe('December 15 guides', () => {
     )
   })
 
+  test.each(
+    (['CLUB', 'COACH'] as const).flatMap((role) =>
+      [
+        'De ce nu pot părinții plăti cu cardul?',
+        'Părinții nu pot plăti cu cardul la tabără',
+        'Cardul apare indisponibil la reînnoire',
+      ].map((question) => [role, question] as const),
+    ),
+  )('%s: %s opens card payments', async (role, question) => {
+    expect(await ask(role, question)).toMatchObject({
+      kind: 'guide',
+      guide: { id: `${role.toLowerCase()}.card-payments` },
+    })
+  })
+
+  test('card payments says parents cannot pick the card before Stripe is connected', () => {
+    for (const role of ['COACH', 'CLUB'] as const) {
+      const steps =
+        allowedGuide(`${role.toLowerCase()}.card-payments`, role, 'web')?.steps.join(' ') ?? ''
+      expect(steps, role).toContain('nu pot alege „Card bancar” la cursuri, activități și tabere')
+      expect(steps, role).toContain('nici la înscriere, nici când cumpără ședințe noi')
+      expect(steps, role).toContain('organizatorul nu primește încă plăți cu cardul')
+    }
+  })
+
   test('no guide mentions a Motion subscription in its answer or steps', () => {
     for (const guide of MOTI_GUIDES) {
       expect(`${guide.answer} ${guide.steps.join(' ')}`, guide.id).not.toMatch(/abonament/i)
