@@ -176,3 +176,31 @@ test('exportul CSV se deschide corect în Excel românesc și nu execută formul
   expect(row).toContain(`"'=HYPERLINK(""x"")"`)
   expect(row).toContain(';Visa •••• 4242;480,00;0,00;Plătită;Club Delfinii;cs_test_1')
 })
+
+test('avansul intră în încasări, rambursarea nu redeschide soldul', () => {
+  const deposit = adminPayment({
+    kind: 'CAMP',
+    method: 'CASH',
+    amount: 48000,
+    status: 'PENDING',
+    deposit_amount: 10000,
+    deposit_paid_at: '2026-11-04T10:00:00Z',
+    collected_amount: 10000,
+    balance_amount: 38000,
+  })
+  expect(paymentTotals([deposit])).toMatchObject({
+    collected: 10000,
+    net: 10000,
+    cashPending: 38000,
+  })
+  expect(groupByDay([deposit])[0].total).toBe(10000)
+  const refunded = adminPayment({
+    ...deposit,
+    status: 'PARTIAL',
+    amount_refunded: 5000,
+    collected_amount: 43000,
+    balance_amount: 0,
+  })
+  expect(paymentTotals([refunded])).toMatchObject({ collected: 48000, net: 43000, cashPending: 0 })
+  expect(groupByDay([refunded])[0].total).toBe(43000)
+})
