@@ -7,6 +7,7 @@ export interface PushSession {
 }
 
 export interface PushBinding {
+  revokePending?: boolean
   userId: string
   sessionId: string
   bindingId: string

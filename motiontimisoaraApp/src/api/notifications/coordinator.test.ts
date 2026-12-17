@@ -48,7 +48,7 @@ function fixture() {
       token: 'token-1',
     })),
     clear: vi.fn(async () => undefined),
-    permission: vi.fn(async () => 'granted' as const),
+    permission: vi.fn(async () => 'granted' as 'granted' | 'denied' | 'prompt'),
     requestPermission: vi.fn(async () => 'granted' as 'granted' | 'denied'),
     read: vi.fn(async () => structuredClone(stored)),
     write: vi.fn(async (next: PushStoredState) => {
@@ -120,6 +120,57 @@ describe('consent and restoration', () => {
     expect(f.saved().binding).toBeNull()
     expect(f.deps.configure).not.toHaveBeenCalled()
   })
+
+  it.each(['denied', 'prompt'] as const)(
+    'revokes only this device on %s and retries offline revocation',
+    async (permission) => {
+      await f.coordinator.enable(userA)
+      f.deps.preferences.mockResolvedValue({ enabled: true })
+      f.deps.permission.mockResolvedValue(permission)
+      f.deps.revoke.mockRejectedValueOnce(new Error('offline'))
+      await f.coordinator.restore(userA)
+      expect(f.saved().binding?.revokePending).toBe(true)
+      expect(f.coordinator.consume(message)).toBeNull()
+      f.deps.permission.mockResolvedValue('granted')
+      await f.coordinator.restore(userA)
+      expect(f.deps.revoke).toHaveBeenCalledWith(active, bindingId)
+      expect(f.deps.revoke).toHaveBeenCalledTimes(2)
+      expect(f.saved().binding).toBeNull()
+      expect(f.deps.register).toHaveBeenCalledTimes(1)
+      expect(f.deps.setEnabled).not.toHaveBeenCalledWith(active, false)
+    },
+  )
+
+  it('revokes the original binding on account switch during authentication', async () => {
+    await f.coordinator.enable(userA)
+    await f.coordinator.pauseForAuthentication()
+    f.coordinator.authChanged(userB, userB)
+    expect(f.deps.revoke).toHaveBeenCalledWith(active, bindingId)
+    expect(f.coordinator.consume(message)).toBeNull()
+  })
+
+  it.each([true, false])(
+    'keeps offline revocation across account changes (authChanged=%s)',
+    async (event) => {
+      await f.coordinator.enable(userA)
+      f.deps.permission.mockResolvedValue('denied')
+      f.deps.revoke.mockRejectedValue(new Error('offline'))
+      await f.coordinator.restore(userA)
+      if (event) f.coordinator.authChanged(userB, userB)
+      f.deps.session.mockResolvedValue({
+        userId: userB,
+        sessionId: userB,
+        accessToken: 'session-b',
+      })
+      await f.coordinator.restore(userB)
+      f.deps.revoke.mockReset().mockResolvedValue(undefined)
+      await f.coordinator.restore(userB)
+      expect(f.deps.revoke).toHaveBeenCalledExactlyOnceWith(active, bindingId)
+      await f.coordinator.restore(userB)
+      expect(f.deps.revoke).toHaveBeenCalledTimes(1)
+      expect(f.coordinator.consume(message)).toBeNull()
+    },
+  )
 
   it('coalesces repeated restoration during StrictMode mounting', async () => {
     const pending = deferred<{ enabled: boolean }>()

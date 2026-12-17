@@ -49,6 +49,7 @@ vi.mock('@/api/notifications', () => ({
   observePushAuth: () => mocks.unsubscribeAuth,
   pushNotifications: {
     restore: mocks.restore,
+    retryRevocations: vi.fn(),
     clearForSignOut: mocks.clear,
     refreshToken: mocks.refreshToken,
     getSnapshot: () => mocks.state,
@@ -228,6 +229,23 @@ function webWorker() {
     })
   }
 }
+
+it('rechecks browser permission on focus only while mounted', async () => {
+  webWorker()
+  vi.stubGlobal('Notification', { permission: 'denied' })
+  try {
+    const view = render(<PushListener />)
+    await ready()
+    mocks.restore.mockClear()
+    window.dispatchEvent(new Event('focus'))
+    expect(mocks.restore).toHaveBeenCalledExactlyOnceWith('parent-a')
+    view.unmount()
+    window.dispatchEvent(new Event('focus'))
+    expect(mocks.restore).toHaveBeenCalledTimes(1)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
 
 it('opens a browser notification tap through the router once the binding is restored', async () => {
   const post = webWorker()

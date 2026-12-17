@@ -99,7 +99,7 @@ export function createPushCoordinator(deps: PushDependencies) {
     if (configuring?.version === expected) {
       const target = configuring
       configuring = null
-      void deps.revoke(target.session, target.bindingId).catch(() => undefined)
+      void revokeDevice(target.session, target.bindingId).catch(() => undefined)
       const stored = await deps.read().catch(() => EMPTY_PUSH_STATE)
       if (current(expected) && stored.binding?.bindingId === target.bindingId)
         await deps.write({ ...stored, binding: null }).catch(() => undefined)
@@ -122,7 +122,45 @@ export function createPushCoordinator(deps: PushDependencies) {
     })
   }
 
+  // Never persist access tokens. A new login must not replace the identity
+  // used to revoke an earlier browser binding while this page is offline.
+  const pendingRevocations = new Map<string, PushSession>()
+  const revoking = new Map<string, Promise<void>>()
+  function revokeDevice(active: PushSession, id: string) {
+    const running = revoking.get(id)
+    if (running) return running
+    pendingRevocations.set(id, active)
+    const request = deps
+      .revoke(active, id)
+      .then(() => {
+        pendingRevocations.delete(id)
+      })
+      .finally(() => {
+        revoking.delete(id)
+      })
+    revoking.set(id, request)
+    return request
+  }
+
+  function retryRevocations(exclude?: string) {
+    for (const [id, original] of pendingRevocations) {
+      if (id !== exclude) void revokeDevice(original, id).catch(() => undefined)
+    }
+  }
+
+  async function revokeSavedDevice(active: PushSession, expected: number) {
+    const saved = (await deps.read()).binding
+    assertCurrent(expected)
+    if (!saved || saved.userId !== active.userId || saved.sessionId !== active.sessionId) return
+    await storeBinding({ ...saved, revokePending: true }, expected)
+    binding = null
+    await Promise.all([deps.clear(), revokeDevice(active, saved.bindingId)])
+    assertCurrent(expected)
+    await storeBinding(null, expected)
+  }
+
   function restore(nextUserId: string) {
+    if (userId && userId !== nextUserId) revokeBindings()
     if (restoring?.userId === nextUserId && restoring.version === version) return restoring.promise
     const expected = ++version
     userId = nextUserId
@@ -150,14 +188,25 @@ export function createPushCoordinator(deps: PushDependencies) {
         }
         const sameSession =
           stored.binding?.userId === active.userId && stored.binding.sessionId === active.sessionId
+        retryRevocations(sameSession ? stored.binding?.bindingId : undefined)
         if (!sameSession) {
           await deps.clear()
           assertCurrent(expected)
           await storeBinding(null, expected)
         }
-        const preference = await deps.preferences(active)
-        assertCurrent(expected)
         const permission = await deps.permission()
+        assertCurrent(expected)
+        if (sameSession && (permission !== 'granted' || stored.binding?.revokePending)) {
+          await revokeSavedDevice(active, expected)
+          publish({
+            status: permission === 'denied' ? 'denied' : 'disabled',
+            busy: false,
+            error: null,
+            pendingDisable: false,
+          })
+          return
+        }
+        const preference = await deps.preferences(active)
         assertCurrent(expected)
         if (!preference.enabled || permission !== 'granted' || !sameSession || !stored.binding) {
           await deps.clear()
@@ -198,6 +247,7 @@ export function createPushCoordinator(deps: PushDependencies) {
         const permission = await deps.requestPermission()
         assertCurrent(expected)
         if (permission !== 'granted') {
+          await revokeSavedDevice(active, expected)
           await deps.clear()
           assertCurrent(expected)
           await storeBinding(null, expected)
@@ -270,15 +320,14 @@ export function createPushCoordinator(deps: PushDependencies) {
     if (configuring) targets.set(configuring.bindingId, configuring.session)
     configuring = null
     for (const [bindingId, active] of targets)
-      void deps.revoke(active, bindingId).catch(() => undefined)
+      void revokeDevice(active, bindingId).catch(() => undefined)
   }
 
   async function pauseForAuthentication() {
     const previousUserId = userId
     ++version
-    userId = null
-    session = null
-    binding = null
+    // Keep the old session available for revocation on authChanged. Loading
+    // prevents payload consumption while failed credentials can still resume.
     publish({ status: 'loading', busy: false, error: null, pendingDisable: false })
     await deps.clear()
     return async () => {
@@ -358,6 +407,7 @@ export function createPushCoordinator(deps: PushDependencies) {
     disable,
     clearForSignOut,
     pauseForAuthentication,
+    retryRevocations,
     refreshToken,
     consume,
     authorizedPayload,
