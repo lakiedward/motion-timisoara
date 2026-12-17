@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -45,13 +46,19 @@ const NAV: PortalNavItem[] = [
 
 function renderLayout() {
   return render(
-    <MemoryRouter initialEntries={['/coach']}>
-      <Routes>
-        <Route element={<PortalLayout nav={NAV} roleLabel="Antrenor" profileTo="/coach/profile" />}>
-          <Route path="/coach" element={<div>dashboard</div>} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}
+    >
+      <MemoryRouter initialEntries={['/coach']}>
+        <Routes>
+          <Route
+            element={<PortalLayout nav={NAV} roleLabel="Antrenor" profileTo="/coach/profile" />}
+          >
+            <Route path="/coach" element={<div>dashboard</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 
@@ -67,6 +74,10 @@ test('coach chrome keeps the five nav links in order and logo to public home', (
   ]
   const links = labels.map((label) => screen.getByRole('link', { name: label }))
   links.forEach((link, i) => expect(link).toHaveAttribute('href', hrefs[i]))
+  expect(screen.getAllByRole('link', { name: 'Notificări' })[0]).toHaveAttribute(
+    'href',
+    '/account/notifications',
+  )
   expect(screen.getAllByRole('link', { name: /motion românia/i })[0]).toHaveAttribute('href', '/')
   expect(screen.getByRole('button', { name: 'Deconectare' })).toBeInTheDocument()
 })
@@ -84,17 +95,21 @@ test('profile card and topbar chip open the coach profile, outside the nav list'
 
 test('coach navigation groups offers and organisation under labelled groups', () => {
   render(
-    <MemoryRouter initialEntries={['/coach']}>
-      <Routes>
-        <Route
-          element={
-            <PortalLayout nav={coachNavigation} roleLabel="Antrenor" profileTo="/coach/profile" />
-          }
-        >
-          <Route path="/coach" element={<div>dashboard</div>} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}
+    >
+      <MemoryRouter initialEntries={['/coach']}>
+        <Routes>
+          <Route
+            element={
+              <PortalLayout nav={coachNavigation} roleLabel="Antrenor" profileTo="/coach/profile" />
+            }
+          >
+            <Route path="/coach" element={<div>dashboard</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
   const nav = screen.getByRole('navigation')
   expect(

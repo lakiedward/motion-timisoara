@@ -131,3 +131,43 @@ it('shows the home screen hint only to iPhone Safari outside the installed app',
   expect(web.needsHomeScreenForPush()).toBe(false)
   agent.mockRestore()
 })
+
+const installationKey = 'motion-web-push-installation'
+
+it.each(['granted', 'denied'])('clears only the installation with permission %s', async permission => {
+  const sub = subscription('https://fcm.googleapis.com/fcm/send/current')
+  browser(sub, permission)
+  const web = await import('./web')
+  localStorage.setItem(installationKey, 'previous')
+  localStorage.setItem('theme', 'dark')
+  await web.clearWebPush()
+  expect(sub.unsubscribe).toHaveBeenCalledOnce()
+  expect(localStorage.getItem(installationKey)).toBeNull()
+  expect(localStorage.getItem('theme')).toBe('dark')
+})
+
+it('rotates installation on a shared browser even without a remaining subscription', async () => {
+  browser(null, 'granted')
+  const web = await import('./web')
+  const first = await web.configureWebPush({ bindingId: 'first' })
+  await web.clearWebPush()
+  expect(localStorage.getItem(installationKey)).toBeNull()
+  const second = await web.configureWebPush({ bindingId: 'second' })
+  expect(second.installationId).not.toBe(first.installationId)
+  expect(localStorage.getItem(installationKey)).toBe(second.installationId)
+})
+
+it('continues unsubscribing when storage is blocked', async () => {
+  const sub = subscription('https://fcm.googleapis.com/fcm/send/current')
+  browser(sub)
+  const web = await import('./web')
+  const remove = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+    throw new Error('blocked')
+  })
+  try {
+    await web.clearWebPush()
+    expect(sub.unsubscribe).toHaveBeenCalledOnce()
+  } finally {
+    remove.mockRestore()
+  }
+})

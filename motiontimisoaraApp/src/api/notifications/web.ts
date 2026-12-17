@@ -90,6 +90,14 @@ export async function configureWebPush({ bindingId }: { bindingId: string }) {
 }
 
 export async function clearWebPush() {
+  if (isNative() || typeof window === 'undefined') return
+  // Server revocation uses the binding, not this installation ID. Clear before
+  // awaiting the worker so a later account's fresh ID cannot be removed here.
+  try {
+    localStorage.removeItem(INSTALLATION_KEY)
+  } catch {
+    // Storage may be blocked. Still unsubscribe and allow server revocation.
+  }
   if (!supportsWebPush()) return
   const registration = await navigator.serviceWorker.getRegistration('/')
   const subscription = await registration?.pushManager.getSubscription()

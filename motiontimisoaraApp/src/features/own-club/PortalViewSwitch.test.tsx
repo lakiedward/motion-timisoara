@@ -34,6 +34,7 @@ function Where() {
 
 function renderAt(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client.setQueryDefaults(['notification-inbox'], { enabled: false })
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
