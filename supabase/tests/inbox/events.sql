@@ -19,6 +19,12 @@ VALUES(pg_temp.u(12),'COURSE',pg_temp.u(8),pg_temp.u(6),'ACTIVE',3,3);
 UPDATE public.enrollments SET remaining_sessions=2 WHERE id=pg_temp.u(12);
 INSERT INTO public.course_occurrences(course_id,starts_at,ends_at)
 SELECT pg_temp.u(8),now()+i*interval '1 day',now()+i*interval '1 day'+interval '1 hour' FROM generate_series(1,2)i;
+-- Simulate the distinct event key from the first request before the delete.
+UPDATE private.notification_inbox SET event_key=pg_temp.u(8)::text||':previous' WHERE kind='schedule';
+DELETE FROM public.course_occurrences WHERE course_id=pg_temp.u(8);
+INSERT INTO public.payments(enrollment_id,method,status,amount)
+VALUES(pg_temp.u(12),'CASH','SUCCEEDED',0);
+DO $$ BEGIN ASSERT NOT EXISTS(SELECT FROM private.notification_inbox WHERE kind='payment'); END $$;
 INSERT INTO public.payments(id,enrollment_id,method,status,amount)
 VALUES(pg_temp.u(13),pg_temp.u(12),'CASH','SUCCEEDED',1000);
 UPDATE public.payments SET status='PARTIAL',amount_refunded=300 WHERE id=pg_temp.u(13);

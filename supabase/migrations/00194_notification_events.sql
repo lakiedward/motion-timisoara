@@ -105,6 +105,7 @@ CREATE FUNCTION private.capture_payment_notice() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE k text;
 BEGIN
+ IF NEW.amount<=0 THEN RETURN NEW; END IF;
  IF NEW.status IN ('REFUNDED','PARTIAL') AND
     (TG_OP='INSERT' OR NEW.amount_refunded>OLD.amount_refunded) THEN k:='refund';
  ELSIF NEW.status='SUCCEEDED' AND (TG_OP='INSERT' OR OLD.status IN ('PENDING','FAILED')) THEN k:='payment';
@@ -126,9 +127,16 @@ BEGIN
    IF greatest(NEW.ends_at,OLD.ends_at)<now() THEN RETURN NULL; END IF;
  ELSIF TG_TABLE_NAME='activities' THEN offer:='ACTIVITY'; entity:=NEW.id;
  ELSE offer:='CAMP'; entity:=NEW.id; END IF;
+ -- The editor inserts new slots then deletes old ones in a second request.
+ -- Group edits for the same offer and recipient within one minute.
+ PERFORM pg_advisory_xact_lock(hashtextextended('schedule:'||entity::text,0));
  PERFORM private.notify_account(coalesce(ch.parent_id,e.adult_profile_id),'PARENT','schedule',entity::text||':'||txid_current()::text)
  FROM public.enrollments e LEFT JOIN public.children ch ON ch.id=e.child_id
- WHERE e.kind=offer AND e.entity_id=entity AND e.status='ACTIVE';
+ WHERE e.kind=offer AND e.entity_id=entity AND e.status='ACTIVE'
+   AND NOT EXISTS (SELECT FROM private.notification_inbox n
+      WHERE n.recipient=coalesce(ch.parent_id,e.adult_profile_id) AND n.audience='PARENT'
+        AND n.kind='schedule' AND n.event_key LIKE entity::text||':%'
+        AND n.created_at>now()-interval '1 minute');
  RETURN NULL;
 END $$;
 CREATE TRIGGER inbox_course AFTER INSERT OR DELETE OR UPDATE OF starts_at,ends_at ON public.course_occurrences
