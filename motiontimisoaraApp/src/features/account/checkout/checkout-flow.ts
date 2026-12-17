@@ -1,4 +1,10 @@
-import type { BillingDetails, ChildValidation, PaymentMethod } from '@/api/checkout'
+import type { BillingDetails, ChildValidation, EnrollmentKind, PaymentMethod } from '@/api/checkout'
+
+export const KIND_LABEL: Record<EnrollmentKind, string> = {
+  COURSE: 'Curs',
+  CAMP: 'Tabără',
+  ACTIVITY: 'Activitate',
+}
 
 export function checkoutStepLabels(
   free: boolean,

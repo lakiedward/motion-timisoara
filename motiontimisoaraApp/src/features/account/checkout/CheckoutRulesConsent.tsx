@@ -45,27 +45,38 @@ export function CheckoutRulesConsent({
   kind,
   title,
   rules,
+  free = false,
   checked,
   onCheckedChange,
 }: {
   kind: EnrollmentKind
   title: string
   rules: OfferingRules | undefined
+  free?: boolean
   checked: boolean
   onCheckedChange: (checked: boolean) => void
 }) {
   const [open, setOpen] = useState(false)
   const label = RULES_OF[kind]
   const file = rules?.file ?? null
-  const text = rules?.text ?? null
+  const text = rules?.text?.trim() || null
+  const both = Boolean(file && text)
   const present = Boolean(file || text)
 
   return (
     <div className="space-y-3">
       {present && (
-        <div className="border-border flex items-center gap-3 rounded-xl border p-3">
-          <FileText className="text-muted-foreground size-5 shrink-0" aria-hidden="true" />
-          <div className="min-w-0 flex-1 text-sm">
+        <div className="border-border flex flex-wrap items-center gap-x-2 rounded-xl border px-2 py-1">
+          {!both && (
+            <FileText className="text-muted-foreground size-5 shrink-0" aria-hidden="true" />
+          )}
+          <div
+            className={
+              both
+                ? 'flex w-full flex-wrap items-center justify-between gap-1 text-sm'
+                : 'min-w-0 flex-1 text-sm'
+            }
+          >
             <p className="font-semibold first-letter:uppercase">{label}</p>
             <p className="text-muted-foreground truncate">
               {file
@@ -73,38 +84,42 @@ export function CheckoutRulesConsent({
                 : 'Text scris de organizator'}
             </p>
           </div>
-          {file ? (
+          {file && (
             <a
               href={file.url}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`Deschide ${label}: ${file.name}`}
+              aria-label={
+                both ? `Deschide fișierul: ${file.name}` : `Deschide ${label}: ${file.name}`
+              }
               title={file.name}
               className={openerClass}
               onClick={(event) => openFileNatively(event, file.url)}
             >
-              <ExternalLink className="size-4" aria-hidden="true" />
-              Deschide
+              {!both && <ExternalLink className="size-4" aria-hidden="true" />}
+              {both ? 'Deschide fișierul' : 'Deschide'}
             </a>
-          ) : (
+          )}
+          {text && (
             <button
               type="button"
-              aria-label={`Citește ${label}`}
+              aria-label={both ? 'Citește textul' : `Citește ${label}`}
               className={openerClass}
               onClick={() => setOpen(true)}
             >
-              Citește
+              {both ? 'Citește textul' : 'Citește'}
             </button>
           )}
         </div>
       )}
       <label className="flex cursor-pointer items-start gap-3 text-sm">
-        <Checkbox
-          checked={checked}
-          onChange={(e) => onCheckedChange(e.target.checked)}
-        />
+        <Checkbox checked={checked} onChange={(e) => onCheckedChange(e.target.checked)} />
         <span>
-          Confirm suma finală în lei și accept {present ? `${label} și ` : ''}
+          {kind === 'CAMP'
+            ? free
+              ? 'Confirm că înscrierea este gratuită. Accept '
+              : 'Confirm suma finală în lei. Accept '
+            : `Confirm suma finală în lei și accept ${present ? label + ' și ' : ''}`}
           {isNative() ? (
             <Link to="/termeni" className={linkClass}>
               termenii și condițiile
@@ -114,7 +129,8 @@ export function CheckoutRulesConsent({
               termenii și condițiile
             </a>
           )}
-          .
+          {kind === 'CAMP' && present && ` și ${label}`}
+          {both && ' (textul afișat și fișierul atașat)'}.
         </span>
       </label>
       {text && (

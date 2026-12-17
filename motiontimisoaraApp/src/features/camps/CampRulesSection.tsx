@@ -31,7 +31,7 @@ export default function CampRulesSection({
   return (
     <FormSection
       title="Regulament"
-      description="Textul și fișierul apar pe pagina publică a taberei. Părinții le pot citi; nu trebuie să le accepte la înscriere."
+      description="La înscriere, părintele acceptă regulamentul pe care îl adaugi. Dacă incluzi atât text, cât și un fișier, ambele fac parte din regulament."
     >
       <CampFormField
         eticheta="Regulamentul taberei"
