@@ -29,7 +29,7 @@ test('explică adunarea costurilor și alegerea unei singure cazări la copil ș
   await laCosturi(userEvent.setup())
   for (const name of ['Adaugă o componentă', 'Adaugă o componentă adult']) {
     expect(screen.getByRole('button', { name })).toHaveAccessibleDescription(
-      /Sumele se adună pentru aceeași persoană.*Cameră dublă sau triplă.*un singur tarif de cazare/,
+      /Sumele se adună pe persoană.*Cameră dublă sau triplă.*un singur tarif/,
     )
   }
 })

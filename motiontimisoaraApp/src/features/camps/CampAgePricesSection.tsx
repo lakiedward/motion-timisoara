@@ -1,4 +1,5 @@
 import { CircleAlert, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   useFieldArray,
@@ -53,6 +54,11 @@ export default function CampAgePricesSection({
   campId,
   gata,
 }: Props) {
+  const sectionRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (window.innerWidth < 640) sectionRef.current?.scrollIntoView?.({ block: 'start' })
+  }, [])
+
   const varsteArr = useFieldArray({ control, name: 'varste' })
   const varsteVii = useWatch({ control, name: 'varste' })
   const avertismentVarste = mesajVarsteNeacoperite(varsteNeacoperite(varsteVii))
@@ -84,22 +90,24 @@ export default function CampAgePricesSection({
   }
 
   return (
-    <section className="space-y-5" aria-labelledby="pas-costuri">
+    <section
+      ref={sectionRef}
+      className="scroll-mt-16 space-y-3 sm:space-y-5 max-sm:[&>[data-slot=card]]:gap-3 max-sm:[&>[data-slot=card]]:py-3 max-sm:[&>[data-slot=card]>div]:px-3"
+      aria-labelledby="pas-costuri"
+    >
       <h2 id="pas-costuri" className="font-display text-lg font-bold">
         Categorii și costuri
       </h2>
 
-      <FormSection title="Moneda" description="În ce monedă plătește părintele toată tabăra.">
-        <OfferCurrencyFields
-          currency={currency}
-          currencyField={register('currency')}
-          setValue={setValue}
-        />
-      </FormSection>
+      <OfferCurrencyFields
+        currency={currency}
+        currencyField={register('currency')}
+        setValue={setValue}
+      />
 
       <FormSection
         title="Prețul pe categorie de vârstă"
-        description="Fiecare categorie are componente de cost, de exemplu cazare, masă și antrenamente. Totalul se calculează singur. Vârsta e în ani împliniți la începutul taberei, capete incluse."
+        description="Ani împliniți la începutul taberei, limite incluse."
       >
         {surseDeCopiat.length > 0 && (
           <CampFormField eticheta="Copiază categoriile din altă tabără">
@@ -172,7 +180,7 @@ export default function CampAgePricesSection({
 
       <FormSection
         title="Tarif adult"
-        description="Părintele se poate înscrie cu același tip de componente. Un adult ocupă un loc din capacitate, ca un copil."
+        description="Un adult ocupă un loc, la fel ca un copil."
       >
         <CampPriceComponents
           name="adult.componente"
@@ -211,7 +219,7 @@ function CampAgeCategoryEditor({
   const eroriCategorie = errors.varste?.[index]
   const categorie = useWatch({ control, name: `varste.${index}` })
   return (
-    <li className="rounded-xl border p-4" aria-label={`Categoria de vârstă ${index + 1}`}>
+    <li className="rounded-xl border p-3 sm:p-4" aria-label={`Categoria de vârstă ${index + 1}`}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="font-semibold">
           Categoria {index + 1} · {etichetaVarsta(categorie?.age_from, categorie?.age_to)}
@@ -252,7 +260,7 @@ function CampAgeCategoryEditor({
           </CampFormField>
         </div>
       </div>
-      <div className="mt-4">
+      <div className="mt-2 sm:mt-4">
         <CampPriceComponents
           name={`varste.${index}.componente`}
           control={control}

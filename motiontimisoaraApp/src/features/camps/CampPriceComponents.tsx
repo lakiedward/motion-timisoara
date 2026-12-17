@@ -44,13 +44,25 @@ export function CampPriceComponents({
 
   return (
     <div>
-      <ul className="space-y-3" aria-label={`Componente de cost, ${ariaPrefix}`}>
+      <p id={hintId} className="text-muted-foreground text-sm">
+        Sumele se adună pe persoană. Cameră dublă sau triplă? Alege un singur tarif.
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        className="mt-2 h-touch-target min-h-touch-target"
+        aria-describedby={hintId}
+        onClick={() => arr.append({ name: '', amount_lei: '' })}
+      >
+        <Plus className="size-4" /> {textAdauga}
+      </Button>
+      <ul className="mt-3 space-y-3" aria-label={`Componente de cost, ${ariaPrefix}`}>
         {arr.fields.map((f, j) => (
           <li
             key={f.id}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-3 sm:grid-cols-[minmax(0,1fr)_160px_auto]"
+            className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_auto] items-start gap-2 sm:grid-cols-[minmax(0,1fr)_160px_auto]"
           >
-            <div className="col-span-2 sm:col-span-1">
+            <div className="min-w-0">
               <CampFormField eticheta={eticheta} eroare={errors?.[j]?.name?.message}>
                 <Input
                   {...register(`${name}.${j}.name`)}
@@ -101,29 +113,14 @@ export function CampPriceComponents({
           {complet ? formatOfferPrice(total, currency) : '— completează sumele'}
         </span>
       </div>
-      <p id={hintId} className="text-muted-foreground mt-2 text-sm">
-        Sumele se adună pentru aceeași persoană. Cameră dublă sau triplă?
-        Introdu un singur tarif de cazare.
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          className="h-touch-target min-h-touch-target"
-          aria-describedby={hintId}
-          onClick={() => arr.append({ name: '', amount_lei: '' })}
-        >
-          <Plus className="size-4" /> {textAdauga}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-touch-target min-h-touch-target"
-          onClick={() => arr.replace([{ name: 'Participare', amount_lei: '0' }])}
-        >
-          {textGratuit}
-        </Button>
-      </div>
+      <Button
+        type="button"
+        variant="outline"
+        className="mt-2 h-touch-target min-h-touch-target"
+        onClick={() => arr.replace([{ name: 'Participare', amount_lei: '0' }])}
+      >
+        {textGratuit}
+      </Button>
     </div>
   )
 }
