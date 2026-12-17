@@ -77,8 +77,11 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
     // The browser can also be the place where someone reads the inbox.
     if (/\b(ca citit[ae]|citesc|citeste|marche\w*)\b/.test(q)) return open('notifications')
     const settings =
-      /\b(activez|activare\w*|dezactiv\w*|opr\w*|porn\w*|setari\w*|configur\w*|browser\w*|push|permis\w*|alert[ae]\w*)\b/
-    return open(settings.test(q) ? 'browser-alerts' : 'notifications')
+      /\b(activez|activare\w*|dezactiv\w*|opr\w*|porn\w*|setari\w*|configur\w*|push|permis\w*|alert[ae]\w*)\b/
+    if (settings.test(q)) return open('browser-alerts')
+    if (/\b(istoric\w*|list[ae]\w*|vad|vizualiz\w*|consult\w*|gasesc|deschid|necitit\w*)\b/.test(q))
+      return open('notifications')
+    return open(/\bbrowser\w*\b/.test(q) ? 'browser-alerts' : 'notifications')
   }
   if (/\b(factur\w*|document\w* fiscal\w*)\b/.test(q)) {
     const family =
