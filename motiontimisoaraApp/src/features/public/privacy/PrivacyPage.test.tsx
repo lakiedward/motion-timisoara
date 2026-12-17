@@ -164,6 +164,18 @@ describe('PrivacyPage v1.4', () => {
     const providers = document.getElementById('furnizori-si-control')!
     expect(providers).toHaveTextContent('OpenAI:')
     expect(providers).toHaveTextContent('Asistentul AI ales de tine:')
+    expect(document.body).toHaveTextContent(
+      'Dacă legătura cu asistentul încetează sau este înlocuită, permisiunea veche nu mai funcționează.',
+    )
+    expect(document.body).toHaveTextContent(
+      'Ștergem permisiunile rămase fără o conectare valabilă la următoarea curățare, programată din oră în oră.',
+    )
+    expect(providers).toHaveTextContent('lista notificărilor din ultimele 30 de zile')
+    expect(providers).toHaveTextContent(
+      'alertele pentru ele care încă nu au fost trimise pot fi oprite',
+    )
+    expect(providers).toHaveTextContent('fără textul notificărilor sau datele dispozitivului')
+    expect(document.body).toHaveTextContent('jurnalul nu păstrează identificatorul notificării')
     expect(document.getElementById('cookie-uri')).toHaveTextContent(
       'Nu folosim cookie-uri de reclamă sau de statistică.',
     )

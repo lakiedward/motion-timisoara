@@ -1,3 +1,6 @@
+import { AssistantInboxAccess } from './AssistantInboxAccess'
+import { separateAccess, inboxScope, inboxFields } from './inbox-notice'
+import { Unlink } from 'lucide-react'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -59,7 +62,12 @@ export default function ConnectedAssistantsSection() {
           </p>
         </div>
         {assistants.isPending ? (
-          <StatusView state="loading" title="Se încarcă asistenții conectați" rows={2} rowHeight={60} />
+          <StatusView
+            state="loading"
+            title="Se încarcă asistenții conectați"
+            rows={2}
+            rowHeight={60}
+          />
         ) : assistants.isError ? (
           <StatusView
             state="error"
@@ -76,33 +84,64 @@ export default function ConnectedAssistantsSection() {
             className="px-4 py-4"
           />
         ) : (
-          <ul className="divide-y rounded-xl border">
-            {assistants.data.map((assistant) => (
-              <li key={assistant.clientId} className="flex items-center gap-3 px-3 py-2">
-                <div className="min-w-0 flex-1">
-                  <p className="text-foreground truncate text-sm font-semibold">{assistant.name}</p>
-                  {assistant.host ? (
-                    <p className="text-muted-foreground truncate text-xs">{assistant.host}</p>
-                  ) : null}
-                  <p className="text-muted-foreground text-xs whitespace-nowrap">
-                    <span className="sr-only">conectat </span>din{' '}
-                    <time dateTime={assistant.connectedAt}>
-                      {formatShortDate(assistant.connectedAt)}
-                    </time>
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="shrink-0"
-                  aria-label={`Deconectează ${assistant.name}`}
-                  onClick={() => setPending(assistant)}
+          <>
+            <div className="text-sm">
+              <p>{separateAccess}</p>
+              <details>
+                <summary className="cursor-pointer min-h-touch-target py-3 font-semibold text-primary">
+                  Ce poate vedea și modifica?
+                </summary>
+                <p>{inboxScope}</p>
+                <p>{inboxFields}</p>
+              </details>
+            </div>
+            <ul className="divide-y rounded-xl border">
+              {assistants.data.map((assistant) => (
+                <li
+                  key={JSON.stringify([
+                    user?.id,
+                    user?.role,
+                    assistant.clientId,
+                    assistant.connectedAt,
+                  ])}
+                  className="flex flex-wrap items-center gap-2 px-2 py-2"
                 >
-                  Deconectează
-                </Button>
-              </li>
-            ))}
-          </ul>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-foreground truncate text-sm font-semibold">
+                      {assistant.name}
+                    </p>
+                    {assistant.host ? (
+                      <p className="text-muted-foreground truncate text-xs">{assistant.host}</p>
+                    ) : null}
+                    <p className="text-muted-foreground text-xs whitespace-nowrap">
+                      <span className="sr-only">conectat </span>din{' '}
+                      <time dateTime={assistant.connectedAt}>
+                        {formatShortDate(assistant.connectedAt)}
+                      </time>
+                    </p>
+                  </div>
+                  {user && (user.role === 'COACH' || user.role === 'CLUB') && (
+                    <AssistantInboxAccess
+                      assistant={assistant}
+                      account={user.id}
+                      role={user.role}
+                    />
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="shrink-0 px-3"
+                    title="Deconectează"
+                    aria-label={`Deconectează ${assistant.name}`}
+                    onClick={() => setPending(assistant)}
+                  >
+                    <Unlink aria-hidden="true" className="size-4" />
+                    <span className="hidden sm:inline">Deconectează</span>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </CardContent>
       <ConfirmDialog

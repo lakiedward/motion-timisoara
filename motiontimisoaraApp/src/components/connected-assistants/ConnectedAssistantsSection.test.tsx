@@ -5,17 +5,22 @@ import { toast } from 'sonner'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import ConnectedAssistantsSection from './ConnectedAssistantsSection'
-import { disconnectAssistant, listConnectedAssistants } from '@/api/oauth-grants'
+import {
+  assistantInboxAccess,
+  disconnectAssistant,
+  listConnectedAssistants,
+} from '@/api/oauth-grants'
 
 vi.mock('@/api/oauth-grants', async (original) => ({
   ...(await original<typeof import('@/api/oauth-grants')>()),
   listConnectedAssistants: vi.fn(),
+  assistantInboxAccess: vi.fn(),
   disconnectAssistant: vi.fn(),
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-const auth = vi.hoisted(() => ({ userId: 'coach-1' }))
+const auth = vi.hoisted(() => ({ userId: 'coach-1', role: 'COACH' }))
 vi.mock('@/lib/auth-context', () => ({
-  useAuth: () => ({ user: { id: auth.userId, name: 'Antrenor', role: 'COACH' } }),
+  useAuth: () => ({ user: { id: auth.userId, name: 'Antrenor', role: auth.role } }),
 }))
 
 const claude = {
@@ -24,10 +29,17 @@ const claude = {
   host: 'claude.ai',
   connectedAt: '2026-12-01T10:00:00Z',
 }
-const script = { clientId: 'c2', name: 'Script MCP', host: null, connectedAt: '2026-12-09T10:00:00Z' }
+const script = {
+  clientId: 'c2',
+  name: 'Script MCP',
+  host: null,
+  connectedAt: '2026-12-09T10:00:00Z',
+}
 
 function renderSection(
-  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } }),
+  queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
+  }),
 ) {
   return render(
     <QueryClientProvider client={queryClient}>
@@ -38,6 +50,8 @@ function renderSection(
 
 beforeEach(() => {
   auth.userId = 'coach-1'
+  auth.role = 'COACH'
+  vi.mocked(assistantInboxAccess).mockReset().mockResolvedValue(false)
   vi.mocked(listConnectedAssistants).mockReset()
   vi.mocked(disconnectAssistant).mockReset()
   vi.mocked(toast.success).mockReset()
@@ -71,7 +85,9 @@ test('another account signed in on the same app never sees the previous list', a
 })
 
 test('disconnecting asks first, revokes the grant and refreshes the list', async () => {
-  vi.mocked(listConnectedAssistants).mockResolvedValueOnce([script, claude]).mockResolvedValue([script])
+  vi.mocked(listConnectedAssistants)
+    .mockResolvedValueOnce([script, claude])
+    .mockResolvedValue([script])
   vi.mocked(disconnectAssistant).mockResolvedValue()
   const user = userEvent.setup()
   renderSection()
@@ -129,4 +145,44 @@ test('a load error offers a retry that reloads the list', async () => {
   )
   await user.click(screen.getByRole('button', { name: 'Reîncearcă' }))
   expect(await screen.findByText('Claude')).toBeInTheDocument()
+})
+
+test.each(['CLUB', 'COACH'])(
+  'separate access for %s requires confirmation and rereads only that grant',
+  async (role) => {
+    auth.role = role
+    vi.mocked(listConnectedAssistants).mockResolvedValue([script, claude])
+    const rpc = vi.mocked(assistantInboxAccess)
+    let enabled = false
+    rpc.mockImplementation(async (grant, next) => {
+      if (grant.clientId !== claude.clientId) return false
+      if (next !== undefined) enabled = next
+      return enabled
+    })
+    const user = userEvent.setup()
+    renderSection()
+    const off = 'Acces oprit la notificări pentru Claude'
+    await user.click(await screen.findByRole('button', { name: off }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('inclusiv pe cele din afara paginii')
+    await user.click(screen.getByText('Anulează'))
+    expect(rpc.mock.calls.every((args) => args.length === 1)).toBe(true)
+    await user.click(screen.getByRole('button', { name: off }))
+    await user.click(screen.getByText('Permite accesul la notificări'))
+    expect(await screen.findByRole('button', { name: /Acces permis.*Claude/ })).toBeVisible()
+    expect(rpc.mock.calls.slice(-2)).toEqual([[claude, true], [claude]])
+    expect(screen.getByRole('button', { name: /Acces oprit.*Script/ })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: /Acces permis.*Claude/ }))
+    await user.click(screen.getByText('Oprește accesul la notificări'))
+    expect(await screen.findByRole('button', { name: off })).toBeVisible()
+    expect(rpc.mock.calls.slice(-2)).toEqual([[claude, false], [claude]])
+    expect(disconnectAssistant).not.toHaveBeenCalled()
+  },
+)
+test('unavailable permission service never grants access', async () => {
+  vi.mocked(listConnectedAssistants).mockResolvedValue([claude])
+  vi.mocked(assistantInboxAccess).mockRejectedValueOnce(new Error())
+  renderSection()
+  await userEvent.click(await screen.findByText('Reverifică'))
+  expect(await screen.findByText('Acces oprit')).toBeVisible()
+  expect(vi.mocked(assistantInboxAccess).mock.calls.every((args) => args.length === 1)).toBe(true)
 })

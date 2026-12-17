@@ -5131,6 +5131,14 @@ enrollment_monthly_packages: {
         Args: { p_club_id: string; p_coach_profile_id: string | null }
         Returns: undefined
       }
+      mcp_inbox_access: {
+        Args: { p_client_id: string; p_granted_at: string }
+        Returns: boolean
+      }
+      set_mcp_inbox_access: {
+        Args: { p_client_id: string; p_granted_at: string; p_enabled: boolean }
+        Returns: boolean
+      }
       set_my_push_enabled: { Args: { p_enabled: boolean }; Returns: Json }
       set_feedback_answer_hidden: {
         Args: { p_answer_id: string; p_hidden: boolean }

@@ -36,3 +36,17 @@ export async function disconnectAssistant(clientId: string): Promise<void> {
   const { error } = await supabase.auth.oauth.revokeGrant({ clientId })
   if (error) throw new Error(ASSISTANT_DISCONNECT_ERROR)
 }
+
+export async function assistantInboxAccess(
+  { clientId, connectedAt }: ConnectedAssistant,
+  enabled?: boolean,
+): Promise<boolean> {
+  const args = { p_client_id: clientId, p_granted_at: connectedAt }
+  const { data, error } =
+    enabled === undefined
+      ? await supabase.rpc('mcp_inbox_access', args)
+      : await supabase.rpc('set_mcp_inbox_access', { ...args, p_enabled: enabled })
+  if (error || typeof data !== 'boolean' || (enabled !== undefined && enabled !== data))
+    throw new Error('Nu am putut confirma accesul la notificări.')
+  return data
+}
