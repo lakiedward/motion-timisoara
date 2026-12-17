@@ -67,14 +67,15 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
   const timeChange =
     /\b(schimb\w*|modific\w*|mut\w*|decal\w*)\b/.test(q) &&
     /\b(ora|orei|orele|orelor|orar\w*|program(ul|ului)?)\b/.test(q)
+  const publicationTime =
+    /\b(publicar\w*|postar\w*|anuntului|anunturilor|anunt(ul)? programat)\b/.test(q)
+  if (timeChange && announcement && publicationTime) return open('announcement-new')
   if (
     timeChange &&
     (announcement ||
       alert ||
       /\b(parint\w*|curs\w*|antrenament\w*|sedint\w*|grup[ae]\w*)\b/.test(q)) &&
-    !/\b(public\w*|post\w*|anuntului|anunt(ul)? programat|concurs\w*|tab[ae]r\w*|activitat\w*|pret\w*|tarif\w*)\b/.test(
-      q,
-    )
+    !/\b(public\w*|post\w*|concurs\w*|tab[ae]r\w*|activitat\w*|pret\w*|tarif\w*)\b/.test(q)
   )
     return open('course-time')
   if (announcement && (alert || /\b(programat\w*|postez|public|scriu|trimit)\b/.test(q)))

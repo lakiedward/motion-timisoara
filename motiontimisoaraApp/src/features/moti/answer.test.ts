@@ -125,6 +125,10 @@ describe.each([coach, club])('announcements $role', (context) => {
     ['Cum anunț părinții că schimb ora cursului programat mâine?', 'course-time'],
     ['Cum schimb ora cursului programat mâine?', 'course-time'],
     ['Cum anunț schimbarea orei pentru cursul programat mâine?', 'course-time'],
+    ['Cum schimb ora publicării anunțului?', 'announcement-new'],
+    ['Cum modific ora de publicare a anunțului?', 'announcement-new'],
+    ['Cum schimb ora publicării unui anunț?', 'announcement-new'],
+    ['Cum schimb ora anunțului?', 'announcement-new'],
     ['Cum schimb ora de publicare a anunțului programat?', 'announcement-new'],
     ['Cum anunt ca mut ora antrenamentului?', 'course-time'],
   ])('%s', async (question, key) => {
