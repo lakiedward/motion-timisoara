@@ -173,15 +173,32 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
 
   const deposit = /\b(avans(ul|ului|uri|urile)?|trans[ae](le|lor)?)\b/.test(q)
   const camp = /\b(tab[ae]r\w*|cantonament\w*)\b/.test(q)
-  const refund = /\b(restitu\w*|ramburs\w*|return\w*|banii inapoi)\b/.test(q)
+  const otherOffer = /\b(curs\w*|abonament\w*|concurs\w*|activitat\w*|pachet\w*)\b/.test(q)
+  const money = deposit || /\b(bani\w*|sum[ae]\w*|plata|soldul)\b/.test(q)
+  const refund =
+    !otherOffer &&
+    (((camp || money) && /\b(restitu\w*|ramburs\w*|return\w*|inapoi\w+|refund\w*)\b/.test(q)) ||
+      (money && /\binapoi\b/.test(q)))
+  const refreshIssue =
+    !otherOffer &&
+    (/\b(nu am putut (actualiza oferta|verifica eligibilitatea)|eligibilitatea unui participant nu este disponibila)\b/.test(
+      q,
+    ) ||
+      (/\b(verifica din nou|reincearca)\b/.test(q) &&
+        (camp ||
+          deposit ||
+          /\b(ofert\w*|eligibil\w*|buton\w*|selectia)\b/.test(q) ||
+          /^((ce (face|inseamna)|cand apas|de ce apare|unde apas) )?(verifica din nou|reincearca)$/.test(
+            q,
+          ))) ||
+      (/\b(eroare|esec|esuat)\b/.test(q) && /\b(ofert\w*|eligibil\w*)\b/.test(q)))
   const deadline = /\b(pana cand|termen\w*|scadent\w*|intarzi\w*|la timp)\b/.test(q)
   if (
     find('camp-deposit-terms') &&
-    ((refund && (deposit || camp || /\bce sume se restituie\b/.test(q))) ||
+    (refund ||
+      refreshIssue ||
       (/\bretrag\w* participant\w*\b/.test(q) && /\banular\w* de catre organizator\b/.test(q)) ||
       (deadline && (deposit || /\b(restul|soldul)\b/.test(q))) ||
-      ((camp || deposit) &&
-        /\b(reincearca|nu am putut (actualiza oferta|verifica eligibilitatea))\b/.test(q)) ||
       (deposit &&
         /\b(conditi\w*|neplat\w*|penalit\w*|retrag\w*|anular\w*|verifica din nou)\b/.test(q)))
   )
