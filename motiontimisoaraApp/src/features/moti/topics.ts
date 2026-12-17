@@ -64,12 +64,15 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
 
   const announcement = /\banunt\w*\b/.test(q)
   const alert = /\b(notific\w*|alert\w*|push)\b/.test(q)
+  const numericCourseTime =
+    /\bmut\w* (?:un )?curs(?:ul)?\b/.test(q) && /\bla (?:[01]?\d|2[0-3])(?: [0-5]\d)?$/.test(q)
   const timeChange =
     /\b(schimb\w*|modific\w*|mut\w*|decal\w*)\b/.test(q) &&
-    /\b(ora|orei|orele|orelor|orar\w*|program(ul|ului)?)\b/.test(q)
+    (numericCourseTime || /\b(ora|orei|orele|orelor|orar\w*|program(ul|ului)?)\b/.test(q))
   const publicationTime =
     /\b(publicar\w*|postar\w*|anuntului|anunturilor|anunt(ul)? programat)\b/.test(q)
-  if (timeChange && announcement && publicationTime) return open('announcement-new')
+  if (timeChange && publicationTime && (announcement || /\bora (publicarii|postarii)$/.test(q)))
+    return open('announcement-new')
   if (
     timeChange &&
     (announcement ||
