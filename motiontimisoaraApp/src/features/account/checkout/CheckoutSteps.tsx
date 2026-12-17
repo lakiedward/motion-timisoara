@@ -80,9 +80,11 @@ export function CheckoutHeading({ title, label }: { title: string; label: string
 
 export function CheckoutPriceIssue({
   mixed,
+  termsChanged,
   pricesReady,
   onAction,
 }: {
+  termsChanged: boolean
   mixed: boolean
   pricesReady: boolean
   onAction: () => void
@@ -92,9 +94,11 @@ export function CheckoutPriceIssue({
       <p>
         {mixed
           ? 'Pentru a relua plata cu cardul, debifează participanții cu avans. Îi poți înscrie separat.'
-          : pricesReady
-            ? 'Prețurile s-au schimbat. Revino la Detalii și confirmă suma.'
-            : 'Prețul sau eligibilitatea unui participant nu este disponibilă. Verifică din nou selecția.'}
+          : termsChanged
+            ? 'Prețul sau condițiile avansului s-au schimbat. Verifică din nou detaliile.'
+            : pricesReady
+              ? 'Prețurile s-au schimbat. Revino la Detalii și confirmă suma.'
+              : 'Prețul sau eligibilitatea unui participant nu este disponibilă. Verifică din nou selecția.'}
       </p>
       <Button variant="outline" onClick={onAction}>
         {mixed ? 'Modifică selecția' : 'Verifică din nou'}

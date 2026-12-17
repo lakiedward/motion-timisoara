@@ -51,7 +51,7 @@ import {
   orderLines,
   checkoutIsFree,
   checkoutParticipantCount,
-  STEP_COPY,
+  stepCopy,
   advanceHint,
   billingIsValid,
   checkoutStepLabels,
@@ -129,6 +129,10 @@ export default function CheckoutWizard({
     enabled: kind === 'CAMP' || childIds.length > 0,
   })
 
+  function refreshOffer() {
+    void qc.invalidateQueries({ queryKey: ['checkout-offering'] })
+    void refetchValidation()
+  }
   const verdictFor = (childId: string) => validation?.results.find((r) => r.childId === childId)
   const adult = kind === 'CAMP' ? (validation?.adult ?? null) : null
   const selfSelected = includeSelf && !!adult && adult.eligible !== false
@@ -164,7 +168,8 @@ export default function CheckoutWizard({
   const childrenPriced = selected.every((childId) => quoteIsPriced(verdictFor(childId)))
   const adultPriced = !selfSelected || quoteIsPriced(adult)
   const priced = validationReady && childrenPriced && adultPriced
-  const pricesReady = priced && validDeposits && termsMatch(quotes, offering)
+  const termsChanged = priced && !termsMatch(quotes, offering)
+  const pricesReady = priced && validDeposits && !termsChanged
   const participantCount = checkoutParticipantCount(selected, selfSelected)
   const total = pricesReady
     ? selected.reduce((sum, childId) => sum + (priceFor(childId) ?? 0), 0) +
@@ -177,8 +182,8 @@ export default function CheckoutWizard({
     ...selected.map((childId) => [childId, verdictFor(childId)?.priceVersion ?? '']),
     ...(selfSelected && adult ? [[adult.adultProfileId, adult.priceVersion ?? '']] : []),
   ])
-  const currentPrices = JSON.stringify(priceVersions)
-  const hasAccepted = accepted && acceptedPrices === currentPrices
+  const currentPrices = JSON.stringify([priceVersions, offering.depositTermsVersion])
+  const hasAccepted = pricesReady && accepted && acceptedPrices === currentPrices
 
   const billingValid = billingIsValid(billing)
 
@@ -340,13 +345,7 @@ export default function CheckoutWizard({
 
   const hint =
     step < lastStep && !canAdvance ? advanceHint(steps[step], participantCount, hasAccepted) : null
-  const copy =
-    installments && steps[step] === 'Plată'
-      ? {
-          title: 'Plată cash în două tranșe',
-          text: 'Finalizează înscrierea fără debitarea cardului.',
-        }
-      : STEP_COPY[steps[step]]
+  const copy = stepCopy(steps[step], installments)
   const stepHeader = (
     <div>
       <h2 className="font-display text-lg font-semibold">{copy?.title ?? steps[step]}</h2>
@@ -413,15 +412,7 @@ export default function CheckoutWizard({
                 Nu am putut verifica eligibilitatea:{' '}
                 {validationError instanceof Error ? validationError.message : 'încearcă din nou.'}
               </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  void qc.invalidateQueries({ queryKey: ['checkout-offering'] })
-                  void refetchValidation()
-                }}
-              >
+              <Button type="button" variant="outline" size="sm" onClick={refreshOffer}>
                 Reîncearcă
               </Button>
             </div>
@@ -440,11 +431,14 @@ export default function CheckoutWizard({
         </section>
       )}
       {step === 1 && (
-        <section className="space-y-5">
+        <section className={cn('space-y-5', installments && 'max-sm:space-y-1')}>
           <CheckoutPriceReview lines={summaryLines} total={pricesReady ? total : undefined} />
 
-          {installments && pricesReady && <DepositTermsPanel terms={offering.depositTerms} />}
+          {installments && pricesReady && (
+            <DepositTermsPanel compact terms={offering.depositTerms} />
+          )}
           <CheckoutRulesConsent
+            withTerms={Boolean(installments && pricesReady && offering.depositTermsVersion)}
             kind={kind}
             title={offering.title}
             rules={offering.rules}
@@ -467,7 +461,7 @@ export default function CheckoutWizard({
         (installments ? (
           <>
             {quote}
-            {pricesReady && <DepositTermsPanel terms={offering.depositTerms} />}
+            {pricesReady && <DepositTermsPanel compact terms={offering.depositTerms} />}
           </>
         ) : (
           <CheckoutPaymentStep
@@ -494,6 +488,7 @@ export default function CheckoutWizard({
         participantCount > 0 &&
         (!pricesReady || (accepted && !hasAccepted)) && (
           <CheckoutPriceIssue
+            termsChanged={termsChanged}
             mixed={mixed && validationReady}
             pricesReady={pricesReady}
             onAction={() => {
@@ -505,7 +500,7 @@ export default function CheckoutWizard({
                     ?.querySelector<HTMLInputElement>('input[data-deposit]:checked')
                     ?.focus(),
                 )
-              } else void refetchValidation()
+              } else refreshOffer()
             }}
           />
         )}
@@ -566,11 +561,16 @@ export default function CheckoutWizard({
   return (
     <div className="mx-auto max-w-2xl pb-20 lg:pb-0">
       <CheckoutBack />
-      <div className="mt-2 space-y-6">
+      <div className={cn('mt-2 space-y-6', step === 1 && installments && 'max-sm:space-y-2')}>
         <CheckoutHeading title={offering.title} label={KIND_LABEL[kind]} />
         <CheckoutSteps steps={steps} current={step} />
         <div className="bg-card rounded-xl border">
-          <div className="space-y-6 p-5 sm:p-6">
+          <div
+            className={cn(
+              'space-y-6 p-5 sm:p-6',
+              step === 1 && installments && 'max-sm:space-y-2 max-sm:p-3',
+            )}
+          >
             {stepHeader}
             {body}
           </div>

@@ -1,9 +1,11 @@
 import { keys, questions, type DepositTerms } from './deposit-terms'
-export function DepositTermsPanel({ terms }: { terms?: DepositTerms }) {
+export function DepositTermsPanel({ terms, compact }: { terms?: DepositTerms; compact?: boolean }) {
   if (!terms || !keys.some((k) => terms[k])) return null
   return (
-    <section className="space-y-2 text-sm">
-      <h3 className="font-semibold">Condițiile avansului</h3>
+    <details open={!compact} className="text-sm">
+      <summary className="min-h-touch-target cursor-pointer py-3 font-semibold">
+        Condițiile avansului
+      </summary>
       <dl className="space-y-2">
         {keys.map(
           (k) =>
@@ -15,6 +17,6 @@ export function DepositTermsPanel({ terms }: { terms?: DepositTerms }) {
             ),
         )}
       </dl>
-    </section>
+    </details>
   )
 }

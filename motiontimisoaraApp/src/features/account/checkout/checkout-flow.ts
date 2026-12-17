@@ -120,3 +120,12 @@ export function campPaymentPlan(
   })
   return { installments, mixed, validDeposits }
 }
+
+export function stepCopy(step: string, installments: boolean) {
+  return installments && step === 'Plată'
+    ? {
+        title: 'Plată cash în două tranșe',
+        text: 'Finalizează înscrierea fără debitarea cardului.',
+      }
+    : STEP_COPY[step]
+}

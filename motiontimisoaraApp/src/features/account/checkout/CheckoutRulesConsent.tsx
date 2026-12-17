@@ -42,12 +42,14 @@ function openFileNatively(event: MouseEvent<HTMLAnchorElement>, url: string) {
 }
 
 export function CheckoutRulesConsent({
+  withTerms,
   kind,
   title,
   rules,
   checked,
   onCheckedChange,
 }: {
+  withTerms?: boolean
   kind: EnrollmentKind
   title: string
   rules: OfferingRules | undefined
@@ -99,10 +101,7 @@ export function CheckoutRulesConsent({
         </div>
       )}
       <label className="flex cursor-pointer items-start gap-3 text-sm">
-        <Checkbox
-          checked={checked}
-          onChange={(e) => onCheckedChange(e.target.checked)}
-        />
+        <Checkbox checked={checked} onChange={(e) => onCheckedChange(e.target.checked)} />
         <span>
           Confirm suma finală în lei și accept {present ? `${label} și ` : ''}
           {isNative() ? (
@@ -114,7 +113,7 @@ export function CheckoutRulesConsent({
               termenii și condițiile
             </a>
           )}
-          .
+          .{withTerms && ' Accept și condițiile avansului afișate mai sus.'}
         </span>
       </label>
       {text && (

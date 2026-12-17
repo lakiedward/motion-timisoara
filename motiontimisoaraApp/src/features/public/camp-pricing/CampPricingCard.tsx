@@ -66,7 +66,7 @@ export default function CampPricingCard({
             Avans {depositLabel(fromCamp(tabara), tabara.currency)} per participant plătitor. Doar
             cash, în două tranșe.
           </p>
-          <DepositTermsPanel terms={readTerms(tabara).depositTerms} />
+          <DepositTermsPanel compact terms={readTerms(tabara).depositTerms} />
         </div>
       )}
       {byAge && (
@@ -234,6 +234,10 @@ export default function CampPricingCard({
       <div
         className={cn(
           'flex flex-col gap-4',
+          canEnroll &&
+            parentAccount &&
+            fromCamp(tabara).depositMode !== 'OFF' &&
+            'max-sm:sticky max-sm:bottom-0 max-sm:bg-card max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]',
           (byAge || categorii.length > 0 || adultPrice) && 'border-border mt-4 border-t pt-4',
         )}
       >

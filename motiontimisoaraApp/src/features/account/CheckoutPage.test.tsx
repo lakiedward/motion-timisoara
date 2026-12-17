@@ -1,3 +1,4 @@
+import { act, waitFor } from '@testing-library/react'
 import { vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -19,13 +20,14 @@ vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: utilizator }) }))
 
 function deseneaza(url = '/account/checkout?kind=ACTIVITY&id=act-1') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[url]}>
         <CheckoutPage />
       </MemoryRouter>
     </QueryClientProvider>,
   )
+  return qc
 }
 
 test.each(['COACH', 'CLUB', 'ADMIN'])(
@@ -50,4 +52,68 @@ test('o cădere de rețea la citirea cursului arată eroare cu reîncercare, nu 
   expect(screen.queryByText(/Nu am găsit acest program/)).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Reîncearcă' }))
   expect(await screen.findByText(/Nu am găsit acest program/)).toBeInTheDocument()
+})
+
+const api = vi.hoisted(() => ({ getCheckoutCamp: vi.fn(), validateEnrollment: vi.fn() }))
+vi.mock('@/api/checkout', async (original) => ({
+  ...(await original<typeof import('@/api/checkout')>()),
+  ...api,
+}))
+vi.mock('@/api/account', async (original) => ({
+  ...(await original<typeof import('@/api/account')>()),
+  getMyChildren: async () => [{ id: 'a', name: 'Ana' }],
+}))
+vi.mock('./checkout/usePaymentAdapter', () => ({ usePaymentAdapter: () => ({ ready: false }) }))
+test('refreshes both the camp and the quote and requests fresh consent after terms change', async () => {
+  utilizator = { id: 'p', role: 'PARENT' }
+  let version = 'v1'
+  api.getCheckoutCamp.mockImplementation(async () => ({
+    id: 'c',
+    title: 'Tabără',
+    deposit_mode: 'PERCENT',
+    deposit_value: 25,
+    deposit_terms: { depositDue: version },
+    deposit_terms_version: version,
+  }))
+  api.validateEnrollment.mockImplementation(async () => ({
+    allowCash: true,
+    capacity: { available: 10 },
+    results: [
+      {
+        eligible: true,
+        childId: 'a',
+        amount: 10000,
+        depositAmount: 2500,
+        currency: 'RON',
+        priceVersion: 'd'.repeat(64),
+        depositTermsVersion: version,
+      },
+    ],
+  }))
+  const qc = deseneaza('/account/checkout?kind=CAMP&id=c')
+  fireEvent.click(await screen.findByRole('checkbox', { name: /Ana/ }))
+  const next = () => screen.getByRole('button', { name: 'Continuă' })
+  await waitFor(() => expect(next()).toBeEnabled())
+  fireEvent.click(next())
+  const consent = () => screen.getByRole('checkbox', { name: /Confirm suma/ })
+  fireEvent.click(consent())
+  expect(next()).toBeEnabled()
+  version = 'v2'
+  await act(async () => {
+    await qc.invalidateQueries({ queryKey: ['validate-enrollment'] })
+  })
+  expect(await screen.findByText(/condițiile avansului s-au schimbat/)).toBeVisible()
+  expect(next()).toBeDisabled()
+  const calls = api.validateEnrollment.mock.calls.length
+  fireEvent.click(screen.getByRole('button', { name: 'Verifică din nou' }))
+  await waitFor(() => expect(next()).toBeEnabled())
+  expect(api.getCheckoutCamp).toHaveBeenCalledTimes(2)
+  expect(api.validateEnrollment.mock.calls.length).toBeGreaterThan(calls)
+  fireEvent.click(next())
+  fireEvent.click(screen.getByText('Condițiile avansului'))
+  expect(screen.getByText('v2')).toBeVisible()
+  expect(consent()).not.toBeChecked()
+  expect(next()).toBeDisabled()
+  fireEvent.click(consent())
+  expect(next()).toBeEnabled()
 })
