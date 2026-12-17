@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase'
 import {
   getPushPreferences,
   getPushSession,
+  isWebPushEnabled,
   registerPushDevice,
   revokePushDevice,
   setPushEnabled,
@@ -32,6 +33,8 @@ export {
   webPushPermissionGranted,
 } from './web'
 
+export { isWebPushEnabled }
+
 export function supportsPush() {
   return supportsNativePush() || supportsWebPush()
 }
@@ -49,6 +52,7 @@ export const pushNotifications = createPushCoordinator({
       networkMode: 'always',
     }),
   setEnabled: async (session, enabled) => {
+    if (web && enabled && !(await isWebPushEnabled())) throw new Error('Web push unavailable')
     const result = await setPushEnabled(session, enabled)
     queryClient.setQueryData(['push-preferences', session.userId, session.sessionId], result)
     return result

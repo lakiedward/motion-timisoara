@@ -1,4 +1,7 @@
 BEGIN;
+DO $$ BEGIN IF current_database()<>'inbox_test' THEN RAISE EXCEPTION 'Isolated tests only'; END IF; END $$;
+CREATE OR REPLACE FUNCTION private.web_push_open() RETURNS boolean
+LANGUAGE sql STABLE SET search_path='' AS $$ SELECT true $$;
 CREATE FUNCTION pg_temp.u(i int) RETURNS uuid LANGUAGE sql AS $$ SELECT md5(i::text)::uuid $$;
 SET LOCAL session_replication_role=replica;
 INSERT INTO auth.users(id,email) SELECT pg_temp.u(i),i||'@local.test' FROM generate_series(1,5)i;
@@ -23,6 +26,10 @@ BEGIN
  SELECT id,lease_id INTO STRICT delivery,lease FROM private.push_deliveries WHERE user_id=a;
  PERFORM private.apply_history_objection(a);
  PERFORM private.apply_history_objection(a);
+ PERFORM set_config('request.jwt.claim.sub',a::text,true);
+ ASSERT NOT public.web_push_enabled();
+ PERFORM set_config('request.jwt.claim.sub',b::text,true);
+ ASSERT public.web_push_enabled();
  ASSERT public.prepare_push_delivery(delivery,lease) IS NULL;
  ASSERT NOT EXISTS(SELECT FROM private.push_deliveries WHERE user_id=a);
  ASSERT NOT EXISTS(SELECT FROM private.push_events WHERE source_id=old_id);

@@ -17,6 +17,17 @@ async function requestPush<T>(work: (signal: AbortSignal) => PromiseLike<T>): Pr
   }
 }
 
+export async function isWebPushEnabled(): Promise<boolean> {
+  try {
+    const { data, error } = await requestPush((signal) =>
+      supabase.rpc('web_push_enabled').abortSignal(signal),
+    )
+    return !error && data === true
+  } catch {
+    return false
+  }
+}
+
 export async function getPushSession(userId: string): Promise<PushSession> {
   const { data, error } = await requestPush(() => supabase.auth.getSession())
   const sessionId = data.session && pushSessionId(data.session.access_token)

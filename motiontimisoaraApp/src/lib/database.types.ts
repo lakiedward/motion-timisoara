@@ -5186,6 +5186,7 @@ enrollment_monthly_packages: {
         Args: { p_birth_date: string; p_la_data: string }
         Returns: number
       }
+      web_push_enabled: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

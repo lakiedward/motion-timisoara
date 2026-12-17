@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   getPushPreferences,
   getPushSession,
+  isWebPushEnabled,
   registerPushDevice,
   revokePushDevice,
   setPushEnabled,
@@ -30,6 +31,19 @@ beforeEach(() => {
 })
 
 afterEach(() => vi.useRealTimers())
+
+it('requires explicit server availability for web push and fails closed', async () => {
+  mocks.rpc.mockReturnValue({ abortSignal: mocks.abort })
+  for (const data of [false, null, 'true', true]) {
+    mocks.abort.mockResolvedValueOnce({ data, error: null })
+    expect(await isWebPushEnabled()).toBe(data === true)
+  }
+  expect(mocks.rpc).toHaveBeenCalledWith('web_push_enabled')
+  mocks.abort.mockResolvedValueOnce({ data: true, error: { message: 'unavailable' } })
+  expect(await isWebPushEnabled()).toBe(false)
+  mocks.abort.mockRejectedValueOnce(new Error('offline'))
+  expect(await isWebPushEnabled()).toBe(false)
+})
 
 it.each([
   ['preferences', () => getPushPreferences(session)],
