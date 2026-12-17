@@ -20,6 +20,10 @@ const sectionIds = [
   'furnizori-si-control',
   'durata-pastrarii',
   'drepturile-tale',
+  'centru-notificari',
+  'opozitie-notificari',
+  'alerte-browser',
+  'livrare-alerte',
   'cookie-uri',
   'ce-se-partajeaza',
   'cine-poate-vedea-pozitia',
@@ -31,7 +35,7 @@ describe('PrivacyPage', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Confidențialitate' })).toBeInTheDocument()
     expect(
-      screen.getByText(/Versiunea 1\.4 · ultima actualizare: 16 decembrie 2026/),
+      screen.getByText(/Versiunea 1\.5 · ultima actualizare: 17 decembrie 2026/),
     ).toBeInTheDocument()
   })
 
@@ -154,7 +158,25 @@ describe('PrivacyPage', () => {
   })
 })
 
-describe('PrivacyPage v1.4', () => {
+describe('PrivacyPage v1.5', () => {
+  it('distinguishes inbox retention, objection and optional web alerts', () => {
+    renderPage()
+    expect(document.getElementById('opozitie-notificari')).toHaveTextContent(
+      'Dreptul tău la opoziție',
+    )
+    expect(document.getElementById('opozitie-notificari')).toHaveTextContent(
+      'Cererea singură nu reactivează istoricul',
+    )
+    expect(document.getElementById('centru-notificari')).toHaveTextContent(
+      '30 de zile de la creare',
+    )
+    expect(document.getElementById('alerte-browser')).toHaveTextContent('Dezactivează notificările')
+    expect(document.getElementById('alerte-browser')).toHaveTextContent('cerem o activare nouă')
+    expect(document.getElementById('livrare-alerte')).toHaveTextContent('Mozilla')
+    expect(document.getElementById('cookie-uri')).toHaveTextContent(
+      'șterge identificatorul local al instalării',
+    )
+  })
   it('describes the separate health consent, AI assistants and cookies', () => {
     renderPage()
     const purposes = document.getElementById('scop-si-temei')!
