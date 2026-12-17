@@ -19,7 +19,7 @@ export const SERVER_INSTRUCTIONS =
   "Înainte de uneltele marcate ca distructive cere confirmarea utilizatorului.";
 
 export const OWNER_INSTRUCTIONS =
-  " Contul e de antrenor și deține un club: uneltele lucrează implicit pentru antrenor; pentru club dă as: \"club\" (vezi ownedClub în get_my_account).";
+  " Contul e de antrenor și deține un club: uneltele lucrează implicit pentru antrenor; pentru club dă as: \"club\" (vezi ownedClub în get_my_account). Inboxul rămâne al antrenorului și nu acceptă as.";
 
 /** Only a coach who owns a club is told about `as`. */
 export function serverInstructions(ctx: Pick<ToolContext, "role" | "ownedClubId">): string {

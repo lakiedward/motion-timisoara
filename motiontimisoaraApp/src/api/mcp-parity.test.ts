@@ -92,6 +92,12 @@ function registeredTools(): string[] {
 
 const tools = registeredTools()
 
+test('inbox and browser alert APIs stay in the parity registry', () => {
+  for (const file of ['inbox', 'web', 'backend', 'index']) {
+    expect(registry.files).toContain(`notifications/${file}.ts`)
+  }
+})
+
 test('every exported coach and club API function has a registry entry', () => {
   const missing = registry.files.flatMap((file) =>
     exportedFunctions(file)
