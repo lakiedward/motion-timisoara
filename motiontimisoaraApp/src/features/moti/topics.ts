@@ -69,9 +69,12 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
     return notice('Motion nu oferă apeluri video în aplicație.')
   }
   const assistant = /\b(asistent\w*|mcp)\b/.test(q)
+  const revokeAccountAccess =
+    /\b(retrag\w*|revoc\w*|opresc)\b/.test(q) && /\bacces(ul)?\b/.test(q) && /\bla cont(ul)?\b/.test(q)
   if (
     assistant &&
-    /\b(deconect\w*|(?:elimin\w*|sterg\w*|scot) (?:un |acest )?asistent\w*)\b/.test(q) &&
+    (revokeAccountAccess ||
+      /\b(deconect\w*|(?:elimin\w*|sterg\w*|scot) (?:un |acest )?asistent\w*)\b/.test(q)) &&
     !/\b(fara|nu|notificar\w*|alert[ae]\w*)\b/.test(q)
   )
     return open('assistant-disconnect')

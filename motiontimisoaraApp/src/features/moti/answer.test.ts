@@ -152,6 +152,9 @@ describe.each([coach, club])('Web notifications for $role', (context) => {
 
   test.each([
     ['Cum deconectez un asistent?', 'assistant-disconnect'],
+    ['Cum retrag accesul unui asistent la cont?', 'assistant-disconnect'],
+    ['Cum revoc accesul asistentului la contul meu?', 'assistant-disconnect'],
+    ['Cum retrag accesul asistentului la notificările din cont?', 'assistant-inbox-access'],
     ['Cum deconectez complet asistentul din browser?', 'assistant-disconnect'],
     ['Cum elimin un asistent conectat?', 'assistant-disconnect'],
     ['Cum opresc alertele în browser?', 'browser-alerts'],
