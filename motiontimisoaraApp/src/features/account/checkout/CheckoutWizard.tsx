@@ -25,7 +25,7 @@ import { DepositQuote } from '@/features/payments/Installments'
 import { CheckoutOrderSummary, CheckoutPriceReview } from './CheckoutOrderSummary'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusView } from '@/components/ui/status-view'
-import { CheckoutSteps, CheckoutBack, CheckoutHeading } from './CheckoutSteps'
+import { CheckoutSteps, CheckoutBack, CheckoutHeading, CheckoutPriceIssue } from './CheckoutSteps'
 import { CheckoutPackagePicker } from './CheckoutPackagePicker'
 import {
   DEFAULT_SESSION_COUNT,
@@ -80,6 +80,7 @@ export default function CheckoutWizard({
   const createdIds = useRef<string[]>([])
   useEffect(() => () => attempt.current?.abort(), [user?.id])
 
+  const participants = useRef<HTMLElement>(null)
   const [step, setStep] = useState(0)
   const [selected, setSelected] = useState<string[]>([])
   const [includeSelf, setIncludeSelf] = useState(false)
@@ -374,7 +375,7 @@ export default function CheckoutWizard({
         />
       )}
       {step === 0 && (
-        <section aria-labelledby="checkout-participants" className="space-y-3">
+        <section ref={participants} aria-labelledby="checkout-participants" className="space-y-3">
           {offering.perSession && (
             <h3 id="checkout-participants" className="text-sm font-semibold">
               {kind === 'CAMP' ? 'Participanți' : 'Copii'}
@@ -497,25 +498,21 @@ export default function CheckoutWizard({
       {!validationFetching &&
         participantCount > 0 &&
         (!pricesReady || (accepted && !hasAccepted)) && (
-          <div role="alert" className="text-destructive space-y-2 text-sm">
-            <p>
-              {mixed
-                ? 'Reia plata cu cardul separat de înscrierile cu avans.'
-                : pricesReady
-                  ? 'Prețurile s-au schimbat. Revino la Detalii și confirmă suma.'
-                  : 'Prețul sau eligibilitatea unui participant nu este disponibilă. Verifică din nou selecția.'}
-            </p>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setStep(pricesReady ? 1 : 0)
-                setAccepted(false)
-                void refetchValidation()
-              }}
-            >
-              Verifică din nou
-            </Button>
-          </div>
+          <CheckoutPriceIssue
+            mixed={mixed && validationReady}
+            pricesReady={pricesReady}
+            onAction={() => {
+              setStep(pricesReady ? 1 : 0)
+              setAccepted(false)
+              if (mixed && validationReady) {
+                requestAnimationFrame(() =>
+                  participants.current
+                    ?.querySelector<HTMLInputElement>('input[data-deposit]:checked')
+                    ?.focus(),
+                )
+              } else void refetchValidation()
+            }}
+          />
         )}
     </>
   )

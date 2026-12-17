@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -73,6 +74,31 @@ export function CheckoutHeading({ title, label }: { title: string; label: string
         <Badge variant="outline">{label}</Badge>
         <span>{title}</span>
       </p>
+    </div>
+  )
+}
+
+export function CheckoutPriceIssue({
+  mixed,
+  pricesReady,
+  onAction,
+}: {
+  mixed: boolean
+  pricesReady: boolean
+  onAction: () => void
+}) {
+  return (
+    <div role="alert" className="text-destructive space-y-2 text-sm">
+      <p>
+        {mixed
+          ? 'Pentru a relua plata cu cardul, debifează participanții cu avans. Îi poți înscrie separat.'
+          : pricesReady
+            ? 'Prețurile s-au schimbat. Revino la Detalii și confirmă suma.'
+            : 'Prețul sau eligibilitatea unui participant nu este disponibilă. Verifică din nou selecția.'}
+      </p>
+      <Button variant="outline" onClick={onAction}>
+        {mixed ? 'Modifică selecția' : 'Verifică din nou'}
+      </Button>
     </div>
   )
 }

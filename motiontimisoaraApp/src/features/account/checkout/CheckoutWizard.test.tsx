@@ -529,9 +529,18 @@ test.each(['child', 'adult'])(
     const adult = await screen.findByRole('checkbox', { name: /Maria/ })
     await user.click(child)
     await user.click(adult)
-    expect(screen.getByText(/Reia plata cu cardul separat/)).toBeVisible()
+    expect(screen.getByText(/debifează participanții cu avans/)).toBeVisible()
     expect(screen.getByRole('button', { name: 'Continuă' })).toBeDisabled()
-    await user.click(who === 'child' ? adult : child)
+    const deposit = who === 'child' ? adult : child
+    expect(deposit).toHaveAccessibleName(/Cu avans/)
+    const validations = mocks.validate.mock.calls.length
+    await user.click(screen.getByRole('button', { name: 'Modifică selecția' }))
+    await waitFor(() => expect(deposit).toHaveFocus())
+    expect(child).toBeChecked()
+    expect(adult).toBeChecked()
+    expect(mocks.validate).toHaveBeenCalledTimes(validations)
+    await user.click(deposit)
+    expect(screen.queryByText(/debifează participanții/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Continuă' }))
     expect(screen.getByRole('radio', { name: /Card bancar/ })).toBeChecked()
     expect(screen.getByRole('radio', { name: /Cash, la antrenor/ })).toBeDisabled()
@@ -542,3 +551,35 @@ test.each(['child', 'adult'])(
     expect(mocks.create).not.toHaveBeenCalled()
   },
 )
+
+test('retry a missing price without clearing selected participants', async () => {
+  const user = userEvent.setup()
+  mocks.validate.mockResolvedValue({
+    allowCash: true,
+    capacity: { available: 10 },
+    results: [{ childId: 'bebe', name: 'Bebe', eligible: true }],
+  })
+  renderWizard()
+  const child = await screen.findByRole('checkbox', { name: /Bebe/ })
+  await user.click(child)
+  const retry = await screen.findByRole('button', { name: 'Verifică din nou' })
+  const before = mocks.validate.mock.calls.length
+  mocks.validate.mockResolvedValue({
+    allowCash: true,
+    capacity: { available: 10 },
+    results: [
+      {
+        childId: 'bebe',
+        name: 'Bebe',
+        eligible: true,
+        amount: 0,
+        currency: 'RON',
+        priceVersion: 'updated',
+      },
+    ],
+  })
+  await user.click(retry)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Continuă' })).toBeEnabled())
+  expect(child).toBeChecked()
+  expect(mocks.validate).toHaveBeenCalledTimes(before + 1)
+})
