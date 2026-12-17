@@ -114,10 +114,16 @@ function GlobalStop() {
     mutationFn: async () => {
       if (!user) throw new Error()
       await pushNotifications.disable(user.id)
-      const result = pushNotifications.getSnapshot()
-      if (result.pendingDisable || result.error) throw new Error('Oprire neconfirmată')
     },
   })
+  // A background retry updates the coordinator, not the original mutation.
+  const confirmed =
+    !state.busy &&
+    !state.pendingDisable &&
+    !state.error &&
+    state.status === 'disabled' &&
+    stop.isSuccess
+  const failed = stop.isError || state.pendingDisable || (stop.isSuccess && state.error)
   return (
     <>
       <p className="text-muted-foreground text-sm">{webCopy.disableHint}</p>
@@ -128,9 +134,9 @@ function GlobalStop() {
       >
         {stop.isPending ? 'Se dezactivează…' : 'Dezactivează notificările'}
       </Button>
-      {!stop.isPending && (stop.isError || (state.pendingDisable && !state.busy)) ? (
+      {!stop.isPending && !state.busy && failed ? (
         <p role="alert">Nu am putut opri notificările. Încearcă din nou.</p>
-      ) : stop.isSuccess && state.status === 'disabled' && !state.busy ? (
+      ) : confirmed ? (
         <p role="status">Notificări dezactivate.</p>
       ) : null}
     </>

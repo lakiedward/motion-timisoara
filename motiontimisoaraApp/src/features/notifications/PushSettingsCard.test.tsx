@@ -410,5 +410,11 @@ it.each([true, false])(
     fireEvent.click(screen.getByText('Dezactivează notificările'))
     expect(await screen.findByRole('alert')).toHaveTextContent('Nu am putut opri')
     expect(screen.queryByText('Notificări dezactivate.')).toBeNull()
+    act(() => {
+      mocks.state = { status: 'disabled', busy: false, error: null, pendingDisable: false }
+      mocks.listeners.forEach((notify) => notify())
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByText('Notificări dezactivate.')).toBeVisible()
   },
 )
