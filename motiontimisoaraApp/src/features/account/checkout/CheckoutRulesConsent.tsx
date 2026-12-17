@@ -113,7 +113,7 @@ export function CheckoutRulesConsent({
               termenii și condițiile
             </a>
           )}
-          .{withTerms && ' Accept și condițiile avansului afișate mai sus.'}
+          .{withTerms && ' Accept și condițiile avansului.'}
         </span>
       </label>
       {text && (
