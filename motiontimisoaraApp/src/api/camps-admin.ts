@@ -65,6 +65,7 @@ export type CategorieDeSalvat = {
 }
 
 export interface TabaraInput {
+  expected_deposit_terms_revision?: string
   deposit_terms?: Partial<Record<'depositDue' | 'balanceDue' | 'nonpayment' | 'cancellation' | 'refund', string>>
   deposit_mode?: 'OFF' | 'FIXED' | 'PERCENT'
   deposit_value?: number

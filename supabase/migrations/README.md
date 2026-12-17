@@ -1,5 +1,7 @@
 # Migrations
 
+00207_camp_terms_revision.sql (local only, after 00206). For existing camps, send expected_deposit_terms_revision from the original camp with every deposit_terms replacement, including {}. Omit both to preserve terms. On PT409 keep the draft, reload and reconcile before resubmitting. Never use the checkout hash as an edit token.
+
 00199_mcp_inbox_access.sql (pending, #585). Apply after 00198 and before the inbox UI and MCP rollout.
 Requires Supabase Auth oauth_consents (id, user_id, client_id, granted_at, revoked_at).
 Existing and new assistants have no inbox access by default. After disclosure in Connected assistants,

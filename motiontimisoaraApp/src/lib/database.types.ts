@@ -808,6 +808,7 @@ export type Database = {
           currency: string
           deposit_mode: string
           deposit_terms: Json
+          deposit_terms_revision: string
           deposit_terms_version: string | null
           deposit_value: number
           description: string | null
@@ -838,6 +839,7 @@ export type Database = {
           currency?: string
           deposit_mode?: string
           deposit_terms?: Json
+          deposit_terms_revision?: string
           deposit_terms_version?: string | null
           deposit_value?: number
           description?: string | null
@@ -868,6 +870,7 @@ export type Database = {
           currency?: string
           deposit_mode?: string
           deposit_terms?: Json
+          deposit_terms_revision?: string
           deposit_terms_version?: string | null
           deposit_value?: number
           description?: string | null
