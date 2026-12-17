@@ -18,6 +18,26 @@ import {
 import { guidesForRole, MOTI_GUIDES } from "../_shared/moti/catalog.ts";
 import { isSensitiveQuestion } from "./person.ts";
 
+Deno.test("camp-deposit-terms covers both organizer roles", () => {
+  for (const role of ["COACH", "CLUB"] as const) {
+    const guide = guidesForRole(role).find((g) => g.id.endsWith(".camp-deposit-terms"));
+    assert(guide);
+    const steps = guide.steps.join(" ");
+    assert(steps.includes("Condițiile avansului (opțional)"));
+    assert(steps.includes("2.000"));
+    assert(steps.includes("Până când se plătește restul?"));
+    assert(steps.includes("o tranșă întârzie"));
+    assert(steps.includes("retragerea participantului"));
+    assert(steps.includes("ce sume se restituie"));
+    assert(steps.includes("nu aplică automat"));
+    assert(steps.includes("înainte de bifă"));
+    assert(steps.includes("Verifică din nou"));
+    assert(steps.includes("„Reîncearcă” reîncarcă oferta"));
+    assert(steps.includes("selecția copilului și a adultului se păstrează"));
+    assert(steps.includes("confirmă din nou"));
+  }
+});
+
 Deno.test("Camp deposits separate setup, cash installments and full payment", () => {
   for (const role of ["COACH", "CLUB"] as const) {
     const guide = (key: string) => guidesForRole(role).find((g) => g.id.endsWith("." + key));

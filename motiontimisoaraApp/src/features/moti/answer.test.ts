@@ -78,6 +78,51 @@ describe('features Motion does not have', () => {
   )
 })
 
+describe.each([coach, club])('camp-deposit-terms offline $role', (context) => {
+  test.each([
+    'Unde completez condițiile avansului?',
+    'Până când se plătește restul?',
+    'Cum stabilesc termenul avansului?',
+    'Cum stabilesc ce sume se restituie la anularea taberei?',
+    'Până când se plătește avansul?',
+    'Ce se întâmplă cu locul dacă o tranșă nu este plătită la timp?',
+    'Cum se rambursează avansul?',
+    'Ce sume se restituie, de către cine, cum și când?',
+    'Retragerea participantului și anularea de către organizator',
+    'Cum primesc banii înapoi la anularea taberei?',
+    'Cum dau înapoi banii dacă anulez tabăra?',
+    'Cum dau banii părinților înapoi dacă anulez tabăra?',
+    'Primesc avansul înapoi?',
+    'Cum dau avansul cash înapoi?',
+    'Cum confirm că am dat banii înapoi?',
+    'Cum primesc banii înapoi?',
+    'Cum înapoiez banii după anularea taberei?',
+    'Ce bani se dau înapoi dacă se anulează tabăra?',
+    'Cine restituie banii la anulare?',
+    'Verifică din nou',
+    'Ce face „Verifică din nou”?',
+    'Când apăs „Reîncearcă”?',
+    'Ce face butonul „Verifică din nou” la tabără?',
+    'Nu am putut actualiza oferta. Verifică din nou înainte de a continua.',
+    'Nu am putut verifica eligibilitatea: încearcă din nou.',
+    'Prețul sau eligibilitatea unui participant nu este disponibilă. Verifică din nou selecția.',
+    'Eroare la actualizarea ofertei pentru tabără',
+    'Ce fac la o eroare de eligibilitate la tabără?',
+    'Unde citește părintele condițiile avansului?',
+    'Ce fac dacă s-au schimbat condițiile avansului?',
+    'Ce face „Reîncearcă” la înscrierea în tabără?',
+    'Nu am putut actualiza oferta la tabără, pierd selecția?',
+    'Nu am putut verifica eligibilitatea la tabăra cu avans',
+    'Cum descriu retragerea participantului pentru tabăra cu avans?',
+  ])('%s', async (question) => {
+    const ask = vi.fn(async () => ({ status: 'unavailable' as const }))
+    const answer = await answerWith(question, context, ask)
+    expect(answer.kind).toBe('guide')
+    expect(ids(answer)).toEqual([context.role.toLowerCase() + '.camp-deposit-terms'])
+    expect(ask).not.toHaveBeenCalled()
+  })
+})
+
 describe.each([coach, club])('camp deposits $role', (context) => {
   test.each([
     ['Cum cer avans la tabără?', 'camp-deposit'],
