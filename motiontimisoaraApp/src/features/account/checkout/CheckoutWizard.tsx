@@ -1,9 +1,10 @@
+import { termsMatch } from '@/features/camps/terms/deposit-terms'
+import { DepositTermsPanel } from '@/features/camps/terms/DepositTermsPanel'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
-
 import {
   EnrollmentRequestError,
   createEnrollment,
@@ -36,7 +37,6 @@ import {
   effectiveChoice,
   type CheckoutChoice,
 } from '@/lib/course-packages/checkout-choice'
-
 import type { Offering } from '../CheckoutPage'
 import { AddChildInline, CheckoutAdultRow, CheckoutChildRow } from './CheckoutFormFields'
 import { CheckoutBillingFields } from './CheckoutBillingFields'
@@ -46,6 +46,7 @@ import { TERMS_VERSION, acceptanceResetCode } from './checkout-acceptance'
 import { processEnrollmentPayments, paymentResultMessage } from '@/api/payments/process'
 import { startStripeCheckout } from '@/api/payments/checkout-session'
 import {
+  KIND_LABEL,
   campPaymentPlan,
   orderLines,
   checkoutIsFree,
@@ -57,12 +58,6 @@ import {
   enrollmentNeedsCardPayment,
   quoteIsPriced,
 } from './checkout-flow'
-
-const KIND_LABEL: Record<EnrollmentKind, string> = {
-  COURSE: 'Curs',
-  CAMP: 'Tabără',
-  ACTIVITY: 'Activitate',
-}
 
 export default function CheckoutWizard({
   kind,
@@ -168,7 +163,8 @@ export default function CheckoutWizard({
   const priceFor = (childId: string) => verdictFor(childId)?.amount
   const childrenPriced = selected.every((childId) => quoteIsPriced(verdictFor(childId)))
   const adultPriced = !selfSelected || quoteIsPriced(adult)
-  const pricesReady = validDeposits && validationReady && childrenPriced && adultPriced
+  const priced = validationReady && childrenPriced && adultPriced
+  const pricesReady = priced && validDeposits && termsMatch(quotes, offering)
   const participantCount = checkoutParticipantCount(selected, selfSelected)
   const total = pricesReady
     ? selected.reduce((sum, childId) => sum + (priceFor(childId) ?? 0), 0) +
@@ -321,15 +317,9 @@ export default function CheckoutWizard({
   })
 
   const summaryLines = orderLines(selected, children, verdictFor, selfSelected ? adult : null)
-  const quote =
-    installments && pricesReady && !isFree ? (
-      <>
-        <DepositQuote lines={summaryLines} />
-        {!cashAvailable && (
-          <p role="alert">Plata cash nu este disponibilă. Contactează organizatorul.</p>
-        )}
-      </>
-    ) : null
+  const quote = installments && pricesReady && !isFree && (
+    <DepositQuote lines={summaryLines} cashAvailable={cashAvailable} />
+  )
   const goNext = () => {
     if (step === 1 && !isFree) setMethod(method)
     setStep((s) => Math.min(s + 1, lastStep))
@@ -453,6 +443,7 @@ export default function CheckoutWizard({
         <section className="space-y-5">
           <CheckoutPriceReview lines={summaryLines} total={pricesReady ? total : undefined} />
 
+          {installments && pricesReady && <DepositTermsPanel terms={offering.depositTerms} />}
           <CheckoutRulesConsent
             kind={kind}
             title={offering.title}
@@ -474,7 +465,10 @@ export default function CheckoutWizard({
       )}
       {steps[step] === 'Plată' &&
         (installments ? (
-          quote
+          <>
+            {quote}
+            {pricesReady && <DepositTermsPanel terms={offering.depositTerms} />}
+          </>
         ) : (
           <CheckoutPaymentStep
             summary={

@@ -1,3 +1,4 @@
+import { readTerms, type DepositTerms } from '@/features/camps/terms/deposit-terms'
 import { fromCamp } from '@/features/camps/deposit'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -36,6 +37,8 @@ export interface Offering {
   packages: number[]
   coursePackages: CoursePackage[]
   depositRequired?: boolean
+  depositTerms?: DepositTerms
+  depositTermsVersion?: string | null
   currency?: string
   rules?: OfferingRules
   rulesFingerprint?: string
@@ -79,6 +82,7 @@ export default function CheckoutPage() {
           ? {
               id: camp.id,
               title: camp.title,
+              ...readTerms(camp),
               depositRequired: fromCamp(camp).depositMode !== 'OFF',
               perSession: false,
               packages: [],

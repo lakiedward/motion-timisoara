@@ -1,3 +1,4 @@
+import { compactTerms, readTerms } from './terms/deposit-terms'
 import {
   schema,
   GOL,
@@ -154,6 +155,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
         capacity: tabara.capacity?.toString() ?? '',
         allow_cash: tabara.allow_cash,
         ...fromCamp(tabara),
+        depositTerms: readTerms(tabara).depositTerms,
         description: tabara.description ?? '',
         rules: tabara.rules ?? '',
         necesar: readCampRequirements(tabara.camp_requirements).map((categorie) => ({
@@ -275,6 +277,9 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
           capacity: num(v.capacity),
           allow_cash: depositFields(v).deposit_mode !== 'OFF' || v.allow_cash,
           ...depositFields(v),
+          ...(v.depositMode && v.depositMode !== 'OFF' && v.depositTerms
+            ? { deposit_terms: compactTerms(v.depositTerms) }
+            : {}),
           camp_requirements: campRequirementsForSave(v.necesar),
         },
         proprietar,
@@ -538,15 +543,18 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
             className="h-touch-target min-h-touch-target px-6"
             disabled={isSubmitting || faraCurs}
           >
-            {isSubmitting
-              ? 'Se salvează…'
-              : step < 2
-                ? 'Continuă'
-                : 'Salvează'}
+            {isSubmitting ? 'Se salvează…' : step < 2 ? 'Continuă' : 'Salvează'}
           </Button>
-          {id && tabara && <OfferDeleteAction table="camps" id={id} listPath={baza} disabled={isSubmitting} />}
+          {id && tabara && (
+            <OfferDeleteAction table="camps" id={id} listPath={baza} disabled={isSubmitting} />
+          )}
           {step === 2 && (
-            <Button type="button" variant="outline" disabled={isSubmitting} onClick={() => navigate(baza)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSubmitting}
+              onClick={() => navigate(baza)}
+            >
               Anulează
             </Button>
           )}

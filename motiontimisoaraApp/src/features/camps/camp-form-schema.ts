@@ -1,3 +1,4 @@
+import { termsSchema } from './terms/deposit-terms'
 import { depositError } from './deposit'
 import { z } from 'zod'
 import { baniToRon } from '@/lib/money'
@@ -47,6 +48,7 @@ export const COSTURI_FIELDS = [
   'adult',
   'depositMode',
   'depositInput',
+  'depositTerms',
 ] as const
 
 export const schema = z
@@ -96,6 +98,7 @@ export const schema = z
     allow_cash: z.boolean(),
     depositMode: z.enum(['OFF', 'FIXED', 'PERCENT']).optional(),
     depositInput: z.string().optional(),
+    depositTerms: termsSchema.optional(),
     description: z.string().optional(),
     rules: z.string().max(8000, 'Regulamentul poate avea cel mult 8000 de caractere'),
     necesar: z.array(

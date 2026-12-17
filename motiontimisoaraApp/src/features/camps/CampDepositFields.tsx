@@ -1,3 +1,5 @@
+import { Textarea } from '@/components/ui/textarea'
+import { keys, questions } from './terms/deposit-terms'
 import { useWatch, type Control, type UseFormRegister, type FieldErrors } from 'react-hook-form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -43,6 +45,27 @@ export function CampDepositFields({
             Doar cash, în două tranșe. Participanții gratuiți nu plătesc avans. Modificările se
             aplică înscrierilor noi.
           </div>
+          <details className="text-sm">
+            <summary className="min-h-touch-target cursor-pointer py-3 font-semibold">
+              Condițiile avansului (opțional)
+            </summary>
+            <p id="terms-help">
+              Explică separat fiecare situație și cum se calculează eventualele sume reținute.
+            </p>
+            {keys.map((k) => (
+              <div key={k} className="mt-3 space-y-1">
+                <Label htmlFor={k}>{questions[k]}</Label>
+                <Textarea
+                  rows={2}
+                  id={k}
+                  maxLength={2000}
+                  aria-describedby="terms-help"
+                  {...register(('depositTerms.' + k) as `depositTerms.${typeof k}`)}
+                />
+                {errors.depositTerms?.[k] && <p role="alert">{errors.depositTerms[k]?.message}</p>}
+              </div>
+            ))}
+          </details>
         </>
       )}
     </fieldset>
