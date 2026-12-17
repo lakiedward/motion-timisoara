@@ -1,17 +1,46 @@
 import { Link } from 'react-router-dom'
-import { CreditCard, Lock, Mail, MessageSquare, Phone, ShieldCheck } from 'lucide-react'
+import { Baby, Bot, CreditCard, Lock, Mail, MessageSquare, Phone, ShieldCheck } from 'lucide-react'
 
 import { NATIVE_BUILD, webOnly } from '@/lib/store-compliance'
 
 import type { LegalSection } from '../legal/LegalPage'
 import { SUBSCRIPTION_TERMS_SECTIONS } from './subscription-terms-sections'
 
-export const TERMS_VERSION = '1.3'
-export const TERMS_UPDATED = '4 noiembrie 2026'
+export const TERMS_VERSION = '1.4'
+export const TERMS_UPDATED = '16 decembrie 2026'
 
 const linkClass = 'text-primary underline underline-offset-4'
 const rowClass =
   'hover:text-primary min-h-touch-target flex w-fit items-center gap-3 rounded-xl underline-offset-4 transition-colors hover:underline'
+
+const ORGANIZER_DATA_SECTION: LegalSection = {
+  id: 'datele-copiilor-si-pozele',
+  surfaceKey:
+    'manual:section:pentru-cluburi-si-antrenori-datele-copiilor-si-pozele:89a61e27-087d-44d5-aaad-befa5177a249',
+  icon: Baby,
+  title: 'Pentru cluburi și antrenori: datele copiilor și pozele',
+  body: (
+    <ul className="list-disc space-y-2 pl-5">
+      <li>
+        Folosești datele copiilor înscriși doar pentru activitatea la care sunt înscriși și le arăți
+        doar persoanelor care lucrează cu copilul.
+      </li>
+      <li>
+        Datele de sănătate le folosești doar pentru siguranța copilului și le transmiți doar
+        medicilor, într-o urgență.
+      </li>
+      <li>
+        Publici poze sau filmări cu un copil doar dacă părintele a dat acordul foto în profilul
+        copilului.
+      </li>
+      <li>
+        Dacă îți conectezi un asistent AI, răspunzi de alegerea lui și de ce faci cu datele pe care
+        le primește. Nu îi da date de sănătate sau contacte ale copiilor.
+      </li>
+      <li>Nu păstrezi copii ale datelor după încheierea activității, decât cât cere legea.</li>
+    </ul>
+  ),
+}
 
 export const TERMS_SECTIONS: LegalSection[] = [
   {
@@ -37,6 +66,12 @@ export const TERMS_SECTIONS: LegalSection[] = [
           Taberele și activitățile cu dată fixă nu au drept de retragere de 14 zile (OUG 34/2014,
           art. 16 lit. l). Anularea și rambursarea urmează regulamentul ofertei.
         </li>
+        <li>
+          La cursuri (pe ședințe sau lunare) ai dreptul să te retragi în 14 zile de la plată, fără
+          motiv, scriind organizatorului sau nouă. Dacă ceri să înceapă cursul în aceste 14 zile și
+          apoi te retragi, plătești doar ședințele deja ținute; restul îți rambursăm în cel mult 14
+          zile, pe același card. După 14 zile se aplică regulamentul cursului.
+        </li>
         <li>Dacă organizatorul anulează oferta, primești banii înapoi integral.</li>
         <li>
           La rambursarea unei plăți cu cardul primești integral suma rambursată. Comisionul Stripe,
@@ -56,6 +91,10 @@ export const TERMS_SECTIONS: LegalSection[] = [
         <li>
           Datele despre copil trebuie să fie corecte: vârsta, alergiile și problemele de sănătate
           care contează pentru efort.
+        </li>
+        <li>
+          Dacă nu dai acordul pentru datele de sănătate în aplicație, spune-i direct organizatorului
+          ce trebuie să știe despre siguranța copilului.
         </li>
         <li>
           Respecți regulamentul organizatorului: programul, echipamentul, predarea și preluarea
@@ -99,6 +138,28 @@ export const TERMS_SECTIONS: LegalSection[] = [
       </>
     ),
   },
+  ...(NATIVE_BUILD ? [] : webOnly([ORGANIZER_DATA_SECTION])),
+  {
+    id: 'asistenti-ai',
+    surfaceKey: 'manual:section:asistenti-ai:5e07826a-766e-469b-b406-0b523c5946d9',
+    icon: Bot,
+    title: 'Asistenți AI',
+    body: (
+      <ul className="list-disc space-y-2 pl-5">
+        <li>
+          <strong>Moti</strong> este un asistent automat, bazat pe inteligență artificială, care îi
+          ajută pe antrenori și cluburi să găsească pașii în aplicație. Poate greși: verifică
+          înainte să schimbi ceva important. Nu scrie în Moti date personale.
+        </li>
+        <li>
+          <strong>Asistenții AI conectați</strong> (prin conectorul Motion România): antrenorii și
+          cluburile pot conecta un asistent AI ales de ei. La conectare vezi ce poate face. Tot ce
+          face asistentul în contul tău se consideră făcut de tine și apare în jurnalul contului.
+          Poți opri accesul oricând din profilul tău, la „Asistenți conectați”.
+        </li>
+      </ul>
+    ),
+  },
   ...(NATIVE_BUILD ? [] : webOnly(SUBSCRIPTION_TERMS_SECTIONS)),
   {
     id: 'contact',
@@ -119,6 +180,10 @@ export const TERMS_SECTIONS: LegalSection[] = [
             <MessageSquare className="text-primary size-4" /> Formularul de contact
           </Link>
         </div>
+        <p>
+          Reclamațiile ca și consumator le poți adresa și Autorității Naționale pentru Protecția
+          Consumatorilor (anpc.ro), inclusiv prin soluționarea alternativă a litigiilor (SAL).
+        </p>
       </>
     ),
   },

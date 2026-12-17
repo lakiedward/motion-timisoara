@@ -25,7 +25,7 @@ test('termenii abonamentelor au prețurile, operatorul și regula de anulare', a
   expect(
     within(planuri).getByText(/TITUS CLUB SWIM&FUN S\.R\.L\. \(CUI 49252540/),
   ).toBeInTheDocument()
-  expect(within(planuri).getByRole('link', { name: 'Prețuri' })).toHaveAttribute('href', '/preturi')
+  expect(within(planuri).queryByRole('link', { name: 'Prețuri' })).not.toBeInTheDocument()
 
   const anulare = screen.getByRole('region', {
     name: /Abonamente: anulare, rambursare și expirare/,

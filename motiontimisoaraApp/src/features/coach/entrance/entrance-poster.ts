@@ -1,7 +1,7 @@
 export const POSTER_STEPS = [
   'Scanează codul cu camera telefonului.',
   'Intră în contul de părinte Motion România.',
-  'Alege copilul și apasă „Marchează prezent”.',
+  'Alege copilul și apasă „Marchează prezența”.',
 ]
 
 export const POSTER_WINDOW =

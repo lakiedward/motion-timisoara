@@ -34,13 +34,6 @@ export const SUBSCRIPTION_PLANS_SECTION: LegalSection = {
             <li>Club, până la 10 antrenori: 349 lei. </li>
             <li>Club Pro, antrenori fără limită: 599 lei. </li>
           </ul>
-          <span className="mt-2 block">
-            Prețurile curente sunt și pe pagina{' '}
-            <Link className={linkClass} to="/preturi">
-              Prețuri
-            </Link>
-            .
-          </span>
         </li>
         <li>
           <strong>Cine plătește:</strong> ofertele unui club sunt acoperite de abonamentul clubului,

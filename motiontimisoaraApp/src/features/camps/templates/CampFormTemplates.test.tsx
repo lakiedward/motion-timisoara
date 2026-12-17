@@ -192,7 +192,7 @@ test('un formular început cere confirmare și păstrează titlul', async () => 
   await user.type(await screen.findByLabelText(/^Titlu/), 'Ediția 2028')
   await user.click(await screen.findByRole('radio', { name: /^Vara la munte/ }))
   expect(screen.getByText(/Înlocuiești câmpurile copiate/)).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Renunță' }))
+  await user.click(screen.getByRole('button', { name: 'Anulează' }))
   expect(screen.getByLabelText('Descriere')).toHaveValue('')
   await user.click(screen.getByRole('radio', { name: /^Vara la munte/ }))
   await user.click(screen.getByRole('button', { name: 'Înlocuiește' }))
@@ -293,14 +293,14 @@ test('editarea verifică numele șablonului și salvează la Enter', async () =>
   expect(vi.mocked(salveazaSablonTabara).mock.calls[0][1].name).toBe('Vara')
 })
 
-test('Renunță închide salvarea ca șablon fără să salveze', async () => {
+test('Anulează închide salvarea ca șablon fără să salveze', async () => {
   const user = userEvent.setup()
   pregatesteEditarea()
   vi.mocked(listeazaSabloaneTabara).mockResolvedValue([])
   renderForm('/club/camps/tabara-1/edit')
   await user.click(await screen.findByRole('button', { name: 'Salvează ca șablon' }))
   expect(screen.getByLabelText('Numele șablonului')).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Renunță' }))
+  await user.click(screen.getByRole('button', { name: 'Anulează' }))
   expect(screen.queryByLabelText('Numele șablonului')).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Salvează ca șablon' })).toBeInTheDocument()
   expect(salveazaSablonTabara).not.toHaveBeenCalled()

@@ -12,7 +12,7 @@ export type CashPayment = Omit<CashPaymentRow, 'kind' | 'sessions' | 'paid_at' |
   kind: CashOfferKind
   sessions: number | null
   paid_at: string | null
-  status: 'PENDING' | 'SUCCEEDED'
+  status: 'PENDING' | 'SUCCEEDED' | 'PARTIAL'
 }
 
 export async function getCashPayments(): Promise<CashPayment[]> {

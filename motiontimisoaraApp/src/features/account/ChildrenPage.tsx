@@ -4,7 +4,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Plus, QrCode, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { childAge, deleteChild, getMyChildren, getMyEnrollments, type Child } from '@/api/account'
+import {
+  childAge,
+  deleteChild,
+  getMyChildHealthPending,
+  getMyChildren,
+  getMyEnrollments,
+  type Child,
+} from '@/api/account'
 import { useAuth } from '@/lib/auth-context'
 import { formatLevel } from '@/lib/level'
 import { Button } from '@/components/ui/button'
@@ -12,6 +19,7 @@ import { Card } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { StatusView } from '@/components/ui/status-view'
 import { activeOffersByChild } from './child-offers'
+import { HealthConsentPending } from './HealthConsent'
 
 export default function ChildrenPage() {
   const qc = useQueryClient()
@@ -29,6 +37,12 @@ export default function ChildrenPage() {
     enabled: children.length > 0,
   })
   const offers = activeOffersByChild(enrollments.data ?? [])
+  const healthPending = useQuery({
+    queryKey: ['child-health-pending'],
+    queryFn: getMyChildHealthPending,
+    enabled: children.length > 0,
+  })
+  const pendingIds = new Set((healthPending.data ?? []).map((p) => p.child_id))
 
   const del = useMutation({
     mutationFn: (id: string) => deleteChild(id),
@@ -65,6 +79,7 @@ export default function ChildrenPage() {
               key={c.id}
               child={c}
               offers={offers.get(c.id) ?? []}
+              healthPending={pendingIds.has(c.id)}
               deleting={del.isPending}
               onDelete={() => setPendingDelete(c)}
             />
@@ -113,11 +128,13 @@ export default function ChildrenPage() {
 function ChildCard({
   child: c,
   offers,
+  healthPending,
   deleting,
   onDelete,
 }: {
   child: Child
   offers: string[]
+  healthPending: boolean
   deleting: boolean
   onDelete: () => void
 }) {
@@ -141,6 +158,7 @@ function ChildCard({
           {c.emergency_phone && <div>Contact urgență: {c.emergency_phone}</div>}
         </div>
       )}
+      {healthPending && <HealthConsentPending childId={c.id} name={c.name} />}
       <div className="mt-auto grid grid-cols-2 gap-2 lg:flex lg:flex-wrap">
         <Button asChild variant="outline">
           <Link

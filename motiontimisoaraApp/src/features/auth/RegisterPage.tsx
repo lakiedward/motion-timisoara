@@ -8,6 +8,7 @@ import { CircleAlert, MailCheck } from 'lucide-react'
 import { AuthLayout } from './AuthLayout'
 import { AuthFields } from './AuthFields'
 import { GoogleSignInButton } from './GoogleSignInButton'
+import { SignupTermsNote } from './SignupTermsNote'
 import { useReturnUrl, welcomeChildPath, withReturnUrl } from './return-url'
 import { signupErrorMessage } from './signup-error'
 import { Button } from '@/components/ui/button'
@@ -109,6 +110,7 @@ export default function RegisterPage() {
       }
     >
       <div className="space-y-4">
+        <SignupTermsNote />
         <GoogleSignInButton
           label="Înregistrare cu Google"
           returnUrl={returnUrl}
@@ -164,6 +166,7 @@ export default function RegisterPage() {
           <Button type="submit" className="w-full" disabled={isSubmitting}>
             {isSubmitting ? 'Se creează…' : 'Creează cont'}
           </Button>
+          <SignupTermsNote />
         </form>
       </div>
     </AuthLayout>

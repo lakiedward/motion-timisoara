@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { currentFirst, getEnrollmentPayments, enrollmentPayable } from './enrollments'
+import {
+  currentFirst,
+  enrollmentPaid,
+  getEnrollmentPayments,
+  enrollmentPayable,
+} from './enrollments'
+import type { EnrollmentPayment } from './enrollments'
 
 const { query, select, from } = vi.hoisted(() => {
   const query = vi.fn()
@@ -129,5 +135,20 @@ describe('several purchases on one course enrollment', () => {
       { id: 'new', status: 'SUCCEEDED', created_at: '2026-11-20T10:00:00Z' },
     ])
     expect(ordered.map((payment) => payment.id)).toEqual(['new', 'old'])
+  })
+})
+
+describe('enrollmentPaid', () => {
+  const withStatus = (status: string) =>
+    ({
+      ...row('x'),
+      payments: [{ ...row('x').payments[0], status }],
+    }) as unknown as EnrollmentPayment
+
+  it('counts a partially refunded payment as paid', () => {
+    expect(enrollmentPaid(withStatus('SUCCEEDED'))).toBe(true)
+    expect(enrollmentPaid(withStatus('PARTIAL'))).toBe(true)
+    expect(enrollmentPaid(withStatus('REFUNDED'))).toBe(false)
+    expect(enrollmentPaid(withStatus('PENDING'))).toBe(false)
   })
 })

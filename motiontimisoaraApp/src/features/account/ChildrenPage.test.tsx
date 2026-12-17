@@ -4,7 +4,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, test, vi } from 'vitest'
 
-import { deleteChild, getMyChildren, getMyEnrollments, type Child, type EnrollmentRow } from '@/api/account'
+import {
+  deleteChild,
+  getMyChildren,
+  getMyEnrollments,
+  type Child,
+  type EnrollmentRow,
+} from '@/api/account'
 import ChildrenPage from './ChildrenPage'
 
 vi.mock('@/lib/auth-context', () => ({
@@ -16,9 +22,18 @@ vi.mock('@/api/account', () => ({
   deleteChild: vi.fn(),
   getMyChildren: vi.fn(),
   getMyEnrollments: vi.fn(),
+  getMyChildHealthPending: vi.fn().mockResolvedValue([]),
+  setChildHealthConsent: vi.fn(),
 }))
 
-const ana = { id: 'c1', name: 'Ana Spec', birth_date: '2016-01-01', level: null, allergies: null, emergency_phone: null } as Child
+const ana = {
+  id: 'c1',
+  name: 'Ana Spec',
+  birth_date: '2016-01-01',
+  level: null,
+  allergies: null,
+  emergency_phone: null,
+} as Child
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -52,8 +67,13 @@ test('a failed load shows the error with retry, not the empty state', async () =
 test('the empty state explains why and links to the new child form', async () => {
   vi.mocked(getMyChildren).mockResolvedValue([])
   renderPage()
-  expect(await screen.findByText('Adaugă copilul ca să-l poți înscrie la cursuri.')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Adaugă primul copil' })).toHaveAttribute('href', '/account/child/new')
+  expect(
+    await screen.findByText('Adaugă copilul ca să-l poți înscrie la cursuri.'),
+  ).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Adaugă primul copil' })).toHaveAttribute(
+    'href',
+    '/account/child/new',
+  )
   expect(screen.getByRole('link', { name: 'Adaugă copil' })).toBeInTheDocument()
 })
 

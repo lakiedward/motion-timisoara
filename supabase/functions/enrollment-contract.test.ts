@@ -172,7 +172,7 @@ class FakeDatabase {
       let payment = enrollment && this.tables.payments.find((row) => row.enrollment_id === enrollment!.id);
       const compatible = payment && payment.amount === quote.amount && payment.currency === quote.currency &&
         JSON.stringify(payment.pricing_snapshot ?? null) === JSON.stringify(quote.snapshot);
-      const paidReplay = enrollment?.status === "ACTIVE" && payment?.status === "SUCCEEDED" && compatible &&
+      const paidReplay = enrollment?.status === "ACTIVE" && !!payment && ["SUCCEEDED", "PARTIAL"].includes(String(payment.status)) && compatible &&
         (payment.amount === 0 || (payment.method === "CARD" && payment.gateway_txn_id));
       if (payment && !paidReplay && ((!['PENDING','FAILED','CANCELLED'].includes(String(payment.status))) ||
         ((payment.gateway_txn_id || payment.pricing_snapshot) && !compatible))) {

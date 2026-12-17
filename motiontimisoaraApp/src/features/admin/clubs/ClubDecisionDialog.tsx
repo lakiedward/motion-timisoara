@@ -53,7 +53,7 @@ export function ClubDecisionDialog({
       title={`${copy.title} ${club?.name ?? ''}?`}
       description={copy.text}
       confirmLabel={save.isPending ? copy.pending : copy.confirm}
-      cancelLabel="Renunță"
+      cancelLabel="Anulează"
       destructive
       pending={save.isPending}
       confirmDisabled={!valid}

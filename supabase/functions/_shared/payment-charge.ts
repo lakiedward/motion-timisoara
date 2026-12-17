@@ -46,7 +46,7 @@ export async function authorizedRonCharge(
       409,
     );
   }
-  const canInspectSucceeded = payment.status === "SUCCEEDED" &&
+  const canInspectSucceeded = ["SUCCEEDED", "PARTIAL"].includes(payment.status) &&
     Boolean(payment.gateway_txn_id);
   if (
     (!canInspectSucceeded && !["PENDING", "FAILED"].includes(payment.status)) ||
@@ -121,7 +121,7 @@ export async function authorizedRonCharge(
       );
     }
   }
-  if (endedMonth && payment.status !== "SUCCEEDED") {
+  if (endedMonth && !["SUCCEEDED", "PARTIAL"].includes(payment.status)) {
     throw enrollmentJson(
       {
         error: `Pachetul lunar ales era pentru ${monthLabel(endedMonth)}, iar luna s-a încheiat, așa că nu mai poate fi plătit. Dacă ai plătit deja, plata se confirmă singură în Înscrieri. Altfel, contactează clubul ca să anuleze plata.`,

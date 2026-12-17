@@ -54,7 +54,7 @@ test('opens a phone dialog on the dashboard instead of leaving the account', () 
   openDialog()
   expect(screen.getByRole('textbox', { name: 'Telefon' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Salvează' })).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Renunță' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Anulează' })).toBeVisible()
   expect(screen.queryByRole('link')).not.toBeInTheDocument()
 })
 
@@ -90,7 +90,7 @@ test('saves, refreshes the profile, confirms and closes the dialog', async () =>
     target: { value: '+40722123456' },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Salvează' }))
-  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Profil actualizat'))
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Profil actualizat.'))
   expect(auth.refresh).toHaveBeenCalled()
   await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
 })

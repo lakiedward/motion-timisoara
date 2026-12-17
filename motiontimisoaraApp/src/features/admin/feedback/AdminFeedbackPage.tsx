@@ -142,7 +142,7 @@ export default function AdminFeedbackPage() {
         title="Ștergi părerea?"
         description={`Părerea lui ${target?.parentName ?? ''} despre ${target?.offerTitle ?? 'această ofertă'} dispare definitiv, inclusiv pentru organizator. Ștergerea rămâne în jurnal.`}
         confirmLabel={remove.isPending ? 'Se șterge…' : 'Șterge părerea'}
-        cancelLabel="Renunță"
+        cancelLabel="Anulează"
         destructive
         pending={remove.isPending}
         onConfirm={() => target && remove.mutate(target)}

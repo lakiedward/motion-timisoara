@@ -101,7 +101,7 @@ export async function preparePaymentIntent(
     }
     verifyIntent(intent, payment);
     if (intent.status === "succeeded") return { ...intentResponse(intent, payment), alreadySucceeded: true };
-    if (payment.status === "SUCCEEDED") throw enrollmentJson({ error: "Plata este deja procesată." }, 409);
+    if (["SUCCEEDED", "PARTIAL"].includes(payment.status)) throw enrollmentJson({ error: "Plata este deja procesată." }, 409);
     if (["processing", "requires_capture"].includes(intent.status)) return { ...intentResponse(intent, payment), alreadyProcessing: true };
     if (!["requires_payment_method", "requires_confirmation", "requires_action"].includes(intent.status) || !intent.client_secret) {
       throw enrollmentJson({ error: "Plata nu poate fi reluată acum. Verifică starea în Înscrieri." }, 409);

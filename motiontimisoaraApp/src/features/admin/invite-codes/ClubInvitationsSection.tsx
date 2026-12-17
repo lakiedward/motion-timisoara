@@ -77,12 +77,12 @@ function InvitationRow({
           type="button"
           variant="outline"
           className="size-touch-target shrink-0 px-0 sm:w-auto sm:px-3"
-          aria-label={`Anulează codul ${invitation.code} al clubului ${invitation.clubName}`}
-          title="Anulează codul"
+          aria-label={`Retrage codul ${invitation.code} al clubului ${invitation.clubName}`}
+          title="Retrage codul"
           onClick={() => onRevoke(invitation)}
         >
           <Ban aria-hidden="true" />
-          <span className="hidden sm:inline">Anulează</span>
+          <span className="hidden sm:inline">Retrage</span>
         </Button>
       )}
     </li>
@@ -115,7 +115,7 @@ export default function ClubInvitationsSection() {
     mutationFn: (invitation: AdminClubInvitation) => revokeClubInvitation(invitation.id),
     onSuccess: (changed, invitation) => {
       toast.success(
-        changed ? `Codul ${invitation.code} a fost anulat.` : 'Codul nu mai era activ.',
+        changed ? `Codul ${invitation.code} a fost retras.` : 'Codul nu mai era activ.',
       )
       setConfirmOpen(false)
       void qc.invalidateQueries({ queryKey: ADMIN_CLUB_INVITATIONS_QUERY_KEY })
@@ -177,10 +177,10 @@ export default function ClubInvitationsSection() {
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title={`Anulezi codul ${target?.code ?? ''}?`}
+        title={`Retragi codul ${target?.code ?? ''}?`}
         description={`Codul clubului ${target?.clubName ?? ''} nu mai poate fi folosit, nici prin link. Antrenorii deja intrați în club rămân.`}
-        confirmLabel={revoke.isPending ? 'Se anulează…' : 'Anulează codul'}
-        cancelLabel="Renunță"
+        confirmLabel={revoke.isPending ? 'Se retrage…' : 'Retrage codul'}
+        cancelLabel="Anulează"
         destructive
         pending={revoke.isPending}
         onConfirm={() => target && revoke.mutate(target)}

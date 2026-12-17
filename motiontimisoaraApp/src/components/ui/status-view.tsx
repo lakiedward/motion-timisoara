@@ -77,7 +77,7 @@ function StatusView({
       {isError && onRetry ? (
         <Button type="button" className="mt-3" onClick={onRetry} disabled={retrying}>
           <RefreshCw aria-hidden="true" className={cn(retrying && 'animate-spin')} />
-          {retrying ? 'Se reîncarcă…' : retryLabel}
+          {retrying ? 'Se reîncearcă…' : retryLabel}
         </Button>
       ) : null}
       {!isError && action ? action : null}

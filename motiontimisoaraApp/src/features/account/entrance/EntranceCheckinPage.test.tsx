@@ -75,7 +75,7 @@ test('un singur copil în fereastră e ales deja; o apăsare marchează prezenț
 
   expect(await screen.findByText('Codul antrenorului Ana Pop')).toBeInTheDocument()
   expect(screen.getByRole('radio', { name: /Maria/ })).toBeChecked()
-  await userEvent.click(screen.getByRole('button', { name: 'Marchează prezent' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Marchează prezența' }))
 
   expect(await screen.findByText('Prezență salvată pentru Maria')).toBeInTheDocument()
   expect(screen.getByText(/Mai are 3 ședințe în pachet/)).toBeInTheDocument()
@@ -88,7 +88,7 @@ test('cu doi copii, părintele alege înainte să marcheze', async () => {
   offer([maria, ion])
   renderPage()
 
-  const button = await screen.findByRole('button', { name: 'Marchează prezent' })
+  const button = await screen.findByRole('button', { name: 'Marchează prezența' })
   expect(button).toBeDisabled()
   expect(screen.getByText('Alege copilul și ședința, apoi marchează prezența.')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('radio', { name: /Ion/ }))
@@ -112,11 +112,11 @@ test('after check-in the remaining child requires a new explicit selection', asy
   })
   renderPage()
   await userEvent.click(await screen.findByRole('radio', { name: /Maria/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Marchează prezent' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Marchează prezența' }))
 
   expect(await screen.findByText('Prezență salvată pentru Maria')).toBeInTheDocument()
   await waitFor(() => expect(screen.getByRole('radio', { name: /Maria/ })).toBeDisabled())
-  const button = screen.getByRole('button', { name: 'Marchează prezent' })
+  const button = screen.getByRole('button', { name: 'Marchează prezența' })
   expect(screen.getByRole('radio', { name: /Ion/ })).not.toBeChecked()
   expect(button).toBeDisabled()
   await userEvent.click(button)
@@ -137,7 +137,7 @@ test('reopening an entrance sheet leaves the remaining eligible child unselected
 
   const remaining = await screen.findByRole('radio', { name: /Ion/ })
   const hint = screen.getByText('Alege copilul și ședința, apoi marchează prezența.')
-  const button = screen.getByRole('button', { name: 'Marchează prezent' })
+  const button = screen.getByRole('button', { name: 'Marchează prezența' })
   expect(remaining).not.toBeChecked()
   expect(button).toBeDisabled()
 
@@ -158,7 +158,7 @@ test.each(['NO_REMAINING_SESSIONS', 'PACKAGE_EXPIRED', 'PACKAGE_NOT_STARTED'] as
       '/account/enrollments',
     )
     expect(screen.getByRole('radio', { name: /Maria/ })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Marchează prezent' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Marchează prezența' })).not.toBeInTheDocument()
   },
 )
 
@@ -166,13 +166,13 @@ test('an expired package reported on submit links to enrollments and clears sele
   offer([maria])
   vi.mocked(entranceCheckin).mockResolvedValue({ success: false, code: 'PACKAGE_EXPIRED' })
   renderPage()
-  await userEvent.click(await screen.findByRole('button', { name: 'Marchează prezent' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Marchează prezența' }))
   expect(await screen.findByText('Pachetul a expirat')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Vezi înscrierile' })).toHaveAttribute(
     'href',
     '/account/enrollments',
   )
-  expect(screen.getByRole('button', { name: 'Marchează prezent' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Marchează prezența' })).toBeDisabled()
 })
 
 test('copiii deja prezenți sau corectați de antrenor nu pot fi aleși', async () => {
@@ -255,10 +255,10 @@ test('refuzul antrenorului apare clar, iar după o pierdere de rețea se retrimi
     .mockResolvedValueOnce({ success: false, code: 'MANUAL_OVERRIDE' })
   renderPage()
 
-  const button = await screen.findByRole('button', { name: 'Marchează prezent' })
+  const button = await screen.findByRole('button', { name: 'Marchează prezența' })
   await userEvent.click(button)
   expect(await screen.findByText('Prezența nu a ajuns la server.')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Marchează prezent' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Marchează prezența' }))
 
   expect(await screen.findByText('Antrenorul a corectat deja prezența')).toBeInTheDocument()
   const [first, second] = vi

@@ -151,7 +151,7 @@ export function AdminAnnouncementItem({
 }
 
 function toggleText(a: AdminAnnouncement) {
-  if (a.source === 'club') return a.visible ? 'Ascunde de părinți' : 'Arată părinților'
+  if (a.source === 'club') return a.visible ? 'Ascunde de părinți' : 'Afișează din nou'
   return a.pinned ? 'Desprinde' : 'Fixează sus'
 }
 

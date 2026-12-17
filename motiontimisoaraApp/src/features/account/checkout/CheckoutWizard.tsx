@@ -297,7 +297,7 @@ export default function CheckoutWizard({
     mutationFn: (input: { name: string; birth_date: string }) => createChild(input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['children'] })
-      toast.success('Copil adăugat')
+      toast.success('Copil adăugat.')
     },
     onError: (e: Error) => toast.error(e.message),
   })

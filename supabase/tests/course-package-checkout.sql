@@ -76,6 +76,13 @@ CREATE FUNCTION public.pot_administra_curs(p_course_id UUID) RETURNS BOOLEAN LAN
 \i /tmp/migrations/00164_course_activity_age_limit.sql
 \i /tmp/migrations/00165_enrollment_age_at_save.sql
 \i /tmp/migrations/00166_course_activity_age_limit_99.sql
+DO $load191$
+DECLARE
+    v_file TEXT := pg_read_file('/tmp/migrations/00191_payment_partial_refund_status.sql');
+BEGIN
+    EXECUTE substring(v_file FROM '(DO \$migration\$.*?\n\$migration\$;)');
+END
+$load191$;
 
 
 CREATE FUNCTION public.test_uuid(v INTEGER) RETURNS UUID LANGUAGE sql IMMUTABLE AS $$
@@ -222,6 +229,15 @@ BEGIN
     PERFORM public.apply_enrollment_payment_result(v_payment, 'SUCCEEDED', 18000, 'RON', 'CARD', 'pi_package');
     PERFORM public.test_assert((SELECT purchased_sessions = 4 AND remaining_sessions = 4
         FROM public.enrollments WHERE id = (v_result->>'enrollmentId')::UUID), 'a confirmed card package adds its sessions');
+
+    PERFORM public.test_assert(public.save_enrollment_batch(public.test_uuid(1), 'COURSE', public.test_uuid(100), 'CARD',
+        jsonb_build_array(public.test_package_quote(202,100,701,4,18000)), public.test_billing())->>'enrollmentId'
+        = v_result->>'enrollmentId', 'a paid card enrollment replays without a new write');
+    UPDATE public.payments SET status = 'PARTIAL' WHERE id = v_payment;
+    PERFORM public.test_assert(public.save_enrollment_batch(public.test_uuid(1), 'COURSE', public.test_uuid(100), 'CARD',
+        jsonb_build_array(public.test_package_quote(202,100,701,4,18000)), public.test_billing())->>'enrollmentId'
+        = v_result->>'enrollmentId', 'a partially refunded (PARTIAL, 00191) card enrollment still replays');
+    UPDATE public.payments SET status = 'SUCCEEDED' WHERE id = v_payment;
 END;
 $$;
 

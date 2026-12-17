@@ -49,7 +49,7 @@ export function AddChildInline({
   if (!open) {
     return (
       <Button variant="outline" onClick={() => setOpen(true)} className="w-full">
-        <Plus className="mr-2 size-4" /> Adaugă un copil
+        <Plus className="mr-2 size-4" /> Adaugă copil
       </Button>
     )
   }
@@ -72,7 +72,7 @@ export function AddChildInline({
           Salvează
         </Button>
         <Button variant="outline" onClick={() => setOpen(false)}>
-          Renunță
+          Anulează
         </Button>
       </div>
     </div>

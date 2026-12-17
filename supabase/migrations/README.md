@@ -507,6 +507,19 @@ with a new last column `details` (refund amount and kind, NULL for other actions
 "Rambursare totală" / "Rambursare parțială" / "Rambursare eșuată în Stripe" with the amount. Types:
 `admin_audit_log` returns `details`. Isolated test: `pwsh -NoProfile -File supabase/tests/run-admin-payments-refunds.ps1`.
 
+`00191_payment_partial_refund_status.sql` (branch `codex/payment-partial-refund-status`) is NOT applied remotely
+yet. Apply it after 00190 (it does not depend on 00187-00190). A partially refunded
+payment now has `payments.status = 'PARTIAL'` (before it stayed `SUCCEEDED`), a fully refunded one `REFUNDED`, and
+one with no succeeded refund left goes back to `SUCCEEDED`: `private.refresh_refunded_total` (latest 00119). The
+readers that meant "collected" accept PARTIAL too, with bodies otherwise identical: `begin_payment_refund` (00119,
+a second partial refund), `get_card_payments_month(p_as)` (00171), `get_cash_payments()` (00169) and the ACTIVE
+replay check of `save_enrollment_batch` (00149, replaced in place like 00165; stops if the text changed). Existing
+payments are corrected once from `amount_refunded`. Edge Functions and the app treat PARTIAL as paid (checkout,
+payment intent, renewal replay, MCP cash list, parent payment state, admin refundable amount). Isolated tests:
+`supabase/tests/run-admin-payments-refunds.ps1` (statuses and the correction of existing rows) and
+`supabase/tests/club-owned-by-coach/run.ps1` (monthly card total with a PARTIAL payment) and
+`supabase/tests/run-course-package-checkout.ps1` (a PARTIAL card enrollment still replays).
+
 `00192_child_health_pending_blank_whitespace.sql` (branch `codex/child-health-blank-whitespace`) is NOT applied
 remotely yet. Apply it after 00190 (it only needs 00188), in the same release as 00188 and 00189. 00188 kept a health field that held only tabs
 or line breaks (btrim removes only spaces) as pending data; 00192 empties such fields in `child_health_pending` and

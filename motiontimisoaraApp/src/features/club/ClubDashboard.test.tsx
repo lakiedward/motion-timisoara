@@ -222,7 +222,7 @@ test('zero counts stay visible as 0 and carry a next-step hint', async () => {
   renderDashboard()
   const cursuri = await screen.findByTestId('club-stat-cursuri')
   await waitFor(() => expect(cursuri).toHaveTextContent('0'))
-  expect(cursuri).toHaveTextContent('Adaugă primul curs')
+  expect(cursuri).toHaveTextContent('Creează primul curs')
   expect(screen.getByTestId('club-stat-antrenori')).toHaveTextContent('Invită primul antrenor')
 })
 

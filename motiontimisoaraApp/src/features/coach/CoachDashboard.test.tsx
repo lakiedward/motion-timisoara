@@ -178,8 +178,8 @@ test('empty collections keep zeros and a next-step hint', async () => {
   renderDashboard()
   const cursuri = await screen.findByTestId('coach-stat-cursuri')
   await waitFor(() => expect(cursuri).toHaveTextContent('0'))
-  expect(cursuri).toHaveTextContent('Adaugă primul curs')
-  expect(screen.getByTestId('coach-stat-activitati')).toHaveTextContent('Adaugă prima activitate')
+  expect(cursuri).toHaveTextContent('Creează primul curs')
+  expect(screen.getByTestId('coach-stat-activitati')).toHaveTextContent('Creează prima activitate')
 })
 
 test('a failed courses request shows a dash, not zeros', async () => {

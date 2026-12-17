@@ -97,12 +97,12 @@ test('un titlu gol nu se salvează și arată eroarea pe câmp', async () => {
   expect(mockedUpdate).not.toHaveBeenCalled()
 })
 
-test('„Renunță” închide formularul fără să scrie nimic', async () => {
+test('„Anulează” închide formularul fără să scrie nimic', async () => {
   const user = userEvent.setup()
   const onChanged = renderList()
   await user.click(screen.getByRole('button', { name: 'Editează anunțul „Echipament nou”' }))
   await user.type(within(screen.getByRole('form')).getByLabelText('Titlu'), ' x')
-  await user.click(screen.getByRole('button', { name: 'Renunță' }))
+  await user.click(screen.getByRole('button', { name: 'Anulează' }))
   expect(screen.queryByRole('form')).not.toBeInTheDocument()
   expect(mockedUpdate).not.toHaveBeenCalled()
   expect(onChanged).not.toHaveBeenCalled()

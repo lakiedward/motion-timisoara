@@ -92,7 +92,8 @@ export function paymentBilling(row: EnrollmentPayment): BillingDetails {
 }
 
 export function enrollmentPaid(row: EnrollmentPayment) {
-  return row.payments[0]?.status === 'SUCCEEDED'
+  const status = row.payments[0]?.status
+  return status === 'SUCCEEDED' || status === 'PARTIAL'
 }
 
 export function expiredMonthlyPayment(

@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 
-import { sessionsLines } from './enrollment-display'
+import { paymentLabel, sessionsLines } from './enrollment-display'
 
 const base = { kind: 'COURSE', status: 'ACTIVE', purchased_sessions: 0, remaining_sessions: 0 }
 const november = {
@@ -113,4 +113,9 @@ test('a package that expires after N days shows its purchase date and its own ex
   expect(sessionsLines({ ...base, monthly_packages: [first] }, '2027-01-04')).toEqual([
     'Pachetul din 20 noiembrie 2026 a expirat pe 3 ianuarie 2027',
   ])
+})
+
+test('a partially refunded payment reads as partly refunded, not as partly paid', () => {
+  expect(paymentLabel('PARTIAL')).toBe('Rambursat parțial')
+  expect(paymentLabel('REFUNDED')).toBe('Rambursat')
 })

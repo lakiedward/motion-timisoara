@@ -121,7 +121,7 @@ export default function CoachDashboard() {
             {...countRowProps(
               coursesQuery,
               'Cursuri',
-              'Adaugă primul curs',
+              'Creează primul curs',
               plural(activeCourses, 'activ', 'active'),
             )}
           />
@@ -133,7 +133,7 @@ export default function CoachDashboard() {
             {...countRowProps(
               activitiesQuery,
               'Activități',
-              'Adaugă prima activitate',
+              'Creează prima activitate',
               'Evenimente de o zi',
             )}
           />
@@ -142,7 +142,7 @@ export default function CoachDashboard() {
             testId="coach-stat-tabere"
             icon={Tent}
             label="Tabere"
-            {...countRowProps(campsQuery, 'Tabere', 'Adaugă prima tabără', 'Taberele tale')}
+            {...countRowProps(campsQuery, 'Tabere', 'Creează prima tabără', 'Taberele tale')}
           />
           <DashboardRow
             to="/coach/competitions"
@@ -152,7 +152,7 @@ export default function CoachDashboard() {
             {...countRowProps(
               competitionsQuery,
               'Concursuri',
-              'Adaugă primul concurs',
+              'Creează primul concurs',
               'Concursurile tale',
             )}
           />

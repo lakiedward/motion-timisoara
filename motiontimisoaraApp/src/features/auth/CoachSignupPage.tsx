@@ -8,6 +8,7 @@ import { CircleAlert } from 'lucide-react'
 
 import { AuthLayout } from './AuthLayout'
 import { GoogleSignInButton } from './GoogleSignInButton'
+import { SignupTermsNote } from './SignupTermsNote'
 import { StepDots, SportsField } from './wizard-bits'
 import { useReturnUrl, withReturnUrl } from './return-url'
 import { coachContinuation, coachReturnPath } from './coach/continuation'
@@ -250,6 +251,7 @@ export default function CoachSignupPage() {
           <>
             {!user && (
               <div className="space-y-3">
+                <SignupTermsNote />
                 <GoogleSignInButton
                   returnUrl={coachContinuation(returnUrl)}
                   onBeforeSignIn={persistInvitation}
@@ -393,6 +395,7 @@ export default function CoachSignupPage() {
             </Button>
           )}
         </div>
+        {step === CONFIRM_STEP && !user && <SignupTermsNote />}
       </form>
     </AuthLayout>
   )

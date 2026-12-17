@@ -1,5 +1,14 @@
 import { Link } from 'react-router-dom'
-import { Archive, Baby, Building2, Database, Scale, ShieldCheck, UserCheck } from 'lucide-react'
+import {
+  Archive,
+  Baby,
+  Building2,
+  Cookie,
+  Database,
+  Scale,
+  ShieldCheck,
+  UserCheck,
+} from 'lucide-react'
 
 import type { LegalSection } from '../legal/LegalPage'
 import { PRIVACY_EMAIL } from '../legal/operator'
@@ -25,6 +34,11 @@ export const GDPR_SECTIONS: LegalSection[] = [
           folosește acolo.
         </p>
         <p>
+          Clubul sau antrenorul folosește datele copilului doar pentru activitatea la care e
+          înscris, nu le copiază în alte sisteme decât dacă e nevoie pentru siguranța copilului și
+          nu le păstrează după încheierea activității decât cât cere legea.
+        </p>
+        <p>
           Aplicația mobilă Motion România este publicată în Google Play de Romcad Design Inc. (New
           York, SUA), în numele operatorului de mai sus. Romcad Design Inc. nu are acces la datele
           din contul tău, din înscrieri sau din plăți; Google Play îi arată doar statistici agregate
@@ -45,9 +59,10 @@ export const GDPR_SECTIONS: LegalSection[] = [
           dacă alegi, conectarea cu Google.
         </li>
         <li>
-          <strong>Copiii:</strong> nume, data nașterii, nivel, mărime tricou, persoane de contact
-          pentru urgențe, cine poate ridica copilul, poza și acordul foto. Opțional, date de
-          sănătate: alergii, observații medicale, restricții alimentare și dacă știe să înoate.
+          <strong>Copiii:</strong> nume, data nașterii, nivel, mărime tricou, dacă știe să înoate,
+          persoane de contact pentru urgențe, cine poate ridica copilul, poza și acordul foto.
+          Opțional și doar cu acordul tău separat: date de sănătate (alergii, afecțiuni și
+          medicație, restricții alimentare). Păstrăm data la care ai dat sau ai retras acordurile.
         </li>
         <li>
           <strong>Înscrieri și prezență:</strong> la ce e înscris copilul, ședințele folosite,
@@ -67,12 +82,26 @@ export const GDPR_SECTIONS: LegalSection[] = [
           emise și versiunea termenilor acceptată. Datele cardului ajung doar la Stripe.
         </li>
         <li>
-          <strong>Mesaje și recenzii:</strong> ce trimiți prin formularul de contact, anunțurile și
-          notele sau comentariile lăsate antrenorilor și cursurilor.
+          <strong>Mesaje, recenzii și păreri:</strong> ce trimiți prin formularul de contact,
+          anunțurile, notele sau comentariile lăsate antrenorilor și cursurilor, și părerile despre
+          tabere și cursuri (nota de la 1 la 5 și răspunsurile scrise). Părerile le vede doar
+          organizatorul și administratorii, nu sunt publice și nu conțin numele copilului.
+        </li>
+        <li>
+          <strong>Asistentul Moti (pentru antrenori și cluburi):</strong> întrebarea scrisă și
+          ecranul pe care ești. Nu păstrăm textul întrebărilor; păstrăm doar câte întrebări ai pus,
+          ca să limităm folosirea.
+        </li>
+        <li>
+          <strong>Asistenți AI conectați (pentru antrenori și cluburi):</strong> ce asistent ai
+          conectat, când, și un jurnal cu fiecare modificare făcută de el în contul tău (ce acțiune
+          și asupra cărui element, fără conținut).
         </li>
         <li>
           <strong>Date tehnice:</strong> adresa IP la vizitarea site-ului, identificatorul
-          telefonului pentru notificări și jurnalele de securitate.
+          telefonului pentru notificări, jurnalele de securitate și jurnalul acțiunilor
+          administratorilor (cine a schimbat ce și când, fără valorile schimbate; la rambursări, și
+          suma și tipul rambursării, fără motivul ei).
         </li>
       </ul>
     ),
@@ -96,12 +125,16 @@ export const GDPR_SECTIONS: LegalSection[] = [
         </li>
         <li>
           <strong>Datele de sănătate ale copilului:</strong> ca organizatorul să-l țină în
-          siguranță, doar cu acordul explicit al părintelui (art. 9 alin. 2 lit. a). Într-o urgență
-          medicală le poate transmite medicilor (interese vitale, art. 9 alin. 2 lit. c).
+          siguranță, doar dacă bifezi acordul separat din profilul copilului (consimțământ explicit,
+          art. 9 alin. 2 lit. a). Fără acord nu le păstrăm, iar copilul se poate înscrie la fel. Îl
+          retragi oricând din profilul copilului; atunci datele se șterg. Într-o urgență medicală
+          organizatorul le poate transmite medicilor (interese vitale, art. 9 alin. 2 lit. c).
         </li>
         <li>
           <strong>Poze și filmări cu copilul:</strong> doar cu acordul foto dat în profilul
-          copilului (consimțământ, art. 6 alin. 1 lit. a). Refuzul nu afectează înscrierea.
+          copilului (consimțământ, art. 6 alin. 1 lit. a). Cu acordul dat, organizatorul poate
+          publica poze de la antrenamente și tabere în aplicație și pe paginile ofertelor lui.
+          Refuzul nu afectează înscrierea.
         </li>
         <li>
           <strong>Notificări pe telefon:</strong> doar după ce le permiți din aplicație și din
@@ -110,6 +143,19 @@ export const GDPR_SECTIONS: LegalSection[] = [
         <li>
           <strong>Securitate și prevenirea abuzurilor:</strong> jurnale tehnice și verificări de
           acces (interes legitim, art. 6 alin. 1 lit. f).
+        </li>
+        <li>
+          <strong>Părerile despre tabere și cursuri:</strong> ca organizatorul să-și îmbunătățească
+          activitatea (interes legitim, art. 6 alin. 1 lit. f). Răspunsul e opțional; poți alege „Nu
+          acum”.
+        </li>
+        <li>
+          <strong>Asistentul Moti și asistenții AI conectați:</strong> ca să te ajute în panou, doar
+          când îi folosești sau îi conectezi tu (contract, art. 6 alin. 1 lit. b).
+        </li>
+        <li>
+          <strong>Jurnalul acțiunilor administratorilor:</strong> ca să putem arăta cine a schimbat
+          ceva în cont (interes legitim, art. 6 alin. 1 lit. f).
         </li>
       </ul>
     ),
@@ -128,7 +174,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
         </p>
         <ul className={listClass}>
           <li>
-            Datele de sănătate sunt opționale. Completează doar ce trebuie să știe organizatorul.
+            Datele de sănătate sunt opționale și cer acordul tău separat. Completează doar ce
+            trebuie să știe organizatorul. Organizatorul le vede doar cât timp copilul e înscris la
+            el.
           </li>
           <li>
             Profilul copilului îl văd părintele, clubul și antrenorul ofertelor la care e înscris,
@@ -137,6 +185,12 @@ export const GDPR_SECTIONS: LegalSection[] = [
           <li>
             Acordul foto îl poți schimba oricând din profilul copilului; retragerea nu afectează ce
             s-a publicat legal înainte de ea.
+          </li>
+          <li>
+            Dacă un antrenor sau club își conectează un asistent AI, acesta poate vedea, pentru
+            copiii înscriși la ofertele lui: numele, vârsta sau data nașterii, prezența, ședințele
+            rămase și, la plățile cash, suma și starea plății. Nu vede datele de sănătate,
+            contactele de urgență, datele părinților sau pozele de profil ale copiilor.
           </li>
         </ul>
       </>
@@ -173,9 +227,29 @@ export const GDPR_SECTIONS: LegalSection[] = [
             vizită.
           </li>
           <li>
+            <strong>Resend:</strong> trimite emailurile Motion România, de exemplu răspunsurile la
+            formularul de contact, emailurile despre abonament și reamintirile despre datele de
+            sănătate. Primește adresa de email, numele și textul emailului, fără date de sănătate.
+          </li>
+          <li>
             <strong>CARTO, OpenStreetMap și Photon:</strong> harta și căutarea adreselor. Încărcarea
             hărții le transmite adresa IP și zona de hartă cerută; căutarea le transmite textul
             căutat.
+          </li>
+          <li>
+            <strong>OpenAI:</strong> răspunde la întrebările puse asistentului Moti de antrenori și
+            cluburi. Primește doar întrebarea, ecranul și ghidurile panoului, nu datele din cont.
+            Cererea nu e salvată pentru antrenarea modelelor; furnizorul o poate păstra temporar
+            pentru securitate, după regulile lui. Moti refuză întrebările care par să conțină date
+            personale (CNP, telefon, email, card, numele copiilor).
+          </li>
+          <li>
+            <strong>Asistentul AI ales de tine:</strong> dacă un antrenor sau club își conectează un
+            asistent AI (de exemplu ChatGPT sau Claude), acel asistent primește datele contului de
+            care are nevoie pentru ce îi ceri, inclusiv numele, vârsta sau data nașterii și prezența
+            copiilor înscriși la ofertele acelui antrenor sau club. Furnizorul asistentului e ales
+            de antrenor sau club și prelucrează datele după contractul lui cu acesta. Accesul se
+            poate opri oricând din profilul de antrenor sau club, la „Asistenți conectați”.
           </li>
         </ul>
         <p>
@@ -184,7 +258,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
           siguranță. Nu vindem date și nu le folosim pentru reclame.
         </p>
         <p>
-          Unii furnizori pot prelucra date în afara Uniunii Europene, de exemplu în SUA. Atunci
+          Unii furnizori pot prelucra date în afara Uniunii Europene, de exemplu în SUA. Printre ei
+          sunt OpenAI, Resend și, dacă îi conectezi, furnizorul asistentului AI ales. Atunci
           transferul se face cu garanțiile cerute de GDPR: decizia de adecvare pentru cadrul UE–SUA
           privind protecția datelor sau clauzele contractuale standard ale Comisiei Europene.
         </p>
@@ -217,6 +292,26 @@ export const GDPR_SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Fișierele temporare din anunțuri:</strong> se șterg automat la expirarea lor.
+          </li>
+          <li>
+            <strong>Datele de sănătate ale copilului:</strong> cât timp e valabil acordul tău. Le
+            ștergem imediat când îl retragi sau ștergi profilul copilului ori contul.
+          </li>
+          <li>
+            <strong>Datele de sănătate salvate înainte de 16 decembrie 2026:</strong> dacă nu ți-ai
+            dat încă acordul, le păstrăm cel mult 30 de zile, vizibile doar ție, până le confirmi
+            sau le ștergi. Antrenorii nu le văd în acest timp.
+          </li>
+          <li>
+            <strong>Părerile despre tabere și cursuri:</strong> cât timp ai cont. La ștergerea
+            contului se șterg.
+          </li>
+          <li>
+            <strong>Jurnalul asistenților AI conectați și jurnalul administratorilor:</strong> cât
+            timp există contul, ca dovadă a modificărilor și pentru securitate.
+          </li>
+          <li>
+            <strong>Linkurile de încărcare a pozelor:</strong> expiră după 30 de minute.
           </li>
         </ul>
         <p>
@@ -266,6 +361,20 @@ export const GDPR_SECTIONS: LegalSection[] = [
           .
         </p>
       </>
+    ),
+  },
+  {
+    id: 'cookie-uri',
+    surfaceKey: 'manual:section:cookie-uri-si-stocare-locala:de41365d-619a-4d40-ac89-d02f9c38e69d',
+    title: 'Cookie-uri și stocare locală',
+    icon: Cookie,
+    body: (
+      <p>
+        Nu folosim cookie-uri de reclamă sau de statistică. În browser păstrăm doar ce e necesar ca
+        site-ul să funcționeze: sesiunea de autentificare, tema aleasă (luminoasă sau întunecată) și
+        identificatorul pentru notificări, dacă le-ai permis. De aceea nu îți cerem acordul pentru
+        ele. Harta încarcă imagini de la CARTO, care primește adresa IP.
+      </p>
     ),
   },
 ]

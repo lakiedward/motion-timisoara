@@ -172,7 +172,7 @@ export function PendingClubsCard({
         title={`Aprobi clubul ${target?.name ?? ''}?`}
         description="Clubul apare pe paginile publice și își poate publica cursurile, taberele și activitățile."
         confirmLabel={approve.isPending ? 'Se aprobă…' : 'Aprobă clubul'}
-        cancelLabel="Renunță"
+        cancelLabel="Anulează"
         onConfirm={() => target && approve.mutate(target)}
         pending={approve.isPending}
       />

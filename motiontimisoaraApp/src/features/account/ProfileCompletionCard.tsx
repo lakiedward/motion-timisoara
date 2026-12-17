@@ -24,7 +24,7 @@ export function ProfileCompletionCard() {
     },
     onSuccess: () => {
       setOpen(false)
-      toast.success('Profil actualizat')
+      toast.success('Profil actualizat.')
     },
   })
 
@@ -78,7 +78,7 @@ export function ProfileCompletionCard() {
         title="Adaugă numărul de telefon"
         description="Îl folosim ca să te putem contacta despre înscrierile copiilor."
         confirmLabel={save.isPending ? 'Se salvează…' : 'Salvează'}
-        cancelLabel="Renunță"
+        cancelLabel="Anulează"
         pending={save.isPending}
         onConfirm={submit}
       >
