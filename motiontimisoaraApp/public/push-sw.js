@@ -1,13 +1,6 @@
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
-const KINDS = new Set(['announcement', 'attendance', 'course', 'camp', 'feedback', 'inbox'])
-
 function routeFor(item) {
-  if (item.kind === 'inbox') return item.path === '/account/notifications'
-  if (item.kind === 'announcement') return item.path === '/account/announcements'
-  if (item.kind === 'attendance') return item.path === '/account/attendance'
-  if (item.kind === 'course') return item.path === `/cursuri/${item.entityId}`
-  if (item.kind === 'feedback') return item.path === `/account/pareri/${item.entityId}`
-  return item.path === '/tabere' || /^\/tabere\/[a-z0-9-]{3,2000}$/.test(item.path)
+  return item.kind === 'inbox' && item.path === '/account/notifications'
 }
 
 function parse(data) {
@@ -17,7 +10,7 @@ function parse(data) {
   } catch {
     return null
   }
-  if (!item || typeof item !== 'object' || !KINDS.has(item.kind)) return null
+  if (!item || typeof item !== 'object') return null
   if (![item.eventId, item.bindingId, item.entityId].every((value) => UUID.test(value))) return null
   if (typeof item.title !== 'string' || !item.title || item.title.length > 160) return null
   if (typeof item.body !== 'string' || item.body.length > 500) return null

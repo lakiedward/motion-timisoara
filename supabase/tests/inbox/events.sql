@@ -55,7 +55,7 @@ DO $$
 BEGIN
  ASSERT NOT EXISTS(SELECT FROM private.notification_inbox WHERE recipient=pg_temp.u(5));
  ASSERT (SELECT array_agg(kind ORDER BY kind) FROM private.notification_inbox WHERE recipient=pg_temp.u(1))
-   = ARRAY['announcement','cancellation','enrollment','low_sessions','payment','refund','schedule','schedule'];
+   = ARRAY['cancellation','enrollment','low_sessions','payment','refund','schedule','schedule'];
  ASSERT (SELECT array_agg(kind ORDER BY kind) FROM private.notification_inbox WHERE recipient=pg_temp.u(2))
    = ARRAY['enrollment','review','withdrawal'];
  ASSERT (SELECT array_agg(kind ORDER BY kind) FROM private.notification_inbox WHERE recipient=pg_temp.u(3))

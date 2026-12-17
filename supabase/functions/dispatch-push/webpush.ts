@@ -199,6 +199,9 @@ export function webPushMessaging(
   let keys: Promise<VapidKeys> | null = null;
   return {
     send: async (delivery: PushDelivery): Promise<PushOutcome> => {
+      if (delivery.data.kind !== "inbox") {
+        return { outcome: "failed", code: "WEBPUSH_UNSUPPORTED_KIND" };
+      }
       const subscription = webSubscription(delivery.token);
       if (!subscription) {
         return { outcome: "invalid_token", code: "WEBPUSH_INVALID" };
