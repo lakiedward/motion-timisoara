@@ -122,7 +122,19 @@ export function createPushCoordinator(deps: PushDependencies) {
     })
   }
 
+  async function revokeSavedDevice(active: PushSession, expected: number) {
+    const saved = (await deps.read()).binding
+    assertCurrent(expected)
+    if (!saved || saved.userId !== active.userId || saved.sessionId !== active.sessionId) return
+    await storeBinding({ ...saved, revokePending: true }, expected)
+    binding = null
+    await Promise.all([deps.clear(), deps.revoke(active, saved.bindingId)])
+    assertCurrent(expected)
+    await storeBinding(null, expected)
+  }
+
   function restore(nextUserId: string) {
+    if (userId && userId !== nextUserId) revokeBindings()
     if (restoring?.userId === nextUserId && restoring.version === version) return restoring.promise
     const expected = ++version
     userId = nextUserId
@@ -155,9 +167,19 @@ export function createPushCoordinator(deps: PushDependencies) {
           assertCurrent(expected)
           await storeBinding(null, expected)
         }
-        const preference = await deps.preferences(active)
-        assertCurrent(expected)
         const permission = await deps.permission()
+        assertCurrent(expected)
+        if (sameSession && (permission !== 'granted' || stored.binding?.revokePending)) {
+          await revokeSavedDevice(active, expected)
+          publish({
+            status: permission === 'denied' ? 'denied' : 'disabled',
+            busy: false,
+            error: null,
+            pendingDisable: false,
+          })
+          return
+        }
+        const preference = await deps.preferences(active)
         assertCurrent(expected)
         if (!preference.enabled || permission !== 'granted' || !sameSession || !stored.binding) {
           await deps.clear()
@@ -198,6 +220,7 @@ export function createPushCoordinator(deps: PushDependencies) {
         const permission = await deps.requestPermission()
         assertCurrent(expected)
         if (permission !== 'granted') {
+          await revokeSavedDevice(active, expected)
           await deps.clear()
           assertCurrent(expected)
           await storeBinding(null, expected)
@@ -276,9 +299,8 @@ export function createPushCoordinator(deps: PushDependencies) {
   async function pauseForAuthentication() {
     const previousUserId = userId
     ++version
-    userId = null
-    session = null
-    binding = null
+    // Keep the old session available for revocation on authChanged. Loading
+    // prevents payload consumption while failed credentials can still resume.
     publish({ status: 'loading', busy: false, error: null, pendingDisable: false })
     await deps.clear()
     return async () => {

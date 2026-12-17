@@ -142,6 +142,19 @@ export function PushListener() {
         )
           invalidate()
       }
+      const checkPermission = () => {
+        if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') restore()
+      }
+      let permission: PermissionStatus | undefined
+      void navigator.permissions
+        ?.query({ name: 'notifications' })
+        .then((status) => {
+          if (!active) return
+          permission = status
+          status.addEventListener('change', checkPermission)
+        })
+        .catch(() => undefined)
+      window.addEventListener('focus', checkPermission)
       navigator.serviceWorker.addEventListener('message', onMessage)
       window.addEventListener('online', restore)
       flush()
@@ -149,6 +162,8 @@ export function PushListener() {
         active = false
         unsubscribeAuth()
         unsubscribeState()
+        window.removeEventListener('focus', checkPermission)
+        permission?.removeEventListener('change', checkPermission)
         navigator.serviceWorker.removeEventListener('message', onMessage)
         window.removeEventListener('online', restore)
       }
