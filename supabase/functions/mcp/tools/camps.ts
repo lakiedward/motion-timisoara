@@ -257,7 +257,7 @@ export const campTools = [
     title: "Creează sau modifică o tabără",
     description:
       "Fără id creează o tabără nouă (poza principală obligatorie, tabăra devine publică imediat). Cu id înlocuiește detaliile și prețurile taberei existente. " +
-      "Preia datele din get_camp și trimite toate celelalte câmpuri actualizate. Omite rules dacă utilizatorul nu cere modificarea regulamentului în format text. " +
+      "Preia detaliile și tarifele din get_camp. Dacă nu schimbi plata în numerar, omite allowCash. Dacă nu schimbi avansul, omite împreună depositMode și depositValue. Omite rules dacă utilizatorul nu cere modificarea regulamentului în format text. " +
       "Trimite null sau text gol, inclusiv doar spații, numai la cererea explicită de ștergere a textului. Fișierul și acceptările anterioare rămân neschimbate.",
     input: z.object({
       id: id("taberei, doar la modificare").optional(),

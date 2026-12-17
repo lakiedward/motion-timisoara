@@ -37,7 +37,10 @@ Deno.test("camp: reject incomplete terms, all free, invalid child or adult and r
 function fixture(role: "COACH" | "CLUB", denied = false) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
   const logs: { ok: boolean }[] = [];
-  const camp = { slug: "camp", allow_cash: true, deposit_mode: "FIXED", deposit_value: 100 };
+  const camp = {
+    slug: "camp", allow_cash: true, deposit_mode: "FIXED", deposit_value: 100,
+    rules: "Regulament existent", rules_file_storage_path: "camp/test.pdf", rules_file_name: "test.pdf",
+  };
   const query = {
     select: () => query, eq: () => query, gte: () => ({ count: 0 }),
     maybeSingle: () => ({ data: camp }), insert: (entry: { ok: boolean }) => { logs.push(entry); return {}; },
@@ -72,6 +75,23 @@ Deno.test("save_camp: revalidate stored deposit, preserve cash and omit unchange
   assert(!(await runTool(save, { ...args, depositMode: "PERCENT", depositValue: 50 }, ctx)).isError);
   assertEquals(calls[1].args.p_metadata, { ...fields, deposit_mode: "PERCENT", deposit_value: 50 });
 });
+
+for (const role of ["COACH", "CLUB"] as const) {
+  Deno.test(`save_camp: ${role} title edit preserves rules, file, cash and deposit together`, async () => {
+    const { ctx, calls } = fixture(role);
+    const price = [{ name: "Transport", amount: 500 }];
+    const args = save.input.parse({
+      id: paymentId, title: "Alt titlu", periodStart: "2027-01-01", periodEnd: "2027-01-02",
+      agePrices: [{ ageFrom: 5, ageTo: 10, components: price }], adultPrice: price,
+    });
+    assert(!(await runTool(save, args, ctx)).isError);
+    assertEquals(calls.map((call) => call.name), ["save_camp_offer"]);
+    const meta = calls[0].args.p_metadata as Record<string, unknown>;
+    assertEquals(meta.title, "Alt titlu");
+    assertEquals(meta.allow_cash, true);
+    assert(!Object.keys(meta).some((key) => key.startsWith("rules") || key.startsWith("deposit_")));
+  });
+}
 
 Deno.test("cash list keeps a paid deposit pending with the exact outstanding balance", async () => {
   const tool = allTools.find((entry) => entry.name === "list_cash_payments")!;
