@@ -55,7 +55,8 @@ export function DepositQuote({
       ))}
       <p>
         Pentru fiecare participant plătitor, organizatorul confirmă separat avansul și restul în
-        numerar. Înscrierea devine activă după confirmarea restului.
+        numerar. Locul se rezervă la înscriere. Înscrierea devine activă după confirmarea plății
+        integrale.
       </p>
     </section>
   )

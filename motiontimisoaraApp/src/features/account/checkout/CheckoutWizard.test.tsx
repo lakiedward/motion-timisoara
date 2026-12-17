@@ -87,11 +87,17 @@ test('camp deposit uses accepted amounts per participant and never starts a card
     await user.click(await screen.findByRole('checkbox', { name }))
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
   expect(screen.getByText('Avans 87,50 lei')).toBeVisible()
+  expect(screen.getByText(/Locul se rezervă la înscriere/)).toHaveTextContent(
+    'Locul se rezervă la înscriere. Înscrierea devine activă după confirmarea plății integrale.',
+  )
   expect(screen.getByText('Bebe · Gratuit')).toBeVisible()
   expect(screen.queryByText(/Card bancar/)).toBeNull()
   await user.click(screen.getByRole('checkbox', { name: /Confirm suma finală/ }))
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
   expect(screen.getByText('Rest după avans 262,50 lei')).toBeVisible()
+  expect(screen.getByText(/Locul se rezervă la înscriere/)).toHaveTextContent(
+    'Locul se rezervă la înscriere. Înscrierea devine activă după confirmarea plății integrale.',
+  )
   expect(
     screen.getByText(/organizatorul confirmă separat avansul și restul în numerar/),
   ).toBeVisible()
@@ -103,7 +109,7 @@ test('camp deposit uses accepted amounts per participant and never starts a card
   )
   await waitFor(() =>
     expect(mocks.toast.success).toHaveBeenCalledWith(
-      'Cerere înregistrată. Plătește avansul organizatorului.',
+      'Locul este rezervat. Plătește avansul în numerar organizatorului.',
     ),
   )
   expect(mocks.checkout).not.toHaveBeenCalled()

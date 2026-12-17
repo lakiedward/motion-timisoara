@@ -69,7 +69,7 @@ export default function CashPaymentsPage() {
       setToConfirm(null)
       toast.success(
         installment(row)?.part === 'DEPOSIT'
-          ? 'Avans confirmat. Confirmă restul după ce îl primești.'
+          ? 'Avans confirmat. Locul rămâne rezervat. Confirmă restul după ce îl primești.'
           : 'Încasarea a fost confirmată. Înscrierea este activă.',
       )
     },
@@ -195,7 +195,7 @@ export default function CashPaymentsPage() {
         }
         description={
           toConfirm
-            ? `${KIND_LABEL[toConfirm.kind]} · ${toConfirm.offer_title}. Confirmă numai după ce ai banii în mână. ${next?.part === 'DEPOSIT' ? 'Confirmi doar avansul. Restul se confirmă separat.' : 'Înscrierea devine activă imediat.'}`
+            ? `${KIND_LABEL[toConfirm.kind]} · ${toConfirm.offer_title}. Confirmă numai după ce ai banii în mână. ${next?.part === 'DEPOSIT' ? 'Locul este deja rezervat. Confirmi doar avansul. Înscrierea devine activă după confirmarea restului.' : 'Înscrierea devine activă imediat.'}`
             : undefined
         }
         confirmLabel="Da, am primit banii"

@@ -286,7 +286,7 @@ export default function CheckoutWizard({
       } else if (result.cash) {
         toast.success(
           installments
-            ? 'Cerere înregistrată. Plătește avansul organizatorului.'
+            ? 'Locul este rezervat. Plătește avansul în numerar organizatorului.'
             : 'Înscriere înregistrată. Plata se face cash la antrenor.',
         )
       } else if (result.result) {

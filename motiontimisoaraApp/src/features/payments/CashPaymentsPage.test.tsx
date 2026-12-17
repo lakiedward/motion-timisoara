@@ -1,3 +1,4 @@
+import { toast } from 'sonner'
 import { MemoryRouter } from 'react-router-dom'
 import { CashPaymentsNotice } from './CashPaymentsNotice'
 import { vi } from 'vitest'
@@ -31,12 +32,24 @@ test.each([false, true])('confirm only one installment, paid deposit %s', async 
   await user.click(
     await screen.findByRole('button', { name: paid ? /Confirmă restul/ : /Confirmă avansul/ }),
   )
+  expect(screen.getByRole('alertdialog')).toHaveTextContent(
+    paid
+      ? 'Înscrierea devine activă imediat.'
+      : 'Locul este deja rezervat. Confirmi doar avansul. Înscrierea devine activă după confirmarea restului.',
+  )
   expect(screen.getByRole('alertdialog')).toHaveTextContent(paid ? '300,00 lei' : '100,00 lei')
   await user.click(screen.getByRole('button', { name: 'Da, am primit banii' }))
   await waitFor(() =>
     expect(confirmCampInstallment).toHaveBeenCalledWith(
       base.payment_id,
       paid ? 'BALANCE' : 'DEPOSIT',
+    ),
+  )
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledWith(
+      paid
+        ? 'Încasarea a fost confirmată. Înscrierea este activă.'
+        : 'Avans confirmat. Locul rămâne rezervat. Confirmă restul după ce îl primești.',
     ),
   )
   expect(confirmCashPayment).not.toHaveBeenCalled()
