@@ -9,6 +9,7 @@ export type SummaryLine = {
   name: string
   adult?: boolean
   amount?: number
+  deposit?: number
   snapshot?: unknown
 }
 

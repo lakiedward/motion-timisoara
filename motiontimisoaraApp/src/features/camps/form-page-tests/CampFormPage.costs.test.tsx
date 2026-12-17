@@ -23,6 +23,20 @@ import {
 } from './camp-form-page-helpers'
 
 beforeEach(configureCampFormMocks)
+test('avansul este opțional și trebuie să lase rest la fiecare tarif pozitiv', async () => {
+  const user = userEvent.setup()
+  renderForm()
+  await laCosturi(user)
+  expect(screen.getByLabelText('Fără avans')).toBeChecked()
+  await user.click(screen.getByLabelText('Sumă fixă'))
+  await user.type(screen.getByLabelText('Avans (RON)'), '50')
+  await completeazaCategorie(user, randuriCategorii()[0], '6', '8', [{ name: 'Masă', lei: '50' }])
+  await user.click(screen.getByRole('button', { name: 'Continuă' }))
+  expect(await screen.findByText(/mai mic decât fiecare tarif/)).toBeVisible()
+  await user.click(screen.getByLabelText('Procent'))
+  await user.click(screen.getByRole('button', { name: 'Continuă' }))
+  expect(await screen.findByText('50%')).toBeVisible()
+})
 
 test('explică adunarea costurilor și alegerea unei singure cazări la copil și adult', async () => {
   renderForm()
@@ -102,6 +116,8 @@ test('EUR citește cursul BNR, iar verificarea arată componentele și totalul',
   expect(screen.getByRole('button', { name: 'Continuă' })).toBeDisabled()
   elibereaza({ date: '2026-09-19', eur_ron_millionths: 5123456 })
   expect(await screen.findByText('Curs BNR din 19.09.2026: 5,123456 lei/EUR')).toBeInTheDocument()
+  await user.click(screen.getByLabelText('Sumă fixă'))
+  await user.type(screen.getByLabelText('Avans (EUR)'), '20,25')
   expect(screen.queryByLabelText('Cursul tău: 1 EUR în lei')).not.toBeInTheDocument()
   await completeazaCategorie(user, randuriCategorii()[0], '6', '12', [
     { name: 'Cazare', lei: '100' },
@@ -122,6 +138,11 @@ test('EUR citește cursul BNR, iar verificarea arată componentele și totalul',
   expect(screen.getByText('123,45 EUR')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() => expect(saveCampOffer).toHaveBeenCalled())
+  expect(vi.mocked(saveCampOffer).mock.calls[0][6]).toMatchObject({
+    deposit_mode: 'FIXED',
+    deposit_value: 2025,
+    allow_cash: true,
+  })
   expect(vi.mocked(saveCampOffer).mock.calls[0][1]).toBe(0)
   expect(vi.mocked(saveCampOffer).mock.calls[0][2]).toEqual([])
   expect(vi.mocked(saveCampOffer).mock.calls[0][3]).toEqual({
@@ -188,7 +209,12 @@ test('editing preserves EUR on the cost step', async () => {
 
 test('la editare, categoriile salvate revin ca o componentă, iar copiază din le înlocuiește', async () => {
   const user = userEvent.setup()
-  vi.mocked(getTabaraDeEditat).mockResolvedValue({ ...TABARA, pricing_mode: 'by_age' } as never)
+  vi.mocked(getTabaraDeEditat).mockResolvedValue({
+    ...TABARA,
+    pricing_mode: 'by_age',
+    deposit_mode: 'PERCENT',
+    deposit_value: 25,
+  } as never)
   vi.mocked(getCategoriile).mockResolvedValue([])
   vi.mocked(getPreturilePeVarsta).mockImplementation(async (campId) =>
     campId === 'tabara-1'
@@ -238,6 +264,7 @@ test('la editare, categoriile salvate revin ca o componentă, iar copiază din l
   await waitFor(() => expect(screen.getByLabelText(/^Titlu/)).toHaveValue('Tabără de înot'))
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
   const lista = await screen.findByRole('list', { name: 'Categorii de vârstă' })
+  expect(screen.getByLabelText('Avans (%)')).toHaveValue('25')
   expect(within(lista).getByDisplayValue('Cazare')).toBeInTheDocument()
   expect(within(lista).getByDisplayValue('Masă')).toBeInTheDocument()
   expect(within(lista).getAllByLabelText(/Sumă \(/)[0]).toHaveValue(400)

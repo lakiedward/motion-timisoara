@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Loader2 } from 'lucide-react'
+import { ArrowRight, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import {
@@ -15,17 +15,17 @@ import {
 import { createChild, getMyChildren } from '@/api/account'
 import { useAuth } from '@/lib/auth-context'
 import { formatRonOffer } from '@/lib/money'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   CheckoutPaymentMethods,
   CheckoutPaymentStep,
   ORGANIZER_NO_CARD,
 } from './CheckoutPaymentStep'
-import { CheckoutOrderSummary, CheckoutPriceReview, type SummaryLine } from './CheckoutOrderSummary'
+import { DepositQuote } from '@/features/payments/Installments'
+import { CheckoutOrderSummary, CheckoutPriceReview } from './CheckoutOrderSummary'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusView } from '@/components/ui/status-view'
-import { CheckoutSteps } from './CheckoutSteps'
+import { CheckoutSteps, CheckoutBack, CheckoutHeading } from './CheckoutSteps'
 import { CheckoutPackagePicker } from './CheckoutPackagePicker'
 import {
   DEFAULT_SESSION_COUNT,
@@ -45,6 +45,7 @@ import { TERMS_VERSION, acceptanceResetCode } from './checkout-acceptance'
 import { processEnrollmentPayments, paymentResultMessage } from '@/api/payments/process'
 import { startStripeCheckout } from '@/api/payments/checkout-session'
 import {
+  orderLines,
   checkoutIsFree,
   checkoutParticipantCount,
   STEP_COPY,
@@ -133,15 +134,31 @@ export default function CheckoutWizard({
   const verdictFor = (childId: string) => validation?.results.find((r) => r.childId === childId)
   const adult = kind === 'CAMP' ? (validation?.adult ?? null) : null
   const selfSelected = includeSelf && !!adult && adult.eligible !== false
+  const quotes = [...selected.map(verdictFor), ...(selfSelected ? [adult] : [])]
+  const installments =
+    kind === 'CAMP' && (offering.depositRequired || quotes.some((q) => q?.depositAmount))
+  const validDeposits =
+    !installments ||
+    quotes.every(
+      (q) =>
+        q?.amount === 0 ||
+        (Number.isSafeInteger(q?.depositAmount) &&
+          (q?.depositAmount ?? 0) > 0 &&
+          (q?.depositAmount ?? 0) < (q?.amount ?? 0)),
+    )
   const allowCash = validation?.allowCash ?? kind !== 'CAMP'
   const cashBlocked =
     selected.some((cid) => verdictFor(cid)?.severity === 'warning') ||
     (selfSelected && adult?.severity === 'warning')
   const cashAvailable = allowCash && !cashBlocked
   const organizerTakesCard = validation?.cardAvailable !== false
-  const cardReady = payment.ready && organizerTakesCard
+  const cardReady = !installments && payment.ready && organizerTakesCard
   const preferredMethod = chosenMethod ?? (cardReady ? initialMethod : 'CASH')
-  const method = preferredMethod === 'CASH' && !cashAvailable ? 'CARD' : preferredMethod
+  const method = installments
+    ? 'CASH'
+    : preferredMethod === 'CASH' && !cashAvailable
+      ? 'CARD'
+      : preferredMethod
   const selectedMethodAvailable = method === 'CARD' ? cardReady : cashAvailable
   const paymentMethods = {
     method,
@@ -155,7 +172,7 @@ export default function CheckoutWizard({
   const priceFor = (childId: string) => verdictFor(childId)?.amount
   const childrenPriced = selected.every((childId) => quoteIsPriced(verdictFor(childId)))
   const adultPriced = !selfSelected || quoteIsPriced(adult)
-  const pricesReady = validationReady && childrenPriced && adultPriced
+  const pricesReady = validDeposits && validationReady && childrenPriced && adultPriced
   const participantCount = checkoutParticipantCount(selected, selfSelected)
   const total = pricesReady
     ? selected.reduce((sum, childId) => sum + (priceFor(childId) ?? 0), 0) +
@@ -233,6 +250,7 @@ export default function CheckoutWizard({
 
       createdIds.current = created.enrollmentIds
       if (method === 'CASH' && !isFree) return { cash: true as const, free: false as const }
+      if (installments) return { cash: false as const, free: isFree }
       if (!enrollmentNeedsCardPayment(total, created.requiresPaymentIntent)) {
         return { cash: false as const, free: isFree }
       }
@@ -271,7 +289,11 @@ export default function CheckoutWizard({
       if (result.free) {
         toast.success('Înscriere confirmată. Nu este nevoie de plată.')
       } else if (result.cash) {
-        toast.success('Înscriere înregistrată. Plata se face cash la antrenor.')
+        toast.success(
+          installments
+            ? 'Loc rezervat. Plătește avansul organizatorului.'
+            : 'Înscriere înregistrată. Plata se face cash la antrenor.',
+        )
       } else if (result.result) {
         const message = paymentResultMessage(result.result)
         if (result.result.outcome === 'ready') toast.success(message)
@@ -302,26 +324,16 @@ export default function CheckoutWizard({
     onError: (e: Error) => toast.error(e.message),
   })
 
-  const summaryLines: SummaryLine[] = [
-    ...selected.map((cid) => ({
-      id: cid,
-      name: children.find((c) => c.id === cid)?.name ?? '',
-      amount: priceFor(cid),
-      snapshot: verdictFor(cid)?.pricingSnapshot,
-    })),
-    ...(selfSelected && adult
-      ? [
-          {
-            id: adult.adultProfileId,
-            name: adult.name,
-            adult: true,
-            amount: adult.amount,
-            snapshot: adult.pricingSnapshot,
-          },
-        ]
-      : []),
-  ]
-
+  const summaryLines = orderLines(selected, children, verdictFor, selfSelected ? adult : null)
+  const quote =
+    installments && pricesReady && !isFree ? (
+      <>
+        <DepositQuote lines={summaryLines} />
+        {!cashAvailable && (
+          <p role="alert">Plata cash nu este disponibilă. Contactează organizatorul.</p>
+        )}
+      </>
+    ) : null
   const goNext = () => {
     if (step === 1 && !isFree) setMethod(method)
     setStep((s) => Math.min(s + 1, lastStep))
@@ -342,30 +354,13 @@ export default function CheckoutWizard({
 
   const hint =
     step < lastStep && !canAdvance ? advanceHint(steps[step], participantCount, hasAccepted) : null
-  const copy = STEP_COPY[steps[step]]
-  const backLink = (
-    <Link
-      to={-1 as unknown as string}
-      onClick={(e) => {
-        e.preventDefault()
-        navigate(-1)
-      }}
-      className="text-muted-foreground hover:text-foreground focus-visible:outline-ring inline-flex min-h-touch-target items-center gap-1 rounded-md text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
-    >
-      <ArrowLeft className="size-4" /> Înapoi
-    </Link>
-  )
-
-  const heading = (
-    <div>
-      <h1 className="font-display text-2xl font-bold">Finalizează înscrierea</h1>
-      <p className="text-muted-foreground mt-2 flex flex-wrap items-center gap-2 text-sm">
-        <Badge variant="outline">{KIND_LABEL[kind]}</Badge>
-        <span>{offering.title}</span>
-      </p>
-    </div>
-  )
-
+  const copy =
+    installments && steps[step] === 'Plată'
+      ? {
+          title: 'Plată cash în două tranșe',
+          text: 'Finalizează înscrierea fără debitarea cardului.',
+        }
+      : STEP_COPY[steps[step]]
   const stepHeader = (
     <div>
       <h2 className="font-display text-lg font-semibold">{copy?.title ?? steps[step]}</h2>
@@ -472,7 +467,8 @@ export default function CheckoutWizard({
               setAcceptedPrices(currentPrices ?? null)
             }}
           />
-          {pricesReady && !isFree && (
+          {quote}
+          {pricesReady && !isFree && !installments && (
             <CheckoutPaymentMethods {...paymentMethods} switchMethod={setMethod} />
           )}
         </section>
@@ -480,27 +476,30 @@ export default function CheckoutWizard({
       {steps[step] === 'Facturare' && (
         <CheckoutBillingFields billing={billing} setBilling={setBilling} />
       )}
-      {steps[step] === 'Plată' && (
-        <CheckoutPaymentStep
-          summary={
-            <CheckoutOrderSummary
-              title={offering.title}
-              kindLabel={KIND_LABEL[kind]}
-              packageSize={offering.perSession ? choice.sessions : undefined}
-              packageMonth={offering.perSession ? choice.month : undefined}
-              packageDays={
-                offering.perSession ? choiceDays(offering.coursePackages, choice) : undefined
-              }
-              lines={summaryLines}
-              total={pricesReady ? total : undefined}
-            />
-          }
-          childCount={participantCount}
-          total={pricesReady ? total : undefined}
-          {...paymentMethods}
-          switchMethod={switchMethod}
-        />
-      )}
+      {steps[step] === 'Plată' &&
+        (installments ? (
+          quote
+        ) : (
+          <CheckoutPaymentStep
+            summary={
+              <CheckoutOrderSummary
+                title={offering.title}
+                kindLabel={KIND_LABEL[kind]}
+                packageSize={offering.perSession ? choice.sessions : undefined}
+                packageMonth={offering.perSession ? choice.month : undefined}
+                packageDays={
+                  offering.perSession ? choiceDays(offering.coursePackages, choice) : undefined
+                }
+                lines={summaryLines}
+                total={pricesReady ? total : undefined}
+              />
+            }
+            childCount={participantCount}
+            total={pricesReady ? total : undefined}
+            {...paymentMethods}
+            switchMethod={switchMethod}
+          />
+        ))}
       {!validationFetching &&
         participantCount > 0 &&
         (!pricesReady || (accepted && !hasAccepted)) && (
@@ -575,9 +574,9 @@ export default function CheckoutWizard({
 
   return (
     <div className="mx-auto max-w-2xl pb-20 lg:pb-0">
-      {backLink}
+      <CheckoutBack />
       <div className="mt-2 space-y-6">
-        {heading}
+        <CheckoutHeading title={offering.title} label={KIND_LABEL[kind]} />
         <CheckoutSteps steps={steps} current={step} />
         <div className="bg-card rounded-xl border">
           <div className="space-y-6 p-5 sm:p-6">

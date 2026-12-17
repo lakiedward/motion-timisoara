@@ -1,3 +1,4 @@
+import { fromCamp } from '@/features/camps/deposit'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -34,6 +35,7 @@ export interface Offering {
   perSession: boolean
   packages: number[]
   coursePackages: CoursePackage[]
+  depositRequired?: boolean
   currency?: string
   rules?: OfferingRules
   rulesFingerprint?: string
@@ -77,6 +79,7 @@ export default function CheckoutPage() {
           ? {
               id: camp.id,
               title: camp.title,
+              depositRequired: fromCamp(camp).depositMode !== 'OFF',
               perSession: false,
               packages: [],
               coursePackages: [],

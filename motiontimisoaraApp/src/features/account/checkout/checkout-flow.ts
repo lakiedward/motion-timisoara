@@ -64,3 +64,34 @@ export function billingIsValid(billing: BillingDetails): boolean {
     billing.postalCode.trim().length > 2
   )
 }
+
+import type { AdultValidation } from '@/api/checkout'
+import type { SummaryLine } from './CheckoutOrderSummary'
+export function orderLines(
+  selected: string[],
+  children: { id: string; name: string }[],
+  verdictFor: (id: string) => ChildValidation | undefined,
+  adult: AdultValidation | null,
+): SummaryLine[] {
+  return [
+    ...selected.map((cid) => ({
+      id: cid,
+      name: children.find((c) => c.id === cid)?.name ?? '',
+      amount: verdictFor(cid)?.amount,
+      deposit: verdictFor(cid)?.depositAmount,
+      snapshot: verdictFor(cid)?.pricingSnapshot,
+    })),
+    ...(adult
+      ? [
+          {
+            id: adult.adultProfileId,
+            name: adult.name,
+            adult: true,
+            amount: adult.amount,
+            deposit: adult.depositAmount,
+            snapshot: adult.pricingSnapshot,
+          },
+        ]
+      : []),
+  ]
+}

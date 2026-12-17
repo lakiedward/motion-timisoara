@@ -1,3 +1,6 @@
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -44,5 +47,32 @@ export function CheckoutSteps({ steps, current }: { steps: string[]; current: nu
         )
       })}
     </ol>
+  )
+}
+
+export function CheckoutBack() {
+  const navigate = useNavigate()
+  return (
+    <Link
+      to={-1 as unknown as string}
+      onClick={(e) => {
+        e.preventDefault()
+        navigate(-1)
+      }}
+      className="text-muted-foreground hover:text-foreground focus-visible:outline-ring inline-flex min-h-touch-target items-center gap-1 rounded-md text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+    >
+      <ArrowLeft className="size-4" /> Înapoi
+    </Link>
+  )
+}
+export function CheckoutHeading({ title, label }: { title: string; label: string }) {
+  return (
+    <div>
+      <h1 className="font-display text-2xl font-bold">Finalizează înscrierea</h1>
+      <p className="text-muted-foreground mt-2 flex flex-wrap items-center gap-2 text-sm">
+        <Badge variant="outline">{label}</Badge>
+        <span>{title}</span>
+      </p>
+    </div>
   )
 }
