@@ -36,12 +36,26 @@ INSERT INTO public.course_announcements(course_id,author_user_id,content) VALUES
 UPDATE private.push_events SET not_before=now() WHERE source_type='course_announcement';
 SELECT private.import_notifications();
 SELECT private.import_notifications();
+-- A read notification must not swallow a later edit, even in the same minute.
+SELECT set_config('request.jwt.claim.sub',pg_temp.u(1)::text,true);
+DO $$
+BEGIN
+ ASSERT (SELECT count(*) FROM private.notification_inbox WHERE kind='schedule')=1;
+ PERFORM public.mark_notifications_read((SELECT id FROM private.notification_inbox WHERE kind='schedule'));
+ ASSERT NOT EXISTS (SELECT FROM public.list_notifications() WHERE kind='schedule' AND read_at IS NULL);
+END $$;
+INSERT INTO public.course_occurrences(course_id,starts_at,ends_at)
+VALUES(pg_temp.u(8),now()+interval '7 days',now()+interval '7 days 1 hour');
+DO $$
+BEGIN
+ ASSERT (SELECT count(*) FROM public.list_notifications() WHERE kind='schedule' AND read_at IS NULL)=1;
+END $$;
 UPDATE public.enrollments SET status='CANCELLED' WHERE id=pg_temp.u(12);
 DO $$
 BEGIN
  ASSERT NOT EXISTS(SELECT FROM private.notification_inbox WHERE recipient=pg_temp.u(5));
  ASSERT (SELECT array_agg(kind ORDER BY kind) FROM private.notification_inbox WHERE recipient=pg_temp.u(1))
-   = ARRAY['announcement','cancellation','enrollment','low_sessions','payment','refund','schedule'];
+   = ARRAY['announcement','cancellation','enrollment','low_sessions','payment','refund','schedule','schedule'];
  ASSERT (SELECT array_agg(kind ORDER BY kind) FROM private.notification_inbox WHERE recipient=pg_temp.u(2))
    = ARRAY['enrollment','review','withdrawal'];
  ASSERT (SELECT array_agg(kind ORDER BY kind) FROM private.notification_inbox WHERE recipient=pg_temp.u(3))
