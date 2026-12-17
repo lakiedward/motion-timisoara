@@ -24,6 +24,16 @@ import {
 
 beforeEach(configureCampFormMocks)
 
+test('explică adunarea costurilor și alegerea unei singure cazări la copil și adult', async () => {
+  renderForm()
+  await laCosturi(userEvent.setup())
+  for (const name of ['Adaugă o componentă', 'Adaugă o componentă adult']) {
+    expect(screen.getByRole('button', { name })).toHaveAccessibleDescription(
+      /Sumele se adună pentru aceeași persoană.*Cameră dublă sau triplă.*un singur tarif de cazare/,
+    )
+  }
+})
+
 test('componentele adună totalul, iar Înapoi păstrează draftul', async () => {
   const user = userEvent.setup()
   renderForm()

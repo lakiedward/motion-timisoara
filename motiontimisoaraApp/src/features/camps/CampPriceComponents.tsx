@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react'
+import { useId } from 'react'
 import { useFieldArray, useWatch, type Control, type UseFormRegister } from 'react-hook-form'
 
 import { Button } from '@/components/ui/button'
@@ -34,6 +35,7 @@ export function CampPriceComponents({
   textGratuit: string
   ariaPrefix: string
 }) {
+  const hintId = useId()
   const arr = useFieldArray({ control, name })
   const vii = useWatch({ control, name })
   const moneda = currency === 'EUR' ? 'EUR' : 'lei'
@@ -99,11 +101,16 @@ export function CampPriceComponents({
           {complet ? formatOfferPrice(total, currency) : '— completează sumele'}
         </span>
       </div>
+      <p id={hintId} className="text-muted-foreground mt-2 text-sm">
+        Sumele se adună pentru aceeași persoană. Cameră dublă sau triplă?
+        Introdu un singur tarif de cazare.
+      </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           type="button"
           variant="outline"
           className="h-touch-target min-h-touch-target"
+          aria-describedby={hintId}
           onClick={() => arr.append({ name: '', amount_lei: '' })}
         >
           <Plus className="size-4" /> {textAdauga}
