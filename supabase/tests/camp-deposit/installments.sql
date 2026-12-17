@@ -53,6 +53,41 @@ CREATE FUNCTION pg_temp.quote(adult boolean) RETURNS jsonb LANGUAGE sql AS $$
     'sourceUnitAmount',n,'sourceCurrency','RON','quantity',1,'eurRonRateMicros',null,
     'amount',n,'currency','RON','priceVersion',repeat('a',64))) FROM q
 $$;
+SAVEPOINT conditions;
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.save_offer('{"deposit_terms":{"depositDue":"Prima zi","balanceDue":"La sosire","nonpayment":"Contact","refund":"Cerere","cancellation":"Cerere"}}');
+SELECT pg_temp.save_offer('{}');
+DO $$ BEGIN
+  ASSERT (SELECT length(deposit_terms_version)=64 AND deposit_terms->>'refund'='Cerere' FROM camps WHERE id=pg_temp.u(21));
+  BEGIN
+    PERFORM pg_temp.save_offer('{"deposit_terms":{"unknown":true}}');
+    RAISE EXCEPTION 'invalid key';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+RESET ROLE;
+SET LOCAL ROLE service_role;
+DO $$ DECLARE version text; BEGIN
+ SELECT deposit_terms_version INTO version FROM camps WHERE id=pg_temp.u(21);
+ BEGIN
+  PERFORM public.save_enrollment_batch(pg_temp.u(1),'CAMP',pg_temp.u(21),'CASH',jsonb_build_array(pg_temp.quote(false)));
+  RAISE EXCEPTION 'accepted stale conditions';
+ EXCEPTION WHEN check_violation THEN ASSERT SQLERRM LIKE 'Avansul%'; END;
+ PERFORM public.save_enrollment_batch(pg_temp.u(1),'CAMP',pg_temp.u(21),'CASH',
+   jsonb_build_array(pg_temp.quote(false)||jsonb_build_object('depositTermsVersion',version)));
+END $$;
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.save_offer('{"deposit_terms":{}}');
+RESET ROLE;
+DO $$ BEGIN
+ ASSERT EXISTS(SELECT FROM camps WHERE id=pg_temp.u(21) AND deposit_terms_version IS NULL);
+ ASSERT EXISTS(SELECT FROM payments WHERE deposit_terms->>'refund'='Cerere' AND length(deposit_terms_version)=64);
+ BEGIN
+  UPDATE payments SET deposit_terms='{}';
+  RAISE EXCEPTION 'snapshot mutable';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+ROLLBACK TO conditions;
 SET LOCAL ROLE service_role;
 DO $$ BEGIN
   BEGIN

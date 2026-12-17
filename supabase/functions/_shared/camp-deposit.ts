@@ -10,7 +10,8 @@ export function campTerms(quote: EnrollmentChildPrice, offer: EnrollmentOffer) {
   }
   const part = mode === "FIXED" ? value : Number((BigInt(snapshot.sourceUnitAmount!) * BigInt(value) + 50n) / 100n);
   return {
-    priceVersion: [quote.priceVersion, mode, value].join(":"),
+    depositTermsVersion: offer.deposit_terms_version ?? null,
+    priceVersion: [quote.priceVersion, mode, value, ...(offer.deposit_terms_version ? [offer.deposit_terms_version] : [])].join(":"),
     depositAmount: convertToRon(part, snapshot.sourceCurrency, snapshot.eurRonRateMicros),
   };
 }
