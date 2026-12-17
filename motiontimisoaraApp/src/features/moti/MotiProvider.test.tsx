@@ -95,6 +95,18 @@ beforeEach(() => {
 })
 
 describe('Moti', () => {
+  test.each(['COACH', 'CLUB'])('%s reads notification steps offline', async (role) => {
+    auth.role = role
+    const user = userEvent.setup()
+    renderAt('/' + role.toLowerCase())
+    const panel = await openMoti(user)
+    await askText(user, 'Cum marchez toate notificările ca citite?')
+    await user.click(await within(panel).findByRole('button', { name: 'Arată-mi pașii' }))
+    expect(within(panel).getByText(/„Marchează toate ca citite”/)).toBeVisible()
+    expect(within(panel).getByText(/ultimelor 30 de zile/)).toBeVisible()
+    expect(ask).not.toHaveBeenCalled()
+  })
+
   test.each(['PARENT', 'ADMIN'])('%s does not see Moti', (role) => {
     auth.role = role
     renderAt(role === 'ADMIN' ? '/admin' : '/club')

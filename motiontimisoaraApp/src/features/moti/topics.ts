@@ -68,6 +68,14 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
   ) {
     return notice('Motion nu oferă apeluri video în aplicație.')
   }
+  if (
+    /\b(notificar\w*|clopotel\w*|alert[ae]\w*|marche(?:z|aza) (?:pe )?toate ca citite)\b/.test(q) &&
+    !/\b(sms|whatsapp|email|trimit\w*|expediez|anunt\w*)\b/.test(q)
+  ) {
+    const settings =
+      /\b(activez|activare\w*|dezactiv\w*|opr\w*|porn\w*|setari\w*|configur\w*|browser\w*|push|permis\w*|alert[ae]\w*)\b/
+    return open(settings.test(q) ? 'browser-alerts' : 'notifications')
+  }
   if (/\b(factur\w*|document\w* fiscal\w*)\b/.test(q)) {
     const family =
       /\b(famil\w*|parint\w*|copi[il]\w*|curs\w*|grup\w*|sedint\w*|lecti\w*|client\w*|participant\w*|tabar\w*)\b/.test(

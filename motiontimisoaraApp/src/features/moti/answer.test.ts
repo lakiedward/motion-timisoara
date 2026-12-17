@@ -123,3 +123,28 @@ describe('acting as club', () => {
     ])
   })
 })
+
+describe.each([coach, club])('Web notifications for $role', (context) => {
+  test.each([
+    ['Unde văd notificările?', 'notifications'],
+    ['Unde găsesc lista de notificări?', 'notifications'],
+    ['Ce înseamnă clopoțelul?', 'notifications'],
+    ['Cum marchez o notificare ca citită?', 'notifications'],
+    ['Cum marchez toate notificările ca citite?', 'notifications'],
+    ['Marchează toate ca citite', 'notifications'],
+    ['Cum activez alertele în browser?', 'browser-alerts'],
+    ['Cum dezactivez notificările?', 'browser-alerts'],
+    ['Serviciul de alerte este oprit, mai văd istoricul?', 'browser-alerts'],
+    ['Cum marchez prezența la o ședință?', 'attendance-mark'],
+    ['Cum marchez un copil absent?', 'attendance-mark'],
+  ])('%s works with the service off', async (question, key) => {
+    const ask = vi.fn().mockResolvedValue({ status: 'unavailable' })
+    const answer = await answerWith(question, context, ask)
+    expect(ids(answer)).toEqual([context.role.toLowerCase() + '.' + key])
+    expect(ask).not.toHaveBeenCalled()
+  })
+
+  test('browser guides stay off native', () => {
+    expect(visibleGuides(context.role, 'native').some((g) => g.category === 'Notificări')).toBe(false)
+  })
+})
