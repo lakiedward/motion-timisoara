@@ -91,7 +91,7 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     screens: ["dashboard", "attendance", "courses"],
     title: "Unde văd copiii înscriși la curs?",
     answer:
-      "Copiii înscriși la curs apar în Prezență, când alegi o ședință. La tabere îi vezi la „Înscriși”.",
+      "Copiii înscriși la curs apar în Prezență, când alegi o ședință. La tabere îi vezi la „Participanți”.",
     phrases: [
       "cine s a inscris la curs",
       "inscrisi la lectii",
@@ -103,7 +103,7 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     steps: [
       "Deschide „Prezență” din meniu.",
       "Alege „Cursuri” sau „Activități”, apoi ședința. Lista arată copiii înscriși.",
-      "Pentru tabere: „Tabere”, apoi „Înscriși” pe rândul taberei.",
+      "Pentru tabere: „Tabere”, apoi „Participanți” pe rândul taberei.",
     ],
     path: "/attendance",
     label: "Deschide Prezență",

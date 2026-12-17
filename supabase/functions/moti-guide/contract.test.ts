@@ -597,3 +597,21 @@ Deno.test("a CLUB cannot ask as coach and an invalid subject is refused", async 
     assertEquals(state.calls.length + state.reserves.length, 0);
   }
 });
+
+Deno.test("camp directions name Participanți and keep both search phrases in both portals", () => {
+  for (const role of ["COACH", "CLUB"] as const) {
+    const guides = guidesForRole(role);
+    for (const key of ["camp-participants", "enrollments-where"]) {
+      const guide = guides.find((g) => g.id === role.toLowerCase() + "." + key);
+      assert(guide);
+      assert(guide.title.includes("înscriși"));
+      assert(guide.answer.includes("„Participanți”"));
+      assert(guide.steps.some((step) => step.includes("„Participanți”")));
+      assert(![guide.answer, ...guide.steps].join(" ").includes("„Înscriși”"));
+      if (key === "camp-participants") {
+        assert(guide.phrases.includes("inscrisi tabara"));
+        assert(guide.phrases.includes("participanti tabara"));
+      }
+    }
+  }
+});

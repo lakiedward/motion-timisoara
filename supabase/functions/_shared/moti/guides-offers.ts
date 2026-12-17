@@ -282,7 +282,7 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
     category: "Tabere",
     screens: ["camps", "camp-enrolled"],
     title: "Unde văd copiii înscriși la tabără?",
-    answer: "În Tabere, pe rândul taberei, apeși „Înscriși”.",
+    answer: "În Tabere, pe rândul taberei, apeși „Participanți”.",
     phrases: [
       "cine s a inscris la tabara",
       "participanti tabara",
@@ -292,7 +292,7 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
     ],
     steps: [
       "Deschide „Tabere” din meniu.",
-      "Pe rândul taberei apasă „Înscriși”.",
+      "Pe rândul taberei apasă „Participanți”.",
       "Vezi lista „Participanți”. La fiecare copil ai „Cod QR”.",
     ],
     path: "/camps",

@@ -70,10 +70,10 @@ function failedStats(): AdminStats {
   }
 }
 
-test('titlul rămâne Administrare, cu un singur h1 și subtitlul de ansamblu', async () => {
+test('titlul este Panou, cu un singur h1 și subtitlul de ansamblu', async () => {
   mockedStats.mockResolvedValue(stats())
   renderDashboard()
-  expect(await screen.findByRole('heading', { level: 1, name: 'Administrare' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { level: 1, name: 'Panou' })).toBeInTheDocument()
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   expect(screen.getByText('Privire de ansamblu asupra platformei.')).toBeInTheDocument()
   expect(screen.getByRole('heading', { level: 1 }).className).toMatch(/break-words/)
@@ -175,7 +175,7 @@ test('eroarea de încărcare are mesaj și Reîncearcă reia cererea', async () 
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   await waitFor(() => {
     expect(document.activeElement).toBe(
-      screen.getByRole('heading', { level: 1, name: 'Administrare' }),
+      screen.getByRole('heading', { level: 1, name: 'Panou' }),
     )
   })
 })
