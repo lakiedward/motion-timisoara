@@ -69,8 +69,12 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
     /\b(ora|orei|orele|orelor|orar\w*|program(ul|ului)?)\b/.test(q)
   if (
     timeChange &&
-    (announcement || alert || /\bparint\w*\b/.test(q)) &&
-    !/\b(public\w*|post\w*|programat\w*|anuntului|concurs\w*|tab[ae]r\w*|activitat\w*)\b/.test(q)
+    (announcement ||
+      alert ||
+      /\b(parint\w*|curs\w*|antrenament\w*|sedint\w*|grup[ae]\w*)\b/.test(q)) &&
+    !/\b(public\w*|post\w*|anuntului|anunt(ul)? programat|concurs\w*|tab[ae]r\w*|activitat\w*|pret\w*|tarif\w*)\b/.test(
+      q,
+    )
   )
     return open('course-time')
   if (announcement && (alert || /\b(programat\w*|postez|public|scriu|trimit)\b/.test(q)))

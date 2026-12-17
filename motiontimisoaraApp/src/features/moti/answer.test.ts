@@ -120,6 +120,12 @@ describe.each([coach, club])('announcements $role', (context) => {
     ['Cum trimit un anunț părinților?', 'announcement-new'],
     ['Cum anunț părinții că s-a schimbat ora?', 'course-time'],
     ['Cum notific părinții despre schimbarea orei cursului?', 'course-time'],
+    ['Cum schimb ora cursului?', 'course-time'],
+    ['Cum modific ora cursului?', 'course-time'],
+    ['Cum anunț părinții că schimb ora cursului programat mâine?', 'course-time'],
+    ['Cum schimb ora cursului programat mâine?', 'course-time'],
+    ['Cum anunț schimbarea orei pentru cursul programat mâine?', 'course-time'],
+    ['Cum schimb ora de publicare a anunțului programat?', 'announcement-new'],
     ['Cum anunt ca mut ora antrenamentului?', 'course-time'],
   ])('%s', async (question, key) => {
     const ask = vi.fn(async () => ({ status: 'unavailable' as const }))
