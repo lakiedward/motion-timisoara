@@ -12,12 +12,14 @@ export function parsePushPayload(value: unknown, now = Date.now()): PushPayload 
     item.kind !== 'attendance' &&
     item.kind !== 'course' &&
     item.kind !== 'camp' &&
+    item.kind !== 'inbox' &&
     item.kind !== 'feedback'
   )
     return null
   const expiry = /^\d{13}$/.test(item.expiresAt) ? Number(item.expiresAt) : NaN
   if (!Number.isFinite(expiry) || expiry <= now) return null
   const validPath =
+    (item.kind === 'inbox' && item.path === '/account/notifications') ||
     (item.kind === 'announcement' && item.path === '/account/announcements') ||
     (item.kind === 'attendance' && item.path === '/account/attendance') ||
     (item.kind === 'course' && item.path === `/cursuri/${item.entityId}`) ||

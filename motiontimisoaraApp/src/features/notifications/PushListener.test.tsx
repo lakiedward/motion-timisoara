@@ -255,3 +255,20 @@ it('refreshes data for a browser notification without a second in-page toast', a
   expect(mocks.invalidate).toHaveBeenCalledOnce()
   expect(mocks.navigate).not.toHaveBeenCalled()
 })
+
+it.each(['COACH', 'CLUB', 'ADMIN'])('opens only the common inbox for a web %s', async (role) => {
+  const post = webWorker()
+  mocks.auth = { user: { id: 'web-user', role }, loading: false }
+  render(<PushListener />)
+  expect(mocks.restore).toHaveBeenCalledWith('web-user')
+  await ready()
+  const item = { ...payload, kind: 'inbox', path: '/account/notifications' }
+  await post({ type: 'motion-push-received', payload: item })
+  expect(mocks.invalidate.mock.calls[0][0].predicate({ queryKey: ['notification-inbox'] })).toBe(
+    true,
+  )
+  await post({ type: 'motion-push-open', payload: { ...item, path: '/admin' } })
+  expect(mocks.navigate).not.toHaveBeenCalled()
+  await post({ type: 'motion-push-open', payload: item })
+  expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith('/account/notifications')
+})

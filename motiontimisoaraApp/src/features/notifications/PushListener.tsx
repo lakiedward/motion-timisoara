@@ -18,6 +18,7 @@ const pendingTaps = new Map<string, PushPayload>()
 const pendingReceived = new Map<string, PushPayload>()
 const receivedEvents = new Set<string>()
 const affectedQueries = new Set([
+  'notification-inbox',
   'parent-announcement-feed',
   'parent-announcement-visit',
   'parent-announcement-courses',
@@ -46,7 +47,7 @@ export function PushListener() {
 
   useEffect(() => {
     if (!supportsPush() || loading) return
-    if (role === 'PARENT' && userId) void pushNotifications.restore(userId)
+    if ((role === 'PARENT' || supportsWebPush()) && userId) void pushNotifications.restore(userId)
     else {
       pendingTaps.clear()
       pendingReceived.clear()
@@ -73,7 +74,13 @@ export function PushListener() {
         action: {
           label: 'Deschide',
           onClick: () => {
-            if (!active || auth.current.loading || auth.current.user?.role !== 'PARENT') return
+            if (
+              !active ||
+              auth.current.loading ||
+              !auth.current.user ||
+              (auth.current.user.role !== 'PARENT' && !supportsWebPush())
+            )
+              return
             const selected = pushNotifications.consume(payload)
             if (selected) {
               invalidate()
@@ -85,7 +92,7 @@ export function PushListener() {
     }
     const flush = () => {
       if (!active || auth.current.loading) return
-      if (auth.current.user?.role !== 'PARENT') {
+      if (!auth.current.user || (auth.current.user.role !== 'PARENT' && !supportsWebPush())) {
         pendingTaps.clear()
         pendingReceived.clear()
         return
@@ -112,7 +119,8 @@ export function PushListener() {
         active &&
         !current.loading &&
         !pushNotifications.getSnapshot().busy &&
-        current.user?.role === 'PARENT'
+        current.user &&
+        (current.user.role === 'PARENT' || supportsWebPush())
       )
         void pushNotifications.restore(current.user.id)
     }

@@ -2,7 +2,13 @@ export type PushClaim = { deliveryId: string; leaseId: string };
 export type PushData = {
   eventId: string;
   bindingId: string;
-  kind: "announcement" | "attendance" | "course" | "camp" | "feedback";
+  kind:
+    | "announcement"
+    | "attendance"
+    | "course"
+    | "camp"
+    | "feedback"
+    | "inbox";
   entityId: string;
   path: string;
   title: string;
@@ -107,7 +113,9 @@ export function parsePushDelivery(
   if (
     !/^\d{13}$/.test(data.expiresAt as string) || Number(data.expiresAt) <= now
   ) return null;
+  if (data.kind === "inbox" && platform !== "web") return null;
   const paths = {
+    inbox: "/account/notifications",
     announcement: "/account/announcements",
     attendance: "/account/attendance",
     course: `/cursuri/${data.entityId}`,
@@ -129,7 +137,16 @@ export function parsePushDelivery(
   return {
     token: row.token,
     platform,
-    data: data as PushData,
+    data: platform === "web"
+      ? {
+        ...data as PushData,
+        entityId: data.eventId as string,
+        kind: "inbox",
+        path: "/account/notifications",
+        title: "Motion",
+        body: "Ai o notificare nouă în Motion",
+      }
+      : data as PushData,
     ttlSeconds: Math.min(
       row.ttlSeconds as number,
       Math.max(1, Math.floor((Number(data.expiresAt) - now) / 1000)),
