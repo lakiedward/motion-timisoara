@@ -39,6 +39,7 @@ serve(async (req: Request) => {
       store: supabaseEmailStore(supabaseAdmin),
       sender,
       mode,
+      liveFrom: Deno.env.get("SUBSCRIPTION_EMAILS_LIVE_FROM"),
       allowed,
       siteUrl,
       now: new Date(),

@@ -3768,6 +3768,7 @@ enrollment_monthly_packages: {
           card_last4: string | null
           created_at: string
           currency: string
+          first_failed_at: string | null
           hosted_invoice_url: string | null
           id: string
           paid_at: string | null
@@ -3792,6 +3793,7 @@ enrollment_monthly_packages: {
           card_last4?: string | null
           created_at?: string
           currency?: string
+          first_failed_at?: string | null
           hosted_invoice_url?: string | null
           id?: string
           paid_at?: string | null
@@ -3816,6 +3818,7 @@ enrollment_monthly_packages: {
           card_last4?: string | null
           created_at?: string
           currency?: string
+          first_failed_at?: string | null
           hosted_invoice_url?: string | null
           id?: string
           paid_at?: string | null
@@ -3910,6 +3913,7 @@ enrollment_monthly_packages: {
       subscriptions: {
         Row: {
           cancel_at_period_end: boolean
+          cancellation_recorded_at: string | null
           checkout_expires_at: string | null
           checkout_plan_code: string | null
           club_id: string | null
@@ -3931,6 +3935,7 @@ enrollment_monthly_packages: {
         }
         Insert: {
           cancel_at_period_end?: boolean
+          cancellation_recorded_at?: string | null
           checkout_expires_at?: string | null
           checkout_plan_code?: string | null
           club_id?: string | null
@@ -3952,6 +3957,7 @@ enrollment_monthly_packages: {
         }
         Update: {
           cancel_at_period_end?: boolean
+          cancellation_recorded_at?: string | null
           checkout_expires_at?: string | null
           checkout_plan_code?: string | null
           club_id?: string | null
