@@ -15,6 +15,7 @@ export const MAX_ATTEMPTS = 3;
 const ENDED_COOLDOWN_MS = 30 * 86_400_000;
 
 export interface Recipient {
+  isTest: boolean | null;
   email: string | null;
   name: string | null;
   clubName: string | null;
@@ -48,6 +49,7 @@ export interface EmailSender {
 }
 
 export interface RunOptions {
+  liveFrom?: string;
   store: EmailStore;
   sender: EmailSender | null;
   mode: SubscriptionEmailsMode;
@@ -65,10 +67,30 @@ export interface RunSummary {
   kinds: Partial<Record<SubscriptionEmailKind, number>>;
 }
 
+// The eligibility window may already be open when test mode ends.
+// Only dispatch events whose own trigger time falls within the live period.
+function eventTime(item: DueEmail, subscription: EmailSubscription): number {
+  const date = Date.parse(item.date ?? "");
+  switch (item.kind) {
+    case "TRIAL_ENDS_14": return date - 14 * 86_400_000;
+    case "TRIAL_ENDS_3": return date - 3 * 86_400_000;
+    case "CANCELLATION_CONFIRMED": return Date.parse(subscription.updated_at);
+    default: return date;
+  }
+}
+
 export async function runSubscriptionEmails(options: RunOptions): Promise<RunSummary> {
   const { store, sender, mode, allowed, siteUrl, now } = options;
   const summary: RunSummary = { mode, due: 0, sent: 0, skipped: 0, failed: 0, kinds: {} };
   if (mode === "off" || !sender) return summary;
+
+  const liveFrom = Date.parse(options.liveFrom ?? "");
+  if (mode === "live") {
+    if (!Number.isFinite(liveFrom) || new Date(liveFrom).toISOString() !== options.liveFrom) {
+      throw new Error("SUBSCRIPTION_EMAILS_LIVE_FROM must be a UTC timestamp (YYYY-MM-DDTHH:mm:ss.sssZ)");
+    }
+    if (liveFrom > now.getTime()) return summary;
+  }
 
   const settings = await store.settings();
   const subscriptions = await store.subscriptions();
@@ -80,19 +102,19 @@ export async function runSubscriptionEmails(options: RunOptions): Promise<RunSum
 
   for (const item of due) {
     const subscription = byId.get(item.subscriptionId)!;
-    const recipient = await store.recipient(subscription);
-    const claim = await store.claim(item, recipient.email);
-    if (!claim) continue;
-    summary.kinds[item.kind] = (summary.kinds[item.kind] ?? 0) + 1;
-
-    if (!recipientAllowed(mode, allowed, recipient.email)) {
-      await store.finish(claim, {
-        status: "SKIPPED",
-        error: recipient.email ? `not sent in ${mode} mode` : "no recipient email",
-      });
+    const at = eventTime(item, subscription);
+    if (mode === "live" && !(at >= liveFrom && at <= now.getTime())) {
       summary.skipped++;
       continue;
     }
+    const recipient = await store.recipient(subscription);
+    if (!recipientAllowed(mode, allowed, recipient.email) || (mode === "live" && recipient.isTest !== false)) {
+      summary.skipped++;
+      continue;
+    }
+    const claim = await store.claim(item, recipient.email);
+    if (!claim) continue;
+    summary.kinds[item.kind] = (summary.kinds[item.kind] ?? 0) + 1;
 
     const plan = await store.plan(subscription);
     const email = renderSubscriptionEmail({
