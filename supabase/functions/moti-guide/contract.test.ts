@@ -24,8 +24,9 @@ Deno.test("Camp deposits separate setup, cash installments and full payment", ()
     const setup = guide("camp-deposit")?.steps.join(" ") ?? "";
     assert(setup.includes("„Editează tabăra”") && setup.includes("„Categorii și costuri”"));
     assert(setup.includes("adult, la tariful propriu"));
-    assert(setup.includes("pentru o sumă pozitivă în numerar"));
-    assert(setup.includes("Reia plata cu cardul separat de înscrierile cu avans."));
+    assert(setup.includes("o sumă pozitivă în numerar"));
+    assert(setup.includes("debifează participanții cu avans"));
+    assert(setup.includes("„Modifică selecția” duce la prima bifă „Cu avans”, fără să o schimbe"));
     assert(setup.includes("Participanții gratuiți nu plătesc avans"));
     assert(guide("camp-deposit")?.answer.includes("doar cash"));
     assert(guide("camp-installments")?.answer.includes("Confirmă avansul"));

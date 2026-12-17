@@ -91,7 +91,11 @@ describe.each([coach, club])('camp deposits $role', (context) => {
     ['Cum văd restul de achitat la tabără?', 'camp-installments'],
     ['Cum setez un avans fix?', 'camp-deposit'],
     ['Cum confirm diferența?', 'camp-installments'],
-    ['Reia plata cu cardul separat de înscrierile cu avans.', 'camp-deposit'],
+    [
+      'Pentru a relua plata cu cardul, debifează participanții cu avans. Îi poți înscrie separat.',
+      'camp-deposit',
+    ],
+    ['Cum modific selecția pentru a relua plata cu cardul la tabăra cu avans?', 'camp-deposit'],
   ])('%s', async (question, key) => {
     const ask = vi.fn(async () => ({ status: 'unavailable' as const }))
     const answer = await answerWith(question, context, ask)
