@@ -6,7 +6,9 @@ Existing and new assistants have no inbox access by default. After disclosure in
 a first-party session can opt in one active OAuth grant for its current profile role. Pass the original
 granted_at timestamp without rounding. Revoke with set_mcp_inbox_access(..., false).
 Role changes, account closure and accepted history objections clear approvals. Revoked or replaced
-OAuth grants no longer match. Browser alerts and device permissions remain outside MCP.
+OAuth grants no longer match. The existing hourly notification-expiry job removes stale records.
+OAuth sessions must belong to the same user and client, be unexpired and start no earlier than
+the active grant (auth.sessions.id, user_id, oauth_client_id, created_at, not_after). Browser alerts and device permissions remain outside MCP.
 Rollback the Edge Function first. Keep the SQL gate in place to protect direct OAuth calls.
 
 Applied in filename order. `00001`–`00014` were authored here first.

@@ -38,7 +38,14 @@ BEGIN
     JOIN auth.oauth_consents c ON c.id=g.consent_id AND c.user_id=g.profile_id
       AND c.client_id=g.client_id AND c.granted_at=g.granted_at AND c.revoked_at IS NULL
     WHERE g.profile_id=auth.uid() AND g.client_id=client
-      AND (stamp IS NULL OR g.granted_at=stamp)
+      AND CASE WHEN stamp IS NOT NULL THEN g.granted_at=stamp
+        ELSE EXISTS (
+          SELECT FROM auth.sessions s
+          WHERE s.id=(auth.jwt()->>'session_id')::uuid AND s.user_id=g.profile_id
+            AND s.oauth_client_id=g.client_id AND s.created_at>=g.granted_at
+            AND (s.not_after IS NULL OR s.not_after>now())
+        )
+      END
       AND g.audience=audience_role AND g.audience=private.notification_role()
       AND NOT EXISTS (SELECT FROM private.notification_objections WHERE recipient=g.profile_id)
   );
@@ -134,3 +141,20 @@ LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $$
       AND ((p_all AND p_id IS NULL) OR id=p_id)
       AND read_at IS NULL AND created_at > now()-interval '30 days'
 $$;
+
+-- Extend the existing hourly expiry job without moving or creating a schedule.
+CREATE FUNCTION private.expire_mcp_inbox_grants() RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  DELETE FROM private.mcp_inbox_grants g WHERE NOT EXISTS (
+    SELECT FROM auth.oauth_consents c WHERE c.id=g.consent_id AND c.user_id=g.profile_id
+      AND c.client_id=g.client_id AND c.granted_at=g.granted_at AND c.revoked_at IS NULL
+  );
+END $$;
+REVOKE ALL ON FUNCTION private.expire_mcp_inbox_grants() FROM PUBLIC,anon,authenticated,service_role;
+DO $$
+DECLARE expiry cron.job%ROWTYPE;
+BEGIN
+  SELECT * INTO STRICT expiry FROM cron.job WHERE jobname='notification-expiry' AND username=current_user;
+  PERFORM cron.alter_job(expiry.jobid, command := expiry.command || '; SELECT private.expire_mcp_inbox_grants()');
+END $$;
