@@ -1,4 +1,7 @@
 BEGIN;
+DO $$ BEGIN IF current_database()<>'inbox_test' THEN RAISE EXCEPTION 'Isolated tests only'; END IF; END $$;
+CREATE OR REPLACE FUNCTION private.web_push_open() RETURNS boolean
+LANGUAGE sql STABLE SET search_path='' AS $$ SELECT true $$;
 CREATE FUNCTION pg_temp.u(i int) RETURNS uuid LANGUAGE sql AS $$ SELECT md5(i::text)::uuid $$;
 SET LOCAL session_replication_role=replica;
 INSERT INTO auth.users(id,email) SELECT pg_temp.u(i),i||'@local.test' FROM generate_series(1,5)i;

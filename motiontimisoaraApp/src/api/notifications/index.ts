@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase'
 import {
   getPushPreferences,
   getPushSession,
+  isWebPushEnabled,
   registerPushDevice,
   revokePushDevice,
   setPushEnabled,
@@ -32,6 +33,8 @@ export {
   webPushPermissionGranted,
 } from './web'
 
+export { isWebPushEnabled }
+
 export function supportsPush() {
   return supportsNativePush() || supportsWebPush()
 }
@@ -40,15 +43,18 @@ const web = !supportsNativePush()
 
 export const pushNotifications = createPushCoordinator({
   session: getPushSession,
-  preferences: (session) =>
-    queryClient.fetchQuery({
+  preferences: async (session) => {
+    if (web && !(await isWebPushEnabled())) return { enabled: false }
+    return queryClient.fetchQuery({
       queryKey: ['push-preferences', session.userId, session.sessionId],
       queryFn: () => getPushPreferences(session),
       staleTime: 0,
       retry: false,
       networkMode: 'always',
-    }),
+    })
+  },
   setEnabled: async (session, enabled) => {
+    if (web && enabled && !(await isWebPushEnabled())) throw new Error('Web push unavailable')
     const result = await setPushEnabled(session, enabled)
     queryClient.setQueryData(['push-preferences', session.userId, session.sessionId], result)
     return result
@@ -56,10 +62,18 @@ export const pushNotifications = createPushCoordinator({
   register: (session, device, explicit) =>
     registerPushDevice(session, device, web ? (explicit ? 'web-inbox-v1' : 'web') : 'android'),
   revoke: revokePushDevice,
-  configure: (input) => (web ? configureWebPush(input) : MotionPush.configure(input)),
+  configure: async (input) => {
+    if (!web) return MotionPush.configure(input)
+    if (!(await isWebPushEnabled())) throw new Error('Web push unavailable')
+    return configureWebPush(input)
+  },
   clear: web ? clearWebPush : clearNativePush,
   permission: async () => (web ? webPushPermission() : (await MotionPush.status()).permission),
-  requestPermission: web ? requestWebPushPermission : requestPushPermission,
+  requestPermission: async () => {
+    if (!web) return requestPushPermission()
+    if (!(await isWebPushEnabled())) throw new Error('Web push unavailable')
+    return requestWebPushPermission()
+  },
   read: readPushState,
   write: writePushState,
   uuid: () => crypto.randomUUID(),
