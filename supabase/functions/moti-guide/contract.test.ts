@@ -21,11 +21,16 @@ import { isSensitiveQuestion } from "./person.ts";
 Deno.test("Camp deposits separate setup, cash installments and full payment", () => {
   for (const role of ["COACH", "CLUB"] as const) {
     const guide = (key: string) => guidesForRole(role).find((g) => g.id.endsWith("." + key));
-    assert(guide("camp-deposit")?.steps.some((s) => s.includes("copil gratuit")));
+    const setup = guide("camp-deposit")?.steps.join(" ") ?? "";
+    assert(setup.includes("„Editează tabăra”") && setup.includes("„Categorii și costuri”"));
+    assert(setup.includes("adult, la tariful propriu"));
+    assert(setup.includes("Participanții gratuiți nu plătesc avans"));
     assert(guide("camp-deposit")?.answer.includes("doar cash"));
     assert(guide("camp-installments")?.answer.includes("Confirmă avansul"));
     assert(guide("camp-installments")?.answer.includes("Confirmă restul"));
     const steps = guide("camp-installments")?.steps.join(" ") ?? "";
+    assert(steps.includes("Confirmă avansul · [sumă]"));
+    assert(steps.includes("Confirmă restul · [sumă]"));
     assert(!steps.includes("rezervat"));
     assert(steps.includes("Avans confirmat. Confirmă restul după ce îl primești."));
     assert(guide("cash-confirm")?.answer.includes("pentru plata integrală"));

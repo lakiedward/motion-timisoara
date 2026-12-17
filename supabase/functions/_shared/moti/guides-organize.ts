@@ -184,8 +184,8 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     phrases: ["confirm avansul", "confirm restul de plata", "cat a ramas de achitat la tabara"],
     steps: [
       "Verifică participantul și sumele „Total”, „Avans”, „Achitat” și „Rest după avans”. După confirmarea avansului, sumarul de încasat scade cu suma primită.",
-      "După ce primești avansul cash, apasă „Confirmă avansul”, verifică suma și apasă „Da, am primit banii”. Vei vedea „Avans confirmat. Confirmă restul după ce îl primești.”",
-      "Când primești suma de la „Rest”, revino la „De confirmat”. Apasă „Confirmă restul”, verifică suma și apasă „Da, am primit banii”. Înscrierea devine activă.",
+      "După ce primești avansul cash, verifică suma de pe butonul „Confirmă avansul · [sumă]”. Apasă butonul, apoi „Da, am primit banii”. Vei vedea „Avans confirmat. Confirmă restul după ce îl primești.”",
+      "Când primești suma de la „Rest”, revino la „De confirmat”. Verifică suma de pe butonul „Confirmă restul · [sumă]”. Apasă butonul, apoi „Da, am primit banii”. Înscrierea devine activă.",
     ],
     path: "/payments",
     label: "Deschide Încasări cash",

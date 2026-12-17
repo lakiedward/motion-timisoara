@@ -286,10 +286,10 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
     answer: "La „Categorii și costuri” alegi „Sumă fixă” sau „Procent” pentru fiecare participant plătitor. Avansul și restul se achită doar cash.",
     phrases: ["avans la tabara", "procent de avans", "avans pentru adult", "copil gratuit avans"],
     steps: [
-      "Deschide „Tabere” și apasă „Tabără nouă” sau „Editează” la tabăra dorită.",
+      "În „Tabere” apasă „Tabără nouă”. Pentru o tabără existentă, apasă „Editează” pe rândul ei. Se deschide „Editează tabăra”.",
       "Mergi la „Categorii și costuri” → „Avans per participant plătitor”. Implicit este „Fără avans”.",
       "Alege „Sumă fixă” în moneda taberei sau „Procent” întreg între 1 și 99. Avansul trebuie să fie pozitiv și mai mic decât tariful fiecărui plătitor.",
-      "Avansul se calculează separat pentru fiecare copil sau adult cu plată. Un copil gratuit nu plătește avans.",
+      "Avansul se aplică doar tarifelor pozitive. Procentul se calculează separat pentru fiecare copil sau adult, la tariful propriu. Participanții gratuiți nu plătesc avans.",
       "Apasă „Continuă”, verifică datele și apasă „Salvează”. Pentru a renunța la avans alege „Fără avans”. Modificările se aplică doar înscrierilor noi.",
       "Pentru o tabără cu avans, părintele vede „Înscriere cu obligație de plată” dacă are de plătit și „Finalizează” dacă totul e gratuit. La înscrierea cu avans apare „Cerere înregistrată. Plătește avansul organizatorului.”",
     ],
