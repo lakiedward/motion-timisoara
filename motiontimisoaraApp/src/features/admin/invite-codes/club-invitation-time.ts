@@ -11,7 +11,7 @@ const SHORT_DATE = new Intl.DateTimeFormat('ro-RO', {
 
 export function invitationTimeLabel(invitation: AdminClubInvitation, now = Date.now()) {
   if (invitation.status === 'revoked' && invitation.revokedAt) {
-    return `Anulat ${SHORT_DATE.format(new Date(invitation.revokedAt))}`
+    return `Retras ${SHORT_DATE.format(new Date(invitation.revokedAt))}`
   }
   if (!invitation.expiresAt) return 'Fără expirare'
   const moment = new Date(invitation.expiresAt)

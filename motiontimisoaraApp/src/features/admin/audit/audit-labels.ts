@@ -23,7 +23,7 @@ const NAMED_ACTIONS: Record<string, string> = {
   'club.reject': 'Club respins',
   'club.unapprove': 'Aprobare retrasă',
   'club.resubmit': 'Club retrimis la verificare',
-  'club_invitation.revoke': 'Cod de club anulat',
+  'club_invitation.revoke': 'Cod de club retras',
   'user.enable': 'Cont activat',
   'user.disable': 'Cont dezactivat',
   'feedback_answer.hide': 'Părere ascunsă',

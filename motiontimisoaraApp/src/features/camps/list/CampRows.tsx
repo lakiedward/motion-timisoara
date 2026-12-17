@@ -61,8 +61,8 @@ export function CampRow({
           variant="outline"
           className="h-touch-target min-h-touch-target lg:h-9 lg:min-h-9"
         >
-          <Link to={`${baza}/${camp.id}/enrolled`} aria-label={`Înscriși la ${camp.title}`}>
-            <Users aria-hidden="true" /> Înscriși
+          <Link to={`${baza}/${camp.id}/enrolled`} aria-label={`Participanți la ${camp.title}`}>
+            <Users aria-hidden="true" /> Participanți
           </Link>
         </Button>
         {invited && (
