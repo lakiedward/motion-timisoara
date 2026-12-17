@@ -505,10 +505,11 @@ export const GDPR_SECTIONS: LegalSection[] = [
       <p>
         Nu folosim cookie-uri de reclamă sau de statistică. În browser păstrăm date pentru sesiunea
         de autentificare și tema aleasă. Dacă activezi alertele, folosim și date tehnice pentru a
-        recunoaște instalarea și a gestiona asocierea cu contul. Când Motion dezabonează acest
-        browser, șterge identificatorul local al instalării. Dacă browserul blochează accesul la
-        stocare, identificatorul poate rămâne până ștergi datele site-ului. Identificatorul singur
-        nu permite trimiterea alertelor. Harta încarcă imagini de la CARTO, care primește adresa IP.
+        recunoaște instalarea și a gestiona asocierea cu contul. Când Motion oprește alertele în
+        acest browser, șterge identificatorul local al instalării. Dacă browserul blochează accesul
+        la stocare, identificatorul poate rămâne până ștergi datele site-ului. Identificatorul
+        singur nu permite trimiterea alertelor. Harta încarcă imagini de la CARTO, care primește
+        adresa IP.
       </p>
     ),
   },
