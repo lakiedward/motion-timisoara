@@ -53,7 +53,8 @@ export const pushNotifications = createPushCoordinator({
     queryClient.setQueryData(['push-preferences', session.userId, session.sessionId], result)
     return result
   },
-  register: (session, device) => registerPushDevice(session, device, web ? 'web' : 'android'),
+  register: (session, device, explicit) =>
+    registerPushDevice(session, device, web ? (explicit ? 'web-inbox-v1' : 'web') : 'android'),
   revoke: revokePushDevice,
   configure: (input) => (web ? configureWebPush(input) : MotionPush.configure(input)),
   clear: web ? clearWebPush : clearNativePush,

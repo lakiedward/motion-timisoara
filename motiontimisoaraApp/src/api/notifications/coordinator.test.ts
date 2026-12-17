@@ -84,11 +84,15 @@ describe('consent and restoration', () => {
   it('registers only after explicit permission and successful preference persistence', async () => {
     await f.coordinator.enable(userA)
     expect(f.deps.setEnabled).toHaveBeenCalledWith(active, true)
-    expect(f.deps.register).toHaveBeenCalledWith(active, {
-      bindingId,
-      installationId,
-      token: 'token-1',
-    })
+    expect(f.deps.register).toHaveBeenCalledWith(
+      active,
+      {
+        bindingId,
+        installationId,
+        token: 'token-1',
+      },
+      true,
+    )
     expect(f.saved().binding).toEqual({ userId: userA, sessionId, bindingId })
     expect(f.coordinator.getSnapshot().status).toBe('enabled')
   })

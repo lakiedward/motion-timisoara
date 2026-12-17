@@ -1,4 +1,28 @@
 -- Web receives one generic envelope per unread item. Android keeps its original sources.
+-- Device creation time + version + role record the explicit web opt-in.
+ALTER TABLE public.push_devices ADD COLUMN consent_version text, ADD COLUMN consent_role text;
+CREATE FUNCTION private.scrub_web_token() RETURNS trigger
+LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF NEW.platform='web' AND NEW.revoked_at IS NOT NULL THEN NEW.token:='revoked:'||NEW.id::text; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER scrub_web_token BEFORE UPDATE OF revoked_at ON public.push_devices
+FOR EACH ROW EXECUTE FUNCTION private.scrub_web_token();
+-- Legacy browser grants do not cover the new inbox categories.
+UPDATE public.push_devices SET revoked_at=coalesce(revoked_at,now()) WHERE platform='web';
+CREATE FUNCTION private.invalidate_web_consent() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ UPDATE public.push_devices SET revoked_at=now()
+ WHERE user_id=NEW.id AND platform='web' AND revoked_at IS NULL;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION private.invalidate_web_consent(),private.scrub_web_token() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER invalidate_web_consent AFTER UPDATE OF role,deleted_at,enabled ON public.profiles
+FOR EACH ROW WHEN (OLD.role IS DISTINCT FROM NEW.role OR NOT NEW.enabled OR NEW.deleted_at IS NOT NULL)
+EXECUTE FUNCTION private.invalidate_web_consent();
+
 ALTER TABLE private.push_events DROP CONSTRAINT push_events_source_type_check;
 ALTER TABLE private.push_events ADD CONSTRAINT push_events_source_type_check
  CHECK (source_type IN ('course_announcement','club_announcement','attendance','course','camp','feedback_round','inbox'));
@@ -69,7 +93,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     SELECT p_device.revoked_at IS NULL AND p_device.updated_at > now() - interval '30 days'
       AND EXISTS (SELECT FROM public.push_preferences pr JOIN public.profiles p ON p.id = pr.user_id
         JOIN auth.sessions s ON s.user_id = p.id AND s.id = p_device.session_id
-        WHERE p.id = p_device.user_id AND p.enabled AND p.deleted_at IS NULL AND (p.role = 'PARENT' OR p_device.platform='web') AND pr.enabled
+        WHERE p.id = p_device.user_id AND p.enabled AND p.deleted_at IS NULL AND ((p.role='PARENT' AND p_device.platform='android')
+          OR (p_device.platform='web' AND p_device.consent_version='web-inbox-v1' AND p_device.consent_role=p.role)) AND pr.enabled
           AND (s.not_after IS NULL OR s.not_after > now()));
 $$;
 
@@ -112,7 +137,10 @@ $$;
 CREATE OR REPLACE FUNCTION public.register_push_device(p_installation_id UUID, p_binding_id UUID, p_token TEXT, p_platform TEXT DEFAULT 'android') RETURNS VOID
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE v_user UUID := private.require_push_parent(); v_existing public.push_devices; v_lock TEXT;
+    v_opt_in boolean:=p_platform='web-inbox-v1'; v_role text;
 BEGIN
+    IF v_opt_in THEN p_platform:='web'; END IF;
+    SELECT role INTO v_role FROM public.profiles WHERE id=v_user FOR SHARE;
     IF p_platform='android' AND private.notification_role() IS DISTINCT FROM 'PARENT' THEN
         RAISE EXCEPTION 'Parent required' USING ERRCODE='42501';
     END IF;
@@ -130,6 +158,10 @@ BEGIN
         RAISE EXCEPTION 'Push is disabled' USING ERRCODE = '42501';
     END IF;
     SELECT * INTO v_existing FROM public.push_devices WHERE id = p_binding_id FOR UPDATE;
+    -- Plain web is refresh only. Old clients cannot silently opt in.
+    IF p_platform='web' AND v_existing.id IS NULL AND NOT v_opt_in THEN
+        RAISE EXCEPTION 'Explicit browser consent required' USING ERRCODE='42501';
+    END IF;
     IF EXISTS (SELECT FROM private.push_binding_revocations WHERE id = p_binding_id)
        OR (FOUND AND (v_existing.user_id <> v_user OR v_existing.installation_id <> p_installation_id
            OR v_existing.platform <> p_platform
@@ -138,8 +170,9 @@ BEGIN
     END IF;
     UPDATE public.push_devices SET revoked_at = now(), updated_at = now()
     WHERE id <> p_binding_id AND revoked_at IS NULL AND (installation_id = p_installation_id OR token = p_token);
-    INSERT INTO public.push_devices(id, installation_id, user_id, session_id, token, platform)
-    VALUES (p_binding_id, p_installation_id, v_user, (auth.jwt()->>'session_id')::UUID, p_token, p_platform)
+    INSERT INTO public.push_devices(id, installation_id, user_id, session_id, token, platform, consent_version, consent_role)
+    VALUES (p_binding_id, p_installation_id, v_user, (auth.jwt()->>'session_id')::UUID, p_token, p_platform,
+            CASE WHEN v_opt_in THEN 'web-inbox-v1' END,CASE WHEN v_opt_in THEN v_role END)
     ON CONFLICT (id) DO UPDATE SET token = EXCLUDED.token, updated_at = now();
 END;
 $$;

@@ -21,6 +21,11 @@ BEGIN
    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
    IF i=5 THEN CONTINUE; END IF;
    PERFORM public.set_my_push_enabled(true);
+   BEGIN
+     PERFORM public.register_push_device(pg_temp.u(i+20),pg_temp.u(i+30),token,'web');
+     RAISE EXCEPTION 'legacy consent accepted';
+   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+   PERFORM public.register_push_device(pg_temp.u(i+20),pg_temp.u(i+30),token,'web-inbox-v1');
    PERFORM public.register_push_device(pg_temp.u(i+20),pg_temp.u(i+30),token,'web');
  END LOOP;
  PERFORM private.notify_account(id,role,'enrollment','test') FROM public.profiles;
@@ -43,5 +48,7 @@ BEGIN
    END IF;
  END LOOP;
  ASSERT public.notification_unread_count()=1;
+ UPDATE public.profiles SET role='COACH' WHERE id=pg_temp.u(1);
+ ASSERT (SELECT count(*) FROM public.push_devices d WHERE revoked_at IS NOT NULL AND d.token LIKE 'revoked:%' AND user_id IN (pg_temp.u(1),pg_temp.u(2)))=2;
 END $$;
 ROLLBACK;
