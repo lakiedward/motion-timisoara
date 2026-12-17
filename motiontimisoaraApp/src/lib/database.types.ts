@@ -3588,6 +3588,8 @@ enrollment_monthly_packages: {
       }
       push_devices: {
         Row: {
+          consent_role: string | null
+          consent_version: string | null
           created_at: string
           id: string
           installation_id: string
@@ -3599,6 +3601,8 @@ enrollment_monthly_packages: {
           user_id: string
         }
         Insert: {
+          consent_role?: string | null
+          consent_version?: string | null
           created_at?: string
           id: string
           installation_id: string
@@ -3610,6 +3614,8 @@ enrollment_monthly_packages: {
           user_id: string
         }
         Update: {
+          consent_role?: string | null
+          consent_version?: string | null
           created_at?: string
           id?: string
           installation_id?: string
