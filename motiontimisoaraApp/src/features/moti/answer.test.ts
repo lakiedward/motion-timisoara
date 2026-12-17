@@ -14,6 +14,25 @@ function ids(answer: MotiAnswer) {
   return []
 }
 
+describe.each([coach, club])('camp-rules offline $role', (context) => {
+  test.each([
+    'Cum adaug regulamentul taberei?',
+    'Pot pune și text și fișier la regulamentul taberei?',
+    'Ce acceptă părintele dacă schimb regulamentul taberei?',
+    'Cum înlocuiesc fișierul cu regulamentul taberei?',
+    'Pot crea tabăra fără regulament?',
+    'Se acceptă regulamentul și la o tabără gratuită?',
+    'Pot scrie doar text pentru regulamentul taberei?',
+    'Cum șterg regulamentul taberei?',
+  ])('%s', async (question) => {
+    const ask = vi.fn(async () => ({ status: 'unavailable' as const }))
+    const answer = await answerWith(question, context, ask)
+    expect(answer.kind).toBe('guide')
+    expect(ids(answer)).toEqual([context.role.toLowerCase() + '.camp-rules'])
+    expect(ask).not.toHaveBeenCalled()
+  })
+})
+
 describe('features Motion does not have', () => {
   test.each([
     'cum trimit SMS la toti parintii',

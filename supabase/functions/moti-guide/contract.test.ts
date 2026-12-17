@@ -18,6 +18,20 @@ import {
 import { guidesForRole, MOTI_GUIDES } from "../_shared/moti/catalog.ts";
 import { isSensitiveQuestion } from "./person.ts";
 
+Deno.test("camp-rules covers both organizer roles", () => {
+  for (const role of ["COACH", "CLUB"] as const) {
+    const guide = guidesForRole(role).find((g) => g.id.endsWith(".camp-rules"));
+    assert(guide);
+    const steps = guide.steps.join(" ");
+    assert(steps.includes("Alege fișierul"));
+    assert(steps.includes("Citește textul"));
+    assert(steps.includes("Deschide fișierul"));
+    assert(steps.includes("Fără text și fără fișier"));
+    assert(steps.includes("confirmă gratuitatea"));
+    assert(steps.includes("bifează din nou"));
+  }
+});
+
 const clubGuides: GuideForModel[] = [
   {
     id: "club-location-new",
