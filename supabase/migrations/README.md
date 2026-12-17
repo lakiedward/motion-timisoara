@@ -526,6 +526,8 @@ or line breaks (btrim removes only spaces) as pending data; 00192 empties such f
 deletes a row left with no field. Real text is unchanged and a second run changes nothing. Isolated test: the
 `child-health-consent` suite applies 00192 last (`whitespace.sql`).
 
+00193_notification_inbox.sql (pending). Private recipient and current role only. Service history for up to 30 days to cover a monthly course cycle, hourly purge and account cleanup. No push required. Test with supabase/tests/inbox/run.ps1.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
