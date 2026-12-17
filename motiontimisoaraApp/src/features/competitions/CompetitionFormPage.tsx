@@ -188,7 +188,11 @@ export default function CompetitionFormPage({ baza }: { baza: CompetitionPortalB
         {id ? 'Editează concursul' : 'Concurs nou'}
       </h1>
       <RequiredFieldsNote />
-      <form className="mt-6 space-y-6" onSubmit={(e) => void salveaza(e)} noValidate>
+      <form
+        className="mt-6 space-y-6 max-lg:[&_:focus]:scroll-mb-32"
+        onSubmit={(e) => void salveaza(e)}
+        noValidate
+      >
         <FormSection
           title="Despre concurs"
           description="Ce văd participanții și părinții pe pagina concursului."
@@ -246,20 +250,32 @@ export default function CompetitionFormPage({ baza }: { baza: CompetitionPortalB
 
         {!id && (
           <p id="competition-publication-note" className="text-muted-foreground text-sm">
-            Prima salvare face concursul vizibil public. Apoi poți adăuga trasee, categorii și
-            antrenori. Înscrierile se deschid după ce adaugi o categorie, dacă termenul nu a trecut.
+            După prima salvare poți adăuga trasee, categorii și antrenori. Înscrierile se deschid
+            după ce adaugi o categorie, dacă termenul nu a trecut.
           </p>
         )}
-        <div className="flex flex-wrap gap-2 pt-2">
+        <div className="flex flex-wrap gap-2 pt-2 max-lg:sticky max-lg:bottom-0 max-lg:z-20 max-lg:-mx-2 max-lg:border-t max-lg:bg-background max-lg:px-2 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-lg:[&>*]:px-2">
+          {!id && (
+            <p id="competition-publication-warning" className="w-full text-sm">
+              Prima salvare face concursul vizibil public.
+            </p>
+          )}
           <Button
             type="submit"
             disabled={isSubmitting}
-            aria-describedby={id ? undefined : 'competition-publication-note'}
+            aria-describedby={
+              id ? undefined : 'competition-publication-warning competition-publication-note'
+            }
           >
             {isSubmitting ? 'Se salvează…' : 'Salvează'}
           </Button>
           {id && existent.data && (
-            <OfferDeleteAction table="competitions" id={id} listPath={baza} disabled={isSubmitting} />
+            <OfferDeleteAction
+              table="competitions"
+              id={id}
+              listPath={baza}
+              disabled={isSubmitting}
+            />
           )}
           <Button type="button" variant="outline" asChild>
             <Link to={baza}>Anulează</Link>

@@ -200,7 +200,11 @@ test('formularul are Înapoi, câmpuri obligatorii marcate și Anulează', () =>
     'href',
     '/club/competitions',
   )
-  expect(screen.queryByText('Renunță')).not.toBeInTheDocument()
+  const save = screen.getByRole('button', { name: 'Salvează' })
+  expect(save).toHaveAccessibleDescription(/^Prima salvare face concursul vizibil public/)
+  expect(save.parentElement).toContainElement(
+    screen.getByText('Prima salvare face concursul vizibil public.'),
+  )
 })
 
 test('ștergerea cere confirmare în dialogul comun și Anulează păstrează concursul', async () => {
