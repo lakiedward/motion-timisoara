@@ -115,6 +115,7 @@ export function PushListener() {
     }
     const restore = () => {
       const current = auth.current
+      if (!current.user) pushNotifications.retryRevocations()
       if (
         active &&
         !current.loading &&

@@ -49,6 +49,7 @@ vi.mock('@/api/notifications', () => ({
   observePushAuth: () => mocks.unsubscribeAuth,
   pushNotifications: {
     restore: mocks.restore,
+    retryRevocations: vi.fn(),
     clearForSignOut: mocks.clear,
     refreshToken: mocks.refreshToken,
     getSnapshot: () => mocks.state,

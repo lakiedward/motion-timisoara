@@ -149,6 +149,29 @@ describe('consent and restoration', () => {
     expect(f.coordinator.consume(message)).toBeNull()
   })
 
+  it.each([true, false])(
+    'keeps offline revocation across account changes (authChanged=%s)',
+    async (event) => {
+      await f.coordinator.enable(userA)
+      f.deps.permission.mockResolvedValue('denied')
+      f.deps.revoke.mockRejectedValue(new Error('offline'))
+      await f.coordinator.restore(userA)
+      if (event) f.coordinator.authChanged(userB, userB)
+      f.deps.session.mockResolvedValue({
+        userId: userB,
+        sessionId: userB,
+        accessToken: 'session-b',
+      })
+      await f.coordinator.restore(userB)
+      f.deps.revoke.mockReset().mockResolvedValue(undefined)
+      await f.coordinator.restore(userB)
+      expect(f.deps.revoke).toHaveBeenCalledExactlyOnceWith(active, bindingId)
+      await f.coordinator.restore(userB)
+      expect(f.deps.revoke).toHaveBeenCalledTimes(1)
+      expect(f.coordinator.consume(message)).toBeNull()
+    },
+  )
+
   it('coalesces repeated restoration during StrictMode mounting', async () => {
     const pending = deferred<{ enabled: boolean }>()
     f.deps.preferences.mockReturnValue(pending.promise)
