@@ -1,6 +1,6 @@
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, BellOff } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -92,13 +92,6 @@ export function StopWebAlerts({
   checking: boolean
   unsupported?: boolean
 }) {
-  const { user } = useAuth()
-  const state = useSyncExternalStore(pushNotifications.subscribe, pushNotifications.getSnapshot)
-  const stop = useMutation({
-    mutationFn: async () => {
-      if (user) await pushNotifications.disable(user.id)
-    },
-  })
   return (
     <PushCard icon={<BellOff className="size-5" aria-hidden="true" />} title={webCopy.title}>
       <p role="status" className="text-sm">
@@ -108,6 +101,25 @@ export function StopWebAlerts({
             ? 'Se verifică disponibilitatea alertelor…'
             : 'Activarea alertelor nu este disponibilă. Poți consulta istoricul separat.'}
       </p>
+      <GlobalStop />
+    </PushCard>
+  )
+}
+
+function GlobalStop() {
+  const { user } = useAuth()
+  const state = useSyncExternalStore(pushNotifications.subscribe, pushNotifications.getSnapshot)
+  const stop = useMutation({
+    networkMode: 'always',
+    mutationFn: async () => {
+      if (!user) throw new Error()
+      await pushNotifications.disable(user.id)
+      const result = pushNotifications.getSnapshot()
+      if (result.pendingDisable || result.error) throw new Error('Oprire neconfirmată')
+    },
+  })
+  return (
+    <>
       <p className="text-muted-foreground text-sm">{webCopy.disableHint}</p>
       <Button
         variant="outline"
@@ -116,12 +128,12 @@ export function StopWebAlerts({
       >
         {stop.isPending ? 'Se dezactivează…' : 'Dezactivează notificările'}
       </Button>
-      {stop.isError || state.pendingDisable ? (
+      {!stop.isPending && (stop.isError || (state.pendingDisable && !state.busy)) ? (
         <p role="alert">Nu am putut opri notificările. Încearcă din nou.</p>
-      ) : stop.isSuccess ? (
+      ) : stop.isSuccess && state.status === 'disabled' && !state.busy ? (
         <p role="status">Notificări dezactivate.</p>
       ) : null}
-    </PushCard>
+    </>
   )
 }
 
@@ -140,6 +152,7 @@ function SettingsContent({ hideWhenEnabled }: { hideWhenEnabled: boolean }) {
       title={IPHONE_TITLE}
     >
       <p className="text-muted-foreground text-sm">{IPHONE_STEPS}</p>
+      <GlobalStop />
     </PushCard>
   )
 }
@@ -148,6 +161,7 @@ function usePushControls({ confirmOnEnable }: { confirmOnEnable: boolean }) {
   const copy = supportsWebPush() ? webCopy : nativeCopy
   const { user } = useAuth()
   const state = useSyncExternalStore(pushNotifications.subscribe, pushNotifications.getSnapshot)
+  const client = useQueryClient()
   const action = useMutation({
     mutationFn: async (kind: 'enable' | 'disable' | 'retry') => {
       if (!user || (!supportsWebPush() && user.role !== 'PARENT')) return
@@ -168,7 +182,11 @@ function usePushControls({ confirmOnEnable }: { confirmOnEnable: boolean }) {
   })
   const enable = () => {
     if (!user || (!supportsWebPush() && user.role !== 'PARENT')) return
-    promptWebPushPermission()
+    if (supportsWebPush()) {
+      const gate = client.getQueryState(['web-push-enabled', user.id, user.role])
+      if (gate?.status !== 'success' || gate.data !== true || gate.isInvalidated) return
+      promptWebPushPermission()
+    }
     action.mutate('enable')
   }
   return {
@@ -339,7 +357,7 @@ function WebNotice() {
     ADMIN: 'cluburile care așteaptă aprobarea',
     COACH: 'înscrieri, retrageri și păreri',
     CLUB: 'înscrieri, retrageri și schimbări în echipa de antrenori',
-    PARENT: 'program, înscrieri, plăți, prezență, anunțuri, oferte și păreri',
+    PARENT: 'program, înscrieri, plăți, prezență, anunțuri și păreri',
   }
   if (!user) return null
   return (
@@ -401,16 +419,20 @@ function PushSettings() {
               )}
             </div>
           ) : state.pendingDisable ? (
-            <Button variant="outline" disabled>
-              Se dezactivează…
-            </Button>
-          ) : enabled ? (
-            <>
-              <p className="text-muted-foreground text-sm">{copy.disableHint}</p>
-              <Button variant="outline" disabled={busy} onClick={disable}>
-                {busy ? 'Se dezactivează…' : 'Dezactivează notificările'}
+            supportsWebPush() ? null : (
+              <Button variant="outline" disabled>
+                Se dezactivează…
               </Button>
-            </>
+            )
+          ) : enabled ? (
+            supportsWebPush() ? null : (
+              <>
+                <p className="text-muted-foreground text-sm">{copy.disableHint}</p>
+                <Button variant="outline" disabled={busy} onClick={disable}>
+                  {busy ? 'Se dezactivează…' : 'Dezactivează notificările'}
+                </Button>
+              </>
+            )
           ) : (
             <>
               <p className="text-muted-foreground text-sm">{copy.enableHint}</p>
@@ -419,6 +441,7 @@ function PushSettings() {
           )}
         </>
       )}
+      {supportsWebPush() && <GlobalStop />}
     </PushCard>
   )
 }

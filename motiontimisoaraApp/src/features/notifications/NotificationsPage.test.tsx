@@ -148,3 +148,13 @@ test('keeps the extra row for the next page and returns to recent items', async 
   await userEvent.click(screen.getByText('Mai noi'))
   expect(await screen.findAllByRole('listitem')).toHaveLength(8)
 })
+
+test.each([
+  ['course', '/cursuri'],
+  ['camp', '/tabere'],
+])('never promotes stale %s offers', async (kind, path) => {
+  vi.mocked(api.listNotifications).mockResolvedValue([{ ...item, kind, path }])
+  renderInbox()
+  expect(await screen.findByText('Notificare Motion')).toBeVisible()
+  expect(document.querySelector('a[href="' + path + '"]')).toBeNull()
+})

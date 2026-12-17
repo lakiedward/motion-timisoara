@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, cleanup } from '@testing-library/react'
+import { act, fireEvent, render, screen, cleanup, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { PushSnapshot } from '@/api/notifications/types'
@@ -168,7 +168,9 @@ it('tells iPhone visitors in Safari to add Motion to the home screen first', asy
   mount()
   expect(await screen.findByRole('heading', { name: 'Notificări pe iPhone' })).toBeInTheDocument()
   expect(screen.getByText(/Adaugă pe ecranul principal/)).toBeInTheDocument()
-  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Dezactivează notificările' }))
+  await waitFor(() => expect(mocks.disable).toHaveBeenCalledExactlyOnceWith('parent'))
+  expect(mocks.prompt).not.toHaveBeenCalled()
 })
 
 it('leaves the dashboard once notifications are on and confirms where to turn them off', async () => {
@@ -362,3 +364,51 @@ it('waits for server approval before offering consent and asks only on confirmat
   expect(mocks.prompt).toHaveBeenCalledOnce()
   await act(async () => undefined)
 })
+
+it.each(['disabled', 'denied', 'error', 'enabled'] as const)(
+  'offers account-wide stop even when this browser is %s',
+  async (status) => {
+    mocks.web = true
+    mocks.state = { status, busy: false, error: null, pendingDisable: false }
+    mount()
+    expect(await screen.findByText(/Notificări de serviciu opționale/)).not.toHaveTextContent(
+      'oferte',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Dezactivează notificările' }))
+    await waitFor(() => expect(mocks.disable).toHaveBeenCalledExactlyOnceWith('parent'))
+    expect(mocks.prompt).not.toHaveBeenCalled()
+  },
+)
+
+it('rechecks the server result synchronously if consent is already open', async () => {
+  mocks.web = true
+  const client = new QueryClient()
+  render(
+    <QueryClientProvider client={client}>
+      <PushSettingsCard />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(await screen.findByText('Configurează alertele'))
+  const confirm = screen.getByText('Activează alertele')
+  client.setQueryData(['web-push-enabled', mocks.account, mocks.role], false)
+  fireEvent.click(confirm)
+  expect(mocks.prompt).not.toHaveBeenCalled()
+  await screen.findByText(/Activarea alertelor nu este disponibilă/)
+  expect(mocks.enable).not.toHaveBeenCalled()
+})
+
+it.each([true, false])(
+  'never claims success when stopping fails (pending %s)',
+  async (pendingDisable) => {
+    mocks.web = true
+    mocks.gate.mockResolvedValue(false)
+    mocks.disable.mockImplementationOnce(async () => {
+      mocks.state = { status: 'error', busy: false, error: 'offline', pendingDisable }
+    })
+    mount()
+    await screen.findByText(/Activarea alertelor nu este disponibilă/)
+    fireEvent.click(screen.getByText('Dezactivează notificările'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nu am putut opri')
+    expect(screen.queryByText('Notificări dezactivate.')).toBeNull()
+  },
+)

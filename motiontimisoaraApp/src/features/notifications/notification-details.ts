@@ -22,8 +22,6 @@ const destinations: Partial<Record<Role, Record<string, [string, string]>>> = {
     feedback: ['Spune-ne părerea ta', '/account'],
     announcement: ['Anunț nou', '/account/announcements'],
     attendance: ['Prezență actualizată', '/account/attendance'],
-    course: ['Noutăți despre cursuri', '/cursuri'],
-    camp: ['Noutăți despre tabere', '/tabere'],
   },
   ADMIN: {
     club_approval: ['Club în așteptarea aprobării', '/admin/clubs'],
