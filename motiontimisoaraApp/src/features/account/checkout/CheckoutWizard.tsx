@@ -291,7 +291,7 @@ export default function CheckoutWizard({
       } else if (result.cash) {
         toast.success(
           installments
-            ? 'Loc rezervat. Plătește avansul organizatorului.'
+            ? 'Cerere înregistrată. Plătește avansul organizatorului.'
             : 'Înscriere înregistrată. Plata se face cash la antrenor.',
         )
       } else if (result.result) {
@@ -544,7 +544,7 @@ export default function CheckoutWizard({
       </Button>
     ) : (
       <Button
-        className="w-full sm:w-auto"
+        className="h-auto min-h-touch-target w-full whitespace-normal sm:w-auto"
         size="lg"
         onClick={() => finalize.mutate()}
         disabled={
@@ -561,7 +561,9 @@ export default function CheckoutWizard({
           ? (progress ?? 'Se procesează…')
           : !isFree && method === 'CARD' && !payment.android && pricesReady
             ? `Plătește ${formatRonOffer(total)} pe Stripe`
-            : 'Finalizează'}
+            : method === 'CASH' && total > 0
+              ? 'Înscriere cu obligație de plată'
+              : 'Finalizează'}
       </Button>
     )
 

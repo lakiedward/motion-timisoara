@@ -91,11 +91,19 @@ test('camp deposit uses accepted amounts per participant and never starts a card
   expect(screen.queryByText(/Card bancar/)).toBeNull()
   await user.click(screen.getByRole('checkbox', { name: /Confirm suma finală/ }))
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
-  expect(screen.getByText(/restului de 262,50 lei/)).toBeVisible()
-  await user.click(screen.getByRole('button', { name: 'Finalizează' }))
+  expect(screen.getByText('Rest după avans 262,50 lei')).toBeVisible()
+  expect(
+    screen.getByText(/organizatorul confirmă separat avansul și restul în numerar/),
+  ).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Înscriere cu obligație de plată' }))
   await waitFor(() =>
     expect(mocks.create).toHaveBeenCalledWith(
       expect.objectContaining({ paymentMethod: 'CASH', includeSelf: true }),
+    ),
+  )
+  await waitFor(() =>
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      'Cerere înregistrată. Plătește avansul organizatorului.',
     ),
   )
   expect(mocks.checkout).not.toHaveBeenCalled()
@@ -149,6 +157,7 @@ test('a free camp child can confirm Gratuit and enroll without card billing', as
   expect(await screen.findAllByText('Gratuit')).toHaveLength(2)
   expect(screen.getByText('Total').parentElement).toHaveTextContent('Gratuit')
   await user.click(screen.getByRole('checkbox', { name: /Confirm suma finală/ }))
+  expect(screen.queryByRole('button', { name: 'Înscriere cu obligație de plată' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Finalizează' })).toBeEnabled()
   expect(screen.queryByText('Facturare')).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Finalizează' }))
@@ -203,7 +212,7 @@ test.each([
     await user.click(screen.getByRole('checkbox', { name: /Confirm suma finală/ }))
     await user.click(screen.getByRole('button', { name: 'Continuă' }))
     expect(screen.queryByText('Facturare')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Finalizează' }))
+    await user.click(screen.getByRole('button', { name: 'Înscriere cu obligație de plată' }))
     await waitFor(() => expect(mocks.create).toHaveBeenCalled())
     expect(mocks.create.mock.calls[0][0]).toMatchObject({
       paymentMethod: 'CASH',
@@ -443,7 +452,7 @@ test('a course with packages sells only its packages and sends the chosen packag
   await user.click(await screen.findByRole('checkbox', { name: /Confirm suma finală/ }))
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
   expect(await screen.findByText(/pachet de 4 ședințe/)).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Finalizează' }))
+  await user.click(screen.getByRole('button', { name: 'Înscriere cu obligație de plată' }))
   await waitFor(() => expect(mocks.create).toHaveBeenCalled())
   expect(mocks.create.mock.calls[0][0]).toMatchObject({
     kind: 'COURSE',

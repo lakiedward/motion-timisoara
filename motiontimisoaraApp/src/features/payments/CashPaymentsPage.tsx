@@ -69,7 +69,7 @@ export default function CashPaymentsPage() {
       setToConfirm(null)
       toast.success(
         installment(row)?.part === 'DEPOSIT'
-          ? 'Avans confirmat. Locul rămâne rezervat.'
+          ? 'Avans confirmat. Confirmă restul după ce îl primești.'
           : 'Încasarea a fost confirmată. Înscrierea este activă.',
       )
     },
@@ -101,8 +101,8 @@ export default function CashPaymentsPage() {
         )}
       </div>
       <p className="text-muted-foreground mb-4 max-w-2xl text-sm">
-        Confirmă plata numai după ce ai primit banii de la părinte sau participant. Înscrierea
-        devine activă, iar la cursuri copilul primește ședințele plătite.
+        Confirmă doar banii primiți. Înscrierea devine activă după confirmarea întregii sume. La
+        cursuri, copilul primește ședințele plătite.
       </p>
 
       {isLoading ? (

@@ -1,3 +1,5 @@
+import { MemoryRouter } from 'react-router-dom'
+import { CashPaymentsNotice } from './CashPaymentsNotice'
 import { vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -116,4 +118,26 @@ test('arată eroarea cu reîncercare', async () => {
   renderPage()
   expect(await screen.findByText('Nu am putut încărca plățile cash.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /Reîncearcă/ })).toBeInTheDocument()
+})
+
+test('în sumar mai rămâne de încasat numai soldul după avans', async () => {
+  vi.mocked(getCashPayments).mockResolvedValue([
+    {
+      ...base,
+      kind: 'CAMP',
+      deposit_amount: 10000,
+      deposit_paid_at: '2026-10-29',
+      balance_amount: 30000,
+    },
+  ])
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <CashPaymentsNotice to="/cash" />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByTestId('cash-payments-notice')).toHaveTextContent(
+    '300,00 lei de încasat',
+  )
 })

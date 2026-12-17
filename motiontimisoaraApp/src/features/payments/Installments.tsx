@@ -54,8 +54,8 @@ export function DepositQuote({
         </div>
       ))}
       <p>
-        Plătești cash organizatorului. Avansul rezervă locul. Înscrierea devine activă după
-        confirmarea restului de {formatMoney(total - due, 'RON')}.
+        Pentru fiecare participant plătitor, organizatorul confirmă separat avansul și restul în
+        numerar. Înscrierea devine activă după confirmarea restului.
       </p>
     </section>
   )
