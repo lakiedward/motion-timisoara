@@ -520,6 +520,12 @@ payment intent, renewal replay, MCP cash list, parent payment state, admin refun
 `supabase/tests/club-owned-by-coach/run.ps1` (monthly card total with a PARTIAL payment) and
 `supabase/tests/run-course-package-checkout.ps1` (a PARTIAL card enrollment still replays).
 
+`00192_child_health_pending_blank_whitespace.sql` (branch `codex/child-health-blank-whitespace`) is NOT applied
+remotely yet. Apply it after 00190 (it only needs 00188), in the same release as 00188 and 00189. 00188 kept a health field that held only tabs
+or line breaks (btrim removes only spaces) as pending data; 00192 empties such fields in `child_health_pending` and
+deletes a row left with no field. Real text is unchanged and a second run changes nothing. Isolated test: the
+`child-health-consent` suite applies 00192 last (`whitespace.sql`).
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

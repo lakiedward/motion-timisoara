@@ -149,6 +149,7 @@ on:
       - 'supabase/migrations/00188_child_health_consent.sql'
       - 'supabase/tests/child-health-consent/**'
       - 'supabase/migrations/00189_child_health_reminder.sql'
+      - 'supabase/migrations/00192_child_health_pending_blank_whitespace.sql'
       - 'supabase/functions/send-health-consent-reminders/**'
       - 'supabase/migrations/00181_feedback_organizer_inbox.sql'
       - 'supabase/migrations/00184_feedback_push_cut_and_round_state.sql'
