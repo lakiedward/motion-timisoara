@@ -511,8 +511,7 @@ export default function CheckoutWizard({
     </p>
   ) : null
 
-  const compactReview =
-    step === 1 && (installments || !!(offering.rules?.file && offering.rules.text))
+  const compactReview = kind === 'CAMP' && step === 1
   const primary =
     step < lastStep ? (
       <Button
