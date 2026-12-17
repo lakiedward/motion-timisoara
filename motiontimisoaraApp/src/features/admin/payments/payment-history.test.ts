@@ -204,3 +204,31 @@ test('avansul intră în încasări, rambursarea nu redeschide soldul', () => {
   expect(paymentTotals([refunded])).toMatchObject({ collected: 48000, net: 43000, cashPending: 0 })
   expect(groupByDay([refunded])[0].total).toBe(43000)
 })
+
+test('De confirmat exclude anulările și soldurile zero din listă, contor și sumar', () => {
+  const camp = adminPayment({
+    kind: 'CAMP',
+    method: 'CASH',
+    status: 'PENDING',
+    deposit_amount: 10000,
+    deposit_paid_at: '2026-11-04T10:00:00Z',
+    collected_amount: 10000,
+    balance_amount: 38000,
+  })
+  const cancelled = { ...camp, id: 'anulat', enrollment_status: 'CANCELLED', balance_amount: 0 }
+  const rows = [
+    camp,
+    cancelled,
+    { ...camp, id: 'zero', balance_amount: 0 },
+    { ...cancelled, id: 'anulat-cu-sold', balance_amount: 38000 },
+    adminPayment({ id: 'cash', method: 'CASH', status: 'PENDING' }),
+  ]
+  expect(filterPayments(rows, NO_PAYMENT_FILTERS)).toHaveLength(5)
+  expect(statusLabel(cancelled)).toBe('Înscriere anulată')
+  expect(filterPayments(rows, { ...NO_PAYMENT_FILTERS, status: 'cash' }).map((p) => p.id)).toEqual([
+    camp.id,
+    'cash',
+  ])
+  expect(statusCounts(rows)).toMatchObject({ all: 5, cash: 2 })
+  expect(paymentTotals(rows)).toMatchObject({ cashPendingCount: 2, cashPending: 86000, net: 40000 })
+})

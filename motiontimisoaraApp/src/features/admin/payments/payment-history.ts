@@ -99,7 +99,15 @@ export const paymentTime = (p: AdminPayment) => p.paid_at ?? p.created_at
 export function statusOf(p: AdminPayment): 'paid' | 'cash' | 'pending' | 'refunded' | 'failed' {
   if (p.amount_refunded > 0 || p.status === 'REFUNDED') return 'refunded'
   if (p.status === 'FAILED') return 'failed'
-  if (p.status === 'PENDING') return p.method === 'CASH' ? 'cash' : 'pending'
+  if (p.status === 'PENDING') {
+    const canConfirm =
+      p.method === 'CASH' &&
+      p.enrollment_status !== 'CANCELLED' &&
+      (p.balance_amount ?? p.amount) > 0 &&
+      (!p.deposit_amount ||
+        (p.kind === 'CAMP' && p.deposit_paid_at !== undefined && p.balance_amount != null))
+    return canConfirm ? 'cash' : 'pending'
+  }
   return 'paid'
 }
 
@@ -114,7 +122,7 @@ export const STATUS_LABEL: Record<ReturnType<typeof statusOf>, string> = {
 export function statusLabel(p: AdminPayment): string {
   const status = statusOf(p)
   if (status === 'refunded' && p.amount_refunded < p.amount) return 'Rambursată parțial'
-  if (p.deposit_amount && p.enrollment_status === 'CANCELLED' && status === 'cash') return 'Înscriere anulată'
+  if (status === 'pending' && p.enrollment_status === 'CANCELLED') return 'Înscriere anulată'
   if (status === 'cash' && p.deposit_amount)
     return p.deposit_paid_at ? 'Sold de încasat' : 'Avans de încasat'
   return STATUS_LABEL[status]
@@ -198,7 +206,7 @@ export function paymentTotals(payments: AdminPayment[]): PaymentTotals {
       totals.collected += p.amount
       totals.collectedCount += 1
     }
-    if (p.status === 'PENDING' && p.method === 'CASH' && p.balance_amount !== 0) {
+    if (statusOf(p) === 'cash') {
       totals.cashPending += p.balance_amount ?? p.amount
       totals.cashPendingCount += 1
     }
