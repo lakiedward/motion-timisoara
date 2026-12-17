@@ -233,7 +233,40 @@ describe('opt-out and account isolation', () => {
     expect(f.saved()).toEqual({ binding: null, pendingDisableUserId: userA })
     expect(f.coordinator.getSnapshot().pendingDisable).toBe(true)
     expect(f.coordinator.getSnapshot().error).toContain('Nu am putut opri')
-    expect(f.deps.setEnabled).toHaveBeenCalledTimes(1)
+    expect(f.deps.setEnabled).toHaveBeenLastCalledWith(active, false)
+  })
+
+  it('attempts account opt-out before local work settles', async () => {
+    const slow = deferred<void>()
+    f.deps.write.mockReturnValueOnce(slow.promise)
+    const disabling = f.coordinator.disable(userA)
+    await vi.waitFor(() => expect(f.deps.setEnabled).toHaveBeenCalledExactlyOnceWith(active, false))
+    slow.reject(new Error('storage'))
+    await disabling
+    expect(f.coordinator.getSnapshot()).toMatchObject({ status: 'error', pendingDisable: true })
+  })
+
+  it('retries the server even when pending local cleanup fails', async () => {
+    f.seed({ binding: null, pendingDisableUserId: userA })
+    f.deps.clear.mockRejectedValue(new Error('cleanup'))
+    await f.coordinator.restore(userA)
+    expect(f.deps.setEnabled).toHaveBeenCalledExactlyOnceWith(active, false)
+    expect(f.coordinator.getSnapshot().pendingDisable).toBe(true)
+  })
+
+  it('does not transfer a pending opt-out to another session', async () => {
+    const other = { userId: userB, sessionId: 'other', accessToken: 'test-b' }
+    const server = deferred<void>()
+    f.deps.setEnabled.mockReturnValueOnce(server.promise)
+    const disabling = f.coordinator.disable(userA)
+    await vi.waitFor(() => expect(f.deps.setEnabled).toHaveBeenCalledWith(active, false))
+    f.deps.session.mockResolvedValue(other)
+    const switching = f.coordinator.restore(userB)
+    server.reject(new Error('offline'))
+    await Promise.all([disabling, switching])
+    expect(f.deps.setEnabled).toHaveBeenCalledExactlyOnceWith(active, false)
+    expect(f.saved().pendingDisableUserId).toBe(userA)
+    expect(f.coordinator.getSnapshot()).toMatchObject({ pendingDisable: false, error: null })
   })
 
   it('persists opt-out before waiting for an unrelated in-flight network request', async () => {

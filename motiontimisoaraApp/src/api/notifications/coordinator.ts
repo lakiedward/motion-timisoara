@@ -177,9 +177,9 @@ export function createPushCoordinator(deps: PushDependencies) {
         const stored = await deps.read()
         assertCurrent(expected)
         if (stored.pendingDisableUserId === nextUserId) {
-          await deps.clear()
-          assertCurrent(expected)
+          const cleanup = localAttempt(() => deps.clear())
           await deps.setEnabled(active, false)
+          if (!(await cleanup)) throw new Error('Pending push cleanup')
           assertCurrent(expected)
           await deps.write({ ...EMPTY_PUSH_STATE })
           assertCurrent(expected)
@@ -267,33 +267,41 @@ export function createPushCoordinator(deps: PushDependencies) {
     })
   }
 
+  // Start immediately, including when a platform adapter throws synchronously.
+  async function localAttempt(action: () => Promise<void>) {
+    try {
+      await action()
+      return true
+    } catch {
+      return false
+    }
+  }
+
   function disable(nextUserId: string) {
     const expected = ++version
     userId = nextUserId
     revokeBindings()
     binding = null
     publish({ status: 'disabled', busy: true, error: null, pendingDisable: true })
-    const savingIntent = deps.write({ binding: null, pendingDisableUserId: nextUserId })
-    const clearing = deps.clear()
-    void savingIntent.catch(() => undefined)
-    void clearing.catch(() => undefined)
+    const local = Promise.all([
+      localAttempt(() => deps.write({ binding: null, pendingDisableUserId: nextUserId })),
+      localAttempt(() => deps.clear()),
+    ])
     return serialize(async () => {
       try {
         assertCurrent(expected)
-        await savingIntent
-        assertCurrent(expected)
-        await clearing
-        assertCurrent(expected)
         const active = await deps.session(nextUserId)
         assertCurrent(expected)
+        if (active.userId !== nextUserId) throw new Error('Push session mismatch')
         session = active
         await deps.setEnabled(active, false)
+        if (!(await local).every(Boolean)) throw new Error('Pending push cleanup')
         assertCurrent(expected)
         await deps.write({ ...EMPTY_PUSH_STATE })
         assertCurrent(expected)
         publish({ status: 'disabled', busy: false, error: null, pendingDisable: false })
       } catch {
-        await fail(expected, true)
+        if (current(expected)) await fail(expected, true)
       }
     })
   }
