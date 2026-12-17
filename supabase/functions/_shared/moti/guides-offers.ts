@@ -292,7 +292,7 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
       "Avansul se aplică doar tarifelor pozitive. Procentul se calculează separat pentru fiecare copil sau adult, la tariful propriu. Participanții gratuiți nu plătesc avans.",
       "Apasă „Continuă”, verifică datele și apasă „Salvează”. Pentru a renunța la avans alege „Fără avans”. Modificările se aplică doar înscrierilor noi.",
       "Pentru o sumă pozitivă în numerar, părintele apasă „Înscriere cu obligație de plată”. Dacă totul e gratuit, apasă „Finalizează”.",
-      "La înscrierea cu avans apare „Cerere înregistrată. Plătește avansul organizatorului.”",
+      "La înscrierea cu avans apare „Locul este rezervat. Plătește avansul în numerar organizatorului.” Înscrierea devine activă după confirmarea plății integrale.",
       "Pentru a relua plata cu cardul, debifează participanții cu avans. Îi poți înscrie separat.",
       "„Modifică selecția” duce la prima bifă „Cu avans”, fără să o schimbe. Părintele debifează manual, apoi reia plata anterioară pentru copil sau adult.",
     ],

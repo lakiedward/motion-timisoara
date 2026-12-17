@@ -34,8 +34,12 @@ Deno.test("Camp deposits separate setup, cash installments and full payment", ()
     const steps = guide("camp-installments")?.steps.join(" ") ?? "";
     assert(steps.includes("Confirmă avansul · [sumă]"));
     assert(steps.includes("Confirmă restul · [sumă]"));
-    assert(!steps.includes("rezervat"));
-    assert(steps.includes("Avans confirmat. Confirmă restul după ce îl primești."));
+    assert(setup.includes("Locul este rezervat. Plătește avansul în numerar organizatorului."));
+    assert(steps.includes("Locul se rezervă la înscriere."));
+    assert(steps.includes("Avans confirmat. Locul rămâne rezervat. Confirmă restul după ce îl primești."));
+    for (const text of [setup, steps]) {
+      assert(text.includes("Înscrierea devine activă după confirmarea plății integrale."));
+    }
     assert(guide("cash-confirm")?.answer.includes("pentru plata integrală"));
   }
 });
