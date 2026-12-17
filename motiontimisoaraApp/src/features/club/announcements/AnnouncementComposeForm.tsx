@@ -103,7 +103,10 @@ export default function AnnouncementComposeForm({
     <Card className="mb-6">
       <CardHeader>
         <CardTitle className="font-display text-lg">Anunț nou</CardTitle>
-        <CardDescription>Ajunge la părinți în aplicație și ca notificare.</CardDescription>
+        <CardDescription>
+          Părinții văd mesajul în „Anunțuri”. Pentru a-i anunța pe web că s-a schimbat ora, modifică
+          programul în Motion.
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <form

@@ -123,7 +123,7 @@ export function AnnouncementEditForm({ anunt, onSaved, onCancel }: Props) {
       </div>
       <p className="text-muted-foreground text-xs">
         {scheduleState(anunt) === 'scheduled'
-          ? 'Părinții văd anunțul și primesc notificarea la data publicării.'
+          ? 'Părinții văd anunțul la data publicării, fără notificare web.'
           : 'Părinții văd textul nou imediat. Nu primesc o notificare nouă.'}
       </p>
     </form>

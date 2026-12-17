@@ -227,7 +227,9 @@ it('shows a compact dashboard prompt with service consent and the activation but
   mocks.web = true
   mount(true)
   const region = await screen.findByRole('region', { name: 'Notificări în browser' })
-  expect(region).toHaveTextContent(/program, înscrieri, plăți/)
+  expect(region).toHaveTextContent(/program, înscrieri, plăți, prezență și păreri/)
+  expect(region).toHaveTextContent('Mesajele scrise de organizatori rămân în «Anunțuri».')
+  expect(region).toHaveTextContent('când organizatorul modifică programul în Motion.')
   expect(region).toHaveTextContent(/Mesajul este generic/)
   expect(region).toHaveTextContent(/poți opri alertele/)
   expect(region).toContainElement(screen.getByRole('heading', { level: 2 }))

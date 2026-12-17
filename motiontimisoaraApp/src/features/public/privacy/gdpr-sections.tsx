@@ -376,8 +376,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
         </p>
         <ul className={listClass}>
           <li>
-            ca părinte, actualizări despre înscrieri, anulări, program, anunțuri, prezență, ședințe
-            rămase, plăți și rambursări sau invitații de a lăsa o părere
+            ca părinte, actualizări despre înscrieri, anulări, program, prezență, ședințe rămase,
+            plăți și rambursări sau invitații de a lăsa o părere
           </li>
           <li>ca antrenor, actualizări despre înscrieri, retrageri și păreri</li>
           <li>

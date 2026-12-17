@@ -369,13 +369,15 @@ function WebNotice() {
     ADMIN: 'cluburile care așteaptă aprobarea',
     COACH: 'înscrieri, retrageri și păreri',
     CLUB: 'înscrieri, retrageri și schimbări în echipa de antrenori',
-    PARENT: 'program, înscrieri, plăți, prezență, anunțuri și păreri',
+    PARENT: 'program, înscrieri, plăți, prezență și păreri',
   }
   if (!user) return null
   return (
     <p className="text-muted-foreground text-sm">
       Notificări de serviciu opționale despre {webEvents[user.role]}. Mesajul este generic. Vezi
       detaliile și poți opri alertele oricând din centrul de notificări.
+      {user.role === 'PARENT' &&
+        ' Mesajele scrise de organizatori rămân în «Anunțuri». Primești notificări despre schimbarea orei când organizatorul modifică programul în Motion.'}
     </p>
   )
 }
