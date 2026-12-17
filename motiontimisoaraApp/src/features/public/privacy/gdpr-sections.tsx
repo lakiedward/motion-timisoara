@@ -1,3 +1,8 @@
+import {
+  separateAccess,
+  inboxScope,
+  inboxFields,
+} from '@/components/connected-assistants/inbox-notice'
 import { Link } from 'react-router-dom'
 import {
   Archive,
@@ -94,8 +99,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
         </li>
         <li>
           <strong>Asistenți AI conectați (pentru antrenori și cluburi):</strong> ce asistent ai
-          conectat, când, și un jurnal cu fiecare modificare făcută de el în contul tău (ce acțiune
-          și asupra cărui element, fără conținut).
+          conectat, când, și un jurnal fără conținutul modificărilor făcute de el în contul tău.
+          Jurnalul arată ce acțiune a făcut și asupra cărui element, dacă este înregistrat. La
+          marcarea notificărilor, jurnalul nu păstrează identificatorul notificării.
         </li>
         <li>
           <strong>Date tehnice:</strong> adresa IP la vizitarea site-ului, identificatorul
@@ -188,9 +194,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
           </li>
           <li>
             Dacă un antrenor sau club își conectează un asistent AI, acesta poate vedea, pentru
-            copiii înscriși la ofertele lui: numele, vârsta sau data nașterii, prezența, ședințele
-            rămase și, la plățile cash, suma și starea plății. Nu vede datele de sănătate,
-            contactele de urgență, datele părinților sau pozele de profil ale copiilor.
+            copiii înscriși la ofertele lui: numele, vârsta, prezența, ședințele rămase și, la
+            plățile cash, suma și starea plății. Nu vede datele de sănătate, contactele de urgență,
+            datele părinților sau pozele de profil ale copiilor.
           </li>
         </ul>
       </>
@@ -246,10 +252,14 @@ export const GDPR_SECTIONS: LegalSection[] = [
           <li>
             <strong>Asistentul AI ales de tine:</strong> dacă un antrenor sau club își conectează un
             asistent AI (de exemplu ChatGPT sau Claude), acel asistent primește datele contului de
-            care are nevoie pentru ce îi ceri, inclusiv numele, vârsta sau data nașterii și prezența
-            copiilor înscriși la ofertele acelui antrenor sau club. Furnizorul asistentului e ales
-            de antrenor sau club și prelucrează datele după contractul lui cu acesta. Accesul se
-            poate opri oricând din profilul de antrenor sau club, la „Asistenți conectați”.
+            care are nevoie pentru ce îi ceri, inclusiv numele, vârsta și prezența copiilor înscriși
+            la ofertele acelui antrenor sau club. Furnizorul asistentului e ales de antrenor sau
+            club și prelucrează datele după contractul lui cu acesta. Accesul se poate opri oricând
+            din profilul de antrenor sau club, la „Asistenți conectați”.
+            <p>
+              {separateAccess} {inboxScope}
+            </p>
+            <p>{inboxFields}</p>
           </li>
         </ul>
         <p>
@@ -305,6 +315,15 @@ export const GDPR_SECTIONS: LegalSection[] = [
           <li>
             <strong>Părerile despre tabere și cursuri:</strong> cât timp ai cont. La ștergerea
             contului se șterg.
+          </li>
+          <li>
+            <strong>Accesul asistenților AI la notificări.</strong> Pentru a verifica permisiunea,
+            păstrăm identificatorii profilului, ai asistentului și ai conectării, rolul tău, data
+            conectării și data autorizării. Ștergem permisiunea când o oprești, când schimbi rolul,
+            când contul este dezactivat sau șters ori când admitem opoziția ta la istoricul
+            notificărilor. Dacă legătura cu asistentul încetează sau este înlocuită, permisiunea
+            veche nu mai funcționează. Ștergem permisiunile rămase fără o conectare valabilă la
+            următoarea curățare, programată din oră în oră.
           </li>
           <li>
             <strong>Jurnalul asistenților AI conectați și jurnalul administratorilor:</strong> cât

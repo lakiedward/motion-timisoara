@@ -1,6 +1,7 @@
 {
   "about": "Coach and club parity registry for the MCP server. Every exported function of the files below needs an entry: tools (the MCP tools that cover it) or excluded (why not). motiontimisoaraApp/src/api/mcp-parity.test.ts enforces it. See docs/superpowers/specs/2026-12-09-mcp-server-antrenori-cluburi.md.",
   "files": [
+    "oauth-grants.ts",
     "coach.ts",
     "club.ts",
     "club-team.ts",
@@ -55,6 +56,15 @@
     "delete_location": "The site only deactivates locations. RLS policy locations_delete, the FK restrictions and the shared-location guard already allow deleting an unused own location."
   },
   "entries": {
+    "oauth-grants.ts#listConnectedAssistants": {
+      "excluded": "Only the account holder may inspect their OAuth connections in the profile. An assistant must not enumerate other assistants."
+    },
+    "oauth-grants.ts#disconnectAssistant": {
+      "excluded": "Only the account holder may revoke an OAuth connection from the profile. Assistants cannot manage connections."
+    },
+    "oauth-grants.ts#assistantInboxAccess": {
+      "excluded": "Only the account holder can grant inbox access explicitly, per assistant and connection. MCP tools must not inspect or change these permissions."
+    },
     "coach.ts#getMyCourses": {
       "tools": [
         "list_courses"
