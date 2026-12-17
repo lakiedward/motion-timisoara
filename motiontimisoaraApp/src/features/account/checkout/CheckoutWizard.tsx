@@ -15,6 +15,7 @@ import {
 import { createChild, getMyChildren } from '@/api/account'
 import { useAuth } from '@/lib/auth-context'
 import { formatRonOffer } from '@/lib/money'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
   CheckoutPaymentMethods,
@@ -523,10 +524,11 @@ export default function CheckoutWizard({
     </p>
   ) : null
 
+  const depositReview = step === 1 && installments
   const primary =
     step < lastStep ? (
       <Button
-        className="w-full sm:w-auto"
+        className={depositReview ? 'max-sm:flex-1' : 'w-full sm:w-auto'}
         size="lg"
         onClick={goNext}
         disabled={!canAdvance}
@@ -578,9 +580,20 @@ export default function CheckoutWizard({
             {stepHeader}
             {body}
           </div>
-          <div className="space-y-3 border-t p-5 sm:px-6">
+          <div
+            className={cn(
+              'space-y-3 border-t p-5 sm:px-6',
+              depositReview &&
+                'max-sm:bg-card max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:space-y-2 max-sm:rounded-b-xl max-sm:p-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]',
+            )}
+          >
             {hintLine}
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div
+              className={cn(
+                'flex gap-2 sm:flex-row sm:items-center sm:justify-between',
+                depositReview ? 'flex-wrap' : 'flex-col-reverse',
+              )}
+            >
               {back ?? <span className="hidden sm:block" />}
               {primary}
             </div>

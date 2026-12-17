@@ -87,6 +87,9 @@ test('camp deposit uses accepted amounts per participant and never starts a card
     await user.click(await screen.findByRole('checkbox', { name }))
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
   expect(screen.getByText('Avans 87,50 lei')).toBeVisible()
+  const next = screen.getByRole('button', { name: 'Continuă' })
+  expect(next.closest('.max-sm\\:sticky')).toHaveClass('max-sm:bottom-0')
+  expect(next).toBeDisabled()
   expect(screen.getByText(/Locul se rezervă la înscriere/)).toHaveTextContent(
     'Locul se rezervă la înscriere. Înscrierea devine activă după confirmarea plății integrale.',
   )
