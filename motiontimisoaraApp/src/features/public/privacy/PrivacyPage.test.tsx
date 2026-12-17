@@ -181,3 +181,10 @@ describe('PrivacyPage v1.4', () => {
     )
   })
 })
+
+it('distinge data nașterii colectată pe site de vârsta transmisă asistentului', () => {
+  renderPage()
+  expect(document.getElementById('date-colectate')).toHaveTextContent('nume, data nașterii')
+  expect(document.body).not.toHaveTextContent('vârsta sau data nașterii')
+  expect(document.body).toHaveTextContent('numele, vârsta și prezența')
+})

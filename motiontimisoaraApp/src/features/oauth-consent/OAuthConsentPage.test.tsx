@@ -102,7 +102,7 @@ test('shows the assistant, the account and what it can do, then approves', async
   expect(screen.getByText('antrenor@example.com')).toBeInTheDocument()
   expect(
     screen.getByText(
-      'Poate vedea și modifica datele din următoarele secțiuni ale contului tău de antrenor: cursuri, tabere, locații, anunțuri, prezență și plăți cash. Vede numele, vârsta sau data nașterii și prezența copiilor înscriși la ofertele tale. Aceste date ajung la furnizorul asistentului ales de tine. Nu vede datele de sănătate și contactele părinților. Poți opri accesul oricând din profilul tău, la „Asistenți conectați”.',
+      'Poate vedea și modifica datele din următoarele secțiuni ale contului tău de antrenor: cursuri, tabere, locații, anunțuri, prezență și plăți cash. Vede numele, vârsta și prezența copiilor înscriși la ofertele tale. Aceste date ajung la furnizorul asistentului ales de tine. Nu vede datele de sănătate și contactele părinților. Poți opri accesul oricând din profilul tău, la „Asistenți conectați”.',
     ),
   ).toBeInTheDocument()
 
