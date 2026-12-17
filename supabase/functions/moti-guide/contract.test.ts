@@ -18,6 +18,32 @@ import {
 import { guidesForRole, MOTI_GUIDES } from "../_shared/moti/catalog.ts";
 import { isSensitiveQuestion } from "./person.ts";
 
+Deno.test("Camp deposits separate setup, cash installments and full payment", () => {
+  for (const role of ["COACH", "CLUB"] as const) {
+    const guide = (key: string) => guidesForRole(role).find((g) => g.id.endsWith("." + key));
+    const setup = guide("camp-deposit")?.steps.join(" ") ?? "";
+    assert(setup.includes("„Editează tabăra”") && setup.includes("„Categorii și costuri”"));
+    assert(setup.includes("adult, la tariful propriu"));
+    assert(setup.includes("o sumă pozitivă în numerar"));
+    assert(setup.includes("debifează participanții cu avans"));
+    assert(setup.includes("„Modifică selecția” duce la prima bifă „Cu avans”, fără să o schimbe"));
+    assert(setup.includes("Participanții gratuiți nu plătesc avans"));
+    assert(guide("camp-deposit")?.answer.includes("doar cash"));
+    assert(guide("camp-installments")?.answer.includes("Confirmă avansul"));
+    assert(guide("camp-installments")?.answer.includes("Confirmă restul"));
+    const steps = guide("camp-installments")?.steps.join(" ") ?? "";
+    assert(steps.includes("Confirmă avansul · [sumă]"));
+    assert(steps.includes("Confirmă restul · [sumă]"));
+    assert(setup.includes("Locul este rezervat. Plătește avansul în numerar organizatorului."));
+    assert(steps.includes("Locul se rezervă la înscriere."));
+    assert(steps.includes("Avans confirmat. Locul rămâne rezervat. Confirmă restul după ce îl primești."));
+    for (const text of [setup, steps]) {
+      assert(text.includes("Înscrierea devine activă după confirmarea plății integrale."));
+    }
+    assert(guide("cash-confirm")?.answer.includes("pentru plata integrală"));
+  }
+});
+
 const clubGuides: GuideForModel[] = [
   {
     id: "club-location-new",
