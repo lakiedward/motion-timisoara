@@ -131,6 +131,10 @@ describe.each([coach, club])('Web notifications for $role', (context) => {
     ['Ce înseamnă clopoțelul?', 'notifications'],
     ['Cum marchez o notificare ca citită?', 'notifications'],
     ['Cum marchez toate notificările ca citite?', 'notifications'],
+    ['Cum marchez toate notificările ca citite în browser?', 'notifications'],
+    ['În browser cum marchez o notificare ca citită?', 'notifications'],
+    ['Cum citesc notificările în browser?', 'notifications'],
+    ['Cum opresc alertele din browser?', 'browser-alerts'],
     ['Marchează toate ca citite', 'notifications'],
     ['Cum activez alertele în browser?', 'browser-alerts'],
     ['Cum dezactivez notificările?', 'browser-alerts'],
@@ -141,6 +145,19 @@ describe.each([coach, club])('Web notifications for $role', (context) => {
     const ask = vi.fn().mockResolvedValue({ status: 'unavailable' })
     const answer = await answerWith(question, context, ask)
     expect(ids(answer)).toEqual([context.role.toLowerCase() + '.' + key])
+    expect(ask).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    'Cum opresc accesul asistentului la notificări?',
+    'Cum dau asistentului acces la notificări?',
+    'Cum retrag accesul asistentului la notificări în browser?',
+  ])('%s never opens the personal inbox or browser settings', async (question) => {
+    const ask = vi.fn().mockResolvedValue({ status: 'unavailable' })
+    const answer = await answerWith(question, context, ask)
+    const portal = context.role.toLowerCase()
+    expect(ids(answer)).not.toContain(portal + '.browser-alerts')
+    expect(ids(answer)).not.toContain(portal + '.notifications')
     expect(ask).not.toHaveBeenCalled()
   })
 

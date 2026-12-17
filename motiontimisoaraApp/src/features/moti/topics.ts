@@ -72,6 +72,10 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
     /\b(notificar\w*|clopotel\w*|alert[ae]\w*|marche(?:z|aza) (?:pe )?toate ca citite)\b/.test(q) &&
     !/\b(sms|whatsapp|email|trimit\w*|expediez|anunt\w*)\b/.test(q)
   ) {
+    // A connected assistant's access is not a browser permission.
+    if (/\b(asistent\w*|mcp)\b/.test(q)) return { kind: 'none' }
+    // The browser can also be the place where someone reads the inbox.
+    if (/\b(ca citit[ae]|citesc|citeste|marche\w*)\b/.test(q)) return open('notifications')
     const settings =
       /\b(activez|activare\w*|dezactiv\w*|opr\w*|porn\w*|setari\w*|configur\w*|browser\w*|push|permis\w*|alert[ae]\w*)\b/
     return open(settings.test(q) ? 'browser-alerts' : 'notifications')
