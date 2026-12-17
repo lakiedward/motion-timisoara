@@ -101,8 +101,8 @@ export function AnnouncementEditForm({ anunt, onSaved, onCancel }: Props) {
         disabled={save.isPending}
       />
 
-      <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1.5 sm:w-56">
+      <div className="contents sm:flex sm:items-end sm:justify-between sm:gap-4">
+        <div className="space-y-1.5 max-sm:mb-3 sm:w-56">
           <Label htmlFor={ids.priority}>Prioritate</Label>
           <FormSelectMenu
             control={control}
@@ -112,7 +112,7 @@ export function AnnouncementEditForm({ anunt, onSaved, onCancel }: Props) {
             options={PRIORITY_OPTIONS}
           />
         </div>
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <div className="flex gap-2 max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-2 max-sm:border-t max-sm:bg-card max-sm:p-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-sm:[&>button]:min-h-touch-target max-sm:[&>button]:flex-1">
           <Button type="button" variant="outline" disabled={save.isPending} onClick={onCancel}>
             Anulează
           </Button>
