@@ -165,12 +165,17 @@ describe('PrivacyPage v1.5', () => {
       'Dreptul tău la opoziție',
     )
     expect(document.getElementById('opozitie-notificari')).toHaveTextContent(
-      'Cererea singură nu reactivează istoricul',
+      'Cererea singură nu reactivează istoricul. Dacă reluăm istoricul la cererea ta, vor apărea doar notificări pentru evenimente noi.',
+    )
+    expect(document.getElementById('opozitie-notificari')).toHaveTextContent(
+      'Păstrăm acest identificator pentru a ne îndeplini obligația legală de a respecta opoziția ta (art. 6 alin. 1 lit. c și art. 21 din RGPD).',
     )
     expect(document.getElementById('centru-notificari')).toHaveTextContent(
       '30 de zile de la creare',
     )
-    expect(document.getElementById('alerte-browser')).toHaveTextContent('Dezactivează notificările')
+    expect(document.getElementById('alerte-browser')).toHaveTextContent(
+      '„Notificări”, apoi „Setări de notificare”. Apasă „Dezactivează notificările”',
+    )
     expect(document.getElementById('alerte-browser')).toHaveTextContent('cerem o activare nouă')
     expect(document.getElementById('livrare-alerte')).toHaveTextContent('Mozilla')
     expect(document.getElementById('cookie-uri')).toHaveTextContent(

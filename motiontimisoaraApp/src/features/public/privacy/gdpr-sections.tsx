@@ -433,8 +433,10 @@ export const GDPR_SECTIONS: LegalSection[] = [
         <p>
           Păstrăm pe această listă doar identificatorul profilului, până la ștergerea contului sau
           până când punem în aplicare o cerere expresă de reluare, dacă aceasta intervine mai
-          devreme. Cererea singură nu reactivează istoricul. Reluarea se face separat, fără import
-          retroactiv. Pentru alertele web este necesar un acord nou.
+          devreme. Păstrăm acest identificator pentru a ne îndeplini obligația legală de a respecta
+          opoziția ta (art. 6 alin. 1 lit. c și art. 21 din RGPD). Cererea singură nu reactivează
+          istoricul. Dacă reluăm istoricul la cererea ta, vor apărea doar notificări pentru
+          evenimente noi. Pentru alertele web este necesar un acord nou.
         </p>
       </>
     ),
@@ -458,11 +460,12 @@ export const GDPR_SECTIONS: LegalSection[] = [
           momentul și rezultatul lor, inclusiv eventuale coduri de eroare.
         </p>
         <p>
-          Poți retrage acordul oricând, fără să pierzi accesul la centru. În Motion, „Dezactivează
-          notificările” oprește alertele contului pe toate dispozitivele. În setările browserului
-          poți bloca notificările site-ului doar în acel browser. Retragerea nu afectează
-          prelucrarea anterioară. O alertă deja transmisă poate rămâne vizibilă. Pe un dispozitiv
-          comun, deconectează-te după utilizare și închide alertele afișate.
+          Poți retrage acordul oricând, fără să pierzi accesul la centru. În Motion, deschide
+          „Notificări”, apoi „Setări de notificare”. Apasă „Dezactivează notificările” pentru a opri
+          alertele contului pe toate dispozitivele. În setările browserului poți bloca notificările
+          site-ului doar în acel browser. Retragerea nu afectează prelucrarea anterioară. O alertă
+          deja transmisă poate rămâne vizibilă. Pe un dispozitiv comun, deconectează-te după
+          utilizare și închide alertele afișate.
         </p>
         <p>
           Păstrăm preferința curentă până o schimbi sau ștergi contul. Când revocăm asocierea cu
