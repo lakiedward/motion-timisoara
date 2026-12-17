@@ -120,7 +120,7 @@ test('EUR citește cursul BNR, iar verificarea arată componentele și totalul',
   expect(screen.getAllByText('Cazare').length).toBeGreaterThan(0)
   expect(screen.getByText('Masă')).toBeInTheDocument()
   expect(screen.getByText('123,45 EUR')).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Creează tabăra' }))
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() => expect(saveCampOffer).toHaveBeenCalled())
   expect(vi.mocked(saveCampOffer).mock.calls[0][1]).toBe(0)
   expect(vi.mocked(saveCampOffer).mock.calls[0][2]).toEqual([])

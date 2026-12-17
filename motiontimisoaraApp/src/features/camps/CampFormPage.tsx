@@ -319,7 +319,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
     } catch (e) {
       if (!eEditare && e instanceof CampDeletedError && rollbackCampId.current === newCampId) {
         setNewCampId(crypto.randomUUID())
-        toast.error('Salvarea anterioară a fost anulată. Apasă din nou pe „Creează tabăra”.')
+        toast.error('Salvarea anterioară a fost anulată. Apasă din nou pe „Salvează”.')
         return
       }
       const mesaj = e instanceof Error ? e.message : ''
@@ -534,11 +534,14 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
               ? 'Se salvează…'
               : step < 2
                 ? 'Continuă'
-                : eEditare
-                  ? 'Salvează tabăra'
-                  : 'Creează tabăra'}
+                : 'Salvează'}
           </Button>
           {id && tabara && <OfferDeleteAction table="camps" id={id} listPath={baza} disabled={isSubmitting} />}
+          {step === 2 && (
+            <Button type="button" variant="outline" disabled={isSubmitting} onClick={() => navigate(baza)}>
+              Anulează
+            </Button>
+          )}
         </div>
       </form>
     </div>

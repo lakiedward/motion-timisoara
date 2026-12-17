@@ -258,12 +258,12 @@ export default function CompetitionFormPage({ baza }: { baza: CompetitionPortalB
           >
             {isSubmitting ? 'Se salvează…' : 'Salvează'}
           </Button>
-          <Button type="button" variant="outline" asChild>
-            <Link to={baza}>Anulează</Link>
-          </Button>
           {id && existent.data && (
             <OfferDeleteAction table="competitions" id={id} listPath={baza} disabled={isSubmitting} />
           )}
+          <Button type="button" variant="outline" asChild>
+            <Link to={baza}>Anulează</Link>
+          </Button>
         </div>
       </form>
       {id && (
