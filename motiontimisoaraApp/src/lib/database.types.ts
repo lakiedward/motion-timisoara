@@ -3768,6 +3768,7 @@ enrollment_monthly_packages: {
           card_last4: string | null
           created_at: string
           currency: string
+          first_failed_at: string | null
           hosted_invoice_url: string | null
           id: string
           paid_at: string | null
@@ -3792,6 +3793,7 @@ enrollment_monthly_packages: {
           card_last4?: string | null
           created_at?: string
           currency?: string
+          first_failed_at?: string | null
           hosted_invoice_url?: string | null
           id?: string
           paid_at?: string | null
@@ -3816,6 +3818,7 @@ enrollment_monthly_packages: {
           card_last4?: string | null
           created_at?: string
           currency?: string
+          first_failed_at?: string | null
           hosted_invoice_url?: string | null
           id?: string
           paid_at?: string | null

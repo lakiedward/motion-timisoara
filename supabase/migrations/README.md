@@ -538,7 +538,7 @@ deletes a row left with no field. Real text is unchanged and a second run change
 
 00198_service_history_only.sql (pending). Release 00194–00198 as one transaction before enabling the UI, with dispatch-push suspended and running imports drained. The pending 00194 filters even the first batch. For existing installs pause notification-import before upgrade, apply 00198 after 00197 and resume imports only after commit. Keep web off. Only parent course/camp publication notices and their derived web queues are removed. Android and original events are unchanged. Test with supabase/tests/inbox/run.ps1.
 
-00200_subscription_cancellation_time.sql (pending, independent of 00199). Apply before deploying send-subscription-emails. Records entry into cancellation for email eligibility. Existing cancellations stay undated and excluded. Test with supabase/tests/inbox/run.ps1. Set SUBSCRIPTION_EMAILS_LIVE_FROM to the actual UTC cutover (YYYY-MM-DDTHH:mm:ss.sssZ) before live processing.
+00200_subscription_cancellation_time.sql (pending, independent of 00199). Apply before deploying send-subscription-emails. Records entry into cancellation for email eligibility. Records the first local FAILED invoice status independently of invoice creation. Existing cancellations and failures stay undated and excluded. Test with supabase/tests/inbox/run.ps1. Set SUBSCRIPTION_EMAILS_LIVE_FROM to the actual UTC cutover (YYYY-MM-DDTHH:mm:ss.sssZ) before live processing.
 
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a

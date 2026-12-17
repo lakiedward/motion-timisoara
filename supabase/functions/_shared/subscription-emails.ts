@@ -33,7 +33,7 @@ export interface EmailInvoice {
   hosted_invoice_url: string | null;
   period_end: string | null;
   paid_at: string | null;
-  created_at: string;
+  first_failed_at: string | null;
   updated_at: string;
 }
 
@@ -151,10 +151,10 @@ function endedEmail(subscription: EmailSubscription, settings: EmailSettings, no
 function invoiceEmail(invoice: EmailInvoice, now: Date): DueEmail | null {
   if (!invoice.subscription_id) return null;
   if (invoice.status === "FAILED") {
-    // A failed invoice is inserted on first failure. Further upserts must not restart the window.
-    const age = now.getTime() - time(invoice.created_at);
+    // Use the first locally recorded failure, not the invoice creation time. Further upserts must not restart the window.
+    const age = now.getTime() - time(invoice.first_failed_at);
     if (!(age >= 0 && age <= EVENT_LOOKBACK_MS)) return null;
-    return { kind: "PAYMENT_FAILED", subscriptionId: invoice.subscription_id, dedupeKey: `failed:${invoice.stripe_invoice_id}`, date: invoice.created_at, invoice };
+    return { kind: "PAYMENT_FAILED", subscriptionId: invoice.subscription_id, dedupeKey: `failed:${invoice.stripe_invoice_id}`, date: invoice.first_failed_at, invoice };
   }
   if (invoice.status === "PAID" && invoice.amount > 0 && invoice.paid_at) {
     if (now.getTime() - time(invoice.paid_at) > EVENT_LOOKBACK_MS) return null;

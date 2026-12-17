@@ -29,7 +29,7 @@ export function supabaseEmailStore(db: SupabaseClient): EmailStore {
 
     async invoices(since) {
       const { data, error } = await db.from("subscription_invoices").select(
-        "stripe_invoice_id,subscription_id,status,amount,currency,hosted_invoice_url,period_end,paid_at,created_at,updated_at",
+        "stripe_invoice_id,subscription_id,status,amount,currency,hosted_invoice_url,period_end,paid_at,first_failed_at,updated_at",
       ).gte("updated_at", since).in("status", ["PAID", "FAILED"]);
       fail("subscription_invoices", error);
       return (data ?? []) as EmailInvoice[];

@@ -55,7 +55,7 @@ function invoice(patch: Partial<EmailInvoice>): EmailInvoice {
     hosted_invoice_url: null,
     period_end: day(30),
     paid_at: day(-1),
-    created_at: day(-1),
+    first_failed_at: day(-1),
     updated_at: day(-1),
     ...patch,
   };
@@ -323,7 +323,7 @@ Deno.test("live preserves current billing notices and retries only failed delive
   ], "a@example.org");
   store.invoices = () => Promise.resolve([
     invoice({ paid_at: day(0), updated_at: day(0) }),
-    invoice({ stripe_invoice_id: "fail", status: "FAILED", created_at: day(0), updated_at: day(0) }),
+    invoice({ stripe_invoice_id: "fail", status: "FAILED", first_failed_at: day(0), updated_at: day(0) }),
   ]);
   let calls = 0;
   const opts = {
@@ -337,6 +337,22 @@ Deno.test("live preserves current billing notices and retries only failed delive
   const retry = await runSubscriptionEmails(opts);
   const repeat = await runSubscriptionEmails(opts);
   assertEquals([first.sent, first.failed, retry.sent, repeat.sent, log.size], [3, 1, 1, 0, 4], "one retry");
+});
+
+Deno.test("first failure crosses cutover independently of invoice creation and rewrites", async () => {
+  const minute = (n: number) => new Date(NOW.getTime() + n * 60000).toISOString();
+  const { store, log } = memoryStore([sub({ status: "active" })], "a@example.org");
+  const rows = [minute(1), minute(-1), null].map((first_failed_at, i) => ({
+    ...invoice({ status: "FAILED", stripe_invoice_id: "inv" + i, paid_at: null, first_failed_at }),
+    created_at: minute(-1), updated_at: minute(2),
+  }));
+  store.invoices = () => Promise.resolve(rows);
+  const opts = { store, liveFrom: minute(0), now: new Date(minute(3)), mode: "live" as const,
+    allowed: new Set<string>(), siteUrl: "https://example.org",
+    sender: { send: () => Promise.resolve({ id: "mock" }) } };
+  assertEquals((await runSubscriptionEmails(opts)).sent, 1, "new failure");
+  assertEquals([...log.keys()], ["failed:inv0"], "old and undated excluded");
+  assertEquals((await runSubscriptionEmails(opts)).sent, 0, "no repeat");
 });
 
 Deno.test("only stale pending end emails can be reclaimed within the attempt cap", async () => {

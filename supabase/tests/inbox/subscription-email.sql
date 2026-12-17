@@ -22,4 +22,14 @@ BEGIN
  UPDATE public.subscriptions SET status='active',cancel_at_period_end=false WHERE id=md5('legacy')::uuid;
  ASSERT (SELECT cancellation_recorded_at IS NULL FROM public.subscriptions WHERE id=md5('legacy')::uuid);
 END $$;
+INSERT INTO public.subscription_invoices(subscriber_type,stripe_invoice_id,status,amount,created_at)
+VALUES ('COACH','in_TestFail','FAILED',100,now()-interval '1 day');
+DO $$
+DECLARE stamp timestamptz;
+BEGIN
+ SELECT first_failed_at INTO stamp FROM public.subscription_invoices WHERE stripe_invoice_id='in_TestFail';
+ ASSERT stamp >= transaction_timestamp();
+ UPDATE public.subscription_invoices SET first_failed_at=created_at,status='FAILED' WHERE stripe_invoice_id='in_TestFail';
+ ASSERT (SELECT first_failed_at=stamp FROM public.subscription_invoices WHERE stripe_invoice_id='in_TestFail');
+END $$;
 ROLLBACK;
