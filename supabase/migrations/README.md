@@ -530,6 +530,8 @@ deletes a row left with no field. Real text is unchanged and a second run change
 
 00194_notification_events.sql (pending). After 00193. Service events and minute import of due push sources, independent of devices. Test with supabase/tests/inbox/run.ps1.
 
+00195_notification_web.sql (pending). After 00194. Generic web pushes for enabled devices only. Deploy dispatch-push and the common UI with this migration. Test with supabase/tests/inbox/run.ps1.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

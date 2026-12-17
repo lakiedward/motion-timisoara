@@ -53,7 +53,8 @@ export const pushNotifications = createPushCoordinator({
     queryClient.setQueryData(['push-preferences', session.userId, session.sessionId], result)
     return result
   },
-  register: (session, device) => registerPushDevice(session, device, web ? 'web' : 'android'),
+  register: (session, device, explicit) =>
+    registerPushDevice(session, device, web ? (explicit ? 'web-inbox-v1' : 'web') : 'android'),
   revoke: revokePushDevice,
   configure: (input) => (web ? configureWebPush(input) : MotionPush.configure(input)),
   clear: web ? clearWebPush : clearNativePush,
@@ -68,11 +69,14 @@ export async function clearPushBeforeSignOut() {
   if (supportsPush()) await pushNotifications.clearForSignOut()
 }
 
-async function isParentProfile(userId: string) {
+async function isPushProfile(userId: string) {
   const { data, error } = await supabase.rpc('my_profile')
   if (error || !data) return false
   return data.some(
-    (profile) => profile.id === userId && profile.role === 'PARENT' && profile.enabled,
+    (profile) =>
+      profile.id === userId &&
+      (profile.role === 'PARENT' || (web && supportsWebPush())) &&
+      profile.enabled,
   )
 }
 
@@ -86,7 +90,7 @@ export async function authenticateWithPushIsolation<T extends { error: unknown }
     if (result.error) await resume()
     else {
       const { data, error } = await supabase.auth.getSession()
-      if (!error && data.session && (await isParentProfile(data.session.user.id)))
+      if (!error && data.session && (await isPushProfile(data.session.user.id)))
         await pushNotifications.restore(data.session.user.id)
       else await pushNotifications.clearForSignOut()
     }

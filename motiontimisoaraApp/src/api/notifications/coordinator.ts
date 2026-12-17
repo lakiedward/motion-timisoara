@@ -17,6 +17,7 @@ interface PushDependencies {
   register(
     session: PushSession,
     device: { bindingId: string; installationId: string; token: string },
+    explicitConsent?: boolean,
   ): Promise<void>
   revoke(session: PushSession, bindingId: string): Promise<void>
   configure(input: {
@@ -75,13 +76,18 @@ export function createPushCoordinator(deps: PushDependencies) {
     binding = next
   }
 
-  async function configure(active: PushSession, bindingId: string, expected: number) {
+  async function configure(
+    active: PushSession,
+    bindingId: string,
+    expected: number,
+    explicitConsent = false,
+  ) {
     configuring = { session: active, bindingId, version: expected }
     const device = await deps.configure({ bindingId })
     assertCurrent(expected)
     if (device.bindingId !== bindingId || !device.token || !device.installationId)
       throw new Error('Push registration mismatch')
-    await deps.register(active, device)
+    await deps.register(active, device, explicitConsent)
     assertCurrent(expected)
     registeredToken = device.token
     await storeBinding({ userId: active.userId, sessionId: active.sessionId, bindingId }, expected)
@@ -204,7 +210,7 @@ export function createPushCoordinator(deps: PushDependencies) {
         assertCurrent(expected)
         await deps.write({ ...stored, binding: null, pendingDisableUserId: null })
         assertCurrent(expected)
-        await configure(active, deps.uuid(), expected)
+        await configure(active, deps.uuid(), expected, true)
       } catch {
         await fail(expected)
       }

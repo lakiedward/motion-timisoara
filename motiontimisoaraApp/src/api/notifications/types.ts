@@ -27,7 +27,7 @@ export interface PushSnapshot {
 export interface PushPayload {
   eventId: string
   bindingId: string
-  kind: 'announcement' | 'attendance' | 'course' | 'camp' | 'feedback'
+  kind: 'announcement' | 'attendance' | 'course' | 'camp' | 'feedback' | 'inbox'
   entityId: string
   path: string
   title: string

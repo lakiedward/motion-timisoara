@@ -1,7 +1,8 @@
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
-const KINDS = new Set(['announcement', 'attendance', 'course', 'camp', 'feedback'])
+const KINDS = new Set(['announcement', 'attendance', 'course', 'camp', 'feedback', 'inbox'])
 
 function routeFor(item) {
+  if (item.kind === 'inbox') return item.path === '/account/notifications'
   if (item.kind === 'announcement') return item.path === '/account/announcements'
   if (item.kind === 'attendance') return item.path === '/account/attendance'
   if (item.kind === 'course') return item.path === `/cursuri/${item.entityId}`
