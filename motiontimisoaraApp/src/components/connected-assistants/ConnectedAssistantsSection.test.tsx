@@ -63,6 +63,9 @@ test('lists each assistant with its website and connection date', async () => {
   renderSection()
   const rows = await screen.findAllByRole('listitem')
   expect(rows).toHaveLength(2)
+  expect(
+    screen.getByText('Pentru a schimba accesul la notificări, apasă pe starea de lângă asistent.'),
+  ).toBeVisible()
   expect(within(rows[0]).getByText('Script MCP')).toBeInTheDocument()
   expect(rows[0]).toHaveTextContent('conectat din 09.12.2026')
   expect(within(rows[1]).getByText('claude.ai')).toBeInTheDocument()

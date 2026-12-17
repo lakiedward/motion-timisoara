@@ -94,6 +94,7 @@ export default function ConnectedAssistantsSection() {
                 <p>{inboxScope}</p>
                 <p>{inboxFields}</p>
               </details>
+              <p>Pentru a schimba accesul la notificări, apasă pe starea de lângă asistent.</p>
             </div>
             <ul className="divide-y rounded-xl border">
               {assistants.data.map((assistant) => (
