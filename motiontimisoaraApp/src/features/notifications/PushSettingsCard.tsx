@@ -190,7 +190,13 @@ function usePushControls({ confirmOnEnable }: { confirmOnEnable: boolean }) {
     if (!user || (!supportsWebPush() && user.role !== 'PARENT')) return
     if (supportsWebPush()) {
       const gate = client.getQueryState(['web-push-enabled', user.id, user.role])
-      if (gate?.status !== 'success' || gate.data !== true || gate.isInvalidated) return
+      if (
+        gate?.status !== 'success' ||
+        gate.fetchStatus !== 'idle' ||
+        gate.data !== true ||
+        gate.isInvalidated
+      )
+        return
       promptWebPushPermission()
     }
     action.mutate('enable')

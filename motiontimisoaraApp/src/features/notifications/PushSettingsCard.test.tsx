@@ -380,6 +380,36 @@ it.each(['disabled', 'denied', 'error', 'enabled'] as const)(
   },
 )
 
+it('blocks permission during an automatic focus refetch before the server denies access', async () => {
+  mocks.web = true
+  const client = new QueryClient()
+  render(
+    <QueryClientProvider client={client}>
+      <PushSettingsCard />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(await screen.findByText('Configurează alertele'))
+  let finish!: (allowed: boolean) => void
+  mocks.gate.mockImplementationOnce(
+    () =>
+      new Promise<boolean>((resolve) => {
+        finish = resolve
+      }),
+  )
+  const key = ['web-push-enabled', mocks.account, mocks.role]
+  act(() => client.getQueryCache().onFocus())
+  expect(client.getQueryState(key)).toMatchObject({
+    fetchStatus: 'fetching',
+    isInvalidated: false,
+    data: true,
+  })
+  fireEvent.click(screen.getByText('Activează alertele'))
+  finish(false)
+  await screen.findByText(/Activarea alertelor nu este disponibilă/)
+  expect(mocks.prompt).not.toHaveBeenCalled()
+  expect(mocks.enable).not.toHaveBeenCalled()
+})
+
 it('rechecks the server result synchronously if consent is already open', async () => {
   mocks.web = true
   const client = new QueryClient()
