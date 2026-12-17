@@ -1,5 +1,16 @@
 # Migrations
 
+00199_mcp_inbox_access.sql (pending, #585). Apply after 00198 and before the inbox UI and MCP rollout.
+Requires Supabase Auth oauth_consents (id, user_id, client_id, granted_at, revoked_at).
+Existing and new assistants have no inbox access by default. After disclosure in Connected assistants,
+a first-party session can opt in one active OAuth grant for its current profile role. Pass the original
+granted_at timestamp without rounding. Revoke with set_mcp_inbox_access(..., false).
+Role changes, account closure and accepted history objections clear approvals. Revoked or replaced
+OAuth grants no longer match. The existing hourly notification-expiry job removes stale records.
+OAuth sessions must belong to the same user and client, be unexpired and start no earlier than
+the active grant (auth.sessions.id, user_id, oauth_client_id, created_at, not_after). Browser alerts and device permissions remain outside MCP.
+Rollback the Edge Function first. Keep the SQL gate in place to protect direct OAuth calls.
+
 Applied in filename order. `00001`–`00014` were authored here first.
 `00015`–`00019` were applied straight to the remote project and backfilled into git
 on 2026-08-20; their SQL is byte-identical to `supabase_migrations.schema_migrations`

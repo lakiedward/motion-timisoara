@@ -222,7 +222,7 @@ jobs:
         shell: pwsh
         run: ./supabase/tests/run-moti-unconfirmed-calls.ps1
       - name: Verify MCP server for coaches and clubs
-        run: deno test --no-lock --node-modules-dir=none supabase/functions/mcp/mcp.test.ts
+        run: deno test --no-lock --node-modules-dir=none supabase/functions/mcp/
       - name: Type-check MCP server function
         run: deno check --no-lock --node-modules-dir=none supabase/functions/mcp/index.ts
       - name: Verify club registration and ANAF CUI contract

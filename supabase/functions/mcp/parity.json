@@ -45,7 +45,11 @@
     "live-location/transport.ts",
     "moti.ts",
     "feedback/organizer.ts",
-    "feedback/parent.ts"
+    "feedback/parent.ts",
+    "notifications/inbox.ts",
+    "notifications/web.ts",
+    "notifications/backend.ts",
+    "notifications/index.ts"
   ],
   "toolsWithoutSiteFunction": {
     "delete_location": "The site only deactivates locations. RLS policy locations_delete, the FK restrictions and the shared-location guard already allow deleting an unused own location."
@@ -1059,6 +1063,104 @@
     },
     "feedback/parent.ts#getMyFeedbackRoundState": {
       "excluded": "Parent only: the parent answers the feedback form in the app. MCP tools for feedback are out of scope in v1 (spec 2026-12-15-camp-course-feedback)."
+    },
+    "notifications/inbox.ts#listNotifications": {
+      "tools": [
+        "list_notifications"
+      ]
+    },
+    "notifications/inbox.ts#getUnreadCount": {
+      "tools": [
+        "get_notification_unread_count"
+      ]
+    },
+    "notifications/inbox.ts#markNotificationRead": {
+      "tools": [
+        "mark_notification_read"
+      ]
+    },
+    "notifications/inbox.ts#markAllNotificationsRead": {
+      "tools": [
+        "mark_all_notifications_read"
+      ]
+    },
+    "notifications/web.ts#supportsWebPush": {
+      "excluded": "Browser only: web alerts require local browser permissions and device state."
+    },
+    "notifications/web.ts#needsHomeScreenForPush": {
+      "excluded": "Browser only: web alerts require local browser permissions and device state."
+    },
+    "notifications/web.ts#base64UrlToBytes": {
+      "excluded": "Browser only: web alerts require local browser permissions and device state."
+    },
+    "notifications/web.ts#bytesToBase64Url": {
+      "excluded": "Browser only: web alerts require local browser permissions and device state."
+    },
+    "notifications/web.ts#subscriptionToken": {
+      "excluded": "Browser only: web alerts require local browser permissions and device state."
+    },
+    "notifications/web.ts#configureWebPush": {
+      "excluded": "Browser only: web alerts require local browser permissions and device state."
+    },
+    "notifications/web.ts#clearWebPush": {
+      "excluded": "Browser only: web alerts require local browser permissions and device state."
+    },
+    "notifications/web.ts#webPushPermission": {
+      "excluded": "Browser only: web alerts require local browser permissions and device state."
+    },
+    "notifications/web.ts#webPushPermissionGranted": {
+      "excluded": "Browser only: web alerts require local browser permissions and device state."
+    },
+    "notifications/web.ts#promptWebPushPermission": {
+      "excluded": "Browser only: web alerts require local browser permissions and device state."
+    },
+    "notifications/web.ts#requestWebPushPermission": {
+      "excluded": "Browser only: web alerts require local browser permissions and device state."
+    },
+    "notifications/backend.ts#isWebPushEnabled": {
+      "excluded": "App session and device management only. Web alerts require consent in the browser and are never managed by MCP."
+    },
+    "notifications/backend.ts#getPushSession": {
+      "excluded": "App session and device management only. Web alerts require consent in the browser and are never managed by MCP."
+    },
+    "notifications/backend.ts#getPushPreferences": {
+      "excluded": "App session and device management only. Web alerts require consent in the browser and are never managed by MCP."
+    },
+    "notifications/backend.ts#setPushEnabled": {
+      "excluded": "App session and device management only. Web alerts require consent in the browser and are never managed by MCP."
+    },
+    "notifications/backend.ts#registerPushDevice": {
+      "excluded": "App session and device management only. Web alerts require consent in the browser and are never managed by MCP."
+    },
+    "notifications/backend.ts#revokePushDevice": {
+      "excluded": "App session and device management only. Web alerts require consent in the browser and are never managed by MCP."
+    },
+    "notifications/index.ts#supportsPush": {
+      "excluded": "App session and device management only. Web alerts require consent in the browser and are never managed by MCP."
+    },
+    "notifications/index.ts#clearPushBeforeSignOut": {
+      "excluded": "App session and device management only. Web alerts require consent in the browser and are never managed by MCP."
+    },
+    "notifications/index.ts#authenticateWithPushIsolation": {
+      "excluded": "App session and device management only. Web alerts require consent in the browser and are never managed by MCP."
+    },
+    "notifications/index.ts#observePushAuth": {
+      "excluded": "App session and device management only. Web alerts require consent in the browser and are never managed by MCP."
+    },
+    "notifications/index.ts#needsHomeScreenForPush": {
+      "excluded": "App session and device management only. Web alerts require consent in the browser and are never managed by MCP."
+    },
+    "notifications/index.ts#promptWebPushPermission": {
+      "excluded": "App session and device management only. Web alerts require consent in the browser and are never managed by MCP."
+    },
+    "notifications/index.ts#supportsWebPush": {
+      "excluded": "App session and device management only. Web alerts require consent in the browser and are never managed by MCP."
+    },
+    "notifications/index.ts#webPushPermissionGranted": {
+      "excluded": "App session and device management only. Web alerts require consent in the browser and are never managed by MCP."
+    },
+    "notifications/index.ts#isWebPushEnabled": {
+      "excluded": "App session and device management only. Web alerts require consent in the browser and are never managed by MCP."
     }
   }
 }
