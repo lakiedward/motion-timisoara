@@ -129,6 +129,7 @@ describe.each([coach, club])('Web notifications for $role', (context) => {
     'Cum dau asistentului acces la notificari?',
     'Cum opresc accesul asistentului la notificari?',
     'Cum retrag accesul unui asistent la notificări?',
+    'Cum retrag accesul asistentului la notificări în browser?',
     'Cum permit unui asistent să citească notificările?',
     'Ce înseamnă Acces oprit lângă asistent?',
   ])('%s opens the active profile with the service off', async (question) => {

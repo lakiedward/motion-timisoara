@@ -72,7 +72,8 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
   if (
     /\b(asistent\w*|mcp)\b/.test(q) &&
     /\b(notificar\w*|acces (oprit|permis)|asistenti conectati)\b/.test(q) &&
-    !/\b(browser\w*|prezent\w*|absent\w*|sms|whatsapp)\b/.test(q)
+    !/\b(prezent\w*|absent\w*|sms|whatsapp)\b/.test(q) &&
+    (!/\bbrowser\w*\b/.test(q) || /\b(acces\w*|permisiun\w*|autorizar\w*)\b/.test(q))
   )
     return open('assistant-inbox-access')
   if (
