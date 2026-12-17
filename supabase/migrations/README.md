@@ -528,6 +528,8 @@ deletes a row left with no field. Real text is unchanged and a second run change
 
 00193_notification_inbox.sql (pending). Private recipient and current role only. Service history for up to 30 days to cover a monthly course cycle, hourly purge and account cleanup. No push required. Test with supabase/tests/inbox/run.ps1.
 
+00194_notification_events.sql (pending). After 00193. Service events and minute import of due push sources, independent of devices. Test with supabase/tests/inbox/run.ps1.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
