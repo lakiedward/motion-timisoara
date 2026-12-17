@@ -8,9 +8,13 @@ export const CASH_PAYMENTS_QUERY_KEY = ['cash-payments'] as const
 
 export type CashOfferKind = 'COURSE' | 'ACTIVITY' | 'CAMP'
 
-export type CashPayment = Omit<CashPaymentRow, 'kind' | 'sessions' | 'paid_at' | 'status'> & {
+export type CashPayment = Omit<CashPaymentRow, 'kind' | 'sessions' | 'paid_at' | 'deposit_paid_at' | 'deposit_amount' | 'balance_amount' | 'collected_amount' | 'status'> & {
   kind: CashOfferKind
   sessions: number | null
+  deposit_paid_at?: string | null
+  deposit_amount?: number
+  collected_amount?: number
+  balance_amount?: number
   paid_at: string | null
   status: 'PENDING' | 'SUCCEEDED' | 'PARTIAL'
 }
