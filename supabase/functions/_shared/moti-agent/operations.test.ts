@@ -59,6 +59,15 @@ const camp = { title: "Tabără", periodStart: "2027-01-02", periodEnd: "2027-01
   agePrices: [{ ageFrom: 6, ageTo: 15, components: item }] };
 
 for (const role of ["COACH", "CLUB"] as const) {
+  for (const tool of ["save_course", "save_activity"]) {
+    Deno.test(role + " rejects empty " + tool + " edits before confirmation", async () => {
+      const { ctx, calls } = fixture(role);
+      const draft = { tool, args: { intent: "update", id } };
+      await assertRejects(() => prepareOperation(ctx, draft), Error, "Nu ai ales modificări");
+      assertEquals(calls, []);
+    });
+  }
+
   Deno.test(role + " catalog and CRUD", async () => {
     const catalog = operationCatalog(role);
     assert(catalog.some((entry) => entry.tool === "save_course"));

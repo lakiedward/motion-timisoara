@@ -111,7 +111,10 @@ async function inspect(ctx: OperationContext, input: Draft) {
   assertClubOpen({ name }, args, ctx);
   if (args.coachId && ctx.role !== "CLUB") forbidden();
   if (ctx.role === "CLUB" && !id && kind !== "camp" && !args.coachId) forbidden();
-  if (name.startsWith("update_") && Object.keys(args).length === 1) throw new ToolError("Nu ai ales modificări.", "INVALID");
+  if (name.startsWith("update_") && !Object.keys(args).some((key) =>
+    key !== "id" && key !== "intent" && args[key] !== undefined)) {
+    throw new ToolError("Nu ai ales modificări.", "INVALID");
+  }
   const fileId = args.heroFileId ?? args.fileId;
   const purpose = tool === "set_rules_file" ? "rules" : tool === "add_gallery_photo" ? "gallery" : "hero";
   const file = fileId ? await attachment(ctx, String(fileId), table, id, purpose) : undefined;
