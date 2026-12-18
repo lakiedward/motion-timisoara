@@ -533,7 +533,7 @@ export async function setColumnImage(
   imageUrl: string,
   transport: Transport = pinnedTransport,
 ): Promise<ImageChange> {
-  return writeColumnImage(ctx, slot, await downloadImage(imageUrl, transport));
+  return writeColumnImage(ctx, slot, ctx.selectedImage ? ctx.selectedImage(imageUrl) : await downloadImage(imageUrl, transport));
 }
 
 export async function clearColumnImage(

@@ -25,6 +25,7 @@ export type ClubRejection = {
 export type ToolContext = Caller & {
   db: SupabaseClient;
   inboxAllowed?: boolean;
+  selectedImage?: (ref: string) => import("./lib/hero.ts").DownloadedImage;
   siteUrl: string;
   now: () => Date;
   invoke: (name: string, body: unknown) => Promise<unknown>;
