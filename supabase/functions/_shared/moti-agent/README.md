@@ -1,47 +1,48 @@
 # Luna proposal adapter (offline pilot)
 
-No Edge entry point, default transport, environment lookup, persistence or execution.
-The existing free guide has no dependency on this module.
+No Edge entry point, default transport, environment lookup, persistence or
+execution. The existing free guide has no dependency on this module.
 
 ## Server boundary
 
-Construct `createLunaPlan(options)` per verified COACH or CLUB request. Omit
+Inject `createSessionPlan(options)` as the handler plan dependency. It
+constructs `createLunaPlan(options)` per verified COACH or CLUB request. Omit
 `enabled` to disable. Never populate options from request JSON. Inject a test
-sender in the pilot. The optional Responses transport requires a server key
-and fetch implementation and is not wired to an endpoint.
+sender in the pilot. The optional Responses transport requires a server key and
+fetch implementation and is not wired to an endpoint.
 
-The caller supplies only current-account user turns (up to eight), a previous
+The caller supplies only current-account user turns (up to twelve), a previous
 editable draft, and the confirmed location from the same user and active
 account. On account change discard all of them. Re-read references and
 permissions before preparation. Never append extracted file contents, logs,
-participant records or payment data. The local text filter is heuristic,
-not a substitute for server data minimisation. It can reject proper names.
-Raw document text, URLs and object IDs from structured draft fields are
-excluded from the model input. New free text still needs review.
+participant records or payment data. The local text filter is heuristic, not a
+substitute for server data minimisation. It can reject proper names. Raw
+document text, URLs and object IDs from structured draft fields are excluded
+from the model input. New free text still needs review.
 
 `plan(input, meter)` returns a Romanian reply and optionally a single partial
 `draft` or up to four independent `drafts`. The latter requires explicit
 selection in the client. Never auto-select the first entry. Prepare, display
 effects, confirm and revalidate each separately. No proposal confers authority.
 
-The pilot uses save_camp and the server's save_course alias. The catalog
-must map the latter to create_course or update_course after checking the
-selected target. Only a subset of MCP fields is accepted. IDs and cover URLs
-must be selected outside the model. Patches retain omitted supported fields.
-A single unassigned tariff can produce a preview but cannot supply age ranges.
-Price changes require explicit amounts and currency in the current turn
-(Romanian number format). The adapter does not validate all business rules.
+The pilot uses save_camp and the server's save_course alias. The catalog must
+map the latter to create_course or update_course after checking the selected
+target. Only a subset of MCP fields is accepted. IDs and cover URLs must be
+selected outside the model. Patches retain omitted supported fields. A single
+unassigned tariff can produce a preview but cannot supply age ranges. Price
+changes require explicit amounts and currency in the current turn (Romanian
+number format). The adapter does not validate all business rules.
 
 ## Usage
 
-Inject conservative reservation and internal cost calculators in integer
-bani. No production tariff is configured. Scope the meter to the verified
-payer, month, request and call index. Enforce budget and idempotency before
-dispatch. One provider attempt per invocation. Each reservation has one
-settlement attempt, including malformed output and timeout. Failed calls
-are never billable, even when provider usage is known. Unknown usage
-requires reconciliation outside this module. Never retry a failed settlement
-by calling the model again. No Stripe integration.
+Inject conservative reservation and internal cost calculators in integer bani.
+No production tariff is configured. Scope the meter to the verified payer,
+month, request and call index. Enforce budget and idempotency before dispatch.
+One provider attempt per invocation. Each reservation has one settlement
+attempt, including malformed output and timeout. Failed calls are never
+billable, even when provider usage is known. Unknown usage requires
+reconciliation outside this module. Never retry a failed settlement by calling
+the model again. No Stripe integration.
 
 ## Offline verification
 

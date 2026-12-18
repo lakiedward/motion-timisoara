@@ -1,3 +1,4 @@
+// deno-lint-ignore no-import-prefix -- pinned dependency shared with MCP
 import { z } from "npm:zod@4.3.6";
 import {
   change,
@@ -110,6 +111,14 @@ function bani(n: number) {
   if (!Number.isSafeInteger(n) || n < 0) throw Error("invalid_cost");
   return n;
 }
+// Entry for the agent handler: bind only the authenticated role for this invocation.
+export function createSessionPlan(options: Omit<Options, "role">) {
+  return async (input: Input, meter: Meter, session: { role: string }) => {
+    const role = session.role;
+    if (role !== "CLUB" && role !== "COACH") throw Error("disabled");
+    return await createLunaPlan({ ...options, role })(input, meter);
+  };
+}
 export function createLunaPlan(opts: Options) {
   return async function plan(
     input: Input,
@@ -119,8 +128,8 @@ export function createLunaPlan(opts: Options) {
       throw Error("disabled");
     }
     const { message, context, draft, locationId } = z.strictObject({
-      message: z.string().trim().min(1).max(3000),
-      context: z.array(z.string().max(1500)).max(8),
+      message: z.string().trim().min(1).max(4000),
+      context: z.array(z.string().max(2000)).max(12),
       locationId: z.uuid().nullable(),
       draft: z.strictObject({
         tool: change.shape.tool,

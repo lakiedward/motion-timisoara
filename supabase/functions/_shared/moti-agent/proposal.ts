@@ -1,3 +1,4 @@
+// deno-lint-ignore no-import-prefix -- pinned dependency shared with MCP
 import { z } from "npm:zod@4.3.6";
 
 export type Role = "COACH" | "CLUB";

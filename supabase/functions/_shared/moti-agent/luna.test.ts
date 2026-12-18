@@ -1,9 +1,14 @@
+// deno-lint-ignore-file no-import-prefix -- same cached assertion helpers as moti-guide
 import {
   assert,
   assertEquals,
   assertRejects,
 } from "https://deno.land/std@0.177.0/testing/asserts.ts";
-import { createLunaPlan, responsesTransport } from "./luna.ts";
+import {
+  createLunaPlan,
+  createSessionPlan,
+  responsesTransport,
+} from "./luna.ts";
 import type { Role } from "./proposal.ts";
 const loc = "11111111-2222-4333-8444-555555555555";
 const input = {
@@ -276,6 +281,23 @@ Deno.test("network failure and overrun never mark success", async () => {
     await assertRejects(() => plan(input, meter));
     assertEquals(calls, ["reserve 9", failed ? "1 0 false" : "1 10 false"]);
   }
+});
+Deno.test("handler uses only the authenticated role on each call", async () => {
+  const { opts, meter, sent } = setup("CLUB", [
+    op({ name: "Înot" }, "save_course", true),
+  ]);
+  const plan = createSessionPlan(opts);
+  const first = await plan({ ...input, locationId: loc }, meter, {
+    role: "COACH",
+  });
+  const second = await plan(input, meter, { role: "CLUB" });
+  assertEquals(first.draft?.args.locationId, loc);
+  assertEquals(second.draft?.args.locationId, undefined);
+  assert(
+    second.reply.includes("antrenorul") && !first.reply.includes("antrenorul"),
+  );
+  await assertRejects(() => plan(input, meter, { role: "ADMIN" }));
+  assertEquals(sent.map((s) => JSON.parse(s).role), ["COACH", "CLUB"]);
 });
 Deno.test("disabled, forbidden role, budget stop", async () => {
   const { meter, opts, sent, calls } = setup("CLUB", []);
