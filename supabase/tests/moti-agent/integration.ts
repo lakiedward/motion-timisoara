@@ -325,7 +325,7 @@ for (const role of ["CLUB", "COACH"] as const) {
     check(retry.status === "partial" && retry.result.id === pending.result.id);
     check(
       await sql(
-        `select ${field} is not distinct from ${changedValue} from public.activities where id=${record}`,
+        `select to_json(${field} is not distinct from ${changedValue}) from public.activities where id=${record}`,
       ),
     );
     await sql(
