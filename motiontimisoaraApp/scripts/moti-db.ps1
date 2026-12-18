@@ -11,9 +11,9 @@ function Export-MotiFixture($revision,$paths){
 }
 $started=$false
 try {
-Export-MotiFixture 033bc62ad1ce7c5a62428200b2c9da0ece70a7a5 @('supabase/functions','supabase/migrations','supabase/tests/child-health-consent')
+Export-MotiFixture 1e85eac8b069fae6483bac8d360b1606395c8c2c @('supabase/functions','supabase/migrations','supabase/tests/child-health-consent')
 Export-MotiFixture 1cdfc7f8404e0f2ab28d110341ff833ba83bc380 @('scripts/moti-local/store.ts','supabase/functions/_shared/moti-agent','supabase/functions/mcp')
-Export-MotiFixture 2dcf29db4ca4227590dee5719df3c5833adf300d @('supabase/functions/_shared/moti-agent')
+Export-MotiFixture 244fad4ef4b2e62d5d43c4e167886740ce3aabe7 @('supabase/functions/_shared/moti-agent/interpreter.ts')
 Copy-Item scripts/moti-db.driver.ts "$dir/driver.ts"
 if (!$Browser) { Copy-Item scripts/moti-db.check.tsx "$dir/db.test.tsx" }
 $image='supabase/postgres:17.6.1.063@sha256:178f0976b54a39237096bfa310c1a352dbc82fb1b08dda45cdb8acb5d40c1426'
