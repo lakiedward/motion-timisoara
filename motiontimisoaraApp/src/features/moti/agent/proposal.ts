@@ -49,7 +49,7 @@ export function plan(tool: Tool, message: string, location: string): Proposal {
     },
   }
 }
-export function amounts({ price, percent }: Proposal['args']) {
+export function amounts({ price, percent }: Pick<Proposal['args'], 'price' | 'percent'>) {
   if (!/^\d{1,7}([.,]\d{1,2})?$/.test(price)) return ''
   const total = ronToBani(Number(price.replace(',', '.')))
   if (!percent) return formatRon(total)
