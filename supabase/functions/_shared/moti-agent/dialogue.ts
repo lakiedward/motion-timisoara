@@ -18,6 +18,40 @@ const days = [
   /sambata/,
   /duminica/,
 ];
+const hours = [
+  "zero",
+  "unu",
+  "doua",
+  "trei",
+  "patru",
+  "cinci",
+  "sase",
+  "sapte",
+  "opt",
+  "noua",
+  "zece",
+  "unsprezece",
+  "douasprezece",
+];
+function clockText(t: string) {
+  return t.replace(/(?<!\d )\bla pranz\b/g, "la 12 pranz")
+    .replace(/\b(la|ora|pana)\s+([a-z]+)\b/g, (match, prefix, word) => {
+      const hour = hours.indexOf(word);
+      return hour < 0 ? match : prefix + " " + hour;
+    }).replace(/\b(la|ora)\s+(\d{1,2})\s+si jumatate\b/g, "$1 $2:30");
+}
+function clock(h: string, m: string | undefined, part: string | undefined) {
+  let n = Number(h);
+  if (
+    part === "dimineata" && n >= 12 || part === "pranz" && n !== 12 || n > 23 ||
+    Number(m ?? 0) > 59
+  ) return;
+  if (part === "seara" || part === "dupa amiaza") {
+    if (n === 0 || n === 12) return;
+    if (n < 12) n += 12;
+  }
+  return String(n).padStart(2, "0") + ":" + (m ?? "00");
+}
 const ask = (reply: string) => ({ reply, needsInput: true as const });
 export function dialogue(
   message: string,
@@ -25,12 +59,23 @@ export function dialogue(
   locationId: string | null,
   prior?: Draft,
 ) {
-  const t = message.replace(/\d{4}-\d\d-\d\d/g, " ").normalize("NFD").replace(
-    /\p{M}/gu,
-    "",
-  ).toLowerCase().replace(/[-–]/g, " ");
+  const t = message.replace(/\d{4}-\d\d-\d\d/g, " data ").normalize("NFD")
+    .replace(
+      /\p{M}/gu,
+      "",
+    ).toLowerCase().replace(/[-–]/g, " ").replace(/\binnot\b/g, "inot").replace(
+      /\s+/g,
+      " ",
+    );
+  if (/\b(?:scoate|ascunde|elimina)\b/.test(t)) {
+    return ask("La ce ofertă te referi? Vrei să o ascunzi sau să o ștergi?");
+  }
   if (
-    /\b(?:las[ao] (?:o )?balta|nu (?:o |il |l )?(?:mai )?(?:salva|publica)|renunt|anuleaza|abandoneaza|opreste te)\b/
+    /\b(?:ce am|ce cursuri am|citeste|arata|vezi|verific[a]? programul|cum arata|care e programul)\b/
+      .test(t)
+  ) return ask("Nu pot citi programul existent în această versiune.");
+  if (
+    /\b(?:m am razgandit|las[ao] (?:o )?balta|nu (?:o |il |l )?(?:mai )?(?:salva|publica)|renunt|anuleaza|abandoneaza|opreste te)\b/
       .test(t) && !/\bnu (?:anuleaza|renunt|abandoneaza)/.test(t)
   ) {
     return { reply: "Am oprit propunerea.", cancelled: true as const };
@@ -76,7 +121,9 @@ export function dialogue(
   const patch: Draft["args"] = {};
   const amounts = amountsIn(t);
   const percentages = [
-    ...t.matchAll(/\b(\d+)\s*%|o cincime|un sfert|jumatate/g),
+    ...t.replace(/si jumatate/g, "").matchAll(
+      /\b(\d+)\s*%|o cincime|un sfert|jumatate/g,
+    ),
   ];
   if (
     amounts.length > 1 || percentages.length > 1 ||
@@ -132,9 +179,12 @@ export function dialogue(
     new RegExp("\\b(?:" + re.source + ")\\b").test(t) ? [i + 1] : []
   );
   const times = [
-    ...t.replace(/\b\d{1,3}(?:\s\d{3})+\s*(?:de )?(?:lei|ron|euro|eur)\b/g, "")
+    ...clockText(t).replace(
+      /\b\d{1,3}(?:\s\d{3})+\s*(?:de )?(?:lei|ron|euro|eur)\b/g,
+      "",
+    )
       .matchAll(
-        /\b(la|ora|pana la|pana|termina la)\s+(\d{1,2})(?::(\d{2}))?\b(?![.:]\d|\s*(?:%|(?:de\s+)?(?:lei|ron|euro|eur|locuri)))/g,
+        /\b(la|ora|pana la|pana|termina la)\s+(\d{1,2})(?::(\d{2}))?(?:\s+(?:la )?(dimineata|pranz|seara|dupa amiaza))?\b(?![.:]\d|\s*(?:%|(?:de\s+)?(?:lei|ron|euro|eur|locuri)))/g,
       ),
   ];
   if (
@@ -154,9 +204,23 @@ export function dialogue(
     if (day.length) pending.weekday = day[0];
     changed = true;
   } else if (day.length) return ask("Care este data exactă?");
-  for (const [, prefix, h, m] of times) {
+  const approximate = /\b(pe la|cam la|aproximativ|in jurul|spre ora)\b/.test(
+    t,
+  );
+  let clarify = "";
+  if (
+    approximate &&
+    (args.schedule || args.startTime || args.endTime || pending.start ||
+      !times.length)
+  ) return ask("Ce oră exactă alegi?");
+  for (const [, prefix, h, m, part] of times) {
     const end = prefix.startsWith("pana") || prefix.startsWith("termina");
-    const value = h.padStart(2, "0") + ":" + (m ?? "00");
+    const value = clock(h, m, part);
+    if (!value) return ask("Ce oră exactă alegi?");
+    if (approximate) {
+      clarify = "Te referi la " + value + " sau la altă oră exactă?";
+      continue;
+    }
     if (tool === "save_course") pending[end ? "end" : "start"] = value;
     else if (tool === "save_activity") {
       patch[end ? "endTime" : "startTime"] = value;
@@ -164,18 +228,23 @@ export function dialogue(
     changed = true;
   }
   if (tool === "save_activity") {
+    if ((message.match(/\b\d{4}-\d\d-\d\d\b/g)?.length ?? 0) > 1) {
+      return ask("Care este data activității?");
+    }
     const date = message.match(/\b\d{4}-\d\d-\d\d\b/);
     if (date) {
       patch.activityDate = date[0];
       changed = true;
     }
   }
-  if (tool === "save_activity") {
+  {
     const seats = t.match(/\b(\d+)\s+(?:de )?locuri\b/);
     if (seats) {
       patch.capacity = Number(seats[1]);
       changed = true;
     }
+  }
+  if (tool === "save_activity") {
     const name = message.match(
       /(?:numele|denumirea|numește-o|numeste-o|redenumește-o|redenumeste-o)\s+(?:(?:este|în|in|să fie|sa fie)\s+)?([^,.!?]+)[.!?]?$/iu,
     )?.[1];
@@ -193,7 +262,7 @@ export function dialogue(
     delete pending.end;
   }
   const place = message.match(
-    /\b(?:sala|bazinul|terenul|parcul)\s+[\p{L}\d]+/iu,
+    /\b(?:sala|bazinul?|terenul|parcul)\s+[\p{L}\d]+/iu,
   )?.[0];
   if (place) {
     if (tool === "save_camp") patch.locationText = place;
@@ -218,6 +287,13 @@ export function dialogue(
   if (args.sportId) delete pending.sport;
   const usePreference = !pending.location &&
     /\b(obisnuit\w*|preferat\w*)\b/.test(t);
+  if (
+    intent === "update" && tool === "save_activity" && usePreference &&
+    locationId
+  ) {
+    args.locationId = locationId;
+    changed = true;
+  }
   if (intent === "update" && tool === "save_activity" && pending.location) {
     return ask("Selectează locația din listă.");
   }
@@ -240,13 +316,17 @@ export function dialogue(
     const next = result.draft.args;
     if (Object.keys(pending).length) next.pending = pending;
     safeDraft(result.draft);
-    const details = [];
+    const details = clarify ? [clarify] : [];
     if (pending.location) details.push("Alege din listă locația indicată.");
     if (pending.sport) details.push("Selectează sportul indicat.");
     if (tool === "save_course" && !next.schedule && (weekday || start || end)) {
       details.push(
         "Mai am nevoie de " +
-          [!weekday && "zi", !start && "ora de început", !end && "ora de final"]
+          [
+            !weekday && "zi",
+            !start && !clarify && "ora de început",
+            !end && "ora de final",
+          ]
             .filter(Boolean).join(", ") +
           ".",
       );
@@ -264,7 +344,8 @@ export function dialogue(
         );
       }
     }
-    const needsInput = !!next.pending || result.reply.endsWith("?");
+    const needsInput = !!clarify || !!next.pending ||
+      result.reply.endsWith("?");
     return {
       ...result,
       reply: [...details, result.reply].join(" "),

@@ -58,6 +58,56 @@ for (const role of ["CLUB", "COACH"] as const) {
       assertEquals((await turn("anulează", name.draft)).cancelled, true);
     },
   );
+  Deno.test(role + " spoken hours, typos and unresolved requests", async () => {
+    const a = await turn("Fă-mi un curs de înot luni la 6 seara.");
+    const b = await turn("De fapt, pune-l marți.", a.draft);
+    assertEquals(b.draft?.args.pending, {
+      weekday: 2,
+      start: "18:00",
+      sport: "inot",
+    });
+    assert((await turn("m-am răzgândit", b.draft)).cancelled);
+    const c = await turn(
+      "Rezervăm 30 de locuri la tabăra de vară. Un sfert în avans, totalul de persoană e 1600 de lei.",
+    );
+    assertEquals(c.draft?.args.capacity, 30);
+    assertEquals(c.draft?.args.depositValue, 25);
+    const d = await turn(
+      "la bazinu Nord as vrea innot pt copii, saptamanal joia pe la sase seara",
+    );
+    assert(d.needsInput && d.reply.includes("18:00"));
+    assertEquals(d.draft?.args.pending, {
+      weekday: 4,
+      location: "bazinu Nord",
+      sport: "inot",
+    });
+    assertEquals(
+      (await turn("la șase dimineață", d.draft)).draft?.args.pending,
+      { weekday: 4, location: "bazinu Nord", sport: "inot", start: "06:00" },
+    );
+    assertEquals((await turn("la prânz", a.draft)).draft?.args.pending, {
+      weekday: 1,
+      sport: "inot",
+      start: "12:00",
+    });
+    const remove = await turn("scoate-o pe aia de miercuri", a.draft);
+    assert(
+      !remove.draft && remove.reply.includes("ascunzi") &&
+        remove.reply.includes("ștergi"),
+    );
+    assert((await turn("ce am miercuri?")).reply.includes("Nu pot citi"));
+    const local = await plan(
+      {
+        message: "la locația obișnuită",
+        locationId: id,
+        context: [],
+        draft: { tool: "save_activity", args: { intent: "update", id } },
+      },
+      { reserve: fail, settle: fail },
+      { role },
+    );
+    assertEquals(local.draft?.args, { intent: "update", id, locationId: id });
+  });
   const turn = (message: string, draft?: Draft) =>
     plan({ message, draft, context: [], locationId: null }, {
       reserve: fail,
