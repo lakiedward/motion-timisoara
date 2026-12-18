@@ -50,6 +50,11 @@ type Deps<T extends Session> = {
     session: Pick<T, "role">,
   ) => Promise<Plan>;
   operations?: Operations<T>;
+  // The atomic route owns claim, write and receipt. Never fall back on error.
+  atomic?: {
+    prepareOperation: Operations<T>["prepareOperation"];
+    confirm: (ctx: T, id: string) => Promise<Row>;
+  };
 };
 class Refusal extends Error {
   constructor(public code: string, public status = 409) {
@@ -147,7 +152,9 @@ export function createHandler<T extends Session>(deps: Deps<T>) {
             },
             async settle(id, actualBani, success) {
               if (
-                !Number.isSafeInteger(actualBani) || actualBani < 0 ||
+                (actualBani === null
+                  ? success
+                  : !Number.isSafeInteger(actualBani) || actualBani < 0) ||
                 !open.delete(id)
               ) throw new Refusal("INVALID_COST");
               await state("settle", { id, actualBani, success });
@@ -174,9 +181,16 @@ export function createHandler<T extends Session>(deps: Deps<T>) {
           });
         }
         case "prepare": {
-          if (!deps.operations) return fail("UNAVAILABLE", 503);
+          const args = b.draft.args;
+          if (
+            !(args.intent === "create" && !("id" in args) &&
+                z.uuid().safeParse(args.heroFileId).success ||
+              args.intent === "update" && z.uuid().safeParse(args.id).success)
+          ) return fail("INVALID", 400);
+          const ops = deps.atomic ?? deps.operations;
+          if (!ops) return fail("UNAVAILABLE", 503);
           await state("usage");
-          const preview = await deps.operations.prepareOperation(s, b.draft);
+          const preview = await ops.prepareOperation(s, b.draft);
           const token = await state("prepare", {
             digest: await hash(preview),
             preview,
@@ -184,6 +198,11 @@ export function createHandler<T extends Session>(deps: Deps<T>) {
           return ok({ ...preview, ...token });
         }
         case "confirm": {
+          if (deps.atomic) {
+            const out = await deps.atomic.confirm(s, b.confirmationId);
+            if (out.error) return fail(String(out.error), 409);
+            return ok(out);
+          }
           if (!deps.operations) return fail("UNAVAILABLE", 503);
           const key = { confirmationId: b.confirmationId };
           const claim = await state("confirm", key);

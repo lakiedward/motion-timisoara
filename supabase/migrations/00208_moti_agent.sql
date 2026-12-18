@@ -17,7 +17,8 @@ create table private.agent_request (
 create table private.agent_call (
   id uuid primary key default gen_random_uuid(), actor uuid not null, payer uuid not null,
   request uuid not null, period date not null, reserved integer not null check(reserved>0),
-  actual integer check(actual>=0), success boolean, billable integer not null default 0 check(billable=0)
+  actual integer check(actual>=0), accounted integer check(accounted between 0 and reserved),
+  unknown_cost boolean not null default false, success boolean, billable integer not null default 0 check(billable=0)
 );
 create index agent_usage on private.agent_call(payer,period);
 alter table private.agent_budget enable row level security;
@@ -32,7 +33,7 @@ declare
   m date:=date_trunc('month',now() at time zone 'Europe/Bucharest')::date;
   cap integer; spent bigint; held bigint; n integer; loc uuid;
   rid uuid:=(p_data->>'requestId')::uuid;
-  r private.agent_request; cid uuid;
+  r private.agent_request; cid uuid; overrun boolean; uncertain boolean;
 begin
   if not exists(select 1 from public.profiles p where p.id=p_actor and p.enabled and p.deleted_at is null
     and ((p.role='COACH' and p_payer=p_actor) or (p.role='CLUB' and exists(
@@ -43,6 +44,13 @@ begin
   if not found then raise insufficient_privilege; end if;
   update private.agent_request set state='expired',preview=null
     where actor=p_actor and payer=p_payer and state='ready' and expires<=clock_timestamp();
+  -- Release abandoned reservations, retain the call for a late cost report.
+  update private.agent_request set state='abandoned'
+    where payer=p_payer and state='planning' and expires<=clock_timestamp();
+  update private.agent_call c set unknown_cost=true,accounted=0
+    where c.payer=p_payer and c.actual is null and c.accounted is null and exists(
+      select from private.agent_request q where q.actor=c.actor and q.payer=c.payer
+        and q.request=c.request and q.state='abandoned');
   if p_op like 'memory.%' then
     if p_op in ('memory.set','memory.delete') then
       insert into private.agent_request(actor,payer,request,kind,digest,state)
@@ -65,23 +73,31 @@ begin
         ((l.club_id=p_payer and p_actor<>p_payer) or (l.created_by_user_id=p_actor and l.club_id is null and p_actor=p_payer));
     return jsonb_build_object('locationId',loc);
   elsif p_op in ('usage','reserve') then
-    select coalesce(sum(actual),0),coalesce(sum(reserved) filter(where actual is null),0)
-      into spent,held from private.agent_call where payer=p_payer and period=m;
+    select coalesce(sum(accounted),0),coalesce(sum(reserved) filter(where accounted is null),0),
+      coalesce(bool_or(actual>reserved),false),coalesce(bool_or(unknown_cost),false)
+      into spent,held,overrun,uncertain from private.agent_call where payer=p_payer and period=m;
     if p_op='usage' then
       return jsonb_build_object('month',to_char(m,'YYYY-MM'),'usedBani',spent,'reservedBani',held,
-        'budgetBani',cap,'warning',(spent+held)*5>=cap::bigint*4,'blocked',spent+held>=cap,'billableBani',0);
+        'budgetBani',cap,'overrun',overrun,'unknownCost',uncertain,'warning',(spent+held)*5>=cap::bigint*4,'blocked',spent+held>=cap,'billableBani',0);
     end if;
     n:=(p_data->>'maxBani')::integer;
     if spent+held+n>cap then return '{"error":"LIMIT"}'; end if;
     if not exists(select 1 from private.agent_request where actor=p_actor and payer=p_payer
-      and request=rid and state='planning' and expires>now()) then return '{"error":"CONFLICT"}'; end if;
+      and request=rid and state='planning' and expires>clock_timestamp()) then return '{"error":"CONFLICT"}'; end if;
     insert into private.agent_call(actor,payer,request,period,reserved) values(p_actor,p_payer,rid,m,n) returning id into cid;
     return jsonb_build_object('id',cid);
   elsif p_op='settle' then
-    update private.agent_call set actual=(p_data->>'actualBani')::integer,success=(p_data->>'success')::boolean
-      where id=(p_data->>'id')::uuid and actor=p_actor and payer=p_payer and request=rid and actual is null;
+    n:=(p_data->>'actualBani')::integer;
+    -- Unknown usage holds its reservation until expiry. Released calls can only
+    -- update internal cost, never reclaim a budget already used by another call.
+    update private.agent_call set actual=n,success=(p_data->>'success')::boolean,
+      unknown_cost=n is null, accounted=case when n is null then null
+        else coalesce(accounted,least(n,reserved)) end
+      where id=(p_data->>'id')::uuid and actor=p_actor and payer=p_payer and request=rid and actual is null
+        and (n is not null or (not unknown_cost and p_data->>'success'='false'))
+      returning actual>reserved into overrun;
     if not found then return '{"error":"CONFLICT"}'; end if;
-    return '{}';
+    return jsonb_build_object('overrun',coalesce(overrun,false),'unknownCost',n is null);
   elsif p_op='history' then
     return jsonb_build_object('items',coalesce((select jsonb_agg(x) from (
       select token as "confirmationId",created,state as status,outcome from private.agent_request

@@ -124,11 +124,29 @@ Deno.test("club: concurrent confirmation executes once and retry reads result", 
   const p = pilot("CLUB");
   const plan = await p.send("plan", { message: "tabără" });
   assert(p.count().calls === 1 && p.count().writes === 0);
-  const { confirmationId } =
-    (await p.send("prepare", { draft: plan.data.draft })).data;
+  const { confirmationId } = (await p.send("prepare", {
+    draft: {
+      ...plan.data.draft,
+      args: {
+        ...plan.data.draft.args,
+        intent: "create",
+        heroFileId: crypto.randomUUID(),
+      },
+    },
+  })).data;
   const confirm = () => p.send("confirm", { confirmationId });
   assert(
-    !(await p.send("confirm", { confirmationId, draft: plan.data.draft })).ok,
+    !(await p.send("confirm", {
+      confirmationId,
+      draft: {
+        ...plan.data.draft,
+        args: {
+          ...plan.data.draft.args,
+          intent: "create",
+          heroFileId: crypto.randomUUID(),
+        },
+      },
+    })).ok,
   );
   const results = await Promise.all([confirm(), confirm()]);
   assert(results.some((x) => x.ok) && p.count().writes === 1);
@@ -141,8 +159,16 @@ Deno.test("coach: preference survives a new plan and can be forgotten", async ()
   const p = pilot(), locationId = crypto.randomUUID();
   await p.send("memory.set", { locationId });
   const plan = await p.send("plan", { message: "curs" });
-  const { confirmationId } =
-    (await p.send("prepare", { draft: plan.data.draft })).data;
+  const { confirmationId } = (await p.send("prepare", {
+    draft: {
+      ...plan.data.draft,
+      args: {
+        ...plan.data.draft.args,
+        intent: "create",
+        heroFileId: crypto.randomUUID(),
+      },
+    },
+  })).data;
   await p.send("confirm", { confirmationId });
   assert(p.saved[0].args.locationId === locationId);
   await p.send("memory.delete");
@@ -156,8 +182,12 @@ Deno.test("stale plan and unknown tools cannot write", async () => {
   assert(
     !(await p.send("prepare", { draft: { tool: "delete", args: {} } })).ok,
   );
-  const { confirmationId } =
-    (await p.send("prepare", { draft: { tool: "save_camp", args: {} } })).data;
+  const { confirmationId } = (await p.send("prepare", {
+    draft: {
+      tool: "save_camp",
+      args: { intent: "create", heroFileId: crypto.randomUUID() },
+    },
+  })).data;
   p.change();
   assert((await p.send("confirm", { confirmationId })).error.code === "STALE");
   assert(p.count().writes === 0);

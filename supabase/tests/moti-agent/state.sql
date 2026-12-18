@@ -60,4 +60,27 @@ assert pg_temp.act('confirm',c)?'error';
 end $$;
 select public.moti_agent_state(pg_temp.u(2),pg_temp.u(2),'prepare',
   jsonb_build_object('requestId',pg_temp.u(20),'digest','race','preview','{"version":"2"}'::jsonb));
+do $$
+declare q jsonb:=jsonb_build_object('requestId',pg_temp.u(30),'digest','held','maxBani',50); h jsonb;
+begin
+  perform pg_temp.act('plan',q,3,11);
+  h:=pg_temp.act('reserve',q,3,11);
+  assert pg_temp.act('usage','{}',3,11) @> '{"blocked":true,"reservedBani":50}';
+  update private.agent_request set expires=now()-interval '1 second' where request=pg_temp.u(30);
+  assert pg_temp.act('usage','{}',3,11) @> '{"blocked":false,"reservedBani":0}';
+  assert pg_temp.act('reserve',q,3,11)?'error';
+  perform pg_temp.act('settle',q||h||'{"actualBani":3,"success":false}',3,11);
+  assert pg_temp.act('usage','{}',3,11) @> '{"usedBani":0,"billableBani":0}';
+  assert pg_temp.act('settle',q||h||'{"actualBani":3,"success":false}',3,11)?'error';
+  assert (select actual=3 and accounted=0 from private.agent_call where id=(h->>'id')::uuid);
+  q:=q||jsonb_build_object('requestId',pg_temp.u(31),'maxBani',10);
+  perform pg_temp.act('plan',q,3,11);
+  h:=pg_temp.act('reserve',q,3,11);
+  perform pg_temp.act('settle',q||h||'{"actualBani":null,"success":false}',3,11);
+  assert pg_temp.act('usage','{}',3,11) @> '{"reservedBani":10,"unknownCost":true}';
+  assert pg_temp.act('settle',q||h||'{"actualBani":17,"success":false}',3,11) @> '{"overrun":true}';
+  assert pg_temp.act('settle',q||h||'{"actualBani":17,"success":false}',3,11)?'error';
+  assert (select actual=17 and accounted=10 and billable=0 from private.agent_call where id=(h->>'id')::uuid);
+  assert pg_temp.act('usage','{}',3,11) @> '{"reservedBani":0,"usedBani":10,"overrun":true,"unknownCost":false}';
+end $$;
 commit;
