@@ -15,7 +15,14 @@ serve(
       });
     }
 
-    const { name, email, subject, message } = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return new Response(
+        JSON.stringify({ error: "Invalid request body" }),
+        { status: 400, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    const { name, email, subject, message } = body;
 
     if (!name || !email || !message) {
       return new Response(
@@ -33,12 +40,19 @@ serve(
     }
 
     // Log to audit_logs for tracking
-    await supabaseAdmin.from("audit_logs").insert({
+    const { error } = await supabaseAdmin.from("audit_logs").insert({
       target_entity_id: "00000000-0000-0000-0000-000000000000",
       target_entity_type: "CONTACT_FORM",
       action: "SUBMIT",
       metadata: { name, email, subject, message },
     });
+    if (error) {
+      console.error("contact-form: message could not be saved", error.code);
+      return new Response(
+        JSON.stringify({ error: "Message could not be saved. Please try again." }),
+        { status: 503, headers: { "Content-Type": "application/json" } },
+      );
+    }
 
     return new Response(
       JSON.stringify({
