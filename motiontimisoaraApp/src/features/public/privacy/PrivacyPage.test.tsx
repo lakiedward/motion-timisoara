@@ -202,7 +202,13 @@ it('spune cine vede părerile, cât le păstrăm și ce rămâne din marcarea pr
     'Prezența în sine rămâne în istoricul înscrierii. Înregistrările tehnice pot rămâne până la acest termen și după ce îți ștergi contul.',
   )
   expect(kept).toHaveTextContent(
-    'După ștergerea contului pot rămâne înscrierile și prezența, fără numele copilului, ca evidență a clubului.',
+    'După ștergerea contului pot rămâne, fără numele tău sau al copilului, înscrierile, prezența, sosirea și plecarea din tabără și rezultatele la concursuri. Din data nașterii copilului rămâne doar anul, iar la concursuri și vârsta de la înscriere.',
+  )
+  expect(kept).toHaveTextContent(
+    'Dovada că ai acceptat termenii și regulamentul ofertei: oferta, înscrierile, metoda de plată, versiunea sau textul acceptat, data și ora.',
+  )
+  expect(kept).toHaveTextContent(
+    'Mesajele din formularul de contact: numele, emailul, subiectul și mesajul scrise de tine. Nu sunt legate de cont, deci rămân și după ștergerea lui.',
   )
   expect(document.body).not.toHaveTextContent('nu conțin numele copilului.')
 })

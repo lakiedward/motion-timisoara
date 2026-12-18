@@ -302,8 +302,23 @@ export const GDPR_SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Înscrieri și prezență:</strong> cât timp ai cont, ca să vezi istoricul și
-            ședințele rămase. După ștergerea contului pot rămâne înscrierile și prezența, fără
-            numele copilului, ca evidență a clubului.
+            ședințele rămase. După ștergerea contului pot rămâne, fără numele tău sau al copilului,
+            înscrierile, prezența, sosirea și plecarea din tabără și rezultatele la concursuri. Din
+            data nașterii copilului rămâne doar anul, iar la concursuri și vârsta de la înscriere.
+            Le folosim ca evidență a activității și ca să putem răspunde la o reclamație despre
+            ședințe sau plăți. Nu au încă un termen automat de ștergere. Poți cere oricând să le
+            ștergem; îți spunem dacă legea sau o reclamație deschisă ne obligă să păstrăm ceva.
+          </li>
+          <li>
+            <strong>Dovada că ai acceptat termenii și regulamentul ofertei:</strong> oferta,
+            înscrierile, metoda de plată, versiunea sau textul acceptat, data și ora. O păstrăm și
+            după ștergerea contului, legată printr-un cod intern, ca să putem dovedi ce s-a acceptat
+            dacă apare o reclamație. Nu are încă un termen automat de ștergere.
+          </li>
+          <li>
+            <strong>Mesajele din formularul de contact:</strong> numele, emailul, subiectul și
+            mesajul scrise de tine. Nu sunt legate de cont, deci rămân și după ștergerea lui. Nu au
+            încă un termen automat de ștergere; ne poți cere oricând să le ștergem.
           </li>
           <li>
             <strong>Înregistrările tehnice ale marcării prezenței:</strong> 30 de zile, apoi se
