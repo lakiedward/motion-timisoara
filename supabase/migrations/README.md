@@ -921,3 +921,11 @@ npx supabase migration list
 ### 00205 - Camp rules acceptance
 
 New camp receipts preserve the accepted text and its SHA-256 alongside the file name, unique path and SHA-256 of the downloaded bytes. Historical receipts are unchanged. Replacing a file uses a new UUID even when the name stays the same. A digest cannot recover a deleted file. No binary archive is created. Evaluate retention with legal before launch. Coordinate the client, create-enrollment and migration rollout. Older clients presenting only the file for a dual offer must refresh and accept both.
+
+### 00208 - Attendance receipts without children's names, kept 30 days
+
+NOT applied remotely. Owner decision of 2026-12-18. `attendance_operations.result` now stores only `success`, `outcome` and, for the entrance code, `attendanceStatus` and `remainingSessions`. `record_attendance_transaction` and `entrance_checkin` read the child's name, course and session at request time, also for a repeated request, so the screens get the same answer. Old receipts lose `childName`, `childId`, `courseName`, `occurrenceId` and `startsAt`, and a CHECK keeps them out. A repeated scan after the child's code was regenerated is confirmed without a name ("Copil" on screen).
+
+`payload_hash` stays: it refuses a request id reused for another child or session. It is an unsalted digest of identifiers, so treat it as pseudonymous; it goes with the row. `actor_id`, `request_id` and `created_at` stay for the same 30 days.
+
+pg_cron job `attendance-operations-daily` (`20 22 * * *` UTC) runs `private.purge_attendance_operations()`. Attendance, `attendance_accounting` and session balances are untouched, and `attendance_accounting` is what prevents a second debit after the receipt is gone. The offline queue holds only scans: a late scan is a `duplicate` and never changes a later correction. A manual mark has no queue and a new id per tap; if a client did resend one after 30 days, it would count as a new mark, with at most one debit per session. The migration stops if either function differs from the reviewed source. Test: `pwsh -NoProfile -File supabase/tests/attendance-operations-retention/run.ps1`.
