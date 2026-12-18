@@ -145,6 +145,7 @@ on:
       - 'supabase/functions/_shared/acting-as.ts'
       - 'supabase/tests/club-owned-by-coach/**'
       - 'supabase/migrations/00173_camp_course_feedback.sql'
+      - 'supabase/migrations/00207_feedback_parent_name_private.sql'
       - 'supabase/tests/camp-course-feedback/**'
       - 'supabase/migrations/00188_child_health_consent.sql'
       - 'supabase/migrations/00194_notification_events.sql'
