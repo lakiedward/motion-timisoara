@@ -27,11 +27,11 @@ effects, confirm and revalidate each separately. No proposal confers authority.
 
 The pilot uses save_camp and the server's save_course alias. The catalog must
 map the latter to create_course or update_course after checking the selected
-target. Only a subset of MCP fields is accepted. IDs and cover URLs must be
-selected outside the model. Patches retain omitted supported fields. A single
-unassigned tariff can produce a preview but cannot supply age ranges. Price
-changes require explicit amounts and currency in the current turn (Romanian
-number format). The adapter does not validate all business rules.
+target. Only a subset of MCP fields is accepted. IDs and cover file references
+must be selected outside the model. Patches retain omitted supported fields. A
+single unassigned tariff can produce a preview but cannot supply age ranges.
+Price changes require explicit amounts and currency in the current turn
+(Romanian number format). The adapter does not validate all business rules.
 
 ## Usage
 

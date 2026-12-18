@@ -51,7 +51,7 @@ const refs = z.strictObject({
   locationId: z.uuid(),
   sportId: z.uuid(),
   coachId: z.uuid(),
-  heroImageUrl: z.url({ protocol: /^https$/ }),
+  heroFileId: z.uuid(),
 }).partial();
 const labels: Record<string, string> = {
   title: "titlul",
@@ -65,15 +65,15 @@ const labels: Record<string, string> = {
   coachId: "antrenorul",
   pricePerSession: "prețul pe ședință",
   schedule: "programul",
-  heroImageUrl: "coperta",
+  heroFileId: "coperta",
   depositMode: "tipul avansului",
   depositValue: "valoarea avansului",
   currency: "moneda",
 };
 
 export function safeDraft(d: Draft) {
-  const { id, locationId, sportId, coachId, heroImageUrl, ...data } = d.args;
-  const local = refs.parse({ id, locationId, sportId, coachId, heroImageUrl });
+  const { id, locationId, sportId, coachId, heroFileId, ...data } = d.args;
+  const local = refs.parse({ id, locationId, sportId, coachId, heroFileId });
   const present = Object.keys(local).filter((k) =>
     local[k as keyof typeof local] !== undefined
   );
@@ -135,7 +135,7 @@ export function propose(
       "schedule",
       ...(role === "CLUB" ? ["coachId"] : []),
     ];
-  if (!args.id) missing.push("heroImageUrl");
+  if (!args.id) missing.push("heroFileId");
   if (args.depositMode !== undefined || args.depositValue !== undefined) {
     missing.push("depositMode", "depositValue");
   }
