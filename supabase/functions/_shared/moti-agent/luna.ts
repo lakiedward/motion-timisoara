@@ -176,9 +176,22 @@ export function createLunaPlan(opts: Options) {
       draft?.args.coachId !== undefined &&
       (opts.role !== "CLUB" || draft.tool === "save_camp")
     ) throw Error("invalid_coach");
+    if (/\bdin\s+tabel\b|[|\t]/iu.test(message)) {
+      return {
+        needsInput: true,
+        reply: "Reformulează cererea fără tabel sau date personale.",
+      };
+    }
     for (const s of context) checkText(s);
     checkText(message.replace(/\bSala (Mare|Mică|Mica)\b/g, "sala"));
-    if (opts.localDialogue) {
+    if (
+      opts.localDialogue ||
+      (draft &&
+        /\d\s*%?\s*[-–—−]\s*\d|\b(?:pe la|cam la|aproximativ|in jurul|spre ora)\b/iu
+          .test(message)) ||
+      (draft?.args.pending as { clarification?: string } | undefined)
+        ?.clarification
+    ) {
       return dialogue(message, opts.role, locationId, draft);
     }
     const rename = message.match(
@@ -248,6 +261,16 @@ export function createLunaPlan(opts: Options) {
         const preference = /\blocatia (?:obisnuita|preferata)\b/iu.test(
           message.normalize("NFD").replace(/\p{M}/gu, ""),
         );
+        // A typed quantity correction cannot authorize generated changes
+        // to the local name, references, times or other offer fields.
+        if (
+          draft && typed.capacity !== undefined &&
+          typed.priceMinor === undefined && typed.percent === undefined
+        ) {
+          const patch = JSON.parse(op.args);
+          if (patch?.capacity !== typed.capacity) throw Error("wrong_capacity");
+          op.args = JSON.stringify({ capacity: typed.capacity });
+        }
         const proposal = propose(
           { ...op, usePreference: preference },
           opts.role,

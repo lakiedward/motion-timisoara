@@ -59,7 +59,9 @@ export function dialogue(
   locationId: string | null,
   prior?: Draft,
 ) {
-  const t = message.replace(/\d{4}-\d\d-\d\d/g, " data ").normalize("NFD")
+  const raw = message.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+    .trim();
+  let t = message.replace(/\d{4}-\d\d-\d\d/g, " data ").normalize("NFD")
     .replace(
       /\p{M}/gu,
       "",
@@ -122,6 +124,62 @@ export function dialogue(
   const args: Draft["args"] = { ...prior?.args, intent };
   const pending = pendingFields.parse(args.pending ?? {});
   delete args.pending;
+  // Keep the original separators: folding a dash into whitespace makes
+  // the upper bound look like a standalone quantity.
+  const range = raw.match(
+    /\b\d+(?:[.,]\d+)?\s*(?:%|lei|ron|locuri)?\s*(?:[-–—−]|pana la)\s*\d+(?:[.,]\d+)?\s*(?:de\s+)?(locuri\b|%|lei\b|ron\b|euro\b|eur\b)/u,
+  );
+  const approximate = /\b(pe la|cam la|aproximativ|in jurul|spre ora)\b/.test(
+    t,
+  );
+  const questions = {
+    capacity: "Câte locuri alegi exact?",
+    time: "La ce oră exactă începe?",
+    percent: "Ce procent exact alegi pentru avans?",
+    price: "Ce preț exact alegi în lei?",
+    choice: "Ce valoare exactă alegi?",
+  };
+  type Field = keyof typeof questions;
+  const hold = (field: Field) => ({
+    ...ask(questions[field]),
+    draft: {
+      tool,
+      args: { ...args, pending: { ...pending, clarification: field } },
+    },
+  });
+  const waiting = pending.clarification;
+  if (waiting) {
+    const answer = raw.replace(/[.!]$/, "");
+    const explicit = {
+      capacity: /^(?:aleg |exact )?\d+ (?:de )?locuri$/,
+      percent: /^(?:avans(?: de)? )?\d+\s*%(?: avans)?$/,
+      price: /^(?:pret(?:ul)? |aleg )?\d+(?:,\d{1,2})? (?:de )?(?:lei|ron)$/,
+      time:
+        /^(?:(?:exact )?(?:la|ora) )?(?:\d{1,2}(?::\d\d)?|unu|doua|trei|patru|cinci|sase|sapte|opt|noua|zece|unsprezece|douasprezece|pranz)(?: dimineata| seara| la pranz)?$/,
+      choice: /^$/,
+    };
+    if (!explicit[waiting].test(answer)) return hold(waiting);
+    if (waiting === "time" && /^\d/.test(answer)) t = "la " + answer;
+    if (waiting === "percent" && !answer.includes("avans")) {
+      t = "avans " + answer;
+    }
+    delete pending.clarification;
+  }
+  if (range) {
+    return hold(
+      range[1] === "locuri"
+        ? "capacity"
+        : range[1] === "%"
+        ? "percent"
+        : "price",
+    );
+  }
+  if (
+    approximate &&
+    (args.schedule || args.startTime || args.endTime || pending.start ||
+      tool === "save_camp")
+  ) return hold("time");
+  if (approximate) pending.clarification = "time";
   const patch: Draft["args"] = {};
   const amounts = amountsIn(t);
   if (
@@ -226,20 +284,14 @@ export function dialogue(
     if (day.length) pending.weekday = day[0];
     changed = true;
   } else if (day.length) return ask("Care este data exactă?");
-  const approximate = /\b(pe la|cam la|aproximativ|in jurul|spre ora)\b/.test(
-    t,
-  );
   let clarify = "";
-  if (
-    approximate &&
-    (args.schedule || args.startTime || args.endTime || pending.start ||
-      !times.length)
-  ) return ask("Ce oră exactă alegi?");
+  if (approximate && !times.length) return hold("time");
   for (const [, prefix, h, m, part] of times) {
     const end = prefix.startsWith("pana") || prefix.startsWith("termina");
     const value = clock(h, m, part);
     if (!value) return ask("Ce oră exactă alegi?");
     if (approximate) {
+      changed = true;
       clarify = "Te referi la " + value + " sau la altă oră exactă?";
       continue;
     }

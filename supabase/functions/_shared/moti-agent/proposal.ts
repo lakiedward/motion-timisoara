@@ -59,6 +59,8 @@ const fields = {
   save_activity: activity,
 };
 export const pendingFields = z.strictObject({
+  clarification: z.enum(["capacity", "percent", "price", "time", "choice"])
+    .optional(),
   weekday: z.int().min(1).max(7).optional(),
   start: time.optional(),
   end: time.optional(),
@@ -110,7 +112,9 @@ export function safeDraft(d: Draft) {
     const p = pendingFields.parse(pending);
     if (
       Object.keys(p).some((k) =>
-        k === "tariff"
+        k === "clarification"
+          ? false
+          : k === "tariff"
           ? d.tool !== "save_camp"
           : k === "location" || k === "sport"
           ? d.tool === "save_camp"
@@ -176,9 +180,15 @@ export function draftContext(d: Draft) {
 }
 
 export function selectProposal(
-  plan: { draft?: Draft; drafts?: Draft[] },
+  plan: {
+    draft?: Draft;
+    drafts?: Draft[];
+    needsInput?: boolean;
+    cancelled?: boolean;
+  },
   index: number,
 ) {
+  if (plan.needsInput || plan.cancelled) throw Error("incomplete");
   if (!!plan.draft === !!plan.drafts || !Number.isInteger(index) || index < 0) {
     throw Error("invalid_selection");
   }

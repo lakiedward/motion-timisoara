@@ -78,6 +78,7 @@ for (const role of ["CLUB", "COACH"] as const) {
     assert(d.needsInput && d.reply.includes("18:00"));
     assertEquals(d.draft?.args.pending, {
       weekday: 4,
+      clarification: "time",
       location: "bazinu Nord",
       sport: "inot",
     });
