@@ -1,6 +1,6 @@
 # Migrations
 
-00207_moti_agent.sql (pending, offline pilot). Empty private.agent_budget denies all accounts.
+00208_moti_agent.sql (pending, offline pilot). Empty private.agent_budget denies all accounts.
 MOTI_AGENT_ENABLED defaults off. Web sessions only. No billing. Service-only state RPC.
 Before activation wire reviewed adapters, enforce atomic source revisions at the operation boundary,
 define preview/history retention and reconcile interrupted calls and writes. Run supabase/tests/moti-agent/run.ps1.

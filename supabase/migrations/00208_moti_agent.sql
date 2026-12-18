@@ -20,6 +20,10 @@ create table private.agent_call (
   actual integer check(actual>=0), success boolean, billable integer not null default 0 check(billable=0)
 );
 create index agent_usage on private.agent_call(payer,period);
+alter table private.agent_budget enable row level security;
+alter table private.agent_location enable row level security;
+alter table private.agent_request enable row level security;
+alter table private.agent_call enable row level security;
 revoke all on private.agent_call,private.agent_budget,private.agent_location,private.agent_request from public,anon,authenticated;
 
 create function public.moti_agent_state(p_actor uuid,p_payer uuid,p_op text,p_data jsonb)

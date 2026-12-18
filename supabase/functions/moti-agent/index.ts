@@ -23,11 +23,10 @@ export async function authenticate(
     verified.error || !claims || claims.sub !== userId || claims.client_id ||
     claims.role !== "authenticated"
   ) return null;
-  const { data: p, error: profileError } = await db.from("profiles").select(
-    "role,enabled,deleted_at",
-  ).eq("id", userId).single();
+  const { data: rows, error: profileError } = await db.rpc("my_profile");
+  const p = rows?.[0];
   if (
-    profileError || !p?.enabled || p.deleted_at ||
+    profileError || p?.id !== userId || !p.enabled || p.deleted_at ||
     !["COACH", "CLUB"].includes(p.role)
   ) return null;
   const { data: clubs, error: clubError } = await db.rpc("my_club");

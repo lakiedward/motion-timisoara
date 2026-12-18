@@ -7,6 +7,14 @@ from unnest(array['PARENT','COACH','CLUB']) with ordinality t(r,i);
 insert into public.clubs(id,name,owner_user_id,approved_at) values(pg_temp.u(11),'Test',pg_temp.u(3),now());
 insert into public.locations(id,name,type,created_by_user_id,is_active) values(pg_temp.u(10),'Test','POOL',pg_temp.u(2),true);
 set local session_replication_role=origin;
+select set_config('request.jwt.claim.sub',pg_temp.u(2)::text,true);
+set local role authenticated;
+do $$ begin
+  assert exists(select from public.my_profile() where id=auth.uid() and role='COACH' and enabled and deleted_at is null);
+  assert (select count(*)=4 from pg_class where relnamespace='private'::regnamespace
+    and relname in ('agent_call','agent_request','agent_location','agent_budget') and relrowsecurity);
+end $$;
+reset role;
 insert into private.agent_budget values(pg_temp.u(2),100),(pg_temp.u(11),50);
 create function pg_temp.act(op text,d jsonb default '{}',a int default 2,p int default 2)
 returns jsonb language sql as $$ select public.moti_agent_state(pg_temp.u(a),pg_temp.u(p),op,d) $$;
