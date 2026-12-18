@@ -20,7 +20,7 @@ const common = {
 const camp = z.strictObject({
   ...common,
   title: text.min(3).max(150),
-  rules: text.max(20000),
+  rules: text.max(8000),
   periodStart: z.iso.date(),
   periodEnd: z.iso.date(),
   locationText: text.max(300),
@@ -72,7 +72,14 @@ const labels: Record<string, string> = {
 };
 
 export function safeDraft(d: Draft) {
-  const { id, locationId, sportId, coachId, heroFileId, ...data } = d.args;
+  const { intent, id, locationId, sportId, coachId, heroFileId, ...data } =
+    d.args;
+  const mode = z.enum(["create", "update"]).parse(intent);
+  if (
+    mode === "update"
+      ? !z.uuid().safeParse(id).success
+      : Object.hasOwn(d.args, "id")
+  ) throw Error("invalid_target");
   const local = refs.parse({ id, locationId, sportId, coachId, heroFileId });
   const present = Object.keys(local).filter((k) =>
     local[k as keyof typeof local] !== undefined
@@ -84,10 +91,68 @@ export function safeDraft(d: Draft) {
       delete args[key];
     }
   }
-  return { tool: d.tool, args, present };
+  return { tool: d.tool, intent: mode, args, present };
+}
+
+// Send only the names of populated, explicitly allowed fields, never their values.
+export function draftContext(d: Draft) {
+  const { tool, intent, args, present } = safeDraft(d);
+  const allowed = [
+    "title",
+    "name",
+    "description",
+    "rules",
+    "periodStart",
+    "periodEnd",
+    "capacity",
+    "currency",
+    "agePrices",
+    "adultPrice",
+    "depositMode",
+    "depositValue",
+    "schedule",
+    "pricePerSession",
+    "locationText",
+    "locationId",
+    "coachId",
+    "sportId",
+    "heroFileId",
+  ];
+  return {
+    tool,
+    intent,
+    filled: allowed.filter((k) =>
+      present.includes(k) || Object.hasOwn(args, k)
+    ),
+  };
+}
+
+export function selectProposal(
+  plan: { draft?: Draft; drafts?: Draft[] },
+  index: number,
+) {
+  if (!!plan.draft === !!plan.drafts || !Number.isInteger(index) || index < 0) {
+    throw Error("invalid_selection");
+  }
+  const selected = plan.draft
+    ? (index === 0 ? plan.draft : undefined)
+    : plan.drafts?.[index];
+  if (!selected) throw Error("invalid_selection");
+  safeDraft(selected);
+  return structuredClone(selected);
+}
+
+// No execution. The catalog revalidates the target, role and selected file separately.
+export function courseOperation(d: Draft) {
+  if (d.tool !== "save_course") throw Error("wrong_tool");
+  const { intent } = safeDraft(d);
+  if (intent === "update") return "update_course";
+  if (!d.args.heroFileId) throw Error("missing_cover");
+  return "create_course";
 }
 
 export const change = z.strictObject({
+  intent: z.enum(["create", "update"]),
   tool: z.enum(["save_camp", "save_course"]),
   args: z.string().max(16000),
   usePreference: z.boolean(),
@@ -117,15 +182,24 @@ export function propose(
   prior?: Draft,
   message = "",
 ) {
-  if (prior && op.tool !== prior.tool) throw Error("wrong draft");
+  if (prior && (op.tool !== prior.tool || op.intent !== prior.args.intent)) {
+    throw Error("wrong draft");
+  }
   const patch = fields[op.tool].parse(JSON.parse(op.args));
-  const args: Record<string, unknown> = { ...prior?.args, ...patch };
+  const args: Record<string, unknown> = {
+    ...prior?.args,
+    ...patch,
+    intent: op.intent,
+  };
+  if (op.intent === "update" && !args.id) throw Error("missing_target");
   if ("locationText" in patch) delete args.locationId;
   if (
     op.usePreference && locationId && !args.locationText && !args.locationId &&
     !args.id
   ) args.locationId = locationId;
-  const missing = op.tool === "save_camp"
+  const missing = op.intent === "update"
+    ? []
+    : op.tool === "save_camp"
     ? ["title", "periodStart", "periodEnd", "agePrices", "adultPrice"]
     : [
       "name",
@@ -139,7 +213,10 @@ export function propose(
   if (args.depositMode !== undefined || args.depositValue !== undefined) {
     missing.push("depositMode", "depositValue");
   }
-  if (args.agePrices || args.adultPrice || args.pricePerSession !== undefined) {
+  if (
+    op.intent === "create" &&
+    (args.agePrices || args.adultPrice || args.pricePerSession !== undefined)
+  ) {
     missing.push("currency");
   }
   const draft = { tool: op.tool, args };

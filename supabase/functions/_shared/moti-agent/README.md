@@ -18,11 +18,19 @@ permissions before preparation. Never append extracted file contents, logs,
 participant records or payment data. The local text filter is heuristic, not a
 substitute for server data minimisation. It can reject proper names. Raw
 document text, URLs and object IDs from structured draft fields are excluded
-from the model input. New free text still needs review.
+from the model input. History is accepted for compatibility and screened locally
+but never serialized. Only the current message, role, preference presence, tool,
+intent and an allowlist of filled field names are sent. The current message can
+still contain unmarked names, copied document text or obfuscated identifiers. Do
+not enable a provider without additional privacy review. Natural language alone
+cannot prove edit intent.
 
 `plan(input, meter)` returns a Romanian reply and optionally a single partial
 `draft` or up to four independent `drafts`. The latter requires explicit
-selection in the client. Never auto-select the first entry. Prepare, display
+selection in the client. Use selectProposal(plan, index) on the trusted plan and
+revalidate the returned copy. Never auto-select the first entry. args.intent
+must be create without an ID or update with a selected UUID. An edit without a
+target asks for selection. A draft cannot change intent. Prepare, display
 effects, confirm and revalidate each separately. No proposal confers authority.
 
 The pilot uses save_camp and the server's save_course alias. The catalog must
@@ -35,12 +43,18 @@ Price changes require explicit amounts and currency in the current turn
 
 ## Usage
 
-Inject conservative reservation and internal cost calculators in integer bani.
-No production tariff is configured. Scope the meter to the verified payer,
-month, request and call index. Enforce budget and idempotency before dispatch.
-One provider attempt per invocation. Each reservation has one settlement
-attempt, including malformed output and timeout. Failed calls are never
-billable, even when provider usage is known. Unknown usage requires
+Inject createSessionPlan({enabled:true, send:mockSend, ...offlineMetering}) only
+in simulations. The synthetic calculation weights output four times input,
+reserves one input token per serialized UTF-8 byte plus 512 for framing and
+includes all 4096 possible output tokens. Round up per 1000 weighted units.
+These are test units, not a quoted price or a provider guarantee. Unknown usage
+calls meter.settle(id, null, false). The handler must accept null before
+integration. Known overruns retain the observed internal cost with success
+false. No production tariff is configured. Scope the meter to the verified
+payer, month, request and call index. Enforce budget and idempotency before
+dispatch. One provider attempt per invocation. Each reservation has one
+settlement attempt, including malformed output and timeout. Failed calls are
+never billable, even when provider usage is known. Unknown usage requires
 reconciliation outside this module. Never retry a failed settlement by calling
 the model again. No Stripe integration.
 
