@@ -60,7 +60,7 @@ function deposit(args: Record<string, unknown>, row: Record<string, unknown> | n
   });
 }
 
-function checkActor(ctx: OperationContext) {
+export function checkActor(ctx: OperationContext) {
   if (!ctx.userId || (ctx.role !== "COACH" && ctx.role !== "CLUB") ||
     (ctx.role === "CLUB" ? !ctx.clubId || ctx.clubPending !== false : ctx.clubId != null)) forbidden();
 }

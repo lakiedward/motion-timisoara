@@ -22,6 +22,11 @@ export async function attachment(ctx: OperationContext, fileId: string, table: H
   const invalid = new ToolError("Alege din nou fișierul în Motion și verifică acordul pentru galerie.", "INVALID_FILE");
   if (!ctx.resolveFile) throw invalid;
   const { file, consent } = await ctx.resolveFile({ fileId, table, id, purpose, userId: ctx.userId, clubId: ctx.clubId });
+  return validateSelection(file, purpose, consent);
+}
+
+export async function validateSelection(file: File, purpose: "gallery" | "hero" | "rules", consent?: boolean) {
+  const invalid = new ToolError("Alege din nou fișierul în Motion și verifică acordul pentru galerie.", "INVALID_FILE");
   if (purpose === "gallery" && consent !== true) throw invalid;
   const pdf = purpose === "rules";
   if (!file.size || file.size > (pdf ? 10 * 1024 * 1024 : HERO_MAX_BYTES)) throw invalid;

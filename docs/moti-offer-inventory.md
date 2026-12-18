@@ -32,7 +32,7 @@ grouped by shared suffix. All writes still require caller RLS and server confirm
 | coach, club, sports, bnr-rate | Select/create/edit/deactivate location, sport lookup, currency rate, roster selection | list_locations, create_location, update_location, set_location_active, list_sports, get_bnr_rate, list_club_coaches | Separate lookups pending. No location delete in Moti. Club coach required for new courses and activities. |
 | cash-payments, card-payments-month | List, confirm full cash or camp installments, inspect monthly card payments | list_cash_payments, confirm_cash_payment, confirm_camp_installment, get_card_payments_month | Excluded from pilot. R rejects payment. No Stripe. |
 | OfferFeedbackPage, OrganizerFeedbackPage, ratings, live-location | Summary, read, mark seen, hide or restore feedback, ratings and live tracking | See exclusions in parity registry | Pending. No sharing participant or tracking data with model. |
-| CompetitionsListPage, CompetitionFormPage, CompetitionPodiumPage | List, inspect, create, edit, delete, hero, routes/GPX, categories, route photos and ordering, team search/invite/remove/respond, podium candidates/save/publish, registration and cash | Competition operations excluded from MCP v1 | Inventory only. Registration is participant-side. No competition or cash dispatch. |
+| CompetitionsListPage, CompetitionFormPage, CompetitionPodiumPage | List, inspect, create, edit, delete, hero, routes/GPX, categories, route photos and ordering, team search/invite/remove/respond, podium candidates/save/publish, registration and cash | Competition operations excluded from MCP v1 | Planned in the competition backlog below. Registration is participant-side. No competition or cash dispatch. |
 
 ## Internal contract
 
@@ -59,3 +59,47 @@ and reconciliation. The UUID alone proves nothing. Re-read after success.
 The snapshot comparison cannot lock multiple statements. A lost response or
 failure after insertion, activation or file replacement needs reconciliation
 before another write. No browser, real storage, production or billing proof here.
+
+## Private selection contract
+
+Use selectFile only from authenticated UI intake. The server derives userId
+(the profile accountId), role and clubId from the verified session. Use a fresh
+bindFiles(ctx, store) for prepare and confirm. Only the server-issued fileId
+goes into heroFileId for creation or fileId for a separate media operation.
+The result includes sha256 and expiresAt (Unix milliseconds, 15 minute staging
+lifetime). Discard the ticket and prepare again on replacement or account change.
+
+PrivateStore must insert immutable metadata and bytes without overwrite, scope
+reads to the session and delete expired staging data. Keep bytes, paths, metadata
+and tickets out of model requests. The store is injected and simulated in tests.
+An existing destination must pass the ownership check twice, at intake and when
+resolving the operation. For creation there is no offer ID yet. Only a cover may
+target a new offer of the selected type. The confirmation version binds the
+ticket and bytes to the full normalized proposal. After creation, use the saved
+offer ID and separate confirmations for gallery photos (explicit consent) and
+rules PDF. The handler must enforce the shorter of the claim and file lifetimes,
+return cached results on retries and atomically deny a second execution.
+
+## Competition backlog for Moti
+
+Competitions remain in scope independently of the public MCP v1 exclusion.
+Use the caller session and the same paths as src/api/competition. No competition
+dispatch is enabled here.
+
+1. List and inspect owned competitions, routes, categories and team membership.
+   Verify COACH ownership and approved CLUB membership separately. Public reads
+   and invited coach access do not grant organizer writes.
+2. Mirror createConcurs, updateConcurs and stergeConcurs with explicit intent,
+   target, version and impact preview. Recheck dependencies before deletion.
+   Add hero replacement and removal after private selection is available.
+3. Add route and category CRUD with validateCompetitionCategory, then GPX
+   and route photo add, reorder and removal. Bind each child to its parent,
+   implement a distinct GPX validator and refuse cross-route substitutions.
+4. Separate organizer search, invite and removal from the invited coach's own
+   invitation list and response. Limit personal data to authorized UI views.
+5. Separate podium management, candidate selection and saving a place from
+   category publication. Preview public effects and reconfirm stale results.
+6. Keep participant registration separate from organizer tools. Track cash
+   listing and confirmation separately pending explicit authorization.
+   Require parity fixtures for both roles, denied foreign and pending accounts,
+   stale versions, concurrent replay and isolated SQL before enabling each group.
