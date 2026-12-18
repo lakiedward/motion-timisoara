@@ -56,7 +56,7 @@ type Deps<T extends Session> = {
     confirm: (ctx: T, id: string) => Promise<Row>;
   };
 };
-class Refusal extends Error {
+export class Refusal extends Error {
   constructor(public code: string, public status = 409) {
     super(code);
   }

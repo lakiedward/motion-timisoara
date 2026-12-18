@@ -17,10 +17,18 @@ fixture access must never be exposed as an endpoint.
 The real planner receives synthetic Responses data. A local file fixture
 stands in for storage. MCP validates create payloads and routes course and
 activity edits. The SQL adapter supports CLUB camps, COACH courses and
-single-day activities for either role in RON plus title/name edits.
-Activities enter as structured drafts because the pinned planner only
-covers camps and courses. The caller cancels an existing confirmation
-explicitly on a new message. Drafts with pending fields cannot be prepared. It uses save_camp_offer and the shared course
+single-day activities for either role in RON. Camp and course edits only
+rename. Activity edits accept name, activityDate, startTime, endTime,
+locationId, capacity (null means unlimited) and price in minor units.
+Use endTime to adjust duration. Open enrollments block price or location
+changes and set a lower bound on capacity. This isolated adapter locks
+the enrollment table during the update to prevent concurrent inserts.
+A production implementation would need a narrower shared locking protocol.
+
+The pinned planner handles a local price correction and cancellation.
+A new plan or prepared replacement cancels outstanding ready tokens for
+the actor and payer in all tabs. An explicit cancel remains idempotent.
+Drafts with pending fields cannot be prepared. It uses save_camp_offer and the shared course
 schedule generator. No package changes, real uploads, PDF or gallery writes.
 The edit revision covers the target row and ownership, not unrelated child
 records. Creation also locks selected sport and location rows where relevant.
