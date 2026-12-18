@@ -52,7 +52,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     id: 'ce-pastram',
-    title: 'Ce păstrăm și cât timp',
+    title: 'Ce păstrăm',
     icon: Archive,
     body: (
       <>
@@ -62,9 +62,10 @@ const SECTIONS: LegalSection[] = [
           ))}
         </ul>
         <p>
-          Aceste evidențe nu mai sunt legate de un cont și nu mai pot fi folosite pentru a intra în
-          aplicație. Copiile de siguranță ale furnizorilor se rotesc după termenele lor, așa că
-          ștergerea ajunge în ele cu întârziere.
+          Contul șters nu mai poate fi folosit pentru a intra în aplicație. Evidențele păstrate
+          rămân legate între ele printr-un cod intern, fără numele, emailul și telefonul din cont.
+          Facturile păstrează datele de facturare. Copiile de siguranță ale furnizorilor se rotesc
+          după termenele lor, așa că ștergerea ajunge în ele cu întârziere.
         </p>
       </>
     ),
@@ -95,7 +96,7 @@ export default function AccountDeletionPage() {
   return (
     <LegalPage
       title="Ștergerea contului"
-      intro="Cum îți ștergi contul Motion România, ce date se șterg și ce păstrăm, doar cât cere legea."
+      intro="Cum îți ștergi contul Motion România, ce date se șterg, ce păstrăm și de ce."
       version="1.0"
       updated="2 noiembrie 2026"
       sections={SECTIONS}

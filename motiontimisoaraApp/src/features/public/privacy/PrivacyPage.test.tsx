@@ -187,7 +187,8 @@ it('spune cine vede părerile, cât le păstrăm și ce rămâne din marcarea pr
   expect(document.getElementById('date-colectate')).toHaveTextContent(
     'Părerile nu sunt publice. Te rugăm să nu scrii în ele numele copilului sau date despre sănătate.',
   )
-  expect(document.getElementById('datele-copiilor')).toHaveTextContent(
+  expect(document.getElementById('datele-copiilor')).not.toHaveTextContent('Părerile despre')
+  expect(document.getElementById('furnizori-si-control')).toHaveTextContent(
     'văd nota și răspunsurile, fără numele tău. Din ce scrii, un antrenor își poate da totuși seama cine ești.',
   )
   const kept = document.getElementById('durata-pastrarii')!
@@ -197,7 +198,12 @@ it('spune cine vede părerile, cât le păstrăm și ce rămâne din marcarea pr
   expect(kept).toHaveTextContent(
     'Înregistrările tehnice ale marcării prezenței: 30 de zile, apoi se șterg automat, la curățarea zilnică.',
   )
-  expect(kept).toHaveTextContent('Prezența în sine rămâne în istoricul înscrierii.')
+  expect(kept).toHaveTextContent(
+    'Prezența în sine rămâne în istoricul înscrierii. Înregistrările tehnice pot rămâne până la acest termen și după ce îți ștergi contul.',
+  )
+  expect(kept).toHaveTextContent(
+    'După ștergerea contului pot rămâne înscrierile și prezența, fără numele copilului, ca evidență a clubului.',
+  )
   expect(document.body).not.toHaveTextContent('nu conțin numele copilului.')
 })
 

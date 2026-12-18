@@ -190,13 +190,6 @@ export const GDPR_SECTIONS: LegalSection[] = [
             plus administratorii platformei pentru suport.
           </li>
           <li>
-            Părerile despre tabere și cursuri le văd, cu numele tău, organizatorul ofertei (clubul
-            sau, la ofertele fără club, antrenorul care le organizează) și administratorii
-            platformei. Antrenorul alocat unui curs de club și antrenorii acceptați în echipa
-            taberei văd nota și răspunsurile, fără numele tău. Din ce scrii, un antrenor își poate
-            da totuși seama cine ești.
-          </li>
-          <li>
             Acordul foto îl poți schimba oricând din profilul copilului; retragerea nu afectează ce
             s-a publicat legal înainte de ea.
           </li>
@@ -276,6 +269,13 @@ export const GDPR_SECTIONS: LegalSection[] = [
           siguranță. Nu vindem date și nu le folosim pentru reclame.
         </p>
         <p>
+          Părerile despre tabere și cursuri le văd, cu numele tău, organizatorul ofertei (clubul
+          sau, la ofertele fără club, antrenorul care le organizează) și administratorii platformei.
+          Antrenorul alocat unui curs de club și antrenorii acceptați în echipa taberei văd nota și
+          răspunsurile, fără numele tău. Din ce scrii, un antrenor își poate da totuși seama cine
+          ești.
+        </p>
+        <p>
           Unii furnizori pot prelucra date în afara Uniunii Europene, de exemplu în SUA. Printre ei
           sunt OpenAI, Resend și, dacă îi conectezi, furnizorul asistentului AI ales. Atunci
           transferul se face cu garanțiile cerute de GDPR: decizia de adecvare pentru cadrul UE–SUA
@@ -302,14 +302,16 @@ export const GDPR_SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Înscrieri și prezență:</strong> cât timp ai cont, ca să vezi istoricul și
-            ședințele rămase.
+            ședințele rămase. După ștergerea contului pot rămâne înscrierile și prezența, fără
+            numele copilului, ca evidență a clubului.
           </li>
           <li>
             <strong>Înregistrările tehnice ale marcării prezenței:</strong> 30 de zile, apoi se
             șterg automat, la curățarea zilnică. Arată contul care a trimis marcarea, când, cu ce
             rezultat și, dacă ai confirmat tu intrarea, câte ședințe au rămas. Conțin și un cod
             tehnic, ca aceeași marcare să nu fie procesată de două ori. Nu conțin numele copilului.
-            Prezența în sine rămâne în istoricul înscrierii.
+            Prezența în sine rămâne în istoricul înscrierii. Înregistrările tehnice pot rămâne până
+            la acest termen și după ce îți ștergi contul.
           </li>
           <li>
             <strong>Plăți și facturi:</strong> cât cere legislația contabilă și fiscală, chiar dacă

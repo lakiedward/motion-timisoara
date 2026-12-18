@@ -80,7 +80,7 @@ test('camp form asks exactly the camp questions, with privacy and child-data not
   ).toBeInTheDocument()
   expect(
     screen.getByText(
-      'Organizatorul vede numele tău lângă răspuns, ca să te poată contacta. Îl văd și administratorii. Ceilalți antrenori ai cursului sau ai taberei văd răspunsul fără nume. Îl păstrăm 24 de luni.',
+      'Organizatorul vede numele tău lângă răspuns, ca să te poată contacta. Îl văd și administratorii. Ceilalți antrenori ai cursului sau ai taberei văd răspunsul fără nume. Îl păstrăm 24 de luni, sau mai puțin dacă îți ștergi contul.',
     ),
   ).toBeInTheDocument()
 })
