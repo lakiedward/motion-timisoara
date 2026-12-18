@@ -21,7 +21,7 @@ test('antetul are eyebrow, titlu, intermediarul și versiunea', () => {
       /contractul pentru curs, activitate sau tabără se încheie între tine și organizatorul/i,
     ),
   ).toBeInTheDocument()
-  expect(screen.getByText(/^Versiunea 1\.4 · ultima actualizare: /)).toBeInTheDocument()
+  expect(screen.getByText(/^Versiunea 1\.5 · ultima actualizare: /)).toBeInTheDocument()
 })
 
 test('cuprinsul are câte o ancoră spre fiecare secțiune', () => {
@@ -83,7 +83,7 @@ test('fiecare secțiune poartă cheia ei din UI Coverage', () => {
   )
 })
 
-test('v1.4: retragerea de 14 zile la cursuri, asistenții AI, regulile pentru organizatori și ANPC', () => {
+test('v1.5: retragerea de 14 zile la cursuri, asistenții AI, regulile pentru organizatori și ANPC', () => {
   randeaza()
   expect(
     screen.getByText(/La cursuri \(pe ședințe sau lunare\) ai dreptul să te retragi în 14 zile/),
@@ -98,4 +98,11 @@ test('v1.4: retragerea de 14 zile la cursuri, asistenții AI, regulile pentru or
   expect(
     screen.getByText(/Autorității Naționale pentru Protecția Consumatorilor/),
   ).toBeInTheDocument()
+})
+
+test('taberele cu avans se activează după confirmarea restului', () => {
+  randeaza()
+  expect(screen.getByText(/La taberele cu avans/)).toHaveTextContent(
+    'Pentru fiecare participant plătitor, organizatorul confirmă separat avansul și restul în numerar. Înscrierea devine activă după confirmarea restului.',
+  )
 })

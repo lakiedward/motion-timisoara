@@ -6,6 +6,7 @@
     "club.ts",
     "club-team.ts",
     "camps-admin.ts",
+    "camp-deposit.ts",
     "camp-coaches.ts",
     "course-packages.ts",
     "coach-announcements.ts",
@@ -765,6 +766,11 @@
     "attendance/admin-sessions.ts#getClubSessions": {
       "tools": [
         "list_sessions"
+      ]
+    },
+    "camp-deposit.ts#confirmCampInstallment": {
+      "tools": [
+        "confirm_camp_installment"
       ]
     },
     "payments/cash-payments.ts#getCashPayments": {

@@ -26,6 +26,39 @@ function PaymentRow({
   onOpen: () => void
 }) {
   const Icon = payment.method === 'CARD' ? CreditCard : Banknote
+  if (payment.deposit_amount && payment.status === 'PENDING') {
+    return (
+      <li>
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={[
+            'Detalii plată ' + (payment.payer_name ?? ''),
+            formatMoney(payment.amount, payment.currency),
+            statusLabel(payment),
+            payment.participant_name,
+            describe(payment),
+            receiverLabel(payment),
+          ].join(', ')}
+          className="hover:bg-secondary grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-4 py-2.5 text-left text-sm"
+        >
+          <span className="truncate font-semibold">
+            {payment.payer_name ?? 'Plătitor necunoscut'}
+          </span>
+          <span className="text-right font-bold tabular-nums">
+            {formatMoney(payment.amount, payment.currency)}
+          </span>
+          <span className="truncate">
+            {payment.participant_name ?? 'Participant necunoscut'} · {describe(payment)}
+          </span>
+          <Badge variant={statusVariant(payment)}>{statusLabel(payment)}</Badge>
+          <span className="text-muted-foreground col-span-2 truncate text-xs">
+            {timeOf(paymentTime(payment))} · {cardLabel(payment)} · către {receiverLabel(payment)}
+          </span>
+        </button>
+      </li>
+    )
+  }
   const muted = statusOf(payment) === 'failed' || statusOf(payment) === 'pending'
   return (
     <li>

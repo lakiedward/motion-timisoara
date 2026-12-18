@@ -22,6 +22,7 @@ export type AdminAuditEntry = {
   columns: string[]
   source: AdminAuditSource
   refund?: AdminAuditRefund
+  installment?: Pick<AdminAuditRefund, 'amount' | 'currency' | 'method'>
 }
 
 export type AdminAuditSource = 'admin' | 'owner'
@@ -29,6 +30,14 @@ export type AdminAuditSource = 'admin' | 'owner'
 export type AdminAuditCursor = { createdAt: string; id: string }
 
 export type AdminAuditQuery = { before?: AdminAuditCursor | null; entityType?: string | null }
+
+function installmentFrom(details: Json | undefined): AdminAuditEntry['installment'] {
+  if (!details || typeof details !== 'object' || Array.isArray(details)) return undefined
+  const { amount, currency, method } = details
+  if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0) return undefined
+  if (currency !== 'RON' || method !== 'CASH') return undefined
+  return { amount, currency, method }
+}
 
 function refundFrom(details: Json | undefined): AdminAuditRefund | undefined {
   if (!details || typeof details !== 'object' || Array.isArray(details)) return undefined
@@ -60,6 +69,13 @@ export async function getAdminAuditLog(query: AdminAuditQuery = {}): Promise<Adm
     entityId: row.entity_id,
     columns: row.columns ?? [],
     source: row.source === 'owner' ? 'owner' : 'admin',
-    refund: refundFrom(row.details),
+    refund:
+      row.action === 'payment.refund' || row.action === 'payment.refund_fail'
+        ? refundFrom(row.details)
+        : undefined,
+    installment:
+      row.action === 'payment.deposit' || row.action === 'payment.balance'
+        ? installmentFrom(row.details)
+        : undefined,
   }))
 }

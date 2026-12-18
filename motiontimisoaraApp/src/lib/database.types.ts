@@ -929,6 +929,8 @@ export type Database = {
           rules_file_path: string | null
           rules_sha256: string | null
           rules_source: string | null
+          rules_text: string | null
+          rules_text_sha256: string | null
           terms_sha256: string
           terms_version: string
           user_id: string
@@ -945,6 +947,8 @@ export type Database = {
           rules_file_path?: string | null
           rules_sha256?: string | null
           rules_source?: string | null
+          rules_text?: string | null
+          rules_text_sha256?: string | null
           terms_sha256: string
           terms_version: string
           user_id: string
@@ -961,6 +965,8 @@ export type Database = {
           rules_file_path?: string | null
           rules_sha256?: string | null
           rules_source?: string | null
+          rules_text?: string | null
+          rules_text_sha256?: string | null
           terms_sha256?: string
           terms_version?: string
           user_id?: string

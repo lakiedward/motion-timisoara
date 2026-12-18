@@ -80,6 +80,7 @@ export async function saveEnrollmentBatch(db: SupabaseClient, input: SaveBatchIn
     const status = error.code === "42501" ? 403 : error.code === "22023" ? 400 : ["23514", "P0002"].includes(error.code) ? 409 : 500;
     throw enrollmentJson({
       error: status === 500 ? "Nu am putut salva înscrierile. Reîncearcă." : error.message,
+      ...(error.details === "RULES_CHANGED" ? { code: "RULES_CHANGED" } : {}),
       ...(error.details === "PRICE_CHANGED" ? { code: "PRICE_CHANGED" } : {}),
       ...(error.details === "SUBSCRIPTION_INACTIVE" ? { code: "SUBSCRIPTION_INACTIVE" } : {}),
       ...(error.details === "CLUB_NOT_APPROVED" ? { code: "CLUB_NOT_APPROVED" } : {}),

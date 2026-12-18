@@ -895,6 +895,38 @@ Deno.test("the birthday after the maximum is the first ineligible day; a blank m
   equal(enrollmentAgeReason({ age_from: null, age_to: null }, { name: "Adult", birth_date: "1950-01-01" }, "2026-12-14"), null);
 });
 
+Deno.test("camp acceptance binds both versions and rejects replacement under the same name", async () => {
+  const c = fixture();
+  const path = "camp/v2.pdf";
+  const text = "Regulament nou";
+  Object.assign(c.db.tables.camps[0], { rules: "  " + text + "\n", rules_file_storage_path: path, rules_file_name: "reguli.pdf" });
+  c.db.files["camp-rules/" + path] = "%PDF versiunea 2";
+  const { versions } = await quote(c);
+  const submit = (rulesFingerprint?: string) => c.create(undefined, versions,
+    { acceptance: { termsVersion: TERMS_VERSION, rulesFingerprint } });
+  for (const fp of [undefined, "file:" + path, await rulesFingerprint("camp/v1.pdf", text),
+    await rulesFingerprint(path, "Regulament vechi"), await rulesFingerprint(null, text)]) {
+    const response = await submit(fp);
+    equal(response.status, 409);
+    equal((await response.json()).code, "RULES_CHANGED");
+  }
+  equal(c.db.batchCalls, []);
+  const hash = await sha256Hex(text);
+  equal((await submit("file:" + path + "|text:" + hash)).status, 200);
+  const proof = c.db.batchCalls[0].p_acceptance as Row;
+  equal([proof.rulesText, proof.rulesTextSha256, proof.rulesFileName, proof.rulesFilePath, proof.rulesSha256],
+    [text, hash, "reguli.pdf", path, await sha256Hex("%PDF versiunea 2")]);
+});
+
+Deno.test("file-only camp keeps its original fingerprint", async () => {
+  const c = fixture();
+  Object.assign(c.db.tables.camps[0], { rules: "  ", rules_file_storage_path: "camp/v1", rules_file_name: "rules.pdf" });
+  c.db.files["camp-rules/camp/v1"] = "v1";
+  const { versions } = await quote(c);
+  equal((await c.create(undefined, versions, { acceptance: { termsVersion: TERMS_VERSION, rulesFingerprint: "file:camp/v1" } })).status, 200);
+  equal((c.db.batchCalls[0].p_acceptance as Row).rulesSha256, await sha256Hex("v1"));
+});
+
 Deno.test("camp deposits bind the quote, exclude free seats and reject card creation", async () => {
   const context = fixture();
   const camp = context.db.tables.camps[0];

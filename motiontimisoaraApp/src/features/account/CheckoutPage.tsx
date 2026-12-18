@@ -1,3 +1,4 @@
+import { fromCamp } from '@/features/camps/deposit'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -34,6 +35,7 @@ export interface Offering {
   perSession: boolean
   packages: number[]
   coursePackages: CoursePackage[]
+  depositRequired?: boolean
   currency?: string
   rules?: OfferingRules
   rulesFingerprint?: string
@@ -73,16 +75,20 @@ export default function CheckoutPage() {
     queryFn: async (): Promise<Offering | null> => {
       if (kind === 'CAMP') {
         const camp = await getCheckoutCamp(id, slug)
+        const file = camp && rulesFileAfisabil(CAMP_RULES_FILE_BUCKET, camp)
+        if (camp?.rules_file_storage_path && !file)
+          throw new Error('Regulamentul nu este disponibil.')
         return camp
           ? {
               id: camp.id,
               title: camp.title,
+              depositRequired: fromCamp(camp).depositMode !== 'OFF',
               perSession: false,
               packages: [],
               coursePackages: [],
               rules: {
                 text: campRulesForDisplay(camp.rules),
-                file: rulesFileAfisabil(CAMP_RULES_FILE_BUCKET, camp),
+                file: file ?? null,
               },
               rulesFingerprint: await rulesFingerprint(camp.rules_file_storage_path, camp.rules),
             }
