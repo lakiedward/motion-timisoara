@@ -117,9 +117,14 @@ begin
     update public.courses set active=coalesce((x->>'active')::boolean,true) where id=e and coach_id=a;
     if not found then raise insufficient_privilege; end if;
   end if;
+  if d->>'tool'='save_activity' then
+    select r.preview || jsonb_build_object('metadata',jsonb_build_object(
+      'description',description,'ageFrom',age_from,'ageTo',age_to))
+      into strict r.preview from public.activities where id=e;
+  end if;
   reset role;
   receipt:=jsonb_build_object('status','partial','result',jsonb_build_object('id',e,'pending','readback'));
-  update private.agent_request set state='partial',outcome=receipt where token=k;
+  update private.agent_request set state='partial',preview=r.preview,outcome=receipt where token=k;
   return receipt;
 end $$;
 
@@ -135,11 +140,15 @@ begin
   set local role authenticated;
   if r.preview#>>'{draft,tool}'='save_activity' then
     select jsonb_build_object('id',id,'name',name,'activityDate',activity_date,'startTime',to_char(start_time,'HH24:MI'),
+      'description',description,'ageFrom',age_from,'ageTo',age_to,
       'endTime',to_char(end_time,'HH24:MI'),'locationId',location_id,'sportId',sport_id,'price',price,'capacity',capacity,
       'coachId',coach_id,'clubId',club_id,'active',active,'currency',currency,'paymentRecipient',payment_recipient)
     into saved from public.activities where id=e and name=x->>'name'
       and ((a=p and coach_id=a and club_id is null) or (a<>p and club_id=p))
-      and (x?'id' or (location_id=(x->>'locationId')::uuid and sport_id=(x->>'sportId')::uuid
+      and jsonb_build_object('description',description,'ageFrom',age_from,'ageTo',age_to)=r.preview->'metadata'
+      and (x?'id' or (description is not distinct from (x->>'description')
+      and age_from is not distinct from (x->>'ageFrom')::int and age_to is not distinct from (x->>'ageTo')::int
+      and location_id=(x->>'locationId')::uuid and sport_id=(x->>'sportId')::uuid
       and coach_id=coalesce((x->>'coachId')::uuid,a) and payment_recipient=case when a=p then 'COACH' else 'CLUB' end
       and price=(x->>'price')::bigint and currency='RON' and capacity is not distinct from (x->>'capacity')::int
       and activity_date=(x->>'activityDate')::date and start_time=(x->>'startTime')::time and end_time=(x->>'endTime')::time

@@ -276,6 +276,7 @@ for (const role of ["CLUB", "COACH"] as const) {
   const activityArgs = {
     intent: "create",
     name: "Atelier",
+    ...(camp ? { description: "Atelier sportiv", ageFrom: 7, ageTo: 12 } : {}),
     sportId: sport,
     locationId: camp ? clubLoc : loc,
     ...(camp ? { coachId: coach } : {}),
@@ -308,6 +309,31 @@ for (const role of ["CLUB", "COACH"] as const) {
   await request("confirm", token, 503);
   const pending = await request("confirm", token);
   check(pending.status === "partial");
+  const record = quote(pending.result.id);
+  for (
+    const [field, original, other] of [
+      ["description", "'Atelier sportiv'", "'Extern'"],
+      ["age_from", "7", "8"],
+      ["age_to", "12", "14"],
+    ]
+  ) {
+    const changedValue = camp ? "null" : other;
+    await sql(
+      `update public.activities set ${field}=${changedValue} where id=${record}`,
+    );
+    const retry = await request("confirm", token);
+    check(retry.status === "partial" && retry.result.id === pending.result.id);
+    check(
+      await sql(
+        `select ${field} is not distinct from ${changedValue} from public.activities where id=${record}`,
+      ),
+    );
+    await sql(
+      `update public.activities set ${field}=${
+        camp ? original : "null"
+      } where id=${record}`,
+    );
+  }
   const verified = await request("confirm", token);
   const row = verified.result;
   check(
