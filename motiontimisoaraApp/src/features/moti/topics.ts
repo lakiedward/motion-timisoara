@@ -171,6 +171,12 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
   )
     return open('course-new')
 
+  if (
+    find('camp-rules') &&
+    /\b(tab[ae]r\w*|cantonament\w*)\b/.test(q) &&
+    (/\bregulament\w*\b/.test(q) || (/\btext\w*\b/.test(q) && /\bfisier\w*\b/.test(q)))
+  )
+    return open('camp-rules')
   const deposit = /\b(avans(ul|ului|uri|urile)?|trans[ae](le|lor)?)\b/.test(q)
   const balance =
     (/\b(rest(ul)?|sold(ul)?)\b/.test(q) &&
