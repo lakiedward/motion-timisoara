@@ -221,7 +221,7 @@ export const photoTools = [
       if (rows.length >= GALLERY_MAX) {
         throw new ToolError("Galeria are deja 12 poze, cât e maximul. Șterge una ca să adaugi alta.", "GALLERY_FULL");
       }
-      const image = await downloadImage(url);
+      const image = ctx.selectedImage ? ctx.selectedImage(url) : await downloadImage(url);
       const g = GALLERY[kind];
       const path = await uploadImage(ctx, g.bucket, `${offerId}/gallery`, image);
       // Position, consent stamp and the 12-photo cap are decided in the
