@@ -2,6 +2,7 @@ import type { Draft, Prepared } from "./contract.ts";
 import type { Session } from "./handler.ts";
 import {
   generateOccurrenceSlots,
+  isEndAfterStart,
   parseRuleForGeneration,
   type ProgramDay,
   programToRule,
@@ -24,6 +25,7 @@ export function atomicOffers<T extends Session>(store: Store<T>) {
       const revision = await store.revision(s, input);
       const prepared = await store.prepare(s, input);
       const x = prepared.draft.args;
+      const activity = prepared.draft.tool === "save_activity";
       const camp = prepared.draft.tool === "save_camp";
       if (x.intent === "update") {
         if (
@@ -34,9 +36,21 @@ export function atomicOffers<T extends Session>(store: Store<T>) {
       }
       if (
         x.intent !== "create" || x.currency !== "RON" || x.packages ||
-        x.coachId || x.eurRonRateMicros
+        (x.coachId && !(activity && s.role === "CLUB")) || x.eurRonRateMicros
       ) throw Error("unsupported offer");
-      const rule = camp ? undefined : programToRule(x.schedule as ProgramDay[]);
+      if (activity) {
+        const date = new Date(String(x.activityDate) + "T00:00:00Z");
+        if (
+          !Number.isFinite(date.getTime()) ||
+          date.toISOString().slice(0, 10) !== x.activityDate ||
+          !isEndAfterStart(String(x.startTime), String(x.endTime)) ||
+          (x.ageFrom != null && x.ageTo != null &&
+            Number(x.ageFrom) > Number(x.ageTo))
+        ) throw Error("invalid activity");
+      }
+      const rule = camp || activity
+        ? undefined
+        : programToRule(x.schedule as ProgramDay[]);
       return {
         ...prepared,
         revision,

@@ -10,7 +10,26 @@ begin
     then raise exception 'intent mismatch'; end if;
   select xmin::text into strict v from public.profiles where id=a and enabled and deleted_at is null
     and role=case when a=p then 'COACH' else 'CLUB' end for share;
-  if a<>p and d->>'tool'='save_camp' then
+  if d->>'tool'='save_activity' then
+    t:='activity';
+    if a<>p then
+      select t||':'||xmin::text into strict t from public.clubs where id=p and owner_user_id=a and approved_at is not null for share;
+    end if;
+    if x?'id' then
+      select t||':'||xmin::text into strict t from public.activities where id=(x->>'id')::uuid
+        and ((a=p and coach_id=a and club_id is null) or (a<>p and club_id=p)) for update;
+    else
+      select t||':'||xmin::text into strict t from public.sports where id=(x->>'sportId')::uuid for share;
+      if a<>p then
+        select t||':'||cc.xmin::text||':'||cp.xmin::text||':'||u.xmin::text into strict t
+          from public.club_coaches cc join public.coach_profiles cp on cp.id=cc.coach_profile_id
+          join public.profiles u on u.id=cp.user_id
+          where cc.club_id=p and u.id=(x->>'coachId')::uuid and u.enabled and u.deleted_at is null and u.role='COACH'
+          for share of cc,cp,u;
+      elsif x?'coachId' then raise insufficient_privilege;
+      end if;
+    end if;
+  elsif a<>p and d->>'tool'='save_camp' then
     select xmin::text into strict t from public.clubs where id=p and owner_user_id=a and approved_at is not null for share;
     if x->>'id' is not null then
       select t||':'||xmin::text into strict t from public.camps where id=(x->>'id')::uuid and club_id=p for update;
@@ -21,7 +40,7 @@ begin
     select xmin::text into strict t from public.courses where id=(x->>'id')::uuid and coach_id=a and club_id is null for update;
   else raise insufficient_privilege;
   end if;
-  if (a=p and not x?'id') or x->>'locationId' is not null then
+  if ((a=p or d->>'tool'='save_activity') and not x?'id') or x->>'locationId' is not null then
     select t||':'||xmin::text into strict t from public.locations where id=(x->>'locationId')::uuid and is_active
       and ((a=p and club_id is null and created_by_user_id=a) or (a<>p and club_id=p)) for share;
   end if;
@@ -47,7 +66,12 @@ begin
   perform set_config('request.jwt.claim.sub',a::text,true);
   set local role authenticated;
   if auth.uid() is distinct from a then raise insufficient_privilege; end if;
-  if x->>'intent'='update' and a=p then
+  if d->>'tool'='save_activity' and x->>'intent'='update' then
+    if x - 'intent' - 'id' - 'name' <> '{}' then raise exception 'unsupported edit'; end if;
+    update public.activities set name=x->>'name' where id=e
+      and ((a=p and coach_id=a and club_id is null) or (a<>p and club_id=p));
+    if not found then raise insufficient_privilege; end if;
+  elsif x->>'intent'='update' and a=p then
     if x - 'intent' - 'id' - 'name' <> '{}' then raise exception 'unsupported edit'; end if;
     update public.courses set name=x->>'name' where id=e and coach_id=a and club_id is null;
     if not found then raise insufficient_privilege; end if;
@@ -58,6 +82,15 @@ begin
     if not found then raise insufficient_privilege; end if;
   elsif x->>'currency' is distinct from 'RON' or r.preview->>'hero' is null then
     raise exception 'unsupported offer';
+  elsif d->>'tool'='save_activity' then
+    if (x->>'startTime')::time >= (x->>'endTime')::time or (x->>'ageFrom')::int > (x->>'ageTo')::int
+      then raise exception 'invalid activity'; end if;
+    insert into public.activities(id,coach_id,club_id,payment_recipient,name,sport_id,location_id,price,currency,
+      capacity,description,age_from,age_to,activity_date,start_time,end_time,hero_photo_storage_path,active)
+      values(e,case when a=p then a else (x->>'coachId')::uuid end,nullif(p,a),case when a=p then 'COACH' else 'CLUB' end,
+      x->>'name',(x->>'sportId')::uuid,(x->>'locationId')::uuid,(x->>'price')::bigint,'RON',(x->>'capacity')::int,
+      x->>'description',(x->>'ageFrom')::int,(x->>'ageTo')::int,(x->>'activityDate')::date,(x->>'startTime')::time,
+      (x->>'endTime')::time,r.preview->>'hero',coalesce((x->>'active')::boolean,true));
   elsif a<>p then
     select jsonb_agg(jsonb_build_object('age_from',j->'ageFrom','age_to',j->'ageTo','components',j->'components',
       'amount',(select sum((c->>'amount')::int) from jsonb_array_elements(j->'components') c)) order by n)
@@ -100,7 +133,18 @@ begin
   x:=r.preview#>'{draft,args}';
   perform set_config('request.jwt.claim.sub',a::text,true);
   set local role authenticated;
-  if a=p then
+  if r.preview#>>'{draft,tool}'='save_activity' then
+    select jsonb_build_object('id',id,'name',name,'activityDate',activity_date,'startTime',to_char(start_time,'HH24:MI'),
+      'endTime',to_char(end_time,'HH24:MI'),'locationId',location_id,'sportId',sport_id,'price',price,'capacity',capacity,
+      'coachId',coach_id,'clubId',club_id,'active',active,'currency',currency,'paymentRecipient',payment_recipient)
+    into saved from public.activities where id=e and name=x->>'name'
+      and ((a=p and coach_id=a and club_id is null) or (a<>p and club_id=p))
+      and (x?'id' or (location_id=(x->>'locationId')::uuid and sport_id=(x->>'sportId')::uuid
+      and coach_id=coalesce((x->>'coachId')::uuid,a) and payment_recipient=case when a=p then 'COACH' else 'CLUB' end
+      and price=(x->>'price')::bigint and currency='RON' and capacity is not distinct from (x->>'capacity')::int
+      and activity_date=(x->>'activityDate')::date and start_time=(x->>'startTime')::time and end_time=(x->>'endTime')::time
+      and active=coalesce((x->>'active')::boolean,true) and hero_photo_storage_path=r.preview->>'hero'));
+  elsif a=p then
     select jsonb_build_object('id',id,'name',name,'locationId',location_id,'price',price_per_session,
       'sessions',(select count(*) from public.course_occurrences where course_id=e))
       into saved from public.courses where id=e and coach_id=a and club_id is null and name=x->>'name'

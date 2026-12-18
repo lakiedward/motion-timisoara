@@ -15,9 +15,12 @@ authenticated role for offer writes and reads. Its privileged receipt and
 fixture access must never be exposed as an endpoint.
 
 The real planner receives synthetic Responses data. A local file fixture
-stands in for storage. MCP validates the create payloads and routes course
-edits. The SQL adapter implements only CLUB camp and COACH course creation
-in RON plus title/name edits. It uses save_camp_offer and the shared course
+stands in for storage. MCP validates create payloads and routes course and
+activity edits. The SQL adapter supports CLUB camps, COACH courses and
+single-day activities for either role in RON plus title/name edits.
+Activities enter as structured drafts because the pinned planner only
+covers camps and courses. The caller cancels an existing confirmation
+explicitly on a new message. Drafts with pending fields cannot be prepared. It uses save_camp_offer and the shared course
 schedule generator. No package changes, real uploads, PDF or gallery writes.
 The edit revision covers the target row and ownership, not unrelated child
 records. Creation also locks selected sport and location rows where relevant.

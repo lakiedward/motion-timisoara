@@ -40,6 +40,7 @@ async function sql(q: string) {
   return JSON.parse(new TextDecoder().decode(result.stdout).trim() || "null");
 }
 const sport = crypto.randomUUID(),
+  clubLoc = crypto.randomUUID(),
   loc = crypto.randomUUID(),
   coach = crypto.randomUUID(),
   club = crypto.randomUUID(),
@@ -51,6 +52,8 @@ insert into public.profiles(id,email,name,role,enabled) values ('${coach}','${co
 insert into public.coach_profiles(id,user_id) values(gen_random_uuid(),'${coach}');
 insert into public.clubs(id,name,owner_user_id,approved_at) values('${club}','Test','${owner}',now());
 insert into public.locations(id,name,type,created_by_user_id,is_active) values('${loc}','Test','POOL','${coach}',true);
+insert into public.club_coaches(club_id,coach_profile_id,is_head) select '${club}',id,false from public.coach_profiles where user_id='${coach}';
+insert into public.locations(id,name,type,club_id,is_active) values('${clubLoc}','Club pool','POOL','${club}',true);
 insert into public.sports(id,code,name) values('${sport}','${
   sport.slice(0, 8)
 }','Test');
@@ -87,42 +90,58 @@ for (const role of ["CLUB", "COACH"] as const) {
   const heroFileId = crypto.randomUUID();
   let calls = 0, unknown = false;
   let lost = true, interrupt = true;
+  const planner = createSessionPlan({
+    enabled: true,
+    ...offlineMetering,
+    send: () => {
+      calls++;
+      if (unknown) throw Error("timeout");
+      return Promise.resolve({
+        status: "completed",
+        usage: { input_tokens: 100, output_tokens: 30 },
+        output: [{
+          type: "message",
+          content: [{
+            type: "output_text",
+            text: JSON.stringify({
+              operations: [{
+                tool,
+                intent: "create",
+                args: JSON.stringify(args),
+                usePreference: !camp,
+              }],
+            }),
+          }],
+        }],
+      });
+    },
+  });
   const handler = createHandler({
     enabled: () => true,
     authenticate: () => Promise.resolve({ role, userId, payer, state }),
-    plan: createSessionPlan({
-      enabled: true,
-      ...offlineMetering,
-      send: () => {
-        calls++;
-        if (unknown) throw Error("timeout");
-        return Promise.resolve({
-          status: "completed",
-          usage: { input_tokens: 100, output_tokens: 30 },
-          output: [{
-            type: "message",
-            content: [{
-              type: "output_text",
-              text: JSON.stringify({
-                operations: [{
-                  tool,
-                  intent: "create",
-                  args: JSON.stringify(args),
-                  usePreference: !camp,
-                }],
-              }),
-            }],
-          }],
-        });
-      },
-    }),
+    plan: (input, meter, session) => {
+      const { draft, ...rest } = input;
+      if (draft?.tool === "save_activity") {
+        throw Error("Activity planning unavailable");
+      }
+      return planner(
+        { ...rest, draft: draft ? { ...draft, tool: draft.tool } : undefined },
+        meter,
+        session,
+      );
+    },
     atomic: atomicOffers({
       revision: (_, draft) =>
         sql(`select to_json(private.agent_revision(${pair},${json(draft)}))`),
       async prepare(_, draft) {
         const validated = parseDraft(draft);
         const x = validated.args;
-        if (!camp) {
+        if (draft.tool === "save_activity") {
+          check(
+            route(validated).name ===
+              (x.intent === "create" ? "create_activity" : "update_activity"),
+          );
+        } else if (!camp) {
           check(
             route(validated).name ===
               (x.intent === "create" ? "create_course" : "update_course"),
@@ -254,6 +273,74 @@ for (const role of ["CLUB", "COACH"] as const) {
   await sql(`update public.${table} set ${field}='Extern' where id='${id}'`);
   check((await request("confirm", stale, 409)).code === "STALE");
   check((await request("confirm", await prepare())).result[field] === "Editat");
+  const activityArgs = {
+    intent: "create",
+    name: "Atelier",
+    sportId: sport,
+    locationId: camp ? clubLoc : loc,
+    ...(camp ? { coachId: coach } : {}),
+    activityDate: "2027-07-12",
+    startTime: "10:00",
+    endTime: "11:30",
+    capacity: 12,
+    price: 7500,
+    currency: "RON",
+    heroFileId,
+    active: false,
+  };
+  const activity = (args: object, status = 200) =>
+    request("prepare", { draft: { tool: "save_activity", args } }, status);
+  await activity({ ...activityArgs, endTime: "09:00" }, 503);
+  await activity({ ...activityArgs, locationId: camp ? loc : clubLoc }, 503);
+  if (camp) await activity({ ...activityArgs, coachId: owner }, 503);
+  const old = await activity(activityArgs);
+  await sql(
+    `update public.locations set name='Changed' where id='${activityArgs.locationId}'`,
+  );
+  check(
+    (await request("confirm", { confirmationId: old.confirmationId }, 409))
+      .code === "STALE",
+  );
+  const fresh = await activity(activityArgs);
+  const token = { confirmationId: fresh.confirmationId };
+  lost = true;
+  interrupt = true;
+  await request("confirm", token, 503);
+  const pending = await request("confirm", token);
+  check(pending.status === "partial");
+  const verified = await request("confirm", token);
+  const row = verified.result;
+  check(
+    verified.status === "succeeded" && row.id === pending.result.id &&
+      row.name === activityArgs.name &&
+      row.paymentRecipient === role && row.coachId === coach &&
+      row.clubId === (camp ? club : null) &&
+      row.locationId === activityArgs.locationId &&
+      row.activityDate === activityArgs.activityDate &&
+      row.price === 7500 && row.capacity === 12 && row.startTime === "10:00" &&
+      row.endTime === "11:30" && !row.active,
+  );
+  check((await request("confirm", token)).result.id === row.id);
+  check(
+    await sql(
+      `select count(*) from public.activities where location_id='${activityArgs.locationId}'`,
+    ) === 1,
+  );
+  const rename = { intent: "update", id: row.id, name: "Atelier nou" };
+  const previous = await activity(rename);
+  await sql(`update public.activities set name='Extern' where id='${row.id}'`);
+  check(
+    (await request("confirm", { confirmationId: previous.confirmationId }, 409))
+      .code === "STALE",
+  );
+  const changed = await request("confirm", {
+    confirmationId: (await activity(rename)).confirmationId,
+  });
+  check(
+    changed.result.id === row.id && changed.result.name === rename.name &&
+      changed.result.price === 7500,
+  );
+  console.log(role, "activity", changed.result);
   unknown = true;
   await request("plan", { message: "Curs 50 lei" }, 503);
   const usage = await request("usage");

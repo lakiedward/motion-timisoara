@@ -1,5 +1,5 @@
 export type Draft = {
-  tool: "save_camp" | "save_course";
+  tool: "save_camp" | "save_course" | "save_activity";
   args: Record<string, unknown>;
 };
 export type Prepared = {
@@ -22,7 +22,13 @@ export type PlanInput = {
   draft?: Draft;
   locationId: string | null;
 };
-export type Plan = { reply: string; draft?: Draft; drafts?: Draft[] };
+export type Plan = {
+  reply: string;
+  draft?: Draft;
+  drafts?: Draft[];
+  cancelled?: boolean;
+  needsInput?: boolean;
+};
 export type Outcome = { status: "succeeded" | "partial"; result: unknown };
 export type AgentRequest =
   & { requestId: string; accountId: string }
