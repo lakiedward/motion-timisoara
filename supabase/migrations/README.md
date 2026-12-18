@@ -557,6 +557,8 @@ deletes a row left with no field. Real text is unchanged and a second run change
 
 00203_camp_deposit.sql (pending, 00201 and 00202 reserved independently). Apply before validate-enrollment, create-enrollment and mark-cash-paid, then release the matching web, admin and MCP clients before enabling any offer. OFF by default. FIXED uses source minor units, PERCENT uses integer percent, rounded per participant before conversion to RON. CASH only. A deposit reserves the seat (PENDING), the balance activates it (SUCCEEDED payment). Existing payments retain their terms. Admin actions payment.deposit and payment.balance record the installment amount. Preserve the existing report date windows. Disable new deposits via OFF, keep existing installment processing until settled. No gateway changes. Isolated verification with pwsh -File supabase/tests/camp-deposit/run.ps1.
 
+00216_deposit_terms_acceptance.sql (pending). Apply after 00205, 00209 and 00210, then deploy create-enrollment, then release the app that sends the acceptance. Adds `checkout_acceptances.deposit_terms_version`. When an enrollment has a deposit to pay and the camp has deposit conditions, `save_enrollment_batch_with_acceptance` requires the accepted version to be the one frozen on the payment, otherwise the whole batch is refused with DETAIL `DEPOSIT_TERMS_CHANGED`. Camps without conditions and free participants are unchanged. Verify with `pwsh -File supabase/tests/camp-deposit/run.ps1`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

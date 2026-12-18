@@ -2,7 +2,7 @@ import { enrollmentAgeReason } from "../_shared/enrollment-age.ts";
 import { getEnrollmentAdultPrice, getEnrollmentChildPrices, quoteSubjectKey, validSelection, enrollmentJson, type EnrollmentServices, type EnrollmentOffer, type ExistingEnrollment } from "../_shared/enrollment-pricing.ts";
 import { completedEnrollmentPrices, notifyCashEnrollments, saveEnrollmentBatch } from "./persistence.ts";
 import { type CourseChoice, resolveCourseChoice, sessionsChoice } from "../_shared/course-package.ts";
-import { buildCheckoutAcceptance, type ClientAcceptance } from "../_shared/checkout-acceptance.ts";
+import { buildCheckoutAcceptance, requireDepositTerms, type ClientAcceptance } from "../_shared/checkout-acceptance.ts";
 import { offerAcceptsEnrollments, subscriptionInactiveBody } from "../_shared/subscription-access.ts";
 import { requireOfferClubApproved } from "../_shared/club-approval.ts";
 import { createRenewal } from "./renewal.ts";
@@ -309,6 +309,13 @@ export function createEnrollmentHandler({ db: supabaseAdmin, getUser, getUserRol
     if (quotes.some((price) => price.reason)) {
       return enrollmentJson({ error: quotes.find((price) => price.reason)!.reason }, 409);
     }
+    let depositTerms: ReturnType<typeof requireDepositTerms>;
+    try {
+      depositTerms = requireDepositTerms(quotes.map((price) => campTerms(price, offer).depositTermsVersion), body.acceptance);
+    } catch (response) {
+      if (response instanceof Response) return response;
+      throw response;
+    }
     if (quotes.some((price) => body.priceVersions?.[quoteSubjectKey(price)] !== campTerms(price, offer).priceVersion)) {
       return enrollmentJson({ error: "Prețul s-a schimbat. Revino la Detalii și verifică din nou suma.", code: "PRICE_CHANGED" }, 409);
     }
@@ -320,7 +327,7 @@ export function createEnrollmentHandler({ db: supabaseAdmin, getUser, getUserRol
       if (refusal) return refusal;
     }
 
-    const acceptance = await buildCheckoutAcceptance(supabaseAdmin, kind, entityId, body.acceptance);
+    const acceptance = { ...await buildCheckoutAcceptance(supabaseAdmin, kind, entityId, body.acceptance), ...depositTerms };
     const batch = await saveEnrollmentBatch(supabaseAdmin, {
       parentId: user.id, kind, entityId, paymentMethod, quotes, offer, billingDetails, acceptance,
     });

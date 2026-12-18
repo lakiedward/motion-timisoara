@@ -64,6 +64,7 @@ on:
       - 'supabase/migrations/00203_camp_deposit.sql'
       - 'supabase/migrations/00209_camp_deposit_terms.sql'
       - 'supabase/migrations/00210_camp_terms_revision.sql'
+      - 'supabase/migrations/00216_deposit_terms_acceptance.sql'
       - 'supabase/functions/_shared/camp-deposit.ts'
       - 'supabase/tests/camp-deposit/**'
       - 'supabase/functions/_shared/price-snapshot.test.ts'

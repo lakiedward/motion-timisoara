@@ -920,6 +920,7 @@ export type Database = {
         Row: {
           accepted_at: string
           client_terms_version: string | null
+          deposit_terms_version: string | null
           enrollment_ids: string[]
           entity_id: string
           id: string
@@ -938,6 +939,7 @@ export type Database = {
         Insert: {
           accepted_at?: string
           client_terms_version?: string | null
+          deposit_terms_version?: string | null
           enrollment_ids: string[]
           entity_id: string
           id?: string
@@ -956,6 +958,7 @@ export type Database = {
         Update: {
           accepted_at?: string
           client_terms_version?: string | null
+          deposit_terms_version?: string | null
           enrollment_ids?: string[]
           entity_id?: string
           id?: string

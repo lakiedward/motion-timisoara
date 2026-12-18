@@ -28,12 +28,15 @@ try {
     }
     Invoke-TestDocker @('exec', $containerName, 'sh', '-c', 'sed -i "s/\r$//" /tmp/migrations/*.sql /tmp/replay.sh')
     Invoke-TestDocker @('exec', $containerName, 'sh', '/tmp/replay.sh', $database, '00210')
-    foreach ($file in @('installments.sql','race.sh','terms-role.sql')) {
+    foreach ($file in @('installments.sql','race.sh','terms-role.sql','acceptance.sql')) {
         Invoke-TestDocker @('cp', (Join-Path $PSScriptRoot $file), "${containerName}:/tmp/$file")
     }
     Invoke-TestDocker @('exec', $containerName, 'sed', '-i', 's/\r$//', '/tmp/race.sh')
     Invoke-TestDocker @('exec', $containerName, 'psql', '-X', '-q', '-U', 'supabase_admin', '-d', $database, '-v', 'ON_ERROR_STOP=1', '-f', '/tmp/terms-role.sql')
     Invoke-TestDocker @('exec', $containerName, 'sh', '/tmp/race.sh', $database)
+    foreach ($file in @('/tmp/migrations/00216_deposit_terms_acceptance.sql', '/tmp/acceptance.sql')) {
+        Invoke-TestDocker @('exec', $containerName, 'psql', '-X', '-q', '-U', 'supabase_admin', '-d', $database, '-v', 'ON_ERROR_STOP=1', '-f', $file)
+    }
 } finally {
     & docker rm --force --volumes $containerName *> $null
 }
