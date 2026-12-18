@@ -198,3 +198,47 @@ test('same user switches profiles without inheriting the draft or forgotten loca
   rerender(coach)
   await screen.findByText(/Niciuna/)
 })
+test.each(['CLUB', 'COACH'])(
+  'voluntary switch from %s protects the proposal and cancels only on discard',
+  async (role) => {
+    const f = fixture()
+    f.connection.role = role
+    const target = role === 'COACH' ? 'CLUB' : 'COACH'
+    const changes: string[] = []
+    const change = (value: string) =>
+      fireEvent.change(screen.getByLabelText('Profil fictiv'), { target: { value } })
+    const { rerender } = render(
+      <ConnectedAgent connection={f.connection} onProfileChange={(next) => changes.push(next)} />,
+    )
+    change(target)
+    expect(changes).toEqual([target])
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await send('pune-i numele Înot')
+    click('Verifică oferta')
+    await screen.findByText('Confirm salvarea')
+    fireEvent.change(screen.getByLabelText('Mesaj pentru Moti'), { target: { value: 'mai bine' } })
+    change(target)
+    click('Rămân')
+    expect(screen.getByLabelText('Profil fictiv')).toHaveValue(role)
+    expect(screen.getByLabelText('Mesaj pentru Moti')).toHaveValue('mai bine')
+    expect(screen.getByText('Confirm salvarea')).toBeDisabled()
+    expect(f.events).toEqual(['plan', 'prepare'])
+    change(target)
+    click('Renunț')
+    await waitFor(() => expect(changes).toEqual([target, target]))
+    expect(f.events).toEqual(['plan', 'prepare', 'cancel'])
+    expect(f.ids).toEqual([f.token])
+    rerender(
+      <ConnectedAgent
+        connection={{ ...fixture().connection, role: target }}
+        onProfileChange={() => {}}
+      />,
+    )
+    expect(screen.queryByText('Confirm salvarea')).toBeNull()
+    expect(screen.getByLabelText('Mesaj pentru Moti')).toHaveValue('')
+    change(role)
+    rerender(<ConnectedAgent connection={{ ...f.connection, role: 'ADMIN' }} />)
+    expect(screen.queryByLabelText('Profil fictiv')).toBeNull()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  },
+)

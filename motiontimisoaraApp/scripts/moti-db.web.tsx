@@ -56,31 +56,16 @@ export function Pilot() {
   }, [role])
   return (
     <main className="mx-auto max-w-lg space-y-3 p-4 text-sm">
-      <header className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">Moti · Probă locală</h1>
-        <select
-          className="min-h-touch-target rounded-md border bg-background px-2"
-          aria-label="Profil fictiv"
-          value={role}
-          onChange={(e) => {
-            set(undefined)
-            fail(false)
-            setRole(e.target.value)
-          }}
-        >
-          <option value="CLUB">Club</option>
-          <option value="COACH">Antrenor</option>
-        </select>
-      </header>
       {error && <p role="alert">Serverul local nu răspunde.</p>}
       {data && (
-        <>
-          <p>
-            Începe cu exemplul de test{role === 'COACH' ? ' după ce memorezi locația' : ''}. Alege
-            coperta de test înainte de corecturi.
-          </p>
-          <ConnectedAgent connection={data.connection} />
-        </>
+        <ConnectedAgent
+          connection={data.connection}
+          onProfileChange={(next) => {
+            set(undefined)
+            fail(false)
+            setRole(next)
+          }}
+        />
       )}
     </main>
   )

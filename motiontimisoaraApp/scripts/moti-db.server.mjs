@@ -54,7 +54,8 @@ async function connect(role) {
 }
 const sessions = new Map()
 for (const role of ['CLUB', 'COACH']) sessions.set(role, await connect(role))
-const host = '127.0.0.1:3047'
+const port = Number(process.env.MOTI_LOCAL_PORT ?? 3047)
+const host = '127.0.0.1:' + port
 const server = createServer(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store')
   res.setHeader(
@@ -98,7 +99,7 @@ const server = createServer(async (req, res) => {
     send(500, { ok: false })
   }
 })
-server.listen(3047, '127.0.0.1', () => console.log('http://' + host + '/'))
+server.listen(port, '127.0.0.1', () => console.log('http://' + host + '/'))
 function stop() {
   process.stdin.pause()
   server.close()
