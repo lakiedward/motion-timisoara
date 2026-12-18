@@ -553,6 +553,8 @@ deletes a row left with no field. Real text is unchanged and a second run change
 
 00203_camp_deposit.sql (pending, 00201 and 00202 reserved independently). Apply before validate-enrollment, create-enrollment and mark-cash-paid, then release the matching web, admin and MCP clients before enabling any offer. OFF by default. FIXED uses source minor units, PERCENT uses integer percent, rounded per participant before conversion to RON. CASH only. A deposit reserves the seat (PENDING), the balance activates it (SUCCEEDED payment). Existing payments retain their terms. Admin actions payment.deposit and payment.balance record the installment amount. Preserve the existing report date windows. Disable new deposits via OFF, keep existing installment processing until settled. No gateway changes. Isolated verification with pwsh -File supabase/tests/camp-deposit/run.ps1.
 
+00212_camp_deposit_refund.sql (pending). Apply after 00203 and before enabling any deposit. It works before or after 00209 and 00210. An administrator can refund a fully paid two-installment camp, in part or in full. A status or refunded total change outside the definer functions is accepted only when it matches the succeeded rows of payment_refunds. Paid dates, deposit and amount stay frozen. Returning only a deposit is not covered. Verify with pwsh -File supabase/tests/camp-deposit-refund/run.ps1.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
