@@ -10,7 +10,11 @@ export type Prepared = {
 };
 export type Meter = {
   reserve: (maxBani: number) => Promise<string>;
-  settle: (id: string, actualBani: number, success: boolean) => Promise<void>;
+  settle: (
+    id: string,
+    actualBani: number | null,
+    success: boolean,
+  ) => Promise<void>;
 };
 export type PlanInput = {
   message: string;
@@ -37,5 +41,7 @@ export type Usage = {
   budgetBani: number;
   warning: boolean;
   blocked: boolean;
+  unknownCost: boolean;
+  overrun: boolean;
 };
 export type Preview = Prepared & { confirmationId: string; expiresAt: string };

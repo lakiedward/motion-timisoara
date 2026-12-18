@@ -1,0 +1,266 @@
+import { createHandler } from "./functions/moti-agent/handler.ts";
+import {
+  createSessionPlan,
+  offlineMetering,
+} from "./functions/_shared/moti-agent/luna.ts";
+import {
+  type OperationContext,
+  prepareOperation,
+} from "./functions/_shared/moti-agent/operations.ts";
+import { atomicOffers } from "./functions/moti-agent/atomic.ts";
+import {
+  parseDraft,
+  route,
+} from "./functions/_shared/moti-agent/offer-catalog.ts";
+const [container] = Deno.args;
+function check(value: unknown): asserts value {
+  if (!value) throw Error("assertion failed");
+}
+check(/^motion-agent-[a-f0-9]{32}$/.test(container));
+const quote = (s: string) => "'" + s.replaceAll("'", "''") + "'";
+const json = (o: unknown) => quote(JSON.stringify(o)) + "::jsonb";
+async function sql(q: string) {
+  const result = await new Deno.Command("docker", {
+    args: [
+      "exec",
+      container,
+      "psql",
+      "-XAtq",
+      "-U",
+      "supabase_admin",
+      "-d",
+      "agent_test",
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-c",
+      q,
+    ],
+  }).output();
+  if (!result.success) throw Error(new TextDecoder().decode(result.stderr));
+  return JSON.parse(new TextDecoder().decode(result.stdout).trim() || "null");
+}
+const sport = crypto.randomUUID(),
+  loc = crypto.randomUUID(),
+  coach = crypto.randomUUID(),
+  club = crypto.randomUUID(),
+  owner = crypto.randomUUID();
+await sql(`begin;
+set local session_replication_role=replica;
+insert into auth.users(id,email) values ('${coach}','${coach}@local.test'),('${owner}','${owner}@local.test');
+insert into public.profiles(id,email,name,role,enabled) values ('${coach}','${coach}@local.test','Test','COACH',true),('${owner}','${owner}@local.test','Test','CLUB',true);
+insert into public.coach_profiles(id,user_id) values(gen_random_uuid(),'${coach}');
+insert into public.clubs(id,name,owner_user_id,approved_at) values('${club}','Test','${owner}',now());
+insert into public.locations(id,name,type,created_by_user_id,is_active) values('${loc}','Test','POOL','${coach}',true);
+insert into public.sports(id,code,name) values('${sport}','${
+  sport.slice(0, 8)
+}','Test');
+insert into private.agent_budget values('${coach}',100,200),('${club}',100,200); commit;`);
+for (const role of ["CLUB", "COACH"] as const) {
+  const camp = role === "CLUB",
+    userId = camp ? owner : coach,
+    payer = camp ? club : coach;
+  const pair = quote(userId) + "," + quote(payer);
+  const tool = camp ? "save_camp" : "save_course";
+  const fee = [{ name: "Tabără", amount: 150000 }];
+  const args = camp
+    ? {
+      title: "Vara",
+      periodStart: "2027-07-01",
+      periodEnd: "2027-07-07",
+      capacity: 30,
+      currency: "RON",
+      depositMode: "PERCENT",
+      depositValue: 30,
+      allowCash: true,
+      agePrices: [{ ageFrom: 7, ageTo: 9, components: fee }],
+      adultPrice: fee,
+      rules: "Respectăm natura.",
+    }
+    : {
+      name: "Înot",
+      currency: "RON",
+      pricePerSession: 5000,
+      schedule: [{ weekday: 2, start: "18:00", end: "19:00" }],
+    };
+  const state = (op: string, data: unknown) =>
+    sql(`select public.moti_agent_state(${pair},${quote(op)},${json(data)})`);
+  const heroFileId = crypto.randomUUID();
+  let calls = 0, unknown = false;
+  let lost = true, interrupt = true;
+  const handler = createHandler({
+    enabled: () => true,
+    authenticate: () => Promise.resolve({ role, userId, payer, state }),
+    plan: createSessionPlan({
+      enabled: true,
+      ...offlineMetering,
+      send: () => {
+        calls++;
+        if (unknown) throw Error("timeout");
+        return Promise.resolve({
+          status: "completed",
+          usage: { input_tokens: 100, output_tokens: 30 },
+          output: [{
+            type: "message",
+            content: [{
+              type: "output_text",
+              text: JSON.stringify({
+                operations: [{
+                  tool,
+                  intent: "create",
+                  args: JSON.stringify(args),
+                  usePreference: !camp,
+                }],
+              }),
+            }],
+          }],
+        });
+      },
+    }),
+    atomic: atomicOffers({
+      revision: (_, draft) =>
+        sql(`select to_json(private.agent_revision(${pair},${json(draft)}))`),
+      async prepare(_, draft) {
+        const validated = parseDraft(draft);
+        const x = validated.args;
+        if (!camp) {
+          check(
+            route(validated).name ===
+              (x.intent === "create" ? "create_course" : "update_course"),
+          );
+        }
+        if (x.intent === "update") {
+          return {
+            draft: { tool: draft.tool, args: x },
+            version: JSON.stringify(x),
+            summary: String(x.title ?? x.name),
+            effects: ["Redenumire"],
+          };
+        }
+        const ctx = {
+          role,
+          userId,
+          clubId: camp ? club : null,
+          clubPending: false,
+          resolveFile: () =>
+            Promise.resolve({
+              file: new File([new Uint8Array([255, 216, 255, 1])], "test.jpg", {
+                type: "image/jpeg",
+              }),
+            }),
+        } as unknown as OperationContext;
+        return await prepareOperation(ctx, draft);
+      },
+      hero(_, draft) {
+        check(draft.args.heroFileId === heroFileId);
+        return Promise.resolve("fixture/" + heroFileId + ".jpg");
+      },
+      async write(_, id) {
+        const receipt = await sql(
+          `select private.agent_write(${pair},${quote(id)})`,
+        );
+        if (lost) {
+          lost = false;
+          throw Error("lost reply");
+        }
+        return receipt;
+      },
+      async verify(_, id) {
+        if (interrupt) {
+          interrupt = false;
+          throw Error("read failure");
+        }
+        return await sql(`select private.agent_verify(${pair},${quote(id)})`);
+      },
+    }),
+  });
+  const request = async (action: string, data: object = {}, status = 200) => {
+    const res = await handler(
+      new Request("http://localhost", {
+        method: "POST",
+        body: JSON.stringify({
+          action,
+          accountId: userId,
+          requestId: crypto.randomUUID(),
+          ...data,
+        }),
+      }),
+    );
+    const body = await res.json();
+    if (res.status !== status) throw Error(action + JSON.stringify(body));
+    return body.data ?? body.error;
+  };
+  if (!camp) await request("memory.set", { locationId: loc });
+  await sql(`update private.agent_budget set budget=1 where payer='${payer}'`);
+  check(
+    (await request("plan", { message: "Curs 50 lei" }, 429)).code === "LIMIT",
+  );
+  await sql(
+    `update private.agent_budget set budget=100 where payer='${payer}'`,
+  );
+  check(calls === 0);
+  const plan = await request("plan", {
+    message: camp
+      ? "Tabără 1500 lei adult și copil, avans 30%"
+      : "Curs 50 lei la locația preferată",
+  });
+  check(plan.draft.tool === tool && plan.draft.args.intent === "create");
+  const draft = {
+    tool,
+    args: {
+      ...plan.draft.args,
+      heroFileId,
+      ...(!camp ? { sportId: sport } : {}),
+    },
+  };
+  await request("prepare", {
+    draft: { tool, args: { ...draft.args, intent: "update" } },
+  }, 400);
+  const invalid = await state("prepare", {
+    requestId: crypto.randomUUID(),
+    digest: "bad",
+    preview: { draft: { tool, args: { ...draft.args, intent: "update" } } },
+  });
+  await request("confirm", { confirmationId: invalid.confirmationId }, 503);
+  const preview = await request("prepare", { draft });
+  const key = { confirmationId: preview.confirmationId };
+  await request("confirm", key, 503);
+  const partial = await request("confirm", key);
+  check(partial.status === "partial");
+  const done = await request("confirm", key);
+  console.log(role, done);
+  check(done.status === "succeeded" && done.result.id === partial.result.id);
+  const id = done.result.id;
+  check((await request("confirm", key)).result.id === id);
+  check(
+    camp
+      ? done.result.adultPrice === 150000 && done.result.depositValue === 30 &&
+        done.result.capacity === 30
+      : done.result.locationId === loc && done.result.sessions >= 8 &&
+        done.result.price === 5000,
+  );
+  const table = camp ? "camps" : "courses", field = camp ? "title" : "name";
+  check(
+    await sql(
+      `select count(*) from public.${table} where ${
+        camp ? "club_id" : "coach_id"
+      }='${payer}'`,
+    ) === 1,
+  );
+  const edit = { tool, args: { id, intent: "update", [field]: "Editat" } };
+  const prepare = async () => ({
+    confirmationId: (await request("prepare", { draft: edit })).confirmationId,
+  });
+  const stale = await prepare();
+  await sql(`update public.${table} set ${field}='Extern' where id='${id}'`);
+  check((await request("confirm", stale, 409)).code === "STALE");
+  check((await request("confirm", await prepare())).result[field] === "Editat");
+  unknown = true;
+  await request("plan", { message: "Curs 50 lei" }, 503);
+  const usage = await request("usage");
+  check(
+    usage.billableBani === 0 && usage.unknownCost && usage.reservedBani > 0 &&
+      usage.usedBani === 1,
+  );
+  console.log("Unknown cost held", usage.reservedBani);
+  console.log(role, "retry, readback, stale, rename OK");
+}
