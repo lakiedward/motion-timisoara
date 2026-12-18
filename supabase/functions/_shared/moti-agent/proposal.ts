@@ -3,7 +3,7 @@ import { z } from "npm:zod@4.3.6";
 
 export type Role = "COACH" | "CLUB";
 export type Draft = {
-  tool: "save_camp" | "save_course";
+  tool: "save_camp" | "save_course" | "save_activity";
   args: Record<string, unknown>;
 };
 const text = z.string().trim().min(1);
@@ -45,7 +45,27 @@ const course = z.strictObject({
     z.strictObject({ weekday: z.int().min(1).max(7), start: time, end: time }),
   ).min(1).max(7),
 }).partial();
-const fields = { save_camp: camp, save_course: course };
+const activity = z.strictObject({
+  ...common,
+  name: text.min(2).max(120),
+  activityDate: z.iso.date(),
+  startTime: time,
+  endTime: time,
+  price: money,
+}).partial();
+const fields = {
+  save_camp: camp,
+  save_course: course,
+  save_activity: activity,
+};
+export const pendingFields = z.strictObject({
+  weekday: z.int().min(1).max(7).optional(),
+  start: time.optional(),
+  end: time.optional(),
+  location: text.max(100).optional(),
+  sport: text.max(80).optional(),
+  tariff: money.optional(),
+});
 const refs = z.strictObject({
   id: z.uuid(),
   locationId: z.uuid(),
@@ -65,6 +85,10 @@ const labels: Record<string, string> = {
   coachId: "antrenorul",
   pricePerSession: "prețul pe ședință",
   schedule: "programul",
+  activityDate: "data",
+  startTime: "ora de început",
+  endTime: "ora de final",
+  price: "prețul",
   heroFileId: "coperta",
   depositMode: "tipul avansului",
   depositValue: "valoarea avansului",
@@ -72,8 +96,28 @@ const labels: Record<string, string> = {
 };
 
 export function safeDraft(d: Draft) {
-  const { intent, id, locationId, sportId, coachId, heroFileId, ...data } =
-    d.args;
+  const {
+    pending,
+    intent,
+    id,
+    locationId,
+    sportId,
+    coachId,
+    heroFileId,
+    ...data
+  } = d.args;
+  if (pending !== undefined) {
+    const p = pendingFields.parse(pending);
+    if (
+      Object.keys(p).some((k) =>
+        k === "tariff"
+          ? d.tool !== "save_camp"
+          : k === "location" || k === "sport"
+          ? d.tool === "save_camp"
+          : d.tool !== "save_course"
+      )
+    ) throw Error("invalid_pending");
+  }
   const mode = z.enum(["create", "update"]).parse(intent);
   if (
     mode === "update"
@@ -111,6 +155,10 @@ export function draftContext(d: Draft) {
     "depositMode",
     "depositValue",
     "schedule",
+    "activityDate",
+    "startTime",
+    "endTime",
+    "price",
     "pricePerSession",
     "locationText",
     "locationId",
@@ -138,6 +186,7 @@ export function selectProposal(
     ? (index === 0 ? plan.draft : undefined)
     : plan.drafts?.[index];
   if (!selected) throw Error("invalid_selection");
+  if (selected.args.pending) throw Error("incomplete");
   safeDraft(selected);
   return structuredClone(selected);
 }
@@ -145,6 +194,7 @@ export function selectProposal(
 // No execution. The catalog revalidates the target, role and selected file separately.
 export function courseOperation(d: Draft) {
   if (d.tool !== "save_course") throw Error("wrong_tool");
+  if (d.args.pending) throw Error("incomplete");
   const { intent } = safeDraft(d);
   if (intent === "update") return "update_course";
   if (!d.args.heroFileId) throw Error("missing_cover");
@@ -153,21 +203,26 @@ export function courseOperation(d: Draft) {
 
 export const change = z.strictObject({
   intent: z.enum(["create", "update"]),
-  tool: z.enum(["save_camp", "save_course"]),
+  tool: z.enum(["save_camp", "save_course", "save_activity"]),
   args: z.string().max(16000),
   usePreference: z.boolean(),
 });
 // A price without an age range is useful for a preview, never a default adult tariff.
+export function amountsIn(message: string) {
+  return Array.from(
+    message.matchAll(
+      /(?<![\d.,−-])\b(\d{1,3}(?:[.\s]\d{3})+|\d+)(?:,(\d{1,2}))?\s*(?:de\s+)?(lei|ron|euro|eur)\b/gi,
+    ),
+  );
+}
 function quotedPrices(message: string, currency: unknown) {
   const amounts = new Set<number>();
   for (
-    const match of message.matchAll(
-      /\b(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?\s*(lei|ron|euro|eur)\b/gi,
-    )
+    const match of amountsIn(message)
   ) {
     if ((/^eu/i.test(match[3]) ? "EUR" : "RON") === currency) {
       amounts.add(
-        Number(match[1].replaceAll(".", "")) * 100 +
+        Number(match[1].replace(/[.\s]/g, "")) * 100 +
           Number((match[2] ?? "").padEnd(2, "0")),
       );
     }
@@ -181,11 +236,36 @@ export function propose(
   locationId: string | null,
   prior?: Draft,
   message = "",
+  resolvedLocally: string[] = [],
 ) {
+  if (
+    prior?.args.coachId !== undefined &&
+    (role !== "CLUB" || op.tool === "save_camp")
+  ) throw Error("invalid_coach");
   if (prior && (op.tool !== prior.tool || op.intent !== prior.args.intent)) {
     throw Error("wrong draft");
   }
   const patch = fields[op.tool].parse(JSON.parse(op.args));
+  // A rename cannot carry side effects from a generated patch.
+  if (
+    prior && /\b(?:titlu\w*|numele|denumirea|redenum\w*)\b/i.test(message) &&
+    !/\b(?:lei|ron|euro|eur|avans\w*)\b|%/i.test(message)
+  ) {
+    const key = op.tool === "save_camp" ? "title" : "name";
+    if (!Object.hasOwn(patch, key)) throw Error("missing_title");
+    for (const k of Object.keys(patch)) {
+      if (k !== key) Reflect.deleteProperty(patch, k);
+    }
+  }
+  if (
+    prior?.args.currency && patch.currency &&
+    patch.currency !== prior.args.currency
+  ) throw Error("currency_change");
+  if (
+    "depositMode" in patch && prior?.args.depositMode &&
+    patch.depositMode !== prior.args.depositMode &&
+    patch.depositValue === undefined
+  ) throw Error("deposit_change");
   const args: Record<string, unknown> = {
     ...prior?.args,
     ...patch,
@@ -205,8 +285,9 @@ export function propose(
       "name",
       "sportId",
       "locationId",
-      "pricePerSession",
-      "schedule",
+      ...(op.tool === "save_activity"
+        ? ["activityDate", "startTime", "endTime", "price"]
+        : ["pricePerSession", "schedule"]),
       ...(role === "CLUB" ? ["coachId"] : []),
     ];
   if (!args.id) missing.push("heroFileId");
@@ -215,17 +296,41 @@ export function propose(
   }
   if (
     op.intent === "create" &&
-    (args.agePrices || args.adultPrice || args.pricePerSession !== undefined)
+    (args.agePrices || args.adultPrice || args.pricePerSession !== undefined ||
+      args.price !== undefined)
   ) {
     missing.push("currency");
   }
   const draft = { tool: op.tool, args };
   const notes: string[] = [];
-  const quoted = quotedPrices(message, args.currency);
+  const activityEdit = op.tool === "save_activity" && op.intent === "update";
+  if (
+    activityEdit && Object.keys(args).some((k) =>
+      ![
+        "intent",
+        "id",
+        "name",
+        "activityDate",
+        "startTime",
+        "endTime",
+        "locationId",
+        "capacity",
+        "price",
+      ].includes(k)
+    )
+  ) throw Error("unsupported_activity_field");
+  const quoted = quotedPrices(message, activityEdit ? "RON" : args.currency);
   if (
     "pricePerSession" in patch && patch.pricePerSession !== undefined &&
     !quoted.has(patch.pricePerSession)
   ) throw Error("unquoted price");
+  if (
+    "price" in patch && patch.price !== undefined && !quoted.has(patch.price)
+  ) throw Error("unquoted price");
+  if (
+    op.tool === "save_activity" && typeof args.startTime === "string" &&
+    typeof args.endTime === "string" && args.startTime >= args.endTime
+  ) throw Error("invalid_time");
   if (op.tool === "save_camp") {
     const a = camp.parse(safeDraft(draft).args);
     const delta = camp.parse(patch);
@@ -287,8 +392,12 @@ export function propose(
       }
     }
   }
-  const absent = missing.filter((k) => args[k] === undefined).map((k) =>
-    labels[k]
+  const absent = missing.filter((k) =>
+    args[k] === undefined && !resolvedLocally.includes(k)
+  ).map((k) =>
+    k === "name" && op.tool === "save_activity"
+      ? "numele activității"
+      : labels[k]
   );
   return {
     draft,

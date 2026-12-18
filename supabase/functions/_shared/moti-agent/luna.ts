@@ -8,6 +8,7 @@ import {
   type Role,
 } from "./proposal.ts";
 
+import { dialogue } from "./dialogue.ts";
 type Input = {
   message: string;
   context: string[];
@@ -49,6 +50,7 @@ type Usage = z.infer<typeof response>["usage"];
 // Inject account-scoped services per verified request. No global session or fallback tariff.
 type Options = {
   enabled?: boolean;
+  localDialogue?: boolean;
   role: Role;
   send: (body: ReturnType<typeof request>) => Promise<unknown>;
   reserveBani: (bytes: number, maxTokens: number) => number;
@@ -83,7 +85,7 @@ const format = {
           required: ["tool", "args", "usePreference", "intent"],
           properties: {
             intent: { type: "string", enum: ["create", "update"] },
-            tool: { type: "string", enum: ["save_camp", "save_course"] },
+            tool: { type: "string", enum: change.shape.tool.options },
             args: { type: "string" },
             usePreference: { type: "boolean" },
           },
@@ -104,6 +106,7 @@ function request(input: unknown) {
       "args is a JSON object string with only new or changed fields. For an existing draft return one patch. Never invent dates, fees, terms, identifiers or links. Omit unknowns. usePreference only for a new activity without another location when the user accepts their usual location.",
       "Common: capacity integer, currency RON or EUR, description. Write suggested description and non-commercial rules when requested. All amounts in bani or cents.",
       "save_camp: title, rules, periodStart and periodEnd YYYY-MM-DD, locationText, allowCash, depositMode PERCENT|FIXED|OFF, depositValue integer percent or minor units, agePrices [{ageFrom,ageTo,components:[{name,amount}]}], adultPrice [{name,amount}]. Never infer adult price or ages from a single price.",
+      "Use only explicit corrections to the current proposal. For ambiguous requests return no operations. Never choose identifiers. save_activity: name, activityDate YYYY-MM-DD, startTime, endTime HH:MM, price in minor units.",
       "save_course: name, pricePerSession, schedule [{weekday:1 for Monday through 7 for Sunday,start:HH:MM,end:HH:MM}].",
     ].join(" "),
     input: JSON.stringify(input),
@@ -139,7 +142,15 @@ export function createLunaPlan(opts: Options) {
   return async function plan(
     input: Input,
     meter: Meter,
-  ): Promise<{ reply: string; draft?: Draft; drafts?: Draft[] }> {
+  ): Promise<
+    {
+      reply: string;
+      draft?: Draft;
+      drafts?: Draft[];
+      cancelled?: true;
+      needsInput?: true;
+    }
+  > {
     if (!opts.enabled || !["COACH", "CLUB"].includes(opts.role)) {
       throw Error("disabled");
     }
@@ -153,9 +164,16 @@ export function createLunaPlan(opts: Options) {
       }).optional(),
     }).parse(input);
     const visible = draft ? draftContext(draft) : undefined;
-    for (const s of [message, ...context]) {
-      checkText(s);
+    if (
+      draft?.args.coachId !== undefined &&
+      (opts.role !== "CLUB" || draft.tool === "save_camp")
+    ) throw Error("invalid_coach");
+    for (const s of context) checkText(s);
+    if (opts.localDialogue) {
+      checkText(message.replace(/\bSala (Mare|Mică|Mica)\b/g, "sala"));
+      return dialogue(message, opts.role, locationId, draft);
     }
+    checkText(message);
     if (
       !draft &&
       /\b(?:modific|schimb|actualiz|edit|mut|redenum|inlocui|corect)\w*/.test(
@@ -205,7 +223,7 @@ export function createLunaPlan(opts: Options) {
       });
       success = true;
       if (!plans.length) {
-        return { reply: "Ce tabără sau curs vrei să pregătești?" };
+        return { reply: "Ce tabără, activitate sau curs vrei să pregătești?" };
       }
       return {
         reply: plans.map((p, i) =>
