@@ -1,4 +1,5 @@
 import { CampDepositFields } from './CampDepositFields'
+import { CAMP_DEPOSIT_LAUNCHED } from './deposit'
 import { CircleAlert, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -106,7 +107,7 @@ export default function CampAgePricesSection({
         setValue={setValue}
       />
 
-      <CampDepositFields {...{ control, register, errors }} />
+      {CAMP_DEPOSIT_LAUNCHED && <CampDepositFields {...{ control, register, errors }} />}
       <FormSection
         title="Prețul pe categorie de vârstă"
         description="Ani împliniți la începutul taberei, limite incluse."

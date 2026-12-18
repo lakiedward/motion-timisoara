@@ -49,7 +49,7 @@ import { StatusView } from '@/components/ui/status-view'
 import { cn } from '@/lib/utils'
 import { useProprietarTabere } from './useProprietarTabere'
 import type { CampPortalBaza } from './camp-portal'
-import { depositFields, fromCamp } from './deposit'
+import { CAMP_DEPOSIT_LAUNCHED, depositFields, fromCamp } from './deposit'
 import CampAgePricesSection from './CampAgePricesSection'
 import CampFormDetailsStep from './CampFormDetailsStep'
 import CampFormReviewStep from './CampFormReviewStep'
@@ -153,7 +153,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
         location_text: tabara.location_text ?? '',
         capacity: tabara.capacity?.toString() ?? '',
         allow_cash: tabara.allow_cash,
-        ...fromCamp(tabara),
+        ...fromCamp(CAMP_DEPOSIT_LAUNCHED ? tabara : {}),
         description: tabara.description ?? '',
         rules: tabara.rules ?? '',
         necesar: readCampRequirements(tabara.camp_requirements).map((categorie) => ({

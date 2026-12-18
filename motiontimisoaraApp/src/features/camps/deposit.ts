@@ -1,5 +1,8 @@
 import { parseScaledDecimal } from '@/lib/pricing/offer-currency'
 import { baniToRon, formatMoney } from '@/lib/money'
+
+export const CAMP_DEPOSIT_LAUNCHED: boolean = false
+
 type Draft = { depositMode?: 'OFF' | 'FIXED' | 'PERCENT'; depositInput?: string }
 export function fromCamp(c: object) {
   const { deposit_mode: mode, deposit_value: value } = c as {

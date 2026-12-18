@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { CircleAlert, Pencil } from 'lucide-react'
 
 import { formatZi } from '@/api/camps'
-import { depositLabel } from './deposit'
+import { CAMP_DEPOSIT_LAUNCHED, depositLabel } from './deposit'
 import { formatOfferPrice } from '@/lib/money'
 import { formatExchangeRate, parseScaledDecimal } from '@/lib/pricing/offer-currency'
 import { campPeriodDurationLabel } from '@/lib/camp-period'
@@ -189,9 +189,11 @@ export default function CampFormReviewStep({
   const preturi = (
     <>
       <dl>
-        <Rand eticheta="Avans per participant plătitor">
-          {depositLabel(values, values.currency)}
-        </Rand>
+        {CAMP_DEPOSIT_LAUNCHED && (
+          <Rand eticheta="Avans per participant plătitor">
+            {depositLabel(values, values.currency)}
+          </Rand>
+        )}
         <Rand eticheta="Moneda">{moneda}</Rand>
       </dl>
       <div className="space-y-3" role="list" aria-label="Recapitulare prețuri">
