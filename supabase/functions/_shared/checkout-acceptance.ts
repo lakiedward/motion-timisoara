@@ -13,6 +13,8 @@ const RULES: Record<string, { table: string; bucket: string; text: boolean }> = 
 export interface ClientAcceptance {
   termsVersion?: unknown;
   rulesFingerprint?: unknown;
+  depositTermsAccepted?: unknown;
+  depositTermsVersion?: unknown;
 }
 
 export interface CheckoutAcceptance {
@@ -25,6 +27,19 @@ export interface CheckoutAcceptance {
   rulesSha256: string | null;
   rulesText?: string;
   rulesTextSha256?: string;
+  depositTermsVersion?: string;
+}
+
+export function requireDepositTerms(versions: (string | null | undefined)[], client: ClientAcceptance | undefined) {
+  const required = versions.find((version) => version);
+  if (!required) return {};
+  if (client?.depositTermsAccepted !== true || client.depositTermsVersion !== required) {
+    throw enrollmentJson({
+      error: "Citește condițiile avansului și confirmă-le separat.",
+      code: "DEPOSIT_TERMS_CHANGED",
+    }, 409);
+  }
+  return { depositTermsVersion: required };
 }
 
 export async function sha256Hex(data: string | ArrayBuffer): Promise<string> {

@@ -108,7 +108,7 @@ export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRol
     } else if (kind === "CAMP") {
       const { data: camp } = await supabaseAdmin
         .from("camps")
-        .select("capacity, allow_cash, deposit_mode, deposit_value, currency, eur_ron_rate_micros")
+        .select("capacity, allow_cash, deposit_mode, deposit_value, deposit_terms_version, currency, eur_ron_rate_micros")
         .eq("id", entityId)
         .single();
       if (!camp) return json({ error: "Camp not found" }, 404);

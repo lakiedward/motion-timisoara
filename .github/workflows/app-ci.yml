@@ -61,6 +61,12 @@ on:
       - 'supabase/functions/_shared/payment-*.ts'
       - 'supabase/functions/_shared/enrollment-pricing.ts'
       - 'supabase/functions/_shared/price-snapshot.ts'
+      - 'supabase/migrations/00203_camp_deposit.sql'
+      - 'supabase/migrations/00209_camp_deposit_terms.sql'
+      - 'supabase/migrations/00210_camp_terms_revision.sql'
+      - 'supabase/migrations/00216_deposit_terms_acceptance.sql'
+      - 'supabase/functions/_shared/camp-deposit.ts'
+      - 'supabase/tests/camp-deposit/**'
       - 'supabase/functions/_shared/price-snapshot.test.ts'
       - 'supabase/functions/enrollment-contract.test.ts'
       - 'supabase/functions/bnr-rate/**'
@@ -358,6 +364,9 @@ jobs:
       - name: Verify cash payments list access
         shell: pwsh
         run: ./supabase/tests/run-cash-payments-list.ps1
+      - name: Verify camp deposits and their conditions without a superuser migration role
+        shell: pwsh
+        run: ./supabase/tests/camp-deposit/run.ps1
       - name: Verify admin payment history and refunds
         shell: pwsh
         run: ./supabase/tests/run-admin-payments-refunds.ps1

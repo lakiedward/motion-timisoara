@@ -1,5 +1,9 @@
 # Migrations
 
+00209_camp_deposit_terms.sql (pending, after 00203 and 00205). Adds the deposit conditions of a camp and freezes the accepted version with the enrollment. Release order: 00209 and 00210, then validate-enrollment and create-enrollment, then the app.
+
+00210_camp_terms_revision.sql (pending, after 00209). For existing camps, send expected_deposit_terms_revision from the original camp with every deposit_terms replacement, including {}. Omit both to preserve terms. On PT409 keep the draft, reload and reconcile before resubmitting. Never use the checkout hash as an edit token.
+
 00199_mcp_inbox_access.sql (pending, #585). Apply after 00198 and before the inbox UI and MCP rollout.
 Requires Supabase Auth oauth_consents (id, user_id, client_id, granted_at, revoked_at).
 Existing and new assistants have no inbox access by default. After disclosure in Connected assistants,
@@ -552,6 +556,8 @@ deletes a row left with no field. Real text is unchanged and a second run change
 00200_subscription_cancellation_time.sql (pending, independent of 00199). Apply before deploying send-subscription-emails. Records entry into cancellation for email eligibility. Records the first local FAILED invoice status independently of invoice creation. Existing cancellations and failures stay undated and excluded. Test with supabase/tests/inbox/run.ps1. Set SUBSCRIPTION_EMAILS_LIVE_FROM to the actual UTC cutover (YYYY-MM-DDTHH:mm:ss.sssZ) before live processing.
 
 00203_camp_deposit.sql (pending, 00201 and 00202 reserved independently). Apply before validate-enrollment, create-enrollment and mark-cash-paid, then release the matching web, admin and MCP clients before enabling any offer. OFF by default. FIXED uses source minor units, PERCENT uses integer percent, rounded per participant before conversion to RON. CASH only. A deposit reserves the seat (PENDING), the balance activates it (SUCCEEDED payment). Existing payments retain their terms. Admin actions payment.deposit and payment.balance record the installment amount. Preserve the existing report date windows. Disable new deposits via OFF, keep existing installment processing until settled. No gateway changes. Isolated verification with pwsh -File supabase/tests/camp-deposit/run.ps1.
+
+00216_deposit_terms_acceptance.sql (pending). Apply after 00205, 00209 and 00210, then deploy create-enrollment, then release the app that sends the acceptance. Adds `checkout_acceptances.deposit_terms_version`. When an enrollment has a deposit to pay and the camp has deposit conditions, `save_enrollment_batch_with_acceptance` requires the accepted version to be the one frozen on the payment, otherwise the whole batch is refused with DETAIL `DEPOSIT_TERMS_CHANGED`. Camps without conditions and free participants are unchanged. Verify with `pwsh -File supabase/tests/camp-deposit/run.ps1`.
 
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
