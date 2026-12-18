@@ -1,7 +1,8 @@
 import './camp-form-page-mocks'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { vi } from 'vitest'
+import { onTestFinished, vi } from 'vitest'
+import * as owner from '../useProprietarTabere'
 import { toast } from 'sonner'
 
 import {
@@ -279,4 +280,61 @@ test('la editare, categoriile salvate revin ca o componentă, iar copiază din l
   const sume = within(lista).getAllByLabelText(/Sumă \(/)
   expect(sume[0]).toHaveValue(650)
   expect(sume[1]).toHaveValue(850)
+})
+
+test.each([
+  ['FIXED', 2025, 'PERCENT', 25, '25%'],
+  ['PERCENT', 25, 'OFF', 0, 'Fără avans'],
+  ['PERCENT', 25, 'FIXED', 2025, '20,25 lei'],
+] as const)('admin edits a camp deposit from %s (%i) to %s', async (mode, value, next, amount, label) => {
+  const portal = vi.spyOn(owner, 'useProprietarTabere').mockReturnValue({
+    proprietar: { clubId: null, coachUserId: 'admin-1' },
+    gata: true,
+    eClub: false,
+    eroare: false,
+    reincearca: vi.fn(),
+  })
+  onTestFinished(() => { portal.mockRestore() })
+  const user = userEvent.setup()
+  vi.mocked(getTabaraDeEditat).mockResolvedValue({
+    ...TABARA,
+    pricing_mode: 'by_age',
+    allow_cash: true,
+    deposit_mode: mode,
+    deposit_value: value,
+  } as never)
+  vi.mocked(getCategoriile).mockResolvedValue([])
+  vi.mocked(getPreturilePeVarsta).mockResolvedValue([
+    {
+      id: 'p1',
+      camp_id: TABARA.id,
+      age_from: 6,
+      age_to: 8,
+      amount: 70000,
+      display_order: 0,
+      created_at: '',
+      components: [{ name: 'Cazare', amount: 70000 }],
+    },
+  ] as never)
+  renderForm('/admin/camps/tabara-1/edit')
+  await waitFor(() => expect(screen.getByLabelText(/^Titlu/)).toHaveValue(TABARA.title))
+  await user.click(screen.getByRole('button', { name: 'Continuă' }))
+  expect(await screen.findByLabelText(mode === 'FIXED' ? 'Avans (RON)' : 'Avans (%)')).toHaveValue(
+    mode === 'FIXED' ? '20.25' : '25',
+  )
+  const options = { PERCENT: 'Procent', FIXED: 'Sumă fixă', OFF: 'Fără avans' }
+  await user.click(screen.getByLabelText(options[next]))
+  if (next !== 'OFF') {
+    const input = screen.getByLabelText(next === 'FIXED' ? 'Avans (RON)' : 'Avans (%)')
+    await user.clear(input)
+    await user.type(input, next === 'FIXED' ? '20,25' : '25')
+  }
+  await user.click(screen.getByRole('button', { name: 'Continuă' }))
+  await screen.findByRole('heading', { name: 'Verificare' })
+  expect(screen.getByText(label)).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  await waitFor(() => expect(saveCampOffer).toHaveBeenCalledTimes(1))
+  const call = vi.mocked(saveCampOffer).mock.calls[0]
+  expect(call[0]).toBe(TABARA.id)
+  expect(call[6]).toMatchObject({ deposit_mode: next, deposit_value: amount, allow_cash: true })
 })

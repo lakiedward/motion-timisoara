@@ -99,7 +99,15 @@ export const paymentTime = (p: AdminPayment) => p.paid_at ?? p.created_at
 export function statusOf(p: AdminPayment): 'paid' | 'cash' | 'pending' | 'refunded' | 'failed' {
   if (p.amount_refunded > 0 || p.status === 'REFUNDED') return 'refunded'
   if (p.status === 'FAILED') return 'failed'
-  if (p.status === 'PENDING') return p.method === 'CASH' ? 'cash' : 'pending'
+  if (p.status === 'PENDING') {
+    const canConfirm =
+      p.method === 'CASH' &&
+      p.enrollment_status !== 'CANCELLED' &&
+      (p.balance_amount ?? p.amount) > 0 &&
+      (!p.deposit_amount ||
+        (p.kind === 'CAMP' && p.deposit_paid_at !== undefined && p.balance_amount != null))
+    return canConfirm ? 'cash' : 'pending'
+  }
   return 'paid'
 }
 
@@ -114,6 +122,9 @@ export const STATUS_LABEL: Record<ReturnType<typeof statusOf>, string> = {
 export function statusLabel(p: AdminPayment): string {
   const status = statusOf(p)
   if (status === 'refunded' && p.amount_refunded < p.amount) return 'Rambursată parțial'
+  if (status === 'pending' && p.enrollment_status === 'CANCELLED') return 'Înscriere anulată'
+  if (status === 'cash' && p.deposit_amount)
+    return p.deposit_paid_at ? 'Sold de încasat' : 'Avans de încasat'
   return STATUS_LABEL[status]
 }
 
@@ -187,12 +198,16 @@ export function paymentTotals(payments: AdminPayment[]): PaymentTotals {
     cashPendingCount: 0,
   }
   for (const p of payments) {
-    if (p.status === 'SUCCEEDED' || p.status === 'REFUNDED' || p.status === 'PARTIAL') {
+    if (p.deposit_amount && p.collected_amount != null) {
+      const gross = p.collected_amount + p.amount_refunded
+      totals.collected += gross
+      if (gross > 0) totals.collectedCount += 1
+    } else if (p.status === 'SUCCEEDED' || p.status === 'REFUNDED' || p.status === 'PARTIAL') {
       totals.collected += p.amount
       totals.collectedCount += 1
     }
-    if (p.status === 'PENDING' && p.method === 'CASH') {
-      totals.cashPending += p.amount
+    if (statusOf(p) === 'cash') {
+      totals.cashPending += p.balance_amount ?? p.amount
       totals.cashPendingCount += 1
     }
     totals.refunded += p.amount_refunded
@@ -211,7 +226,8 @@ export function groupByDay(payments: AdminPayment[]): PaymentDay[] {
     const group = days.get(day) ?? { day, payments: [], total: 0 }
     group.payments.push(p)
     const status = statusOf(p)
-    if (status === 'paid' || status === 'refunded') group.total += p.amount - p.amount_refunded
+    if (p.deposit_amount && p.collected_amount != null) group.total += p.collected_amount
+    else if (status === 'paid' || status === 'refunded') group.total += p.amount - p.amount_refunded
     days.set(day, group)
   }
   return [...days.values()].sort((a, b) => b.day.localeCompare(a.day))

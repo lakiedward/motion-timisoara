@@ -10,6 +10,8 @@ import {
   type AdminRefund,
 } from '@/api/payments/admin-payments'
 import { CASH_PAYMENTS_QUERY_KEY, confirmCashPayment } from '@/api/payments/cash-payments'
+import { ADMIN_AUDIT_QUERY_KEY } from '@/api/audit/admin-audit'
+import { confirmCampInstallment } from '@/api/camp-deposit'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -87,7 +89,11 @@ function unsettled(payment: AdminPayment) {
   return payment.stripe_fee_amount == null && payment.platform_fee_amount != null
 }
 
-function withheld(payment: AdminPayment, amount: number | null | undefined, bound: 'cel mult' | 'cel puțin') {
+function withheld(
+  payment: AdminPayment,
+  amount: number | null | undefined,
+  bound: 'cel mult' | 'cel puțin',
+) {
   if (amount == null) return null
   const value =
     amount < 0
@@ -108,7 +114,9 @@ function History({ payment }: { payment: AdminPayment }) {
             {payment.status === 'FAILED'
               ? 'Plată eșuată'
               : payment.status === 'PENDING'
-                ? 'Înscriere, plata nu e încă încasată'
+                ? payment.deposit_paid_at
+                  ? 'Înscriere cu avans'
+                  : 'Înscriere, plata nu e încă încasată'
                 : 'Plată încasată'}
           </span>
           <span className="text-muted-foreground block">{when(paymentTime(payment))}</span>
@@ -313,28 +321,50 @@ function RefundForm({ payment, onDone }: { payment: AdminPayment; onDone: () => 
 function CashConfirm({ payment }: { payment: AdminPayment }) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  const part = payment.deposit_amount ? (payment.deposit_paid_at ? 'BALANCE' : 'DEPOSIT') : null
+  const due =
+    part === 'DEPOSIT' ? payment.deposit_amount : part ? payment.balance_amount : payment.amount
   const confirm = useMutation({
-    mutationFn: confirmCashPayment,
+    mutationFn: (id: string) => (part ? confirmCampInstallment(id, part) : confirmCashPayment(id)),
     onSuccess: () => {
       setOpen(false)
-      toast.success('Încasarea a fost confirmată. Înscrierea este activă.')
+      toast.success(
+        part === 'DEPOSIT'
+          ? 'Avans confirmat.'
+          : 'Încasarea a fost confirmată. Înscrierea este activă.',
+      )
     },
     onError: (error: Error) => toast.error(error.message || 'Nu am putut confirma încasarea.'),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ADMIN_PAYMENTS_QUERY_KEY })
       void queryClient.invalidateQueries({ queryKey: CASH_PAYMENTS_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: ADMIN_AUDIT_QUERY_KEY })
     },
   })
+  if (
+    !due ||
+    due < 0 ||
+    (part &&
+      (payment.kind !== 'CAMP' ||
+        payment.enrollment_status === 'CANCELLED' ||
+        payment.deposit_paid_at === undefined ||
+        !payment.balance_amount))
+  )
+    return null
   return (
     <>
       <Button type="button" className={TOUCH} onClick={() => setOpen(true)}>
-        Confirmă încasarea
+        {part === 'DEPOSIT' ? 'Confirmă avansul' : part ? 'Confirmă soldul' : 'Confirmă încasarea'}
       </Button>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
-        title={`S-au primit ${formatMoney(payment.amount, payment.currency)} de la ${payment.payer_name ?? 'plătitor'}?`}
-        description="Confirmă numai după ce organizatorul a primit banii. Înscrierea devine activă imediat."
+        title={`S-au primit ${formatMoney(due, payment.currency)} de la ${payment.payer_name ?? 'plătitor'}?`}
+        description={
+          part
+            ? 'Confirmă doar dacă organizatorul a primit suma pentru această tranșă.'
+            : 'Confirmă numai după ce organizatorul a primit banii. Înscrierea devine activă imediat.'
+        }
         confirmLabel="Da, banii au fost primiți"
         pending={confirm.isPending}
         onConfirm={() => confirm.mutate(payment.id)}
@@ -359,6 +389,23 @@ export function PaymentDetailSheet({
   const lines: [string, string | null][] = payment
     ? [
         [
+          'Avans',
+          payment.deposit_amount ? formatMoney(payment.deposit_amount, payment.currency) : null,
+        ],
+        ['Avans primit la', payment.deposit_paid_at ? when(payment.deposit_paid_at) : null],
+        [
+          'Încasat net',
+          payment.deposit_amount && payment.collected_amount != null
+            ? formatMoney(payment.collected_amount, payment.currency)
+            : null,
+        ],
+        [
+          'Rest de plată',
+          payment.deposit_amount && payment.balance_amount != null
+            ? formatMoney(payment.balance_amount, payment.currency)
+            : null,
+        ],
+        [
           'Cine a plătit',
           [payment.payer_name, payment.payer_email].filter(Boolean).join(' · ') || null,
         ],
@@ -378,9 +425,14 @@ export function PaymentDetailSheet({
             ? formatMoney(payment.stripe_fee_amount, payment.currency)
             : null,
         ],
-        ['Cost Stripe reținut de platformă', withheld(payment, payment.platform_fee_amount, 'cel mult')],
         [
-          payment.amount_refunded > 0 ? 'Ajunge la organizator după rambursări' : 'Ajunge la organizator',
+          'Cost Stripe reținut de platformă',
+          withheld(payment, payment.platform_fee_amount, 'cel mult'),
+        ],
+        [
+          payment.amount_refunded > 0
+            ? 'Ajunge la organizator după rambursări'
+            : 'Ajunge la organizator',
           withheld(payment, organizerAfterRefunds(payment), 'cel puțin'),
         ],
         ['Referință Stripe', payment.gateway_ref],
@@ -410,10 +462,24 @@ export function PaymentDetailSheet({
                 {payment.amount_refunded > 0 && (
                   <p className="text-muted-foreground text-sm">
                     Rambursat {formatMoney(payment.amount_refunded, payment.currency)} · rămas{' '}
-                    {formatMoney(payment.amount - payment.amount_refunded, payment.currency)}
+                    {formatMoney(
+                      payment.collected_amount ?? payment.amount - payment.amount_refunded,
+                      payment.currency,
+                    )}
                   </p>
                 )}
               </div>
+              {!!payment.deposit_amount && statusOf(payment) === 'cash' && (
+                <CashConfirm
+                  key={JSON.stringify([
+                    payment.id,
+                    payment.deposit_paid_at,
+                    payment.deposit_amount,
+                    payment.balance_amount,
+                  ])}
+                  payment={payment}
+                />
+              )}
               <dl className="grid gap-3 text-sm">
                 {lines
                   .filter((line): line is [string, string] => !!line[1])
@@ -425,10 +491,15 @@ export function PaymentDetailSheet({
                   ))}
               </dl>
               {unsettled(payment) && (
-                <p className="text-muted-foreground text-xs">Sumele finale apar după decontarea Stripe.</p>
+                <p className="text-muted-foreground text-xs">
+                  Sumele finale apar după decontarea Stripe.
+                </p>
               )}
               <History payment={payment} />
-              {statusOf(payment) === 'cash' && <CashConfirm payment={payment} />}
+              {!payment.deposit_amount && statusOf(payment) === 'cash' && (
+                <CashConfirm key={payment.id} payment={payment} />
+              )}
+
               {left > 0 &&
                 (refunding ? (
                   <RefundForm key={payment.id} payment={payment} onDone={close} />
