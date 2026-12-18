@@ -121,6 +121,8 @@ test.each(['CLUB', 'COACH'])('isolated DB %s', async (role) => {
     }
     await click('Verifică oferta')
     await screen.findByText('Confirm salvarea', {}, { timeout: 8000 })
+    expect(screen.getByText('Doar local, fără publicare.')).toBeVisible()
+    expect(screen.queryByText(/Oferta devine publică|Salvare în Motion|Fișier public:/)).toBeNull()
     await correct('Nu o mai salva', /Am anulat propunerea/)
     expect(screen.queryByText('Confirm salvarea')).toBeNull()
     expect(screen.queryByText('Verifică oferta')).toBeNull()

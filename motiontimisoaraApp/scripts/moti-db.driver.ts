@@ -137,7 +137,18 @@ const handler = createHandler({
   },
   atomic: atomicOffers({
     revision: (_, d) => sql('select to_json(private.agent_revision(' + pair + ',' + json(d) + '))'),
-    prepare: (_, d) => prepareOperation(ctx, d),
+    prepare: async (_, d) => {
+      const prepared = await prepareOperation(ctx, d)
+      return {
+        ...prepared,
+        effects: prepared.effects.map((effect) => {
+          if (effect === 'Salvare în Motion') return 'Salvare în baza locală'
+          if (effect === 'Oferta devine publică' || effect === 'Publică oferta')
+            return 'Doar local, fără publicare.'
+          return effect.replace(/^Fișier public:/, 'Fișier de test:')
+        }),
+      }
+    },
     hero: async (_, d) => 'fixture/' + d.args.heroFileId + '.jpg',
     write: (_, id) => sql('select private.agent_write(' + pair + ',' + quote(id) + ')'),
     verify: (_, id) => sql('select private.agent_verify(' + pair + ',' + quote(id) + ')'),

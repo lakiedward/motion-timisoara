@@ -6,7 +6,7 @@ New-Item -ItemType Directory -Force -Path .tmp | Out-Null
 $dir=New-Item -ItemType Directory -Path (".tmp/moti-db-"+[guid]::NewGuid().ToString('N'))
 $name="motion-agent-"+[guid]::NewGuid().ToString('N')
 function Export-MotiFixture($revision,$paths){
- git -C .. archive --output="$dir/input.tar" $revision @paths
+ git -c core.autocrlf=false -c core.eol=lf -C .. archive --output="$dir/input.tar" $revision @paths
  tar -xf "$dir/input.tar" -C $dir
 }
 $started=$false
