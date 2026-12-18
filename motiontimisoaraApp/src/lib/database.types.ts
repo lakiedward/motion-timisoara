@@ -4376,6 +4376,10 @@ enrollment_monthly_packages: {
         Args: { p_club_id: string; p_plan_code?: string }
         Returns: Json
       }
+      cancel_camp_enrollment: {
+        Args: { p_enrollment_id: string; p_reason?: string }
+        Returns: Json
+      }
       club_activity_enrollment_counts: {
         Args: { p_club_id: string }
         Returns: {
