@@ -12,4 +12,3 @@ the authenticated actor, active account, purpose, target and explicit selection.
 consent must come from the UI separately from model output. Never send bytes to Luna.
 Use the caller's storage and DB policies. Keep the existing public MCP URL path separate.
 Use distinct confirmations for replacement, gallery addition and PDF removal.
-
