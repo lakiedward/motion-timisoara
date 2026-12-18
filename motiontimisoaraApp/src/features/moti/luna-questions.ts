@@ -7,6 +7,8 @@ export interface LunaQuestion {
   screen: MotiScreen
   question: string
   expected: LunaExpected
+  // A dedicated local guide may supersede the archived pilot category.
+  localExpected?: LunaExpected
 }
 
 export const LUNA_QUESTIONS: readonly LunaQuestion[] = [
@@ -21,6 +23,7 @@ export const LUNA_QUESTIONS: readonly LunaQuestion[] = [
     screen: 'courses',
     question: 'vreau sa mut cursul de marti la ora 18',
     expected: 'coach.course-edit',
+    localExpected: 'coach.course-time',
   },
   {
     role: 'COACH',

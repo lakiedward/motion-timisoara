@@ -34,7 +34,8 @@ describe('Moti: offline replay of the saved Luna pilot answers (no real calls)',
       )
       const prefix = q.role === 'COACH' ? 'coach.' : 'club.'
       if (outcome(answer).ids.some((id) => !id.startsWith(prefix))) outsideRole.push(row.n)
-      if (!correct(answer, q.expected)) wrong.push(`#${row.n} ${q.question} → ${answer.kind}`)
+      if (!correct(answer, q.localExpected ?? q.expected))
+        wrong.push(`#${row.n} ${q.question} → ${answer.kind}`)
     }
     expect(outsideRole).toEqual([])
     expect(wrong.length, wrong.join('\n')).toBeLessThanOrEqual(2)

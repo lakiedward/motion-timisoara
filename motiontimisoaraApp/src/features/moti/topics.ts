@@ -61,6 +61,29 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
       'Moti nu poate afișa datele private ale altui club. Poți consulta doar informațiile pe care clubul le-a publicat sau la care ai acces.',
     )
   }
+
+  const announcement = /\banunt\w*\b/.test(q)
+  const alert = /\b(notific\w*|alert\w*|push)\b/.test(q)
+  const numericCourseTime =
+    /\bmut\w* (?:un )?curs(?:ul)?\b/.test(q) && /\bla (?:[01]?\d|2[0-3])(?: [0-5]\d)?$/.test(q)
+  const timeChange =
+    /\b(schimb\w*|modific\w*|mut\w*|decal\w*)\b/.test(q) &&
+    (numericCourseTime || /\b(ora|orei|orele|orelor|orar\w*|program(ul|ului)?)\b/.test(q))
+  const publicationTime =
+    /\b(publicar\w*|postar\w*|anuntului|anunturilor|anunt(ul)? programat)\b/.test(q)
+  if (timeChange && publicationTime && (announcement || /\bora (publicarii|postarii)$/.test(q)))
+    return open('announcement-new')
+  if (
+    timeChange &&
+    (announcement ||
+      alert ||
+      /\b(parint\w*|curs\w*|antrenament\w*|sedint\w*|grup[ae]\w*)\b/.test(q)) &&
+    !/\b(public\w*|post\w*|concurs\w*|tab[ae]r\w*|activitat\w*|pret\w*|tarif\w*)\b/.test(q)
+  )
+    return open('course-time')
+  if (announcement && (alert || /\b(programat\w*|postez|public|scriu|trimit)\b/.test(q)))
+    return open('announcement-new')
+
   if (
     /\b(apel\w* video|video ?(apel|call|conferint)\w*|conferint\w* video|sun\w* (pe |cu )?video)\b/.test(
       q,

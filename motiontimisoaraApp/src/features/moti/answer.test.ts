@@ -157,6 +157,36 @@ describe('vague questions', () => {
   })
 })
 
+describe.each([coach, club])('announcements $role', (context) => {
+  test.each([
+    ['Primesc părinții notificare web când public un anunț?', 'announcement-new'],
+    ['Anunțul programat trimite notificare web?', 'announcement-new'],
+    ['Trimit anunțurile programate alerte în browser?', 'announcement-new'],
+    ['Cum trimit un anunț părinților?', 'announcement-new'],
+    ['Cum anunț părinții că s-a schimbat ora?', 'course-time'],
+    ['Cum notific părinții despre schimbarea orei cursului?', 'course-time'],
+    ['Cum schimb ora cursului?', 'course-time'],
+    ['Vreau să mut cursul de marți la 18', 'course-time'],
+    ['Vreau să mut cursul de marți la 18:00', 'course-time'],
+    ['Cum schimb ora publicării?', 'announcement-new'],
+    ['Cum modific ora cursului?', 'course-time'],
+    ['Cum anunț părinții că schimb ora cursului programat mâine?', 'course-time'],
+    ['Cum schimb ora cursului programat mâine?', 'course-time'],
+    ['Cum anunț schimbarea orei pentru cursul programat mâine?', 'course-time'],
+    ['Cum schimb ora publicării anunțului?', 'announcement-new'],
+    ['Cum modific ora de publicare a anunțului?', 'announcement-new'],
+    ['Cum schimb ora publicării unui anunț?', 'announcement-new'],
+    ['Cum schimb ora anunțului?', 'announcement-new'],
+    ['Cum schimb ora de publicare a anunțului programat?', 'announcement-new'],
+    ['Cum anunt ca mut ora antrenamentului?', 'course-time'],
+  ])('%s', async (question, key) => {
+    const ask = vi.fn(async () => ({ status: 'unavailable' as const }))
+    const answer = await answerWith(question, context, ask)
+    expect(ids(answer)).toEqual([context.role.toLowerCase() + '.' + key])
+    expect(ask).not.toHaveBeenCalled()
+  })
+})
+
 describe('acting as club', () => {
   test('a coach in his club view asks the server with as=club, others without it', async () => {
     const ask = vi.fn(async () => ({ status: 'none' as const }))
