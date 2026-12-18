@@ -47,19 +47,24 @@ hold() {
 client='set local role authenticated'
 state() { sql -c "select public.test_state($1)"; }
 organizer() { echo $((3 - $1 % 2)); }
+collect() { sql -c "begin; $client; select public.test_collect($1,'DEPOSIT'); commit" >/dev/null; }
 for payment in 1 2; do
-  sql -c "begin; $client; select public.test_collect($payment,'DEPOSIT'); commit" >/dev/null
+  collect "$payment"
   hold "$client; select public.test_cancel($payment,$(organizer $payment),'Anulat')" "$client; select public.test_cancel($payment,1)"
-  test "$second:$(state $payment)" = passed:CANCELLED:PENDING:3000:3000
+  test "$second:$(state $payment)" = passed:CANCELLED:PENDING:0:3000
+  hold "$client; select public.test_confirm($payment,$(organizer $payment))" "$client; select public.test_confirm($payment,4)"
+  test "$second:$(state $payment)" = passed:CANCELLED:PENDING:3000:0
 done
 for payment in 3 4; do
-  sql -c "begin; $client; select public.test_collect($payment,'DEPOSIT'); commit" >/dev/null
-  hold "$service select public.test_refund($payment,3000,true)" "$client; select public.test_collect($payment,'BALANCE')"
-  test "$second:$(state $payment)" = refused:CANCELLED:PENDING:3000:3000
+  collect "$payment"
+  hold "$client; select public.test_cancel($payment,1)" "$client; select public.test_collect($payment,'BALANCE')"
+  test "$second:$(state $payment)" = refused:CANCELLED:PENDING:0:0
+  hold "$service select public.test_refund($payment,3000,true)" "$service select public.test_refund($payment,3000,true)"
+  test "$second:$(state $payment)" = refused:CANCELLED:PENDING:3000:0
 done
 for payment in 11 12; do
-  sql -c "begin; $client; select public.test_collect($payment,'DEPOSIT'); commit" >/dev/null
+  collect "$payment"
   hold "$client; select public.test_collect($payment,'BALANCE')" "$service select public.test_refund($payment,12000,true)"
-  test "$second:$(state $payment)" = passed:CANCELLED:REFUNDED:12000:12000
+  test "$second:$(state $payment)" = passed:CANCELLED:REFUNDED:12000:0
 done
-echo 'Concurrent cancellations, balance and deposit refunds passed'
+echo 'Concurrent cancellations, confirmations, balance and refunds passed'

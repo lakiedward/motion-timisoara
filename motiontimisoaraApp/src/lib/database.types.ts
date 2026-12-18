@@ -3320,6 +3320,9 @@ enrollment_monthly_packages: {
           admin_user_id: string | null
           amount: number
           cancel_enrollment: boolean
+          confirmed_at: string | null
+          confirmed_by: string | null
+          confirmed_role: string | null
           created_at: string
           currency: string
           description_snapshot: string | null
@@ -3341,6 +3344,9 @@ enrollment_monthly_packages: {
           admin_user_id?: string | null
           amount: number
           cancel_enrollment?: boolean
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          confirmed_role?: string | null
           created_at?: string
           currency?: string
           description_snapshot?: string | null
@@ -3362,6 +3368,9 @@ enrollment_monthly_packages: {
           admin_user_id?: string | null
           amount?: number
           cancel_enrollment?: boolean
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          confirmed_role?: string | null
           created_at?: string
           currency?: string
           description_snapshot?: string | null
@@ -4377,8 +4386,31 @@ enrollment_monthly_packages: {
         Returns: Json
       }
       cancel_camp_enrollment: {
-        Args: { p_enrollment_id: string; p_reason?: string }
+        Args: { p_enrollment_id: string; p_reason?: string; p_withdrawn_by?: string }
         Returns: Json
+      }
+      confirm_camp_refund: { Args: { p_refund_id: string }; Returns: boolean }
+      get_camp_cancellations: {
+        Args: never
+        Returns: {
+          camp_id: string
+          camp_title: string
+          cancelled_at: string
+          cancelled_by: string
+          collected_amount: number
+          currency: string
+          deposit_terms: Json
+          enrollment_id: string
+          history: Json
+          organizer_cancelled_at: string
+          owed_amount: number
+          owed_refund_id: string
+          participant_name: string
+          payment_id: string
+          reason: string
+          returned_amount: number
+          undecided_amount: number
+        }[]
       }
       club_activity_enrollment_counts: {
         Args: { p_club_id: string }
