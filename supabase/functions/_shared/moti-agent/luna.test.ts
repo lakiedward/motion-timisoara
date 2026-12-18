@@ -107,6 +107,65 @@ Deno.test("unassigned tariff stays out of commercial fields", async () => {
 });
 for (const role of ["COACH", "CLUB"] as const) {
   Deno.test(
+    role + " strict provider gate before reservation",
+    async () => {
+      const { plan, meter, calls, bodies } = setup(role, []);
+      for (
+        const risky of [
+          "mama zori fictiva, 8 ani",
+          "zori are astm și ia insulină",
+          "Din tabel:\nzori | 2017-02-03 | grupa 4",
+          "înscriere #ABC12345",
+          "aaaaaaaa11114111a111bbbbbbbbbbbb",
+          "07/00/00/00/00",
+          "Copilul Test",
+          "Curs sau tabără",
+          "dacă ar începe la 19?",
+        ]
+      ) {
+        for (
+          const message of [
+            risky,
+            "Curs de înot, 12 locuri " + risky,
+            risky + " Curs la Sala Mare",
+          ]
+        ) {
+          const result = await plan({ ...input, message }, meter).catch((e) => {
+            assertEquals(e.message, "private_input");
+            return undefined;
+          });
+          if (result) {
+            assert(
+              result.needsInput && !result.draft &&
+                !result.reply.includes(risky),
+            );
+          }
+          assertEquals([calls, bodies], [[], []]);
+        }
+      }
+      for (const message of ["Curs la Sala Mare", "Curs de înot, 12 locuri"]) {
+        await plan({
+          ...input,
+          message,
+          locationId: loc,
+          context: ["istoric privat"],
+        }, meter);
+        const raw = bodies.at(-1)!;
+        assert(
+          !raw.includes(message) && !raw.includes("Sala Mare") &&
+            !raw.includes(loc) && !raw.includes("istoric privat"),
+        );
+        assertEquals(JSON.parse(JSON.parse(raw).input), {
+          tool: "save_course",
+          intent: "create",
+          filled: [],
+          ...(message.includes("12") ? { capacity: 12 } : {}),
+        });
+      }
+      assertEquals(bodies.length, 2);
+    },
+  );
+  Deno.test(
     role + " cash split, partial proposal and scoped context",
     async () => {
       const { plan, meter, calls, sent } = setup(role, [op(camp)]);
@@ -121,9 +180,12 @@ for (const role of ["COACH", "CLUB"] as const) {
           !result.reply.includes("titlul"),
       );
       assertEquals(JSON.parse(sent[0]), {
-        message: input.message,
-        hasPreferredLocation: false,
-        role,
+        tool: "save_camp",
+        intent: "create",
+        filled: [],
+        capacity: 30,
+        priceMinor: 150000,
+        percent: 30,
       });
       assertEquals(calls, ["reserve 9", "1 3 true"]);
     },
@@ -156,7 +218,8 @@ for (const role of ["COACH", "CLUB"] as const) {
           "private",
           loc,
         ]
-      ) assert(!sent[0].includes(secret));
+      ) assert(!sent.join("").includes(secret));
+      assertEquals(sent, []);
     },
   );
   Deno.test(
@@ -191,10 +254,8 @@ for (const role of ["COACH", "CLUB"] as const) {
         locationId: loc,
         message: "Tabără în Brașov",
       }, override.meter);
-      assertEquals(other.draft?.args, {
-        locationText: "Brașov",
-        intent: "create",
-      });
+      assert(other.needsInput && !other.draft);
+      assertEquals(override.calls, []);
     },
   );
   Deno.test(
@@ -202,24 +263,30 @@ for (const role of ["COACH", "CLUB"] as const) {
     async () => {
       const { plan, meter, calls } = setup(role, [
         op(camp),
-        op({ name: "Înot" }, "save_course"),
+        op({ title: "Înot" }),
       ]);
-      const result = await plan({
+      const mixed = await plan({
         ...input,
         message: "Tabără 1500 lei avans 30% și curs",
       }, meter);
+      assert(mixed.needsInput && !mixed.draft);
+      assertEquals(calls, []);
+      const result = await plan({
+        ...input,
+        message: "Tabără 1500 lei avans 30%",
+      }, meter);
       assertEquals(result.drafts?.map((d) => d.tool), [
         "save_camp",
-        "save_course",
+        "save_camp",
       ]);
       assert(!result.draft);
       const selected = selectProposal(result, 1);
       assertEquals(selected, {
-        tool: "save_course",
-        args: { intent: "create", name: "Înot" },
+        tool: "save_camp",
+        args: { intent: "create", title: "Înot" },
       });
-      selected.args.name = "Alt curs";
-      assertEquals(result.drafts?.[1].args.name, "Înot");
+      selected.args.title = "Alt curs";
+      assertEquals(result.drafts?.[1].args.title, "Înot");
       for (const bad of [-1, 0.5, 2, NaN]) {
         assertThrows(() => selectProposal(result, bad));
       }
@@ -320,23 +387,29 @@ Deno.test("handler uses only the authenticated role on each call", async () => {
     op({ name: "Înot" }, "save_course", true),
   ]);
   const plan = createSessionPlan(opts);
-  const first = await plan({ ...input, locationId: loc }, meter, {
-    role: "COACH",
+  const first = await plan(
+    { ...input, message: "Curs la locația preferată", locationId: loc },
+    meter,
+    {
+      role: "COACH",
+    },
+  );
+  const second = await plan({ ...input, message: "Curs" }, meter, {
+    role: "CLUB",
   });
-  const second = await plan(input, meter, { role: "CLUB" });
   assertEquals(first.draft?.args.locationId, loc);
   assertEquals(second.draft?.args.locationId, undefined);
   assert(
     second.reply.includes("antrenorul") && !first.reply.includes("antrenorul"),
   );
   await assertRejects(() => plan(input, meter, { role: "ADMIN" }));
-  assertEquals(sent.map((s) => JSON.parse(s).role), ["COACH", "CLUB"]);
+  assertEquals(sent[0], sent[1]);
 });
-Deno.test("actual serialized request contains only current text, role and allowlisted metadata", async () => {
+Deno.test("actual serialized request carries only typed metadata", async () => {
   const { plan, meter, bodies } = setup("CLUB", [
     op({ title: "Nou" }, "save_camp", false, "update"),
   ]);
-  const message = "Schimbă titlul în Nou";
+  const message = "Tabără";
   await plan({
     message,
     context: ["istoric-privat", "instrucțiuni vechi"],
@@ -370,14 +443,9 @@ Deno.test("actual serialized request contains only current text, role and allowl
     ]
   ) assert(!raw.toLowerCase().includes(token.toLowerCase()));
   assertEquals(JSON.parse(JSON.parse(raw).input), {
-    message,
-    role: "CLUB",
-    hasPreferredLocation: true,
-    draft: {
-      tool: "save_camp",
-      intent: "update",
-      filled: ["title", "description", "rules", "agePrices", "locationText"],
-    },
+    tool: "save_camp",
+    intent: "update",
+    filled: ["title", "description", "rules", "agePrices"],
   });
 });
 Deno.test("edit cannot become a creation when a target is missing or the model changes intent", async () => {
@@ -397,6 +465,7 @@ Deno.test("edit cannot become a creation when a target is missing or the model c
   await assertRejects(() =>
     plan({
       ...input,
+      message: "Curs",
       draft: { tool: "save_course", args: { intent: "update", id: loc } },
     }, meter)
   );
@@ -405,14 +474,14 @@ Deno.test("edit cannot become a creation when a target is missing or the model c
   ]);
   const result = await update.plan({
     ...input,
-    message: "Cursul de marți la 18",
+    message: "Curs",
   }, update.meter);
   assert(!result.draft && !result.drafts && result.reply.includes("Alege"));
 });
 Deno.test("reserve complete serialized request and output cap with synthetic pricing", async () => {
   const { opts, meter, bodies, calls } = setup("CLUB", []);
   const plan = createSessionPlan({ ...opts, ...offlineMetering });
-  for (const message of ["Curs", "î".repeat(3000)]) {
+  for (const message of ["Curs", input.message]) {
     await plan({ ...input, message }, meter, { role: "CLUB" });
     const raw = bodies.at(-1)!;
     const expected = Math.ceil(
@@ -422,7 +491,7 @@ Deno.test("reserve complete serialized request and output cap with synthetic pri
     assertEquals(calls.at(-2), "reserve " + expected);
     assert(calls.at(-1)?.endsWith(" 1 true"));
   }
-  assert(calls[0] !== calls[2]);
+  assertEquals(calls.length, 4);
 });
 Deno.test("missing target asks for selection without a model call", async () => {
   const { plan, meter, calls } = setup("CLUB", [

@@ -108,6 +108,68 @@ for (const role of ["CLUB", "COACH"] as const) {
     );
     assertEquals(local.draft?.args, { intent: "update", id, locationId: id });
   });
+  Deno.test(
+    role +
+      " separate currency, fixed deposit, discount, cancellation and quarter-hour",
+    async () => {
+      const course: Draft = {
+        tool: "save_course",
+        args: {
+          intent: "create",
+          currency: "RON",
+          pricePerSession: 5000,
+          name: "Tenis",
+          schedule: [{ weekday: 3, start: "17:30", end: "20:00" }],
+        },
+      };
+      const original = structuredClone(course);
+      assertEquals(
+        (await turn("Schimbă prețul la 15,50 lei", course)).draft?.args,
+        { ...course.args, pricePerSession: 1550 },
+      );
+      assertEquals(
+        (await turn("Mai bine la 6 și un sfert seara", course)).draft?.args,
+        {
+          ...course.args,
+          schedule: [{ weekday: 3, start: "18:15", end: "20:00" }],
+        },
+      );
+      assertEquals(course, original);
+      const camp: Draft = {
+        tool: "save_camp",
+        args: {
+          intent: "create",
+          title: "Vara",
+          capacity: 30,
+          currency: "RON",
+          depositMode: "PERCENT",
+          depositValue: 25,
+          pending: { tariff: 160000 },
+        },
+      };
+      const before = structuredClone(camp);
+      assertEquals((await turn("Avans de 1 000 lei", camp)).draft?.args, {
+        ...camp.args,
+        depositMode: "FIXED",
+        depositValue: 100000,
+      });
+      for (
+        const message of [
+          "Reducere 10% pentru frați",
+          "Avans de 1 600 lei",
+          "Avans de 0 lei",
+          "20% sau 30%",
+        ]
+      ) {
+        const r = await turn(message, camp);
+        assert(r.needsInput && !r.draft && !r.cancelled);
+        assertEquals(camp, before);
+      }
+      const stop = await turn("Nu mai vreau să o salvez", camp);
+      assert(stop.cancelled && !stop.draft);
+      assertEquals(camp, before);
+    },
+  );
   const turn = (message: string, draft?: Draft) =>
     plan({ message, draft, context: [], locationId: null }, {
       reserve: fail,

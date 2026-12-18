@@ -19,11 +19,15 @@ participant records or payment data. The local text filter is heuristic, not a
 substitute for server data minimisation. It can reject proper names. Raw
 document text, URLs and object IDs from structured draft fields are excluded
 from the model input. History is accepted for compatibility and screened locally
-but never serialized. Only the current message, role, preference presence, tool,
-intent and an allowlist of filled field names are sent. The current message can
-still contain unmarked names, copied document text or obfuscated identifiers. Do
-not enable a provider without additional privacy review. Natural language alone
-cannot prove edit intent.
+but never serialized. With localDialogue enabled there is no provider or meter
+call. Otherwise the synthetic sender receives only tool, intent, allowlisted
+field names, and optionally validated capacity, RON minor units or deposit
+percentage. Only fully recognized clauses are eligible. Multiple requests,
+unclassified fragments and incomplete local selections stay local. Names,
+places, preferences, role and free text are excluded. The provider cannot infer
+exact prose or resolve missing local references. Numeric phrases can still be
+misinterpreted. Provider activation requires separate privacy and quality
+review.
 
 `plan(input, meter)` returns a Romanian reply and optionally a single partial
 `draft` or up to four independent `drafts`. The latter requires explicit
@@ -33,12 +37,12 @@ must be create without an ID or update with a selected UUID. An edit without a
 target asks for selection. A draft cannot change intent. Prepare, display
 effects, confirm and revalidate each separately. No proposal confers authority.
 
-The pilot uses save_camp and the server's save_course alias. The catalog must
-map the latter to create_course or update_course after checking the selected
-target. Only a subset of MCP fields is accepted. IDs and cover file references
-must be selected outside the model. Patches retain omitted supported fields. A
-single unassigned tariff can produce a preview but cannot supply age ranges.
-Price changes require explicit amounts and currency in the current turn
+The pilot uses save_activity, save_camp and the server's save_course alias. The
+catalog must map the latter to create_course or update_course after checking the
+selected target. Only a subset of MCP fields is accepted. IDs and cover file
+references must be selected outside the model. Patches retain omitted supported
+fields. A single unassigned tariff can produce a preview but cannot supply age
+ranges. Price changes require explicit amounts and currency in the current turn
 (Romanian number format). The adapter does not validate all business rules.
 
 ## Usage

@@ -67,6 +67,10 @@ export function dialogue(
       /\s+/g,
       " ",
     );
+  if (
+    /\bnu (?:mai )?vreau (?:sa )?(?:o |il |l )?(?:mai )?(?:salv\w*|public\w*)\b/
+      .test(t)
+  ) return { reply: "Am oprit propunerea.", cancelled: true as const };
   if (/\b(?:scoate|ascunde|elimina)\b/.test(t)) {
     return ask("La ce ofertă te referi? Vrei să o ascunzi sau să o ștergi?");
   }
@@ -120,8 +124,16 @@ export function dialogue(
   delete args.pending;
   const patch: Draft["args"] = {};
   const amounts = amountsIn(t);
+  if (
+    /\b(?:reduc\w*|discount\w*|frati\w*|comision\w*|tva|major\w*)\b/.test(t)
+  ) return ask("La ce tarif se referă schimbarea?");
+  const withoutMoney = amounts.length ? t.replace(amounts[0][0], " suma ") : t;
+  const clockWords = clockText(withoutMoney).replace(
+    /\b(la|ora)\s+(\d{1,2})\s+si un sfert\b/g,
+    "$1 $2:15",
+  );
   const percentages = [
-    ...t.replace(/si jumatate/g, "").matchAll(
+    ...clockWords.matchAll(
       /\b(\d+)\s*%|o cincime|un sfert|jumatate/g,
     ),
   ];
@@ -148,11 +160,24 @@ export function dialogue(
       delete patch.currency;
     }
     if (tool === "save_camp") {
-      if (
-        args.agePrices || args.adultPrice ||
-        (/\bavans\s+(?:de )?\d+\s*(?:de )?lei/.test(t))
-      ) return ask("Ce tarif sau avans fix dorești să modifici?");
-      pending.tariff = price;
+      const fixed =
+        /\bavans(?:ul)?\s+(?:(?:fix|de|la|este|e)\s+)*suma\b|\bsuma\s+(?:in )?avans\b/
+          .test(withoutMoney);
+      if (fixed) {
+        if (
+          percentages.length || price === 0 ||
+          !(pending.tariff || args.agePrices || args.adultPrice) ||
+          pending.tariff !== undefined && price >= pending.tariff
+        ) return ask("Ce avans fix mai mic decât tariful alegi?");
+        patch.depositMode = "FIXED";
+        patch.depositValue = price;
+      } else {
+        if (
+          args.agePrices || args.adultPrice ||
+          (!percentages.length && /\bavans\w*\b/.test(t))
+        ) return ask("Ce tarif sau avans fix dorești să modifici?");
+        pending.tariff = price;
+      }
     } else patch[tool === "save_course" ? "pricePerSession" : "price"] = price;
     changed = true;
   }
@@ -179,10 +204,7 @@ export function dialogue(
     new RegExp("\\b(?:" + re.source + ")\\b").test(t) ? [i + 1] : []
   );
   const times = [
-    ...clockText(t).replace(
-      /\b\d{1,3}(?:\s\d{3})+\s*(?:de )?(?:lei|ron|euro|eur)\b/g,
-      "",
-    )
+    ...clockWords
       .matchAll(
         /\b(la|ora|pana la|pana|termina la)\s+(\d{1,2})(?::(\d{2}))?(?:\s+(?:la )?(dimineata|pranz|seara|dupa amiaza))?\b(?![.:]\d|\s*(?:%|(?:de\s+)?(?:lei|ron|euro|eur|locuri)))/g,
       ),
@@ -329,6 +351,16 @@ export function dialogue(
           ]
             .filter(Boolean).join(", ") +
           ".",
+      );
+    }
+    if (pending.tariff !== undefined && next.depositMode === "FIXED") {
+      const fixed = Number(next.depositValue);
+      if (fixed >= pending.tariff) {
+        return ask("Ce avans fix mai mic decât tariful alegi?");
+      }
+      details.push(
+        "Avans " + fixed / 100 + ", rest " + (pending.tariff - fixed) / 100 +
+          " " + next.currency + ".",
       );
     }
     if (pending.tariff !== undefined && next.depositMode === "PERCENT") {
