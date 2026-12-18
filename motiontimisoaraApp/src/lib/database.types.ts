@@ -4349,6 +4349,10 @@ enrollment_monthly_packages: {
         Returns: boolean
       }
       camp_spots_remaining: { Args: { p_camp_id: string }; Returns: number }
+      check_offer_capacity: {
+        Args: { p_capacity: number; p_kind: string; p_offer_id: string }
+        Returns: number
+      }
       can_edit_competition_podium: {
         Args: { p_competition_id: string }
         Returns: boolean
@@ -5174,6 +5178,10 @@ enrollment_monthly_packages: {
       set_mcp_inbox_access: {
         Args: { p_client_id: string; p_granted_at: string; p_enabled: boolean }
         Returns: boolean
+      }
+      set_offer_free_spots: {
+        Args: { p_free_spots: number; p_kind: string; p_offer_id: string }
+        Returns: Json
       }
       set_my_push_enabled: { Args: { p_enabled: boolean }; Returns: Json }
       set_feedback_answer_hidden: {
