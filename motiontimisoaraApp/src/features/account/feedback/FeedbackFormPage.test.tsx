@@ -79,7 +79,9 @@ test('camp form asks exactly the camp questions, with privacy and child-data not
     screen.getByText('Nu scrie numele copilului sau date despre sănătate.'),
   ).toBeInTheDocument()
   expect(
-    screen.getByText('Organizatorul vede numele tău lângă răspuns, ca să te poată contacta.'),
+    screen.getByText(
+      'Organizatorul vede numele tău lângă răspuns, ca să te poată contacta. Îl văd și administratorii. Ceilalți antrenori ai cursului sau ai taberei văd răspunsul fără nume. Îl păstrăm 24 de luni.',
+    ),
   ).toBeInTheDocument()
 })
 

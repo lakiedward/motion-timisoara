@@ -182,6 +182,25 @@ describe('PrivacyPage v1.4', () => {
   })
 })
 
+it('spune cine vede părerile, cât le păstrăm și ce rămâne din marcarea prezenței', () => {
+  renderPage()
+  expect(document.getElementById('date-colectate')).toHaveTextContent(
+    'Părerile nu sunt publice. Te rugăm să nu scrii în ele numele copilului sau date despre sănătate.',
+  )
+  expect(document.getElementById('datele-copiilor')).toHaveTextContent(
+    'văd nota și răspunsurile, fără numele tău. Din ce scrii, un antrenor își poate da totuși seama cine ești.',
+  )
+  const kept = document.getElementById('durata-pastrarii')!
+  expect(kept).toHaveTextContent(
+    'Părerile despre tabere și cursuri: 24 de luni de la trimitere, apoi se șterg automat, la curățarea zilnică.',
+  )
+  expect(kept).toHaveTextContent(
+    'Înregistrările tehnice ale marcării prezenței: 30 de zile, apoi se șterg automat, la curățarea zilnică.',
+  )
+  expect(kept).toHaveTextContent('Prezența în sine rămâne în istoricul înscrierii.')
+  expect(document.body).not.toHaveTextContent('nu conțin numele copilului.')
+})
+
 it('distinge data nașterii colectată pe site de vârsta transmisă asistentului', () => {
   renderPage()
   expect(document.getElementById('date-colectate')).toHaveTextContent('nume, data nașterii')

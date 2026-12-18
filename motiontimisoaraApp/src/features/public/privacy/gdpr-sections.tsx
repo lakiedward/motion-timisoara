@@ -89,8 +89,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
         <li>
           <strong>Mesaje, recenzii și păreri:</strong> ce trimiți prin formularul de contact,
           anunțurile, notele sau comentariile lăsate antrenorilor și cursurilor, și părerile despre
-          tabere și cursuri (nota de la 1 la 5 și răspunsurile scrise). Părerile le vede doar
-          organizatorul și administratorii, nu sunt publice și nu conțin numele copilului.
+          tabere și cursuri (nota de la 1 la 5, răspunsurile scrise și, la tabere, dacă ai recomanda
+          tabăra). Părerile nu sunt publice. Te rugăm să nu scrii în ele numele copilului sau date
+          despre sănătate.
         </li>
         <li>
           <strong>Asistentul Moti (pentru antrenori și cluburi):</strong> întrebarea scrisă și
@@ -187,6 +188,13 @@ export const GDPR_SECTIONS: LegalSection[] = [
           <li>
             Profilul copilului îl văd părintele, clubul și antrenorul ofertelor la care e înscris,
             plus administratorii platformei pentru suport.
+          </li>
+          <li>
+            Părerile despre tabere și cursuri le văd, cu numele tău, organizatorul ofertei (clubul
+            sau, la ofertele fără club, antrenorul care le organizează) și administratorii
+            platformei. Antrenorul alocat unui curs de club și antrenorii acceptați în echipa
+            taberei văd nota și răspunsurile, fără numele tău. Din ce scrii, un antrenor își poate
+            da totuși seama cine ești.
           </li>
           <li>
             Acordul foto îl poți schimba oricând din profilul copilului; retragerea nu afectează ce
@@ -297,6 +305,13 @@ export const GDPR_SECTIONS: LegalSection[] = [
             ședințele rămase.
           </li>
           <li>
+            <strong>Înregistrările tehnice ale marcării prezenței:</strong> 30 de zile, apoi se
+            șterg automat, la curățarea zilnică. Arată contul care a trimis marcarea, când, cu ce
+            rezultat și, dacă ai confirmat tu intrarea, câte ședințe au rămas. Conțin și un cod
+            tehnic, ca aceeași marcare să nu fie procesată de două ori. Nu conțin numele copilului.
+            Prezența în sine rămâne în istoricul înscrierii.
+          </li>
+          <li>
             <strong>Plăți și facturi:</strong> cât cere legislația contabilă și fiscală, chiar dacă
             ștergi contul.
           </li>
@@ -313,8 +328,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
             sau le ștergi. Antrenorii nu le văd în acest timp.
           </li>
           <li>
-            <strong>Părerile despre tabere și cursuri:</strong> cât timp ai cont. La ștergerea
-            contului se șterg.
+            <strong>Părerile despre tabere și cursuri:</strong> 24 de luni de la trimitere, apoi se
+            șterg automat, la curățarea zilnică. Invitațiile de a răspunde se șterg la 24 de luni
+            după ce s-au închis. Dacă îți ștergi contul mai devreme, se șterg atunci.
           </li>
           <li>
             <strong>Accesul asistenților AI la notificări.</strong> Pentru a verifica permisiunea,

@@ -45,7 +45,7 @@ export const RECOMMEND_OPTIONS: { value: FeedbackRecommendation; label: string }
 ]
 
 export const FEEDBACK_PRIVACY_NOTE =
-  'Organizatorul vede numele tău lângă răspuns, ca să te poată contacta.'
+  'Organizatorul vede numele tău lângă răspuns, ca să te poată contacta. Îl văd și administratorii. Ceilalți antrenori ai cursului sau ai taberei văd răspunsul fără nume. Îl păstrăm 24 de luni.'
 export const FEEDBACK_CHILD_DATA_NOTE = 'Nu scrie numele copilului sau date despre sănătate.'
 
 export function feedbackPromptTitle(round: Pick<FeedbackRound, 'offerKind' | 'offerTitle'>) {

@@ -1,7 +1,7 @@
 export const DELETED_ITEMS = [
   'Contul tău, numele, emailul și telefonul',
   'Profilurile copiilor: nume, data nașterii, alergii, note medicale și persoane de contact',
-  'Notificările, locațiile salvate și recenziile scrise de tine',
+  'Notificările, locațiile salvate, recenziile și părerile scrise de tine',
 ]
 
 export const KEPT_ITEMS = [
