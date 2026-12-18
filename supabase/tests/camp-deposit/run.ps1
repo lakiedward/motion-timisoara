@@ -34,6 +34,8 @@ try {
     Invoke-TestDocker @('exec', $containerName, 'sed', '-i', 's/\r$//', '/tmp/race.sh')
     Invoke-TestDocker @('exec', $containerName, 'psql', '-X', '-q', '-U', 'supabase_admin', '-d', $database, '-v', 'ON_ERROR_STOP=1', '-f', '/tmp/terms-role.sql')
     Invoke-TestDocker @('exec', $containerName, 'sh', '/tmp/race.sh', $database)
+    $refusal = & docker exec $containerName psql -X -q -U supabase_admin -d $database -v ON_ERROR_STOP=1 -c 'BEGIN' -c 'ALTER TABLE public.payments RENAME COLUMN deposit_terms_version TO missing' -f /tmp/migrations/00216_deposit_terms_acceptance.sql 2>&1
+    if ($LASTEXITCODE -eq 0 -or "$refusal" -notmatch '00209') { throw '00216 must refuse a database without 00209.' }
     foreach ($file in @('/tmp/migrations/00216_deposit_terms_acceptance.sql', '/tmp/acceptance.sql')) {
         Invoke-TestDocker @('exec', $containerName, 'psql', '-X', '-q', '-U', 'supabase_admin', '-d', $database, '-v', 'ON_ERROR_STOP=1', '-f', $file)
     }

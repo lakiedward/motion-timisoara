@@ -1,3 +1,10 @@
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'public.payments'::regclass
+        AND attname = 'deposit_terms_version' AND NOT attisdropped) THEN
+        RAISE EXCEPTION 'Aplică întâi 00209: lipsește payments.deposit_terms_version';
+    END IF;
+END $$;
+
 ALTER TABLE public.checkout_acceptances
     ADD COLUMN deposit_terms_version TEXT CHECK (deposit_terms_version ~ '^[0-9a-f]{64}$');
 
