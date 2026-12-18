@@ -40,10 +40,6 @@ serve(
       metadata: { name, email, subject, message },
     });
 
-    // In production, integrate with Resend or Supabase's email service
-    // For now, log and acknowledge
-    console.log(`Contact form submission from ${name} <${email}>: ${subject}`);
-
     return new Response(
       JSON.stringify({
         success: true,
