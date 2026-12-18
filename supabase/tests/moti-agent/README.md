@@ -29,8 +29,10 @@ transaction. A failed verification can only repeat that read. A new
 confirmation token is a new operation.
 
 Synthetic budget units use the planner's offlineMetering. The ledger records
-observed cost even on overrun, caps user usage at the reservation, and keeps
-billing at zero. Unknown usage holds the reservation until reconciliation or
+observed cost even on failure. Only successful calls count against user usage,
+capped at the reservation. Billing stays at zero. The separate monthly
+internal_limit covers all actual costs and unresolved maximums. It returns
+PROTECTION_LIMIT independently of customer budget and warning flags. Unknown usage holds the reservation until reconciliation or
 plan expiry (10 minutes). After release, late amounts are internal only.
 An operator reconciliation job and actual pricing are outside this pilot.
 The Edge entry point does not load this driver or a paid transport.

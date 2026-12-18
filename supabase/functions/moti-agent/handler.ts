@@ -68,6 +68,8 @@ function fail(code: string, status: number) {
       code,
       message: code === "LIMIT"
         ? "Buget insuficient."
+        : code === "PROTECTION_LIMIT"
+        ? "Limita internă de protecție a fost atinsă."
         : "Cererea nu a putut fi finalizată. Verifică istoricul înainte de a reîncerca.",
     },
   }, { status });
@@ -114,7 +116,11 @@ export function createHandler<T extends Session>(deps: Deps<T>) {
         if (row.error) {
           throw new Refusal(
             String(row.error),
-            row.error === "LIMIT" ? 429 : row.error === "DENIED" ? 403 : 409,
+            row.error === "LIMIT" || row.error === "PROTECTION_LIMIT"
+              ? 429
+              : row.error === "DENIED"
+              ? 403
+              : 409,
           );
         }
         return row;

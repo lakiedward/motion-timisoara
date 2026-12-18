@@ -15,7 +15,7 @@ do $$ begin
     and relname in ('agent_call','agent_request','agent_location','agent_budget') and relrowsecurity);
 end $$;
 reset role;
-insert into private.agent_budget values(pg_temp.u(2),100),(pg_temp.u(11),50);
+insert into private.agent_budget values(pg_temp.u(2),100,100),(pg_temp.u(11),50,100);
 create function pg_temp.act(op text,d jsonb default '{}',a int default 2,p int default 2)
 returns jsonb language sql as $$ select public.moti_agent_state(pg_temp.u(a),pg_temp.u(p),op,d) $$;
 do $$
@@ -38,9 +38,11 @@ assert pg_temp.act('usage')->>'warning'='true';
 assert pg_temp.act('reserve',req||'{"maxBani":21}')->>'error'='LIMIT';
 perform pg_temp.act('settle',req||k||'{"actualBani":20,"success":false}');
 assert pg_temp.act('settle',req||k||'{"actualBani":20,"success":false}')?'error';
+assert pg_temp.act('usage') @> '{"usedBani":0,"reservedBani":0,"blocked":false,"warning":false}';
 k:=pg_temp.act('reserve',req||'{"maxBani":80}');
 perform pg_temp.act('settle',req||k||'{"actualBani":80,"success":true}');
-assert pg_temp.act('usage') @> '{"usedBani":100,"blocked":true,"billableBani":0}';
+assert pg_temp.act('usage') @> '{"usedBani":80,"blocked":false,"billableBani":0}';
+assert pg_temp.act('reserve',req||'{"maxBani":1}')->>'error'='PROTECTION_LIMIT';
 assert pg_temp.act('usage','{}',3,11)->>'usedBani'='0';
 req:=req||jsonb_build_object('requestId',pg_temp.u(8),'preview','{"version":"1"}'::jsonb);
 c:=pg_temp.act('prepare',req);
@@ -80,7 +82,17 @@ begin
   assert pg_temp.act('usage','{}',3,11) @> '{"reservedBani":10,"unknownCost":true}';
   assert pg_temp.act('settle',q||h||'{"actualBani":17,"success":false}',3,11) @> '{"overrun":true}';
   assert pg_temp.act('settle',q||h||'{"actualBani":17,"success":false}',3,11)?'error';
-  assert (select actual=17 and accounted=10 and billable=0 from private.agent_call where id=(h->>'id')::uuid);
-  assert pg_temp.act('usage','{}',3,11) @> '{"reservedBani":0,"usedBani":10,"overrun":true,"unknownCost":false}';
+  assert (select actual=17 and accounted=0 and not success and billable=0 from private.agent_call where id=(h->>'id')::uuid);
+  assert pg_temp.act('usage','{}',3,11) @> '{"reservedBani":0,"usedBani":0,"overrun":true,"unknownCost":false}';
+  -- A failed call reconciled before expiry leaves the whole customer allowance available.
+  h:=pg_temp.act('reserve',q||'{"maxBani":50}',3,11);
+  assert h?'id';
+  perform pg_temp.act('settle',q||h||'{"actualBani":0,"success":false}',3,11);
+  -- A distinct, successful overrun counts only up to the reservation.
+  h:=pg_temp.act('reserve',q,3,11);
+  assert pg_temp.act('settle',q||h||'{"actualBani":17,"success":true}',3,11) @> '{"overrun":true}';
+  assert (select actual=17 and accounted=10 and success and billable=0 from private.agent_call where id=(h->>'id')::uuid);
+  assert pg_temp.act('usage','{}',3,11) @> '{"reservedBani":0,"usedBani":10,"billableBani":0}';
+  assert (select sum(actual)=37 and sum(accounted)=10 from private.agent_call where payer=pg_temp.u(11));
 end $$;
 commit;

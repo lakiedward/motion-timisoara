@@ -54,7 +54,7 @@ insert into public.locations(id,name,type,created_by_user_id,is_active) values('
 insert into public.sports(id,code,name) values('${sport}','${
   sport.slice(0, 8)
 }','Test');
-insert into private.agent_budget values('${coach}',100),('${club}',100); commit;`);
+insert into private.agent_budget values('${coach}',100,200),('${club}',100,200); commit;`);
 for (const role of ["CLUB", "COACH"] as const) {
   const camp = role === "CLUB",
     userId = camp ? owner : coach,

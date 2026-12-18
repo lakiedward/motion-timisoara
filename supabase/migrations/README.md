@@ -3,6 +3,7 @@
 00208_moti_agent.sql (pending, offline pilot). Empty private.agent_budget denies all accounts.
 MOTI_AGENT_ENABLED defaults off. Web sessions only. No billing. Service-only state RPC.
 00207 belongs to camp terms. Only use this pending revision on a fresh isolated database.
+Configure both budget and internal_limit. Only successful calls use customer allowance.
 Unknown costs hold budget until the plan expires. Later reports update internal cost only.
 The atomic driver in functions/moti-agent/local.sql is **test-only**, outside migrations.
 Before activation provide a reviewed transaction transport, attachment storage, production pricing,

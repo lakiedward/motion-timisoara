@@ -1,6 +1,7 @@
 -- No pilot rows by default. Only the server can advance a request.
 create table private.agent_budget (
-  payer uuid primary key, budget integer not null check (budget>=0)
+  payer uuid primary key, budget integer not null check (budget>=0),
+  internal_limit integer not null check (internal_limit>=0)
 );
 create table private.agent_location (
   actor uuid references public.profiles on delete cascade, payer uuid,
@@ -31,7 +32,7 @@ create function public.moti_agent_state(p_actor uuid,p_payer uuid,p_op text,p_da
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
   m date:=date_trunc('month',now() at time zone 'Europe/Bucharest')::date;
-  cap integer; spent bigint; held bigint; n integer; loc uuid;
+  cap integer; internal_cap integer; exposure bigint; spent bigint; held bigint; n integer; loc uuid;
   rid uuid:=(p_data->>'requestId')::uuid;
   r private.agent_request; cid uuid; overrun boolean; uncertain boolean;
 begin
@@ -40,7 +41,7 @@ begin
       select 1 from public.clubs where id=p_payer and owner_user_id=p_actor and approved_at is not null)))) then
     raise insufficient_privilege;
   end if;
-  select budget into cap from private.agent_budget where payer=p_payer for update;
+  select budget,internal_limit into cap,internal_cap from private.agent_budget where payer=p_payer for update;
   if not found then raise insufficient_privilege; end if;
   update private.agent_request set state='expired',preview=null
     where actor=p_actor and payer=p_payer and state='ready' and expires<=clock_timestamp();
@@ -73,15 +74,18 @@ begin
         ((l.club_id=p_payer and p_actor<>p_payer) or (l.created_by_user_id=p_actor and l.club_id is null and p_actor=p_payer));
     return jsonb_build_object('locationId',loc);
   elsif p_op in ('usage','reserve') then
-    select coalesce(sum(accounted),0),coalesce(sum(reserved) filter(where accounted is null),0),
+    -- Guard all provider costs, even failures. Unreconciled calls retain their
+    -- maximum exposure internally without holding customer funds after expiry.
+    select coalesce(sum(coalesce(actual,reserved)),0),coalesce(sum(accounted),0),coalesce(sum(reserved) filter(where accounted is null),0),
       coalesce(bool_or(actual>reserved),false),coalesce(bool_or(unknown_cost),false)
-      into spent,held,overrun,uncertain from private.agent_call where payer=p_payer and period=m;
+      into exposure,spent,held,overrun,uncertain from private.agent_call where payer=p_payer and period=m;
     if p_op='usage' then
       return jsonb_build_object('month',to_char(m,'YYYY-MM'),'usedBani',spent,'reservedBani',held,
         'budgetBani',cap,'overrun',overrun,'unknownCost',uncertain,'warning',(spent+held)*5>=cap::bigint*4,'blocked',spent+held>=cap,'billableBani',0);
     end if;
     n:=(p_data->>'maxBani')::integer;
     if spent+held+n>cap then return '{"error":"LIMIT"}'; end if;
+    if exposure+n>internal_cap then return '{"error":"PROTECTION_LIMIT"}'; end if;
     if not exists(select 1 from private.agent_request where actor=p_actor and payer=p_payer
       and request=rid and state='planning' and expires>clock_timestamp()) then return '{"error":"CONFLICT"}'; end if;
     insert into private.agent_call(actor,payer,request,period,reserved) values(p_actor,p_payer,rid,m,n) returning id into cid;
@@ -90,9 +94,11 @@ begin
     n:=(p_data->>'actualBani')::integer;
     -- Unknown usage holds its reservation until expiry. Released calls can only
     -- update internal cost, never reclaim a budget already used by another call.
-    update private.agent_call set actual=n,success=(p_data->>'success')::boolean,
+    update private.agent_call set actual=n,success=coalesce(success,(p_data->>'success')::boolean),
       unknown_cost=n is null, accounted=case when n is null then null
-        else coalesce(accounted,least(n,reserved)) end
+        when (p_data->>'success')::boolean is true and success is distinct from false
+          then coalesce(accounted,least(n,reserved))
+        else 0 end
       where id=(p_data->>'id')::uuid and actor=p_actor and payer=p_payer and request=rid and actual is null
         and (n is not null or (not unknown_cost and p_data->>'success'='false'))
       returning actual>reserved into overrun;
