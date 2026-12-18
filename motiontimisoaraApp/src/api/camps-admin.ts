@@ -65,6 +65,8 @@ export type CategorieDeSalvat = {
 }
 
 export interface TabaraInput {
+  deposit_mode?: 'OFF' | 'FIXED' | 'PERCENT'
+  deposit_value?: number
   title: string
   slug: string
   description: string | null

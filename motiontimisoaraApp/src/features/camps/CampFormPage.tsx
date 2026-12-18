@@ -49,6 +49,7 @@ import { StatusView } from '@/components/ui/status-view'
 import { cn } from '@/lib/utils'
 import { useProprietarTabere } from './useProprietarTabere'
 import type { CampPortalBaza } from './camp-portal'
+import { depositFields, fromCamp } from './deposit'
 import CampAgePricesSection from './CampAgePricesSection'
 import CampFormDetailsStep from './CampFormDetailsStep'
 import CampFormReviewStep from './CampFormReviewStep'
@@ -152,6 +153,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
         location_text: tabara.location_text ?? '',
         capacity: tabara.capacity?.toString() ?? '',
         allow_cash: tabara.allow_cash,
+        ...fromCamp(tabara),
         description: tabara.description ?? '',
         rules: tabara.rules ?? '',
         necesar: readCampRequirements(tabara.camp_requirements).map((categorie) => ({
@@ -189,19 +191,20 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
   const titluViu = useWatch({ control, name: 'title' })
   const faraCurs = eurFaraCurs(currency, cursEur)
   const fisierSalvat = tabara ? campRulesFileFromRow(tabara) : null
-  const fisierRegulament = !eEditare && fisierLocal
-    ? {
-        name: fisierLocal.name,
-        eticheta: campRulesFileKindLabel(campRulesFileContentType(fisierLocal) ?? ''),
-        marime: formatCampRulesFileSize(fisierLocal.size),
-      }
-    : fisierSalvat
+  const fisierRegulament =
+    !eEditare && fisierLocal
       ? {
-          name: fisierSalvat.name,
-          eticheta: campRulesFileKindLabel(fisierSalvat.contentType),
-          marime: formatCampRulesFileSize(fisierSalvat.sizeBytes),
+          name: fisierLocal.name,
+          eticheta: campRulesFileKindLabel(campRulesFileContentType(fisierLocal) ?? ''),
+          marime: formatCampRulesFileSize(fisierLocal.size),
         }
-      : null
+      : fisierSalvat
+        ? {
+            name: fisierSalvat.name,
+            eticheta: campRulesFileKindLabel(fisierSalvat.contentType),
+            marime: formatCampRulesFileSize(fisierSalvat.sizeBytes),
+          }
+        : null
 
   const pregatesteSablon = async (nume: string) => {
     const valori = getValues()
@@ -270,7 +273,8 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
           location_id: v.location_id || null,
           location_text: v.location_text?.trim() ? v.location_text : null,
           capacity: num(v.capacity),
-          allow_cash: v.allow_cash,
+          allow_cash: depositFields(v).deposit_mode !== 'OFF' || v.allow_cash,
+          ...depositFields(v),
           camp_requirements: campRequirementsForSave(v.necesar),
         },
         proprietar,
@@ -529,7 +533,11 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
               Înapoi
             </Button>
           )}
-          <Button type="submit" className="h-touch-target min-h-touch-target px-6" disabled={isSubmitting || faraCurs}>
+          <Button
+            type="submit"
+            className="h-touch-target min-h-touch-target px-6"
+            disabled={isSubmitting || faraCurs}
+          >
             {isSubmitting
               ? 'Se salvează…'
               : step < 2

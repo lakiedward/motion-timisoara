@@ -1,3 +1,6 @@
+import { toast } from 'sonner'
+import { MemoryRouter } from 'react-router-dom'
+import { CashPaymentsNotice } from './CashPaymentsNotice'
 import { vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -13,6 +16,44 @@ vi.mock('@/api/payments/cash-payments', () => ({
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
+import { confirmCampInstallment } from '@/api/camp-deposit'
+vi.mock('@/api/camp-deposit', () => ({ confirmCampInstallment: vi.fn() }))
+test.each([false, true])('confirm only one installment, paid deposit %s', async (paid) => {
+  vi.clearAllMocks()
+  const user = userEvent.setup()
+  const row = {
+    ...base,
+    kind: 'CAMP' as const,
+    deposit_amount: 10000,
+    deposit_paid_at: paid ? '2026-10-29' : null,
+  }
+  vi.mocked(getCashPayments).mockResolvedValue([row])
+  renderPage()
+  await user.click(
+    await screen.findByRole('button', { name: paid ? /Confirmă restul/ : /Confirmă avansul/ }),
+  )
+  expect(screen.getByRole('alertdialog')).toHaveTextContent(
+    paid
+      ? 'Înscrierea devine activă imediat.'
+      : 'Locul este deja rezervat. Confirmi doar avansul. Înscrierea devine activă după confirmarea restului.',
+  )
+  expect(screen.getByRole('alertdialog')).toHaveTextContent(paid ? '300,00 lei' : '100,00 lei')
+  await user.click(screen.getByRole('button', { name: 'Da, am primit banii' }))
+  await waitFor(() =>
+    expect(confirmCampInstallment).toHaveBeenCalledWith(
+      base.payment_id,
+      paid ? 'BALANCE' : 'DEPOSIT',
+    ),
+  )
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledWith(
+      paid
+        ? 'Încasarea a fost confirmată. Înscrierea este activă.'
+        : 'Avans confirmat. Locul rămâne rezervat. Confirmă restul după ce îl primești.',
+    ),
+  )
+  expect(confirmCashPayment).not.toHaveBeenCalled()
+})
 const base: CashPayment = {
   payment_id: 'payment-1',
   enrollment_id: 'enrollment-1',
@@ -72,9 +113,7 @@ test('confirmă o plată cash de curs numai din fereastra cu suma', async () => 
 
   await user.click(within(group).getByRole('button', { name: /Confirmă încasarea/ }))
   await user.click(await screen.findByRole('button', { name: 'Da, am primit banii' }))
-  await waitFor(() =>
-    expect(confirmCashPayment).toHaveBeenCalledWith('payment-1', expect.anything()),
-  )
+  await waitFor(() => expect(confirmCashPayment).toHaveBeenCalledWith('payment-1'))
 
   await user.click(screen.getByRole('button', { name: /Încasate/ }))
   expect(await screen.findByText('Ion')).toBeInTheDocument()
@@ -92,4 +131,26 @@ test('arată eroarea cu reîncercare', async () => {
   renderPage()
   expect(await screen.findByText('Nu am putut încărca plățile cash.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /Reîncearcă/ })).toBeInTheDocument()
+})
+
+test('în sumar mai rămâne de încasat numai soldul după avans', async () => {
+  vi.mocked(getCashPayments).mockResolvedValue([
+    {
+      ...base,
+      kind: 'CAMP',
+      deposit_amount: 10000,
+      deposit_paid_at: '2026-10-29',
+      balance_amount: 30000,
+    },
+  ])
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <CashPaymentsNotice to="/cash" />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByTestId('cash-payments-notice')).toHaveTextContent(
+    '300,00 lei de încasat',
+  )
 })

@@ -47,6 +47,7 @@ interface SaveBatchInput {
   entityId: string;
   paymentMethod: "CARD" | "CASH";
   quotes: EnrollmentChildPrice[];
+  offer: { deposit_mode?: string; deposit_value?: number };
   billingDetails?: Record<string, string>;
   acceptance: CheckoutAcceptance;
 }
@@ -68,6 +69,7 @@ export async function saveEnrollmentBatch(db: SupabaseClient, input: SaveBatchIn
       amount: quote.amount,
       currency: quote.currency,
       priceVersion: quote.priceVersion,
+      depositMode: input.offer.deposit_mode, depositValue: input.offer.deposit_value,
       snapshot: quote.snapshot ?? null,
     })),
     p_billing: input.billingDetails ?? null,

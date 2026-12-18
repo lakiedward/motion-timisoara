@@ -1,7 +1,15 @@
 import { campRulesForSave } from '@/lib/camp-rules'
 import { readCampRequirements, campRequirementsForSave } from '@/lib/camp-requirements'
 import type { SablonDeSalvat, SablonTabara } from '@/api/camps-admin'
-import { CATEGORIE_GOALA, COMPONENTA_GOALA, GOL, num, schema, spreCamp, type Values } from '../camp-form-schema'
+import {
+  CATEGORIE_GOALA,
+  COMPONENTA_GOALA,
+  GOL,
+  num,
+  schema,
+  spreCamp,
+  type Values,
+} from '../camp-form-schema'
 import { preturiPeVarstaDinDraft } from '../camp-form-totals'
 
 const IGNORA_LA_SABLON = new Set([
@@ -11,14 +19,18 @@ const IGNORA_LA_SABLON = new Set([
   'period_end',
   'eur_ron_rate',
   'adult',
+  'depositInput',
 ])
 
 export function pasCuEroareSablon(values: Values): 0 | 1 | null {
   const parsed = schema.safeParse(values)
   if (parsed.success) return null
-  const relevante = parsed.error.issues.filter((issue) => !IGNORA_LA_SABLON.has(String(issue.path[0])))
+  const relevante = parsed.error.issues.filter(
+    (issue) => !IGNORA_LA_SABLON.has(String(issue.path[0])),
+  )
   if (relevante.length === 0) return null
-  if (relevante.some((issue) => issue.path[0] === 'varste' || issue.path[0] === 'currency')) return 1
+  if (relevante.some((issue) => issue.path[0] === 'varste' || issue.path[0] === 'currency'))
+    return 1
   return 0
 }
 

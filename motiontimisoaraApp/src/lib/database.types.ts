@@ -806,6 +806,8 @@ export type Database = {
           club_id: string | null
           coach_id: string | null
           currency: string
+          deposit_mode: string
+          deposit_value: number
           description: string | null
           eur_ron_rate_micros: number | null
           gallery_json: string | null
@@ -832,6 +834,8 @@ export type Database = {
           club_id?: string | null
           coach_id?: string | null
           currency?: string
+          deposit_mode?: string
+          deposit_value?: number
           description?: string | null
           eur_ron_rate_micros?: number | null
           gallery_json?: string | null
@@ -858,6 +862,8 @@ export type Database = {
           club_id?: string | null
           coach_id?: string | null
           currency?: string
+          deposit_mode?: string
+          deposit_value?: number
           description?: string | null
           eur_ron_rate_micros?: number | null
           gallery_json?: string | null
@@ -3412,6 +3418,8 @@ enrollment_monthly_packages: {
           coach_payout_amount: number | null
           created_at: string
           currency: string
+          deposit_amount: number
+          deposit_paid_at: string | null
           enrollment_id: string
           gateway_txn_id: string | null
           id: string
@@ -3442,6 +3450,8 @@ enrollment_monthly_packages: {
           coach_payout_amount?: number | null
           created_at?: string
           currency?: string
+          deposit_amount?: number
+          deposit_paid_at?: string | null
           enrollment_id: string
           gateway_txn_id?: string | null
           id?: string
@@ -3472,6 +3482,8 @@ enrollment_monthly_packages: {
           coach_payout_amount?: number | null
           created_at?: string
           currency?: string
+          deposit_amount?: number
+          deposit_paid_at?: string | null
           enrollment_id?: string
           gateway_txn_id?: string | null
           id?: string
@@ -4418,6 +4430,10 @@ enrollment_monthly_packages: {
         Args: { p_components: Json }
         Returns: boolean
       }
+      confirm_camp_installment: {
+        Args: { p_part: string; p_payment_id: string }
+        Returns: undefined
+      }
       course_availability: {
         Args: never
         Returns: {
@@ -4515,10 +4531,14 @@ enrollment_monthly_packages: {
         Returns: {
           amount: number
           amount_refunded: number
+          balance_amount: number
           card_brand: string
           card_last4: string
+          collected_amount: number
           created_at: string
           currency: string
+          deposit_amount: number
+          deposit_paid_at: string
           enrollment_status: string
           gateway_ref: string
           id: string
@@ -4578,8 +4598,12 @@ enrollment_monthly_packages: {
         Args: never
         Returns: {
           amount: number
+          balance_amount: number
+          collected_amount: number
           created_at: string
           currency: string
+          deposit_amount: number
+          deposit_paid_at: string
           enrollment_id: string
           entity_id: string
           is_adult: boolean

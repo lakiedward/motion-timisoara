@@ -25,7 +25,7 @@ export function cashPaymentHandler({
     const { data: payment, error } = await db
       .from("payments")
       .select(
-        "id, amount, currency, method, enrollment:enrollments(kind, entity_id)",
+        "id, amount, currency, method, deposit_amount, enrollment:enrollments(kind, entity_id)",
       )
       .eq("id", paymentId)
       .single();
@@ -87,6 +87,9 @@ export function cashPaymentHandler({
           403,
         );
       }
+    }
+    if (payment.deposit_amount > 0) {
+      return enrollmentJson({ error: "Confirmă separat avansul și soldul." }, 409);
     }
     const result = await applyPaymentResult(db, {
       paymentId,
