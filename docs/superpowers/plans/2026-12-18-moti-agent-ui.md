@@ -1,0 +1,1 @@
+Exercise three offer types, attachments, explicit confirmation, deletion and preference reuse with synthetic profiles. Defer authenticated planning, file transport, metering and concurrency to server integration.
