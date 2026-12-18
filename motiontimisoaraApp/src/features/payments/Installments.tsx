@@ -29,7 +29,9 @@ export function Installments({ payment: p }: { payment: Payment }) {
 }
 export function DepositQuote({
   lines,
+  cashAvailable = true,
 }: {
+  cashAvailable?: boolean
   lines: { id: string; name: string; amount?: number; deposit?: number }[]
 }) {
   const total = lines.reduce((s, l) => s + (l.amount ?? 0), 0)
@@ -58,6 +60,9 @@ export function DepositQuote({
         numerar. Locul se rezervă la înscriere. Înscrierea devine activă după confirmarea plății
         integrale.
       </p>
+      {!cashAvailable && (
+        <p role="alert">Plata cash nu este disponibilă. Contactează organizatorul.</p>
+      )}
     </section>
   )
 }

@@ -164,8 +164,11 @@ test('a free camp child can confirm Gratuit and enroll without card billing', as
   await user.click(await screen.findByRole('checkbox', { name: /Bebe/ }))
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
   expect(await screen.findAllByText('Gratuit')).toHaveLength(2)
+  const finish = screen.getByRole('button', { name: 'Finalizează' })
+  expect(finish.closest('.max-sm\\:sticky')).toHaveClass('max-sm:bottom-0')
+  expect(finish).toBeDisabled()
   expect(screen.getByText('Total').parentElement).toHaveTextContent('Gratuit')
-  await user.click(screen.getByRole('checkbox', { name: /Confirm suma finală/ }))
+  await user.click(screen.getByRole('checkbox', { name: /Confirm că înscrierea este gratuită/ }))
   expect(screen.queryByRole('button', { name: 'Înscriere cu obligație de plată' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Finalizează' })).toBeEnabled()
   expect(screen.queryByText('Facturare')).not.toBeInTheDocument()
@@ -309,7 +312,7 @@ test('a parent can enroll themselves as an adult without selecting a child', asy
   expect(await screen.findByText('Părinte')).toBeInTheDocument()
   expect(screen.getByText('Adult')).toBeInTheDocument()
   expect(screen.getByText('Total').parentElement).toHaveTextContent('Gratuit')
-  await user.click(screen.getByRole('checkbox', { name: /Confirm suma finală/ }))
+  await user.click(screen.getByRole('checkbox', { name: /Confirm că înscrierea este gratuită/ }))
   await user.click(screen.getByRole('button', { name: 'Finalizează' }))
   await waitFor(() => expect(mocks.create).toHaveBeenCalled())
   expect(mocks.create.mock.calls[0][0]).toMatchObject({
@@ -371,7 +374,7 @@ test('the order carries the accepted terms version and rules fingerprint, and ch
   renderWizard({ rulesFingerprint: 'text:abc' })
   await user.click(await screen.findByRole('checkbox', { name: /Bebe/ }))
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
-  await user.click(await screen.findByRole('checkbox', { name: /Confirm suma finală/ }))
+  await user.click(await screen.findByRole('checkbox', { name: /Confirm că înscrierea este gratuită/ }))
   await user.click(screen.getByRole('button', { name: 'Finalizează' }))
   await waitFor(() => expect(mocks.create).toHaveBeenCalled())
   expect(mocks.create.mock.calls[0][0].acceptance).toEqual({
@@ -381,7 +384,7 @@ test('the order carries the accepted terms version and rules fingerprint, and ch
   await waitFor(() =>
     expect(mocks.toast.error).toHaveBeenCalledWith('Regulamentul ofertei s-a schimbat.'),
   )
-  expect(screen.getByRole('checkbox', { name: /Confirm suma finală/ })).not.toBeChecked()
+  expect(screen.getByRole('checkbox', { name: /Confirm că înscrierea este gratuită/ })).not.toBeChecked()
   expect(screen.getByRole('button', { name: 'Finalizează' })).toBeDisabled()
 })
 

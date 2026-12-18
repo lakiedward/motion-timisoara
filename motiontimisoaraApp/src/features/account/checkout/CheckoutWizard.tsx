@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
-
 import {
   EnrollmentRequestError,
   createEnrollment,
@@ -36,16 +35,16 @@ import {
   effectiveChoice,
   type CheckoutChoice,
 } from '@/lib/course-packages/checkout-choice'
-
 import type { Offering } from '../CheckoutPage'
 import { AddChildInline, CheckoutAdultRow, CheckoutChildRow } from './CheckoutFormFields'
 import { CheckoutBillingFields } from './CheckoutBillingFields'
 import { CheckoutRulesConsent } from './CheckoutRulesConsent'
 import { usePaymentAdapter } from './usePaymentAdapter'
-import { TERMS_VERSION, acceptanceResetCode } from './checkout-acceptance'
+import { TERMS_VERSION, acceptanceResetCode, useCheckoutAcceptance } from './checkout-acceptance'
 import { processEnrollmentPayments, paymentResultMessage } from '@/api/payments/process'
 import { startStripeCheckout } from '@/api/payments/checkout-session'
 import {
+  KIND_LABEL,
   campPaymentPlan,
   orderLines,
   checkoutIsFree,
@@ -57,12 +56,6 @@ import {
   enrollmentNeedsCardPayment,
   quoteIsPriced,
 } from './checkout-flow'
-
-const KIND_LABEL: Record<EnrollmentKind, string> = {
-  COURSE: 'Curs',
-  CAMP: 'Tabără',
-  ACTIVITY: 'Activitate',
-}
 
 export default function CheckoutWizard({
   kind,
@@ -82,13 +75,12 @@ export default function CheckoutWizard({
   useEffect(() => () => attempt.current?.abort(), [user?.id])
 
   const participants = useRef<HTMLElement>(null)
-  const [step, setStep] = useState(0)
+  const { step, setStep, accepted, setAccepted, acceptedPrices, setAcceptedPrices } =
+    useCheckoutAcceptance(offering.rulesFingerprint)
   const [selected, setSelected] = useState<string[]>([])
   const [includeSelf, setIncludeSelf] = useState(false)
   const [chosen, setChoice] = useState<CheckoutChoice>({ sessions: DEFAULT_SESSION_COUNT })
   const choice = effectiveChoice(offering.coursePackages, chosen)
-  const [accepted, setAccepted] = useState(false)
-  const [acceptedPrices, setAcceptedPrices] = useState<string | null>(null)
   const [chosenMethod, setMethod] = useState<PaymentMethod | null>(null)
   const [billing, setBilling] = useState<BillingDetails>(() => ({
     name: user?.name ?? '',
@@ -321,15 +313,9 @@ export default function CheckoutWizard({
   })
 
   const summaryLines = orderLines(selected, children, verdictFor, selfSelected ? adult : null)
-  const quote =
-    installments && pricesReady && !isFree ? (
-      <>
-        <DepositQuote lines={summaryLines} />
-        {!cashAvailable && (
-          <p role="alert">Plata cash nu este disponibilă. Contactează organizatorul.</p>
-        )}
-      </>
-    ) : null
+  const quote = installments && pricesReady && !isFree && (
+    <DepositQuote lines={summaryLines} cashAvailable={cashAvailable} />
+  )
   const goNext = () => {
     if (step === 1 && !isFree) setMethod(method)
     setStep((s) => Math.min(s + 1, lastStep))
@@ -457,6 +443,7 @@ export default function CheckoutWizard({
             kind={kind}
             title={offering.title}
             rules={offering.rules}
+            free={isFree}
             checked={hasAccepted}
             onCheckedChange={(value) => {
               setAccepted(value)
@@ -524,11 +511,11 @@ export default function CheckoutWizard({
     </p>
   ) : null
 
-  const depositReview = step === 1 && installments
+  const compactReview = kind === 'CAMP' && step === 1
   const primary =
     step < lastStep ? (
       <Button
-        className={depositReview ? 'max-sm:flex-1' : 'w-full sm:w-auto'}
+        className={compactReview ? 'max-sm:flex-1' : 'w-full sm:w-auto'}
         size="lg"
         onClick={goNext}
         disabled={!canAdvance}
@@ -583,7 +570,7 @@ export default function CheckoutWizard({
           <div
             className={cn(
               'space-y-3 border-t p-5 sm:px-6',
-              depositReview &&
+              compactReview &&
                 'max-sm:bg-card max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:space-y-2 max-sm:rounded-b-xl max-sm:p-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]',
             )}
           >
@@ -591,7 +578,7 @@ export default function CheckoutWizard({
             <div
               className={cn(
                 'flex gap-2 sm:flex-row sm:items-center sm:justify-between',
-                depositReview ? 'flex-wrap' : 'flex-col-reverse',
+                compactReview ? 'flex-wrap' : 'flex-col-reverse',
               )}
             >
               {back ?? <span className="hidden sm:block" />}
