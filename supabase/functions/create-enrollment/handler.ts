@@ -198,7 +198,7 @@ export function createEnrollmentHandler({ db: supabaseAdmin, getUser, getUserRol
     } else if (kind === "CAMP") {
       const { data: camp } = await supabaseAdmin
         .from("camps")
-        .select("currency, eur_ron_rate_micros, capacity, allow_cash, deposit_mode, deposit_value")
+        .select("currency, eur_ron_rate_micros, capacity, allow_cash, deposit_mode, deposit_value, deposit_terms_version")
         .eq("id", entityId)
         .single();
       if (!camp) {

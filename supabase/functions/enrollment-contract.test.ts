@@ -938,6 +938,10 @@ Deno.test("camp deposits bind the quote, exclude free seats and reject card crea
     [false, 12814, 0, 12814]);
   const { versions } = await quote(context);
   equal((await context.create(undefined, versions)).status, 409);
+  camp.deposit_terms_version = "v2";
+  const terms = await (await context.validate()).json();
+  equal([terms.results[0].depositTermsVersion, terms.adult.depositTermsVersion], ["v2", "v2"]);
+  equal((await context.create(undefined, versions, { paymentMethod: "CASH" })).status, 409);
   camp.deposit_value = 30;
   equal((await context.create(undefined, versions, { paymentMethod: "CASH" })).status, 409);
   equal(context.db.attempts.length, 0);

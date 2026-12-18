@@ -30,6 +30,7 @@ export interface ChildValidation {
   amount?: number
   currency?: string
   depositAmount?: number
+  depositTermsVersion?: string | null
   priceVersion?: string
   pricingSnapshot?: PriceSnapshot
 }
@@ -43,6 +44,7 @@ export interface AdultValidation {
   amount?: number
   currency?: string
   depositAmount?: number
+  depositTermsVersion?: string | null
   priceVersion?: string
   pricingSnapshot?: PriceSnapshot
 }
