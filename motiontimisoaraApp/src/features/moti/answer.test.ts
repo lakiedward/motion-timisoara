@@ -97,6 +97,32 @@ describe('features Motion does not have', () => {
   )
 })
 
+describe.each([coach, club])('camp deposits $role', (context) => {
+  test.each([
+    ['Cum cer avans la tabără?', 'camp-deposit'],
+    ['Cum confirm avansul cash?', 'camp-installments'],
+    ['Cum confirm restul de plată?', 'camp-installments'],
+    ['Cum confirm plata cash?', 'cash-confirm'],
+    ['Copilul gratuit plătește avans?', 'camp-deposit'],
+    ['Cum pun avans procentual pentru adult?', 'camp-deposit'],
+    ['Cum dezactivez avansul la tabără?', 'camp-deposit'],
+    ['Cum confirm plata integrală cash?', 'cash-confirm'],
+    ['Cum văd restul de achitat la tabără?', 'camp-installments'],
+    ['Cum setez un avans fix?', 'camp-deposit'],
+    ['Cum confirm diferența?', 'camp-installments'],
+    [
+      'Pentru a relua plata cu cardul, debifează participanții cu avans. Îi poți înscrie separat.',
+      'camp-deposit',
+    ],
+    ['Cum modific selecția pentru a relua plata cu cardul la tabăra cu avans?', 'camp-deposit'],
+  ])('%s', async (question, key) => {
+    const ask = vi.fn(async () => ({ status: 'unavailable' as const }))
+    const answer = await answerWith(question, context, ask)
+    expect(ids(answer)).toEqual([context.role.toLowerCase() + '.' + key])
+    expect(ask).not.toHaveBeenCalled()
+  })
+})
+
 describe('vague questions', () => {
   test.each(['poze', 'plăți', 'galerie', 'locatie', 'poze poze', 'Plăți? plăți!'])(
     'one word (%s) is never answered locally with certainty',

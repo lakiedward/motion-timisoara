@@ -551,6 +551,8 @@ deletes a row left with no field. Real text is unchanged and a second run change
 
 00200_subscription_cancellation_time.sql (pending, independent of 00199). Apply before deploying send-subscription-emails. Records entry into cancellation for email eligibility. Records the first local FAILED invoice status independently of invoice creation. Existing cancellations and failures stay undated and excluded. Test with supabase/tests/inbox/run.ps1. Set SUBSCRIPTION_EMAILS_LIVE_FROM to the actual UTC cutover (YYYY-MM-DDTHH:mm:ss.sssZ) before live processing.
 
+00203_camp_deposit.sql (pending, 00201 and 00202 reserved independently). Apply before validate-enrollment, create-enrollment and mark-cash-paid, then release the matching web, admin and MCP clients before enabling any offer. OFF by default. FIXED uses source minor units, PERCENT uses integer percent, rounded per participant before conversion to RON. CASH only. A deposit reserves the seat (PENDING), the balance activates it (SUCCEEDED payment). Existing payments retain their terms. Admin actions payment.deposit and payment.balance record the installment amount. Preserve the existing report date windows. Disable new deposits via OFF, keep existing installment processing until settled. No gateway changes. Isolated verification with pwsh -File supabase/tests/camp-deposit/run.ps1.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.

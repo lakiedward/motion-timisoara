@@ -6,8 +6,8 @@ import { NATIVE_BUILD, webOnly } from '@/lib/store-compliance'
 import type { LegalSection } from '../legal/LegalPage'
 import { SUBSCRIPTION_TERMS_SECTIONS } from './subscription-terms-sections'
 
-export const TERMS_VERSION = '1.4'
-export const TERMS_UPDATED = '16 decembrie 2026'
+export const TERMS_VERSION = '1.5'
+export const TERMS_UPDATED = '17 decembrie 2026'
 
 const linkClass = 'text-primary underline underline-offset-4'
 const rowClass =
@@ -61,6 +61,11 @@ export const TERMS_SECTIONS: LegalSection[] = [
         <li>
           Înscrierea devine activă după confirmarea plății online sau, la numerar, după ce
           organizatorul o confirmă. O vezi în contul tău.
+        </li>
+        <li>
+          La taberele cu avans, plata se face în două tranșe. Pentru fiecare participant plătitor,
+          organizatorul confirmă separat avansul și restul în numerar. Înscrierea devine activă după
+          confirmarea restului.
         </li>
         <li>
           Taberele și activitățile cu dată fixă nu au drept de retragere de 14 zile (OUG 34/2014,

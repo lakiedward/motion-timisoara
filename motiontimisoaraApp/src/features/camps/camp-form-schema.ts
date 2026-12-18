@@ -1,8 +1,10 @@
+import { depositError } from './deposit'
 import { z } from 'zod'
 import { baniToRon } from '@/lib/money'
 import { citesteComponentePret } from '@/lib/camp-age-components'
 import { intervaleSuprapuse } from '@/api/camps-admin'
 import {
+  parseScaledDecimal,
   offerAmountSchema,
   offerCurrencyShape,
   validateOfferCurrency,
@@ -38,7 +40,14 @@ export const DETALII_FIELDS = [
   'rules',
   'necesar',
 ] as const
-export const COSTURI_FIELDS = ['currency', 'eur_ron_rate', 'varste', 'adult'] as const
+export const COSTURI_FIELDS = [
+  'currency',
+  'eur_ron_rate',
+  'varste',
+  'adult',
+  'depositMode',
+  'depositInput',
+] as const
 
 export const schema = z
   .object({
@@ -85,6 +94,8 @@ export const schema = z
     location_text: z.string().optional(),
     capacity: z.string().optional(),
     allow_cash: z.boolean(),
+    depositMode: z.enum(['OFF', 'FIXED', 'PERCENT']).optional(),
+    depositInput: z.string().optional(),
     description: z.string().optional(),
     rules: z.string().max(8000, 'Regulamentul poate avea cel mult 8000 de caractere'),
     necesar: z.array(
@@ -102,6 +113,15 @@ export const schema = z
     ),
   })
   .superRefine(validateOfferCurrency)
+  .superRefine((v, ctx) => {
+    const message = depositError(
+      v,
+      [...v.varste, v.adult].map((row) =>
+        row.componente.reduce((sum, c) => sum + (parseScaledDecimal(c.amount_lei, 2) ?? 0), 0),
+      ),
+    )
+    if (message) ctx.addIssue({ code: 'custom', message, path: ['depositInput'] })
+  })
   .refine((v) => v.period_end >= v.period_start, {
     message: 'Sfârșitul nu poate fi înaintea începutului',
     path: ['period_end'],
@@ -136,6 +156,8 @@ export const GOL: Values = {
   location_text: '',
   capacity: '',
   allow_cash: false,
+  depositMode: 'OFF',
+  depositInput: '',
   description: '',
   rules: '',
   necesar: [],

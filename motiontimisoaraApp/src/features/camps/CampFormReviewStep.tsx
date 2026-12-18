@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { CircleAlert, Pencil } from 'lucide-react'
 
 import { formatZi } from '@/api/camps'
+import { depositLabel } from './deposit'
 import { formatOfferPrice } from '@/lib/money'
 import { formatExchangeRate, parseScaledDecimal } from '@/lib/pricing/offer-currency'
 import { campPeriodDurationLabel } from '@/lib/camp-period'
@@ -141,7 +142,13 @@ export default function CampFormReviewStep({
         <Rand eticheta="Loc">{locLabel}</Rand>
         {values.location_text?.trim() && <Rand eticheta="Detalii loc">{values.location_text}</Rand>}
         <Rand eticheta="Locuri">{values.capacity?.trim() || 'Fără limită'}</Rand>
-        <Rand eticheta="Plata cash">{values.allow_cash ? 'Acceptată' : 'Doar card'}</Rand>
+        <Rand eticheta="Plata cash">
+          {values.depositMode && values.depositMode !== 'OFF'
+            ? 'Doar cash, în două tranșe'
+            : values.allow_cash
+              ? 'Acceptată'
+              : 'Doar card'}
+        </Rand>
       </dl>
       {!values.location_id && (
         <p className="text-highlight-ink flex items-start gap-2" role="status">
@@ -182,6 +189,9 @@ export default function CampFormReviewStep({
   const preturi = (
     <>
       <dl>
+        <Rand eticheta="Avans per participant plătitor">
+          {depositLabel(values, values.currency)}
+        </Rand>
         <Rand eticheta="Moneda">{moneda}</Rand>
       </dl>
       <div className="space-y-3" role="list" aria-label="Recapitulare prețuri">
