@@ -30,7 +30,7 @@ export function plan(tool: Tool, message: string, location: string): Proposal {
       title: '',
       schedule:
         value(
-          /(?:^|\s)((?:(?:luni|marți|miercuri|joi|vineri|sâmbătă|duminică)\s+)?(?:la\s+)?(?:ora\s+)?(?:[01]?\d|2[0-3]):[0-5]\d)\b/i,
+          /(?:^|\s)((?:(?:luni|mar[tț]i|miercuri|joi|vineri|s[âa]mb[ăa]t[ăa]|duminic[ăa])\s+)?(?:la\s+)?(?:ora\s+)?(?:[01]?\d|2[0-3]):[0-5]\d)\b/i,
         ) ||
         value(
           /(?:^|\s)((?:(?:luni|mar[tț]i|miercuri|joi|vineri|s[âa]mb[ăa]t[ăa]|duminic[ăa])\s+)?(?:la|ora)\s+(?:ora\s+)?(?:[01]?\d|2[0-3]))(?=\s*(?:[,;]|$|la\b))/i,
@@ -57,6 +57,12 @@ export function amounts({ price, percent }: Proposal['args']) {
   const advance = Math.round((total * Number(percent)) / 100)
   return 'Avans ' + formatRon(advance) + ' · Rest ' + formatRon(total - advance)
 }
+export function advanceProblem({ price, percent }: Proposal['args']) {
+  if (!percent) return
+  const rates = amounts({ price, percent: '' }) ? [ronToBani(Number(price.replace(',', '.')))] : []
+  if (!rates.length && Number(percent) > 0 && /^\d{1,2}$/.test(percent.trim())) return
+  return depositError({ depositMode: 'PERCENT', depositInput: percent }, rates)
+}
 export function missing({ args, photos, consent }: Proposal) {
   return [
     !args.title.trim() && 'titlul',
@@ -64,11 +70,7 @@ export function missing({ args, photos, consent }: Proposal) {
     !args.location.trim() && 'locația',
     !/^[1-9]\d*$/.test(args.capacity) && 'numărul de locuri',
     !amounts({ ...args, percent: '' }) && 'prețul',
-    args.percent && !/^[1-9]\d?$/.test(args.percent)
-      ? 'avansul (1–99%)'
-      : amounts({ ...args, percent: '' }) &&
-        !amounts(args) &&
-        'avansul (avansul și restul trebuie să fie cel puțin un ban fiecare)',
+    advanceProblem(args) && 'avansul',
     !photos.length && 'coperta',
     photos.length > 1 && !consent && 'acordul pentru galerie',
   ]

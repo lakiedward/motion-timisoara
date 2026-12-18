@@ -5,7 +5,16 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { formatRon } from '@/lib/money'
 import { Files } from './Files'
-import { amounts, fields, kinds, missing, plan, type Proposal, type Tool } from './proposal'
+import {
+  advanceProblem,
+  amounts,
+  fields,
+  kinds,
+  missing,
+  plan,
+  type Proposal,
+  type Tool,
+} from './proposal'
 
 type Props = { user: string; account: string; role: string }
 const locations = ['Sala Centrală', 'Bazinul Municipal']
@@ -99,6 +108,7 @@ function Session({ user, account }: Props) {
     consume()
   }
   const shown = review?.item.draft ?? draft
+  const problem = shown?.tool === 'save_camp' ? advanceProblem(shown.args) : undefined
   const editing = items.some((i) => i.id === active?.id)
   return (
     <>
@@ -299,6 +309,11 @@ function Session({ user, account }: Props) {
                         {fields[k]}
                         <Control
                           className={large ? 'h-20 min-h-20' : undefined}
+                          aria-label={fields[k]}
+                          aria-invalid={k === 'percent' && !!problem}
+                          aria-describedby={
+                            k === 'percent' && problem ? 'moti-percent-error' : undefined
+                          }
                           maxLength={k === 'rules' ? 8000 : undefined}
                           value={shown.args[k]}
                           onChange={(e) =>
@@ -307,7 +322,16 @@ function Session({ user, account }: Props) {
                               draft: { ...shown, args: { ...shown.args, [k]: e.target.value } },
                             })
                           }
-                        />
+                        />{' '}
+                        {k === 'percent' && problem && (
+                          <span
+                            id="moti-percent-error"
+                            role="alert"
+                            className="block text-destructive"
+                          >
+                            {problem}
+                          </span>
+                        )}
                       </label>
                     )
                   })}

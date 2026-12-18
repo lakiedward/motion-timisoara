@@ -153,5 +153,18 @@ test.each(['COACH', 'CLUB'])('keeps Monday and venue after price correction for 
   expect(screen.getByLabelText('Program')).toHaveValue('luni la 18:00')
   expect(screen.getByLabelText('Locație')).toHaveValue('Sala Mare')
   expect(screen.getByLabelText('Preț (lei)')).toHaveValue('65')
-  expect(missing(plan('save_camp', 'avans 100%', ''))).toContain('1–99%')
+  for (const message of ['luni la 18, la Sala Mare', 'luni la 18:00, la Sala Mare']) {
+    expect(plan('save_course', message, '').args).toMatchObject({
+      schedule: 'luni la 18:00',
+      location: 'Sala Mare',
+    })
+  }
+  click('Chat nou')
+  click('Renunț')
+  fill('Ce pregătim?', 'Tabără 1500 lei, avans 100%')
+  click('Tabără')
+  const field = screen.getByRole('textbox', { name: /Avans/ })
+  expect(field).toHaveAccessibleDescription('Introdu un procent întreg între 1 și 99.')
+  fireEvent.change(field, { target: { value: '99' } })
+  expect(screen.queryByRole('alert')).toBeNull()
 })
