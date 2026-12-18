@@ -6,7 +6,7 @@ New-Item -ItemType Directory -Path $dir | Out-Null
 try {
     Copy-Item "$root/supabase/functions" "$dir/functions" -Recurse
     $operations = '299dca21258b79e1bf4bd763ce0935213e83664b'
-    $planner = '373e9747f1837c2403233bd06b0d61b57d159e87'
+    $planner = '291d4e90d0739804699a942a05e00dd6c0e09be7'
     foreach ($commit in @($operations,$planner)) {
         $paths = @('supabase/functions/_shared/moti-agent')
         if ($commit -eq $operations) { $paths += 'supabase/functions/mcp' }

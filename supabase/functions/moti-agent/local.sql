@@ -3,7 +3,7 @@
 create function private.agent_revision(a uuid,p uuid,d jsonb) returns text
 language plpgsql as $$
 declare
-  x jsonb:=d->'args'; v text; t text;
+  x jsonb:=d->'args'; v text; t text; current_offer public.activities; occupied int;
 begin
   if (case when x?'id' then x->>'intent'='update' and x->>'id' is not null
       else x->>'intent'='create' and x->>'heroFileId' is not null end) is not true
@@ -16,8 +16,18 @@ begin
       select t||':'||xmin::text into strict t from public.clubs where id=p and owner_user_id=a and approved_at is not null for share;
     end if;
     if x?'id' then
-      select t||':'||xmin::text into strict t from public.activities where id=(x->>'id')::uuid
+      select * into current_offer from public.activities where id=(x->>'id')::uuid
         and ((a=p and coach_id=a and club_id is null) or (a<>p and club_id=p)) for update;
+      if not found then return null; end if;
+      select t||':'||xmin::text into strict t from public.activities where id=current_offer.id;
+      select count(*) into occupied from public.enrollments where kind='ACTIVITY'
+        and entity_id=current_offer.id and status in ('ACTIVE','PENDING');
+      if current_offer.currency <> 'RON' or
+        coalesce((x->>'startTime')::time,current_offer.start_time) >= coalesce((x->>'endTime')::time,current_offer.end_time)
+        or (x->>'capacity')::int < occupied
+        or (occupied>0 and ((x?'price' and (x->>'price')::bigint is distinct from current_offer.price)
+          or (x?'locationId' and (x->>'locationId')::uuid is distinct from current_offer.location_id)))
+        then return null; end if;
     else
       select t||':'||xmin::text into strict t from public.sports where id=(x->>'sportId')::uuid for share;
       if a<>p then
@@ -45,6 +55,9 @@ begin
       and ((a=p and club_id is null and created_by_user_id=a) or (a<>p and club_id=p)) for share;
   end if;
   return v||':'||t;
+exception when no_data_found then
+  if d->>'tool'='save_activity' and x?'id' then return null; end if;
+  raise;
 end $$;
 
 create function private.agent_write(a uuid,p uuid,k uuid) returns jsonb language plpgsql as $$
@@ -58,7 +71,9 @@ begin
   if r.state<>'ready' then return '{"error":"CONFLICT"}'; end if;
   d:=r.preview->'draft';
   x:=d->'args';
-  if r.preview->>'revision' is distinct from private.agent_revision(a,p,d) or r.expires<=clock_timestamp() then
+  -- Local pilot only. Polymorphic enrollment inserts have no activity FK.
+  if d->>'tool'='save_activity' and x?'id' then lock table public.enrollments in share mode; end if;
+  if r.preview->>'revision' is null or r.preview->>'revision' is distinct from private.agent_revision(a,p,d) or r.expires<=clock_timestamp() then
     update private.agent_request set state='stale',preview=null,outcome='{"error":"STALE"}' where token=k;
     return '{"error":"STALE"}';
   end if;
@@ -67,8 +82,16 @@ begin
   set local role authenticated;
   if auth.uid() is distinct from a then raise insufficient_privilege; end if;
   if d->>'tool'='save_activity' and x->>'intent'='update' then
-    if x - 'intent' - 'id' - 'name' <> '{}' then raise exception 'unsupported edit'; end if;
-    update public.activities set name=x->>'name' where id=e
+    if x - array['intent','id','name','activityDate','startTime','endTime','locationId','price','capacity'] <> '{}'
+      or x - 'intent' - 'id' = '{}' then raise exception 'unsupported edit'; end if;
+    update public.activities set name=coalesce(x->>'name',name),
+      activity_date=coalesce((x->>'activityDate')::date,activity_date),
+      start_time=coalesce((x->>'startTime')::time,start_time),
+      end_time=coalesce((x->>'endTime')::time,end_time),
+      location_id=coalesce((x->>'locationId')::uuid,location_id),
+      price=coalesce((x->>'price')::bigint,price),
+      capacity=case when x?'capacity' then (x->>'capacity')::int else capacity end
+      where id=e
       and ((a=p and coach_id=a and club_id is null) or (a<>p and club_id=p));
     if not found then raise insufficient_privilege; end if;
   elsif x->>'intent'='update' and a=p then
@@ -143,16 +166,17 @@ begin
       'description',description,'ageFrom',age_from,'ageTo',age_to,
       'endTime',to_char(end_time,'HH24:MI'),'locationId',location_id,'sportId',sport_id,'price',price,'capacity',capacity,
       'coachId',coach_id,'clubId',club_id,'active',active,'currency',currency,'paymentRecipient',payment_recipient)
-    into saved from public.activities where id=e and name=x->>'name'
+    into saved from public.activities where id=e
       and ((a=p and coach_id=a and club_id is null) or (a<>p and club_id=p))
       and jsonb_build_object('description',description,'ageFrom',age_from,'ageTo',age_to)=r.preview->'metadata'
-      and (x?'id' or (description is not distinct from (x->>'description')
+      and (x?'id' or (name=x->>'name' and description is not distinct from (x->>'description')
       and age_from is not distinct from (x->>'ageFrom')::int and age_to is not distinct from (x->>'ageTo')::int
       and location_id=(x->>'locationId')::uuid and sport_id=(x->>'sportId')::uuid
       and coach_id=coalesce((x->>'coachId')::uuid,a) and payment_recipient=case when a=p then 'COACH' else 'CLUB' end
       and price=(x->>'price')::bigint and currency='RON' and capacity is not distinct from (x->>'capacity')::int
       and activity_date=(x->>'activityDate')::date and start_time=(x->>'startTime')::time and end_time=(x->>'endTime')::time
       and active=coalesce((x->>'active')::boolean,true) and hero_photo_storage_path=r.preview->>'hero'));
+    if x?'id' and not (saved @> (x-'intent')) then return r.outcome; end if;
   elsif a=p then
     select jsonb_build_object('id',id,'name',name,'locationId',location_id,'price',price_per_session,
       'sessions',(select count(*) from public.course_occurrences where course_id=e))

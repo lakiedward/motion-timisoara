@@ -1,5 +1,5 @@
 import type { Draft, Prepared } from "./contract.ts";
-import type { Session } from "./handler.ts";
+import { Refusal, type Session } from "./handler.ts";
 import {
   generateOccurrenceSlots,
   isEndAfterStart,
@@ -22,14 +22,47 @@ type Store<T extends Session> = {
 export function atomicOffers<T extends Session>(store: Store<T>) {
   return {
     async prepareOperation(s: T, input: Draft) {
+      const editing = input.tool === "save_activity" &&
+        input.args.intent === "update";
+      if (editing) {
+        const keys = Object.keys(input.args).filter((k) =>
+          k !== "intent" && k !== "id"
+        );
+        const editable = [
+          "name",
+          "activityDate",
+          "startTime",
+          "endTime",
+          "locationId",
+          "capacity",
+          "price",
+        ];
+        if (!keys.length || keys.some((k) => !editable.includes(k))) {
+          throw new Refusal("INVALID", 400);
+        }
+        for (const k of ["startTime", "endTime"]) {
+          if (
+            k in input.args &&
+            !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(input.args[k]))
+          ) throw new Refusal("INVALID", 400);
+        }
+        if ("activityDate" in input.args) {
+          const day = new Date(String(input.args.activityDate) + "T00:00:00Z");
+          if (
+            !Number.isFinite(day.getTime()) ||
+            day.toISOString().slice(0, 10) !== input.args.activityDate
+          ) throw new Refusal("INVALID", 400);
+        }
+      }
       const revision = await store.revision(s, input);
+      if (!revision) throw new Refusal("STALE");
       const prepared = await store.prepare(s, input);
       const x = prepared.draft.args;
       const activity = prepared.draft.tool === "save_activity";
       const camp = prepared.draft.tool === "save_camp";
       if (x.intent === "update") {
         if (
-          Object.keys(x).sort().join() !==
+          !activity && Object.keys(x).sort().join() !==
             (camp ? "id,intent,title" : "id,intent,name")
         ) throw Error("rename only");
         return { ...prepared, revision };

@@ -116,16 +116,20 @@ for (const role of ["CLUB", "COACH"] as const) {
       });
     },
   });
+  const dialogue = createSessionPlan({
+    enabled: true,
+    localDialogue: true,
+    ...offlineMetering,
+    send: () => {
+      throw Error("offline");
+    },
+  });
   const handler = createHandler({
     enabled: () => true,
     authenticate: () => Promise.resolve({ role, userId, payer, state }),
     plan: (input, meter, session) => {
-      const { draft, ...rest } = input;
-      if (draft?.tool === "save_activity") {
-        throw Error("Activity planning unavailable");
-      }
-      return planner(
-        { ...rest, draft: draft ? { ...draft, tool: draft.tool } : undefined },
+      return (input.draft?.tool === "save_activity" ? dialogue : planner)(
+        input,
         meter,
         session,
       );
@@ -151,8 +155,12 @@ for (const role of ["CLUB", "COACH"] as const) {
           return {
             draft: { tool: draft.tool, args: x },
             version: JSON.stringify(x),
-            summary: String(x.title ?? x.name),
-            effects: ["Redenumire"],
+            summary: draft.tool === "save_activity"
+              ? "Modifică activitatea"
+              : String(x.title ?? x.name),
+            effects: Object.entries(x).filter(([k]) =>
+              k !== "intent" && k !== "id"
+            ).map(([k, v]) => k + " = " + String(v)),
           };
         }
         const ctx = {
@@ -177,7 +185,7 @@ for (const role of ["CLUB", "COACH"] as const) {
         const receipt = await sql(
           `select private.agent_write(${pair},${quote(id)})`,
         );
-        if (lost) {
+        if (lost && receipt.status === "partial") {
           lost = false;
           throw Error("lost reply");
         }
@@ -239,7 +247,7 @@ for (const role of ["CLUB", "COACH"] as const) {
     digest: "bad",
     preview: { draft: { tool, args: { ...draft.args, intent: "update" } } },
   });
-  await request("confirm", { confirmationId: invalid.confirmationId }, 503);
+  await request("confirm", { confirmationId: invalid.confirmationId }, 409);
   const preview = await request("prepare", { draft });
   const key = { confirmationId: preview.confirmationId };
   await request("confirm", key, 503);
@@ -367,8 +375,88 @@ for (const role of ["CLUB", "COACH"] as const) {
       changed.result.price === 7500,
   );
   console.log(role, "activity", changed.result);
+  const alternate = crypto.randomUUID();
+  await sql(
+    `insert into public.locations(id,name,type,created_by_user_id,club_id,is_active) values('${alternate}','Second','POOL','${userId}',${
+      camp ? quote(club) : "null"
+    },true)`,
+  );
+  const target = { intent: "update", id: row.id };
+  const propose = async (patch: object) => ({
+    confirmationId: (await activity({ ...target, ...patch })).confirmationId,
+  });
+  const conversation = { tool: "save_activity", args: target };
+  const suggestion = await request("plan", {
+    message: "mai bine 60 de lei",
+    draft: conversation,
+  });
+  check(
+    suggestion.draft.args.price === 6000 && suggestion.draft.args.id === row.id,
+  );
+  const oldTab = await propose({ price: 6000 });
+  check(
+    (await request("plan", { message: "anulează", draft: suggestion.draft }))
+      .cancelled,
+  );
+  await request("confirm", oldTab, 409);
+  check((await request("cancel", oldTab)).status === "cancelled");
+  const cancelled = await propose({ price: 1 });
+  await request("cancel", cancelled);
+  await request("confirm", cancelled, 409);
+  const replaced = await propose({ price: 2 });
+  const editFields = {
+    activityDate: "2027-07-14",
+    startTime: "14:00",
+    endTime: "15:45",
+    locationId: alternate,
+    capacity: 16,
+    price: 8900,
+  };
+  const next = await propose(editFields);
+  await request("confirm", replaced, 409);
+  const updated = (await request("confirm", next)).result;
+  const expected = { ...changed.result, ...editFields };
+  check(Object.entries(expected).every(([k, v]) => updated[k] === v));
+  const duration =
+    (await request("confirm", await propose({ endTime: "16:00" }))).result;
+  check(
+    Object.entries({ ...expected, endTime: "16:00" }).every(([k, v]) =>
+      duration[k] === v
+    ),
+  );
+  await activity({ ...target, startTime: "17:00" }, 409);
+  await activity({ ...target, locationId: camp ? loc : clubLoc }, 409);
+  await activity({ ...target, activityDate: "2027-02-29" }, 400);
+  await activity({ ...target, coachId: owner }, 400);
+  const expired = await propose({ price: 3 });
+  await sql(
+    `update private.agent_request set expires=now()-interval '1 minute' where token='${expired.confirmationId}'`,
+  );
+  await request("confirm", expired, 409);
+  const locked = await propose({ price: 9000 });
+  await sql(`begin; set local session_replication_role=replica;
+    insert into public.enrollments(kind,entity_id,child_id,status) values
+    ('ACTIVITY','${row.id}',gen_random_uuid(),'PENDING'),('ACTIVITY','${row.id}',gen_random_uuid(),'ACTIVE'); commit;`);
+  check((await request("confirm", locked, 409)).code === "STALE");
+  for (
+    const patch of [{ capacity: 1 }, { price: 8000 }, {
+      locationId: row.locationId,
+    }]
+  ) await activity({ ...target, ...patch }, 409);
+  const kept =
+    (await request("confirm", await propose({ capacity: null }))).result;
+  check(
+    kept.capacity === null && kept.price === 8900 &&
+      kept.locationId === alternate,
+  );
+  console.log(
+    role,
+    "activity edits, untouched fields, enrollment locks, cancel, expiry, replacement OK",
+  );
+  const superseded = await propose({ capacity: 3 });
   unknown = true;
   await request("plan", { message: "Curs 50 lei" }, 503);
+  await request("confirm", superseded, 409);
   const usage = await request("usage");
   check(
     usage.billableBani === 0 && usage.unknownCost && usage.reservedBani > 0 &&

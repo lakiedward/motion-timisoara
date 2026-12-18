@@ -112,7 +112,12 @@ begin
     insert into private.agent_request(actor,payer,request,kind,digest,state,preview)
       values(p_actor,p_payer,rid,p_op,p_data->>'digest',case when p_op='plan' then 'planning' else 'ready' end,p_data->'preview')
       on conflict do nothing returning * into r;
-    if not found then
+    if found then
+      -- The payer lock above serializes replacement with cancel and confirm.
+      -- Only a new request supersedes a preview. Replays never revive old tokens.
+      update private.agent_request set state='cancelled',preview=null
+        where actor=p_actor and payer=p_payer and kind='prepare' and state='ready' and request<>rid;
+    else
       select * into r from private.agent_request where actor=p_actor and payer=p_payer and request=rid;
       if p_op='plan' or r.kind<>p_op or r.digest<>p_data->>'digest' or r.state<>'ready' or r.expires<=now()
         then return '{"error":"CONFLICT"}'; end if;
@@ -122,6 +127,7 @@ begin
   select * into r from private.agent_request where actor=p_actor and payer=p_payer and kind='prepare'
     and token=(p_data->>'confirmationId')::uuid for update;
   if not found then return '{"error":"CONFLICT"}'; end if;
+  if p_op='cancel' and r.state='cancelled' then return '{"status":"cancelled"}'; end if;
   if p_op='finish' and r.state='running' then
     update private.agent_request set state=p_data->'outcome'->>'status',outcome=p_data->'outcome',preview=null where token=r.token;
     return '{}';
