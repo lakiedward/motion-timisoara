@@ -31,7 +31,10 @@ export function plan(tool: Tool, message: string, location: string): Proposal {
       schedule:
         value(
           /(?:^|\s)((?:(?:luni|marți|miercuri|joi|vineri|sâmbătă|duminică)\s+)?(?:la\s+)?(?:ora\s+)?(?:[01]?\d|2[0-3]):[0-5]\d)\b/i,
-        ) || value(/\b((?:la|ora)\s+(?:ora\s+)?(?:[01]?\d|2[0-3]))(?=\s*(?:[,;]|$|la\b))/i),
+        ) ||
+        value(
+          /(?:^|\s)((?:(?:luni|mar[tț]i|miercuri|joi|vineri|s[âa]mb[ăa]t[ăa]|duminic[ăa])\s+)?(?:la|ora)\s+(?:ora\s+)?(?:[01]?\d|2[0-3]))(?=\s*(?:[,;]|$|la\b))/i,
+        ).replace(/\d+$/, (h) => h.padStart(2, '0') + ':00'),
       location:
         value(
           /(?:^|[\s,;])(?:locație:|la)\s+(?!ora\b|[0-9])([^,;\n]+?)(?=\s+(?:la\s+|ora\s+)?\d|[,;\n]|$)/i,
@@ -60,7 +63,12 @@ export function missing({ args, photos, consent }: Proposal) {
     !args.schedule.trim() && 'programul',
     !args.location.trim() && 'locația',
     !/^[1-9]\d*$/.test(args.capacity) && 'numărul de locuri',
-    !amounts({ ...args, percent: '' }) ? 'prețul' : !amounts(args) && 'avansul',
+    !amounts({ ...args, percent: '' }) && 'prețul',
+    args.percent && !/^[1-9]\d?$/.test(args.percent)
+      ? 'avansul (1–99%)'
+      : amounts({ ...args, percent: '' }) &&
+        !amounts(args) &&
+        'avansul (avansul și restul trebuie să fie cel puțin un ban fiecare)',
     !photos.length && 'coperta',
     photos.length > 1 && !consent && 'acordul pentru galerie',
   ]
