@@ -1,3 +1,4 @@
+import { LeaveFormDialog } from '@/components/leave-form/LeaveFormDialog'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -25,6 +26,7 @@ function Session({ user, account }: Props) {
   const [request, ask] = useState('')
   const [active, set] = useState<Item>()
   const [review, prepare] = useState<Confirmation>()
+  const [leaving, leave] = useState(false)
   const [notice, say] = useState('')
   const month = new Date().toISOString().slice(0, 7)
   const usageKey = key + month
@@ -33,6 +35,7 @@ function Session({ user, account }: Props) {
   const blocked = usedBani >= budgetBani
   const draft = active?.draft
   function reset() {
+    leave(false)
     set(undefined)
     prepare(undefined)
     type('')
@@ -107,7 +110,13 @@ function Session({ user, account }: Props) {
             {formatRon(usedBani)} din {formatRon(budgetBani)}
           </strong>
         </span>
-        <Button variant="outline" onClick={reset}>
+        <LeaveFormDialog open={leaving} onOpenChange={leave} onLeave={reset} />
+        <Button
+          variant="outline"
+          onClick={() =>
+            message.trim() || (active && !items.includes(active)) ? leave(true) : reset()
+          }
+        >
           Chat nou
         </Button>
       </div>

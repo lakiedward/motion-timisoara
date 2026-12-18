@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { Agent } from './Agent'
-import { valid } from './proposal'
+import { valid, plan, missing } from './proposal'
 const click = (s: string) => fireEvent.click(screen.getByText(s))
 const fill = (s: string, value: string) =>
   fireEvent.change(screen.getByLabelText(s), { target: { value } })
@@ -33,6 +33,10 @@ test.each(['Tabără', 'Curs', 'Activitate'])('reviews, saves, edits and deletes
   fireEvent.change(screen.getByLabelText(/Regulament PDF/), {
     target: { files: [new File(['a'], 'r.pdf', { type: 'application/pdf' })] },
   })
+  click('Chat nou')
+  click('Rămân')
+  expect(screen.getByLabelText('Titlu')).toHaveValue('Înot')
+  expect(screen.getByText('r.pdf')).toBeTruthy()
   click('Verifică oferta')
   click('Anulează')
   click('Verifică oferta')
@@ -79,6 +83,32 @@ test('rejects invalid files and stops at budget', () => {
   for (let i = 0; i < 10; i++) {
     click('Curs')
     click('Chat nou')
+    click('Renunț')
   }
   expect(screen.getByText('Curs')).toBeDisabled()
+})
+
+test('time does not override location and explicit venue wins', () => {
+  for (const input of ['luni la 18:00', 'la ora 18', 'la 18']) {
+    const { args } = plan('save_course', input, 'Bazin')
+    expect(args.location).toBe('Bazin')
+    expect(args.schedule).toContain('18')
+  }
+  expect(plan('save_course', 'la Sala Mare la 18:00', 'Bazin').args.location).toBe('Sala Mare')
+})
+test('only asks for the field requiring correction', () => {
+  const course = plan('save_course', '', '')
+  expect(missing(course)).toContain('prețul')
+  expect(missing(course)).not.toContain('avans')
+  const camp = plan('save_camp', '100 lei', '')
+  for (const percent of ['0', '100', '101', '0.5']) {
+    camp.args.percent = percent
+    expect(missing(camp)).toContain('avansul')
+    expect(missing(camp)).not.toContain('prețul')
+  }
+  camp.args.price = '0.01'
+  camp.args.percent = '30'
+  expect(missing(camp)).toContain('avansul')
+  camp.args.price = ''
+  expect(missing(camp)).toContain('prețul')
 })

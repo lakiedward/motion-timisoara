@@ -1,3 +1,4 @@
+import { depositError } from '@/features/camps/deposit'
 import { formatRon, ronToBani } from '@/lib/money'
 export const kinds = { save_camp: 'Tabără', save_course: 'Curs', save_activity: 'Activitate' }
 export type Tool = keyof typeof kinds
@@ -27,8 +28,14 @@ export function plan(tool: Tool, message: string, location: string): Proposal {
     consent: false,
     args: {
       title: '',
-      schedule: '',
-      location: value(/(?:locație:|la)\s+([^,;\n]+)/i).trim() || location,
+      schedule:
+        value(
+          /(?:^|\s)((?:(?:luni|marți|miercuri|joi|vineri|sâmbătă|duminică)\s+)?(?:la\s+)?(?:ora\s+)?(?:[01]?\d|2[0-3]):[0-5]\d)\b/i,
+        ) || value(/\b((?:la|ora)\s+(?:ora\s+)?(?:[01]?\d|2[0-3]))(?=\s*(?:[,;]|$|la\b))/i),
+      location:
+        value(
+          /(?:^|[\s,;])(?:locație:|la)\s+(?!ora\b|[0-9])([^,;\n]+?)(?=\s+(?:la\s+|ora\s+)?\d|[,;\n]|$)/i,
+        ).trim() || location,
       capacity: value(/(\d+)\s*(?:de\s+)?locuri/i),
       price: value(/(?:^|[\s:])(\d+(?:\.\d{3})*(?:,\d{1,2})?)\s*lei/i)
         .replaceAll('.', '')
@@ -43,7 +50,7 @@ export function amounts({ price, percent }: Proposal['args']) {
   if (!/^\d{1,7}([.,]\d{1,2})?$/.test(price)) return ''
   const total = ronToBani(Number(price.replace(',', '.')))
   if (!percent) return formatRon(total)
-  if (!/^\d{1,3}$/.test(percent) || Number(percent) > 100 || !total) return ''
+  if (depositError({ depositMode: 'PERCENT', depositInput: percent }, [total])) return ''
   const advance = Math.round((total * Number(percent)) / 100)
   return 'Avans ' + formatRon(advance) + ' · Rest ' + formatRon(total - advance)
 }
@@ -53,7 +60,7 @@ export function missing({ args, photos, consent }: Proposal) {
     !args.schedule.trim() && 'programul',
     !args.location.trim() && 'locația',
     !/^[1-9]\d*$/.test(args.capacity) && 'numărul de locuri',
-    !amounts(args) && 'prețul sau avansul',
+    !amounts({ ...args, percent: '' }) ? 'prețul' : !amounts(args) && 'avansul',
     !photos.length && 'coperta',
     photos.length > 1 && !consent && 'acordul pentru galerie',
   ]
