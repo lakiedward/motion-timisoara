@@ -57,6 +57,17 @@ function pilot(role = "COACH") {
     enabled: () => enabled,
     authenticate: () => Promise.resolve(auth ? session : null),
     async plan({ message, locationId }, meter) {
+      if (message === "cancel") return { reply: "Anulat", cancelled: true };
+      if (message === "activity") {
+        return {
+          reply: "Ora?",
+          needsInput: true,
+          draft: {
+            tool: "save_activity",
+            args: { intent: "create", pending: { start: "10:00" } },
+          },
+        };
+      }
       const id = await meter.reserve(10);
       await meter.settle(id, 5, true);
       if (message === "multiple") {
@@ -120,6 +131,16 @@ function pilot(role = "COACH") {
     },
   };
 }
+Deno.test("dialogue keeps cancellation and clarification flags and refuses pending activity drafts", async () => {
+  const p = pilot();
+  const plan = await p.send("plan", { message: "activity" });
+  assert(plan.data.needsInput && plan.data.draft.tool === "save_activity");
+  const draft = plan.data.draft;
+  draft.args.heroFileId = crypto.randomUUID();
+  assert((await p.send("prepare", { draft })).error.code === "INVALID");
+  assert((await p.send("plan", { message: "cancel", draft })).data.cancelled);
+  assert(!p.count().writes && !p.count().calls);
+});
 Deno.test("club: concurrent confirmation executes once and retry reads result", async () => {
   const p = pilot("CLUB");
   const plan = await p.send("plan", { message: "tabără" });

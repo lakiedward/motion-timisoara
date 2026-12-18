@@ -9,7 +9,7 @@ import type {
   Prepared,
 } from "./contract.ts";
 const draft = z.strictObject({
-  tool: z.enum(["save_camp", "save_course"]),
+  tool: z.enum(["save_camp", "save_course", "save_activity"]),
   args: z.record(z.string(), z.unknown()),
 });
 const base = z.strictObject({ accountId: z.uuid(), requestId: z.uuid() });
@@ -180,6 +180,8 @@ export function createHandler<T extends Session>(deps: Deps<T>) {
           if (open.size) throw new Refusal("UNSETTLED");
           return ok({
             reply: result.reply,
+            cancelled: result.cancelled === true || undefined,
+            needsInput: result.needsInput === true || undefined,
             drafts: result.drafts
               ? z.array(draft).min(2).max(4).parse(result.drafts)
               : undefined,
@@ -188,6 +190,7 @@ export function createHandler<T extends Session>(deps: Deps<T>) {
         }
         case "prepare": {
           const args = b.draft.args;
+          if ("pending" in args) return fail("INVALID", 400);
           if (
             !(args.intent === "create" && !("id" in args) &&
                 z.uuid().safeParse(args.heroFileId).success ||
