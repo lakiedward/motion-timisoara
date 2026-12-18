@@ -79,6 +79,9 @@ export default function CheckoutPage() {
     queryFn: async (): Promise<Offering | null> => {
       if (kind === 'CAMP') {
         const camp = await getCheckoutCamp(id, slug)
+        const file = camp && rulesFileAfisabil(CAMP_RULES_FILE_BUCKET, camp)
+        if (camp?.rules_file_storage_path && !file)
+          throw new Error('Regulamentul nu este disponibil.')
         return camp
           ? {
               id: camp.id,
@@ -90,7 +93,7 @@ export default function CheckoutPage() {
               coursePackages: [],
               rules: {
                 text: campRulesForDisplay(camp.rules),
-                file: rulesFileAfisabil(CAMP_RULES_FILE_BUCKET, camp),
+                file: file ?? null,
               },
               rulesFingerprint: await rulesFingerprint(camp.rules_file_storage_path, camp.rules),
             }

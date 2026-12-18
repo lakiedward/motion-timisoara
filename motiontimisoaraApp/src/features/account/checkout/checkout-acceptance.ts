@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { MONTH_CHANGED, PACKAGE_CHANGED } from '@/lib/course-packages/checkout-choice'
 import { TERMS_VERSION } from '@/features/public/terms/terms-sections'
 
@@ -12,10 +13,11 @@ export async function rulesFingerprint(
   filePath: string | null | undefined,
   text: string | null | undefined,
 ): Promise<string> {
-  if (filePath) return `file:${filePath}`
   const trimmed = text?.trim()
-  if (trimmed) return `text:${await sha256Hex(trimmed)}`
-  return 'none'
+  const parts = []
+  if (filePath) parts.push(`file:${filePath}`)
+  if (trimmed) parts.push(`text:${await sha256Hex(trimmed)}`)
+  return parts.join('|') || 'none'
 }
 
 export function termsTextForHash(text: string): string {
@@ -33,8 +35,15 @@ export function acceptanceResetCode(code: string | undefined): boolean {
   )
 }
 
-export function depositAcceptance(installments: boolean, version: string | null | undefined) {
-  return installments && version
-    ? { depositTermsAccepted: true as const, depositTermsVersion: version }
-    : {}
+export function useCheckoutAcceptance(rulesVersion?: string) {
+  const [step, setStep] = useState(0)
+  const [version, setVersion] = useState(rulesVersion)
+  const [accepted, setAccepted] = useState(false)
+  const [acceptedPrices, setAcceptedPrices] = useState<string | null>(null)
+  if (version !== rulesVersion) {
+    setVersion(rulesVersion)
+    setAccepted(false)
+    if (step > 1) setStep(1)
+  }
+  return { step, setStep, accepted, setAccepted, acceptedPrices, setAcceptedPrices }
 }

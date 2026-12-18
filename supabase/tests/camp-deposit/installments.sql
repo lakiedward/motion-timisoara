@@ -91,6 +91,29 @@ COMMIT;
 SELECT id AS child_payment FROM public.payments WHERE amount=12000 \gset
 SELECT id AS adult_payment FROM public.payments WHERE amount=15000 \gset
 SELECT set_config('test.pid',:'child_payment',true);
+ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS phone text, ADD COLUMN IF NOT EXISTS updated_at timestamptz;
+SAVEPOINT deletion;
+SELECT pg_temp.login(1);
+SET LOCAL ROLE authenticated;
+SELECT public.delete_my_account();
+RESET ROLE;
+DO $$ BEGIN ASSERT NOT EXISTS(SELECT FROM public.payments WHERE status='PENDING'); END $$;
+ROLLBACK TO deletion;
+
+SAVEPOINT paid_deletion;
+SELECT pg_temp.login(3);
+SET LOCAL ROLE authenticated;
+SELECT public.confirm_camp_installment(:'child_payment','DEPOSIT');
+SELECT pg_temp.login(1);
+SELECT public.delete_my_account();
+RESET ROLE;
+DO $$ BEGIN
+ ASSERT EXISTS(SELECT FROM public.profiles WHERE id=pg_temp.u(1) AND deleted_at IS NOT NULL);
+ ASSERT (SELECT count(*)=2 FROM public.payments WHERE status='FAILED');
+ ASSERT (SELECT count(*)=1 FROM public.payments WHERE deposit_paid_at IS NOT NULL AND deposit_amount=3000);
+ ASSERT (SELECT count(*)=2 FROM public.enrollments WHERE status='CANCELLED');
+END $$;
+ROLLBACK TO paid_deletion;
 SELECT pg_temp.block_full(:'child_payment');
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.login(2);

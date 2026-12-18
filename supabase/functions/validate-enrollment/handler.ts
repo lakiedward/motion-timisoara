@@ -216,6 +216,7 @@ export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRol
 
       return { childId, name: child.name, eligible: true, ...priceFields };
     });
+    let existingCard = childPrices.some((price) => !price.reason && price.payment?.method === "CARD");
     let adult: AdultResult | null = null;
     if (kind === "CAMP") {
       const { data: profile } = await supabaseAdmin.from("profiles").select("id, name").eq("id", user.id).maybeSingle();
@@ -233,6 +234,7 @@ export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRol
       } else if (!acceptsNew && !existing.some((row) => row.adult_profile_id === user.id && row.status === "PENDING")) {
         adult = { adultProfileId: user.id, name, eligible: false, severity: "error", reason: SUBSCRIPTION_INACTIVE_MESSAGE };
       } else {
+        existingCard ||= quote.payment?.method === "CARD";
         const adultExisting = existing.filter((row) => row.adult_profile_id === user.id);
         const pending = adultExisting.some((row) => row.status === "PENDING");
         adult = {
@@ -261,7 +263,8 @@ export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRol
     }
 
     const requested = results.filter((r) => r.eligible).length;
-    const cardAvailable = (!offer.deposit_mode || offer.deposit_mode === "OFF") && !(await cardRecipientRefusal(supabaseAdmin, kind, entityId));
+    const cardAvailable = (!offer.deposit_mode || offer.deposit_mode === "OFF" || existingCard) &&
+      !(await cardRecipientRefusal(supabaseAdmin, kind, entityId));
 
     return json({
       results,

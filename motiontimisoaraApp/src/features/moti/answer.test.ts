@@ -14,6 +14,25 @@ function ids(answer: MotiAnswer) {
   return []
 }
 
+describe.each([coach, club])('camp-rules offline $role', (context) => {
+  test.each([
+    'Cum adaug regulamentul taberei?',
+    'Pot pune și text și fișier la regulamentul taberei?',
+    'Ce acceptă părintele dacă schimb regulamentul taberei?',
+    'Cum înlocuiesc fișierul cu regulamentul taberei?',
+    'Pot crea tabăra fără regulament?',
+    'Se acceptă regulamentul și la o tabără gratuită?',
+    'Pot scrie doar text pentru regulamentul taberei?',
+    'Cum șterg regulamentul taberei?',
+  ])('%s', async (question) => {
+    const ask = vi.fn(async () => ({ status: 'unavailable' as const }))
+    const answer = await answerWith(question, context, ask)
+    expect(answer.kind).toBe('guide')
+    expect(ids(answer)).toEqual([context.role.toLowerCase() + '.camp-rules'])
+    expect(ask).not.toHaveBeenCalled()
+  })
+})
+
 describe('features Motion does not have', () => {
   test.each([
     'cum trimit SMS la toti parintii',
@@ -76,6 +95,32 @@ describe('features Motion does not have', () => {
       expect(ids(answer)).toEqual([id])
     },
   )
+})
+
+describe.each([coach, club])('camp deposits $role', (context) => {
+  test.each([
+    ['Cum cer avans la tabără?', 'camp-deposit'],
+    ['Cum confirm avansul cash?', 'camp-installments'],
+    ['Cum confirm restul de plată?', 'camp-installments'],
+    ['Cum confirm plata cash?', 'cash-confirm'],
+    ['Copilul gratuit plătește avans?', 'camp-deposit'],
+    ['Cum pun avans procentual pentru adult?', 'camp-deposit'],
+    ['Cum dezactivez avansul la tabără?', 'camp-deposit'],
+    ['Cum confirm plata integrală cash?', 'cash-confirm'],
+    ['Cum văd restul de achitat la tabără?', 'camp-installments'],
+    ['Cum setez un avans fix?', 'camp-deposit'],
+    ['Cum confirm diferența?', 'camp-installments'],
+    [
+      'Pentru a relua plata cu cardul, debifează participanții cu avans. Îi poți înscrie separat.',
+      'camp-deposit',
+    ],
+    ['Cum modific selecția pentru a relua plata cu cardul la tabăra cu avans?', 'camp-deposit'],
+  ])('%s', async (question, key) => {
+    const ask = vi.fn(async () => ({ status: 'unavailable' as const }))
+    const answer = await answerWith(question, context, ask)
+    expect(ids(answer)).toEqual([context.role.toLowerCase() + '.' + key])
+    expect(ask).not.toHaveBeenCalled()
+  })
 })
 
 describe('vague questions', () => {

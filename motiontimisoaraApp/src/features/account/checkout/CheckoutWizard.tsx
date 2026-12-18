@@ -42,8 +42,8 @@ import { AddChildInline, CheckoutAdultRow, CheckoutChildRow } from './CheckoutFo
 import { CheckoutBillingFields } from './CheckoutBillingFields'
 import { CheckoutRulesConsent } from './CheckoutRulesConsent'
 import { usePaymentAdapter } from './usePaymentAdapter'
-import { useCheckoutConsent } from './useCheckoutConsent'
-import { TERMS_VERSION, acceptanceResetCode, depositAcceptance } from './checkout-acceptance'
+import { depositAcceptance, useCheckoutConsent } from './useCheckoutConsent'
+import { TERMS_VERSION, acceptanceResetCode, useCheckoutAcceptance } from './checkout-acceptance'
 import { processEnrollmentPayments, paymentResultMessage } from '@/api/payments/process'
 import { startStripeCheckout } from '@/api/payments/checkout-session'
 import {
@@ -82,7 +82,8 @@ export default function CheckoutWizard({
   useEffect(() => () => attempt.current?.abort(), [user?.id])
 
   const participants = useRef<HTMLElement>(null)
-  const [step, setStep] = useState(0)
+  const acceptance = useCheckoutAcceptance(offering.rulesFingerprint)
+  const { step, setStep } = acceptance
   const [selected, setSelected] = useState<string[]>([])
   const [includeSelf, setIncludeSelf] = useState(false)
   const [chosen, setChoice] = useState<CheckoutChoice>({ sessions: DEFAULT_SESSION_COUNT })
@@ -184,7 +185,7 @@ export default function CheckoutWizard({
     ...(selfSelected && adult ? [[adult.adultProfileId, adult.priceVersion ?? '']] : []),
   ])
   const currentPrices = JSON.stringify([priceVersions, offering.depositTermsVersion])
-  const consent = useCheckoutConsent(currentPrices, pricesReady, installments)
+  const consent = useCheckoutConsent(acceptance, currentPrices, pricesReady, installments)
 
   const billingValid = billingIsValid(billing)
 
@@ -433,14 +434,11 @@ export default function CheckoutWizard({
             <DepositTermsPanel compact checkout terms={offering.depositTerms} />
           )}
           <CheckoutRulesConsent
-            deposit={
-              installments && pricesReady
-                ? { checked: consent.terms, onCheckedChange: consent.acceptTerms }
-                : undefined
-            }
+            deposit={consent.deposit}
             kind={kind}
             title={offering.title}
             rules={offering.rules}
+            free={isFree}
             checked={consent.sum}
             onCheckedChange={consent.acceptSum}
           />
@@ -513,11 +511,11 @@ export default function CheckoutWizard({
     </p>
   ) : null
 
-  const depositReview = step === 1 && installments
+  const compactReview = kind === 'CAMP' && step === 1
   const primary =
     step < lastStep ? (
       <Button
-        className={depositReview ? 'max-sm:flex-1' : 'w-full sm:w-auto'}
+        className={compactReview ? 'max-sm:flex-1' : 'w-full sm:w-auto'}
         size="lg"
         onClick={goNext}
         disabled={!canAdvance}
@@ -576,7 +574,7 @@ export default function CheckoutWizard({
           <div
             className={cn(
               'space-y-3 border-t p-5 sm:px-6',
-              depositReview &&
+              compactReview &&
                 'max-sm:bg-card max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:space-y-2 max-sm:rounded-b-xl max-sm:p-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]',
             )}
           >
@@ -584,7 +582,7 @@ export default function CheckoutWizard({
             <div
               className={cn(
                 'flex gap-2 sm:flex-row sm:items-center sm:justify-between',
-                depositReview ? 'flex-wrap' : 'flex-col-reverse',
+                compactReview ? 'flex-wrap' : 'flex-col-reverse',
               )}
             >
               {back ?? <span className="hidden sm:block" />}

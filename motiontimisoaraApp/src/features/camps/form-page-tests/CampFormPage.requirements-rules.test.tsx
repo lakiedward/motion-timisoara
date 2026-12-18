@@ -83,6 +83,7 @@ test('regulamentul arată câte caractere mai are până la limită', async () =
   fireEvent.change(await screen.findByLabelText('Regulamentul taberei'), {
     target: { value: 'Fără telefoane.' },
   })
+  expect(screen.getByText(/ambele fac parte din regulament/)).toBeVisible()
   expect(screen.getByText('15 din 8.000 de caractere')).toBeInTheDocument()
 })
 

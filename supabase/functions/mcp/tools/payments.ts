@@ -8,7 +8,7 @@ export const paymentTools = [
   defineTool({
     name: "list_cash_payments",
     title: "Plățile cash",
-    description: "Plățile cash ale părinților la ofertele tale: în așteptare (PENDING) sau confirmate (SUCCEEDED). Sumele sunt în subunități.",
+    description: "Plăți cash în subunități. PENDING până la sold, SUCCEEDED include PARTIAL (rambursare parțială). amount este totalul, collected_amount suma netă primită, balance_amount restul. Pentru deposit_amount pozitiv folosește confirm_camp_installment. deposit_paid_at indică avansul încasat.",
     input: z.object({ status: z.enum(["PENDING", "SUCCEEDED", "ALL"]).default("PENDING") }),
     kind: "read",
     roles: ["COACH", "CLUB"],
@@ -23,7 +23,7 @@ export const paymentTools = [
   defineTool({
     name: "confirm_cash_payment",
     title: "Confirmă o plată cash",
-    description: "Confirmă că ai primit banii cash. Ireversibil: înscrierea devine plătită și părintele e anunțat.",
+    description: "Confirmă plata integrală în numerar fără avans (deposit_amount zero) numai după ce organizatorul confirmă explicit participantul și suma primită. Înscrierea devine plătită. Livrarea notificării nu este garantată.",
     input: z.object({ paymentId: id("plății (din list_cash_payments)") }),
     kind: "destructive",
     openWorld: true,
@@ -31,6 +31,23 @@ export const paymentTools = [
     run: async ({ paymentId }, ctx) => {
       await ctx.invoke("mark-cash-paid", { paymentId });
       return { id: paymentId, confirmed: true };
+    },
+  }),
+  defineTool({
+    name: "confirm_camp_installment",
+    title: "Confirmă avansul sau restul pentru tabără",
+    description: "Pentru PENDING cu deposit_amount pozitiv, cere organizatorului să confirme explicit pentru ce participant, ce sumă și ce tranșă a primit în numerar. DEPOSIT confirmă doar avansul. BALANCE se confirmă separat după primirea restului și activează înscrierea. Nu confirma automat următoarea tranșă.",
+    input: z.object({
+      paymentId: id("plății din list_cash_payments"),
+      part: z.enum(["DEPOSIT", "BALANCE"]),
+    }),
+    kind: "destructive",
+    openWorld: true,
+    roles: ["COACH", "CLUB"],
+    run: async ({ paymentId, part }, ctx) => {
+      const { error } = await ctx.db.rpc("confirm_camp_installment", { p_payment_id: paymentId, p_part: part });
+      if (error) throw fromDb(error, "Nu am putut confirma tranșa. Verifică plata și ordinea încasărilor.");
+      return { id: paymentId, part, confirmed: true };
     },
   }),
   defineTool({
