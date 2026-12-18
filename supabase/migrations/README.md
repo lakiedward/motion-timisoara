@@ -1,5 +1,10 @@
 # Migrations
 
+00208_moti_agent.sql (pending, offline pilot). Empty private.agent_budget denies all accounts.
+MOTI_AGENT_ENABLED defaults off. Web sessions only. No billing. Service-only state RPC.
+Before activation wire reviewed adapters, enforce atomic source revisions at the operation boundary,
+define preview/history retention and reconcile interrupted calls and writes. Run supabase/tests/moti-agent/run.ps1.
+
 00199_mcp_inbox_access.sql (pending, #585). Apply after 00198 and before the inbox UI and MCP rollout.
 Requires Supabase Auth oauth_consents (id, user_id, client_id, granted_at, revoked_at).
 Existing and new assistants have no inbox access by default. After disclosure in Connected assistants,
