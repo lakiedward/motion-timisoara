@@ -42,7 +42,7 @@ then call prepareOperation(ctx, {tool,args}) with complete data for one proposal
 operationCatalog(role) describes validated proposals, not model permissions.
 readOffers(ctx, kind, id?) is local server data, never a model prompt.
 Show the complete normalized draft alongside summary and effects.
-Save uses MCP fields and heroFileId on creation. Edit uses id, no file. For
+Every save requires args.intent (create forbids id, update requires an id UUID). Save uses MCP fields and heroFileId on creation. Edit uses id, no file. For
 camp edit send complete details and prices or just id and title. Omit rules to
 preserve, explicit empty/null clears. PDF and media use uppercase kind and id,
 fileId for new bytes, consent true for gallery, photoId for existing pictures.

@@ -1,6 +1,8 @@
 import { assert, assertEquals, assertRejects } from "https://deno.land/std@0.177.0/testing/asserts.ts";
 import { readOffers, operationCatalog, prepareOperation, executeOperation, type OperationContext, type Draft } from "./operations.ts";
 
+import { invocation } from "./offer-catalog.ts";
+
 const id = crypto.randomUUID();
 const other = crypto.randomUUID();
 const image = new File([new Uint8Array([255,216,255,1])], "test.jpg", { type: "image/jpeg" });
@@ -69,12 +71,27 @@ for (const role of ["COACH", "CLUB"] as const) {
     ] as const) {
       const { ctx, calls, submit } = fixture(role);
       const tool = "save_" + kind;
-      const prepared = await prepareOperation(ctx, { tool, args: { ...args, heroFileId: id } });
+      const prepared = await prepareOperation(ctx, { tool, args: { ...args, intent: "create", heroFileId: id } });
+      assertEquals(calls, []);
+      assertEquals(invocation(prepared.draft, null).def.name, kind === "camp" ? "save_camp" : "create_" + kind);
+      if (kind !== "camp") {
+        assertEquals(invocation({ tool, args: { id, intent: "update", name: "Nou" } }, null).def.name, "update_" + kind);
+      }
+      for (const invalid of [
+        { ...args, heroFileId: id },
+        { ...args, heroFileId: id, intent: "update" },
+        { ...args, intent: "update" },
+        { ...args, heroFileId: id, intent: "create", id },
+      ]) {
+        const draft = { tool, args: invalid };
+        await assertRejects(() => prepareOperation(ctx, draft));
+        await assertRejects(() => executeOperation(ctx, { ...prepared, draft }, other));
+      }
       assertEquals(calls, []);
       if (kind === "camp") assert(prepared.effects.some((e) => e.includes("450 RON, rest 1050 RON")));
       assertEquals((await executeOperation(ctx, prepared, other)).status, "succeeded");
       assert(calls.includes("upload " + kind + "-photos"));
-      assertEquals((await submit({ tool, args: kind === "camp" ? { ...camp, id } : { id, name: "Nou" } })).status, "succeeded");
+      assertEquals((await submit({ tool, args: kind === "camp" ? { ...camp, intent: "update", id } : { intent: "update", id, name: "Nou" } })).status, "succeeded");
       assert(calls.includes(kind === "camp" ? "save_camp_offer" : "update " + table));
       await submit({ tool: "delete_" + kind, args: { id } });
       assert(calls.includes("delete " + table));
@@ -91,7 +108,7 @@ for (const role of ["COACH", "CLUB"] as const) {
     });
     const detail = await readOffers(ctx, "camp", id) as Record<string, unknown>;
     assertEquals(detail.title, row.title);
-    const prepared = await prepareOperation(ctx, { tool: "save_camp", args: { id, title: "Alt titlu" } });
+    const prepared = await prepareOperation(ctx, { tool: "save_camp", args: { intent: "update", id, title: "Alt titlu" } });
     assertEquals(prepared.draft.args.agePrices, camp.agePrices);
     assertEquals(prepared.draft.args.adultPrice, item);
     for (const field of ["rules", "depositMode", "depositValue", "allowCash"]) assert(!(field in prepared.draft.args));
@@ -132,7 +149,7 @@ for (const role of ["COACH", "CLUB"] as const) {
     await assertRejects(() => executeOperation(ctx, hero, other));
     await assertRejects(() => submit({ tool: "confirm_cash_payment", args: { paymentId: id } }));
     await assertRejects(() => submit({ tool: "delete_course", args: { id, as: "club" } }));
-    await assertRejects(() => submit({ tool: "save_camp", args: { ...camp, id, rules: "x".repeat(8001) } }));
+    await assertRejects(() => submit({ tool: "save_camp", args: { ...camp, intent: "update", id, rules: "x".repeat(8001) } }));
     await assertRejects(() => prepareOperation({ ...ctx, role: "ADMIN" } as unknown as OperationContext, draft));
     if (role === "CLUB") await assertRejects(() => prepareOperation({ ...ctx, clubPending: true }, draft));
     row.club_id = crypto.randomUUID();

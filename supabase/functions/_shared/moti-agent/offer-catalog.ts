@@ -26,16 +26,17 @@ export function definition(name: string) {
 function form(name: string) {
   const { heroImageUrl: _url, ...shape } = definition(name).input.shape;
   return z.strictObject({
-    ...shape, heroFileId: z.uuid(),
+    ...shape, heroFileId: z.uuid(), intent: z.literal("create"),
     ...(name === "save_camp" ? { rules: z.string().trim().max(8000).nullish() } : {}),
   });
 }
 
+const edit = { id: z.uuid(), intent: z.literal("update") };
 const camp = form("save_camp").extend({ id: z.uuid() });
 const forms = new Map<string, z.ZodType>([
-  ["save_camp", z.union([camp.omit({ id: true }), z.strictObject({ id: z.uuid(), title: z.string().trim().min(3).max(150) }), camp.omit({ heroFileId: true }).extend({ id: z.uuid() })])],
+  ["save_camp", z.union([camp.omit({ id: true }), z.strictObject({ ...edit, title: z.string().trim().min(3).max(150) }), camp.omit({ heroFileId: true }).extend(edit)])],
   ...["course", "activity"].map((kind): [string, z.ZodType] => [
-    "save_" + kind, z.union([form("create_" + kind), definition("update_" + kind).input.strict()]),
+    "save_" + kind, z.union([form("create_" + kind), definition("update_" + kind).input.strict().extend(edit)]),
   ]),
   ...["delete_course", "delete_camp", "delete_activity", "set_course_active", "set_activity_active", "set_course_packages"]
     .map((name): [string, z.ZodType] => [name, definition(name).input.strict()]),
@@ -61,8 +62,12 @@ export const tables = { course: "courses", activity: "activities", camp: "camps"
 export function route({ tool, args }: Draft) {
   const kind = String(args.kind ?? tool.split("_")[1]).toLowerCase() as keyof typeof tables;
   const id = (args.id ?? args.courseId ?? null) as string | null;
+  if (tool.startsWith("save_") && !(args.intent === "create" && !("id" in args) ||
+    args.intent === "update" && z.uuid().safeParse(args.id).success)) {
+    throw new ToolError("Alege crearea sau selectează oferta de modificat.", "INVALID");
+  }
   const name = tool === "add_gallery_photo" ? "add_gallery_photo_from_url"
-    : tool === "save_course" || tool === "save_activity" ? (id ? "update_" : "create_") + kind : tool;
+    : tool === "save_course" || tool === "save_activity" ? (args.intent === "update" ? "update_" : "create_") + kind : tool;
   return { kind, id, name, table: tables[kind] };
 }
 
@@ -77,7 +82,7 @@ export function invocation(draft: Draft, previous: string | null, file?: Awaited
     return { def, args: draft.args };
   }
   const def = definition(name);
-  const { heroFileId, fileId, consent, ...args } = draft.args;
+  const { intent: _intent, heroFileId, fileId, consent, ...args } = draft.args;
   const ref = "motion:" + String(heroFileId ?? fileId);
   if (args.photoId) {
     args.kind = kind;
