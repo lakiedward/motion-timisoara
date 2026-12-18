@@ -27,7 +27,7 @@ try {
         Invoke-TestDocker @('cp', (Join-Path $PSScriptRoot "../child-health-consent/$file"), "${containerName}:/tmp/$file")
     }
     Invoke-TestDocker @('exec', $containerName, 'sh', '-c', 'sed -i "s/\r$//" /tmp/migrations/*.sql /tmp/replay.sh')
-    Invoke-TestDocker @('exec', $containerName, 'sh', '/tmp/replay.sh', $database, '00207')
+    Invoke-TestDocker @('exec', $containerName, 'sh', '/tmp/replay.sh', $database, '00210')
     foreach ($file in @('installments.sql','race.sh','terms-role.sql')) {
         Invoke-TestDocker @('cp', (Join-Path $PSScriptRoot $file), "${containerName}:/tmp/$file")
     }

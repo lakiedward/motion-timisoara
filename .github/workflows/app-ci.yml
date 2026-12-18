@@ -358,6 +358,9 @@ jobs:
       - name: Verify cash payments list access
         shell: pwsh
         run: ./supabase/tests/run-cash-payments-list.ps1
+      - name: Verify camp deposits and their conditions without a superuser migration role
+        shell: pwsh
+        run: ./supabase/tests/camp-deposit/run.ps1
       - name: Verify admin payment history and refunds
         shell: pwsh
         run: ./supabase/tests/run-admin-payments-refunds.ps1
