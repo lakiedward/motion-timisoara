@@ -144,6 +144,11 @@ function Session({ user, account }: Props) {
                 <option key={l}>{l}</option>
               ))}
             </select>
+            <p className="mt-2 text-muted-foreground">
+              Locația rămâne în acest browser pentru profilul ales, inclusiv după reîncărcare. O
+              folosim la ofertele noi. „Uită locația” șterge preferința și lasă ofertele existente
+              neschimbate.
+            </p>
             <div className="flex gap-2 py-2">
               <Button
                 disabled={!location || location === preferred}
@@ -191,7 +196,14 @@ function Session({ user, account }: Props) {
       {notice && <p role="status">{notice}</p>}
       {shown && (
         <section className="space-y-3 rounded-xl border p-3">
-          {request && <p className="ml-6 break-words rounded-lg bg-muted p-3">{request}</p>}
+          {request && (
+            <p
+              className="ml-6 max-h-24 overflow-y-auto break-words rounded-lg bg-muted p-3"
+              tabIndex={0}
+            >
+              {request}
+            </p>
+          )}
           <h2 className="text-lg font-semibold">
             {review
               ? review.remove
@@ -217,7 +229,23 @@ function Session({ user, account }: Props) {
                         <dt className="text-muted-foreground">
                           {fields[k as keyof Proposal['args']]}
                         </dt>
-                        <dd className="whitespace-pre-wrap break-words">{v}</dd>
+                        <dd className="break-words">
+                          {v.length > 100 || v.includes('\n') ? (
+                            <details>
+                              <summary className="min-h-touch-target cursor-pointer py-3">
+                                Vezi tot · {fields[k as keyof Proposal['args']]}
+                              </summary>
+                              <p
+                                tabIndex={0}
+                                className="max-h-40 overflow-y-auto whitespace-pre-wrap"
+                              >
+                                {v}
+                              </p>
+                            </details>
+                          ) : (
+                            v
+                          )}
+                        </dd>
                       </div>
                     ),
                 )}
@@ -270,6 +298,7 @@ function Session({ user, account }: Props) {
                       >
                         {fields[k]}
                         <Control
+                          className={large ? 'h-20 min-h-20' : undefined}
                           maxLength={k === 'rules' ? 8000 : undefined}
                           value={shown.args[k]}
                           onChange={(e) =>

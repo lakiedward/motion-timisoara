@@ -112,3 +112,35 @@ test('only asks for the field requiring correction', () => {
   camp.args.price = ''
   expect(missing(camp)).toContain('prețul')
 })
+test('retains all gallery items and full rules, renews consent after a cover change', () => {
+  render(view())
+  expect(screen.getByText(/Locația rămâne în acest browser/)).toBeTruthy()
+  fill('Ce pregătim?', '30 de locuri, 1.500 lei, avans 30%')
+  click('Tabără')
+  fill('Titlu', 'Înot')
+  fill('Program', 'Luni')
+  fill('Locație', 'Bazin')
+  const rules = 'A'.repeat(8000)
+  fill('Regulament', rules)
+  fireEvent.change(screen.getByLabelText('Copertă și galerie'), {
+    target: {
+      files: Array.from(
+        { length: 13 },
+        (_, i) => new File(['a'], i + '.png', { type: 'image/png' }),
+      ),
+    },
+  })
+  const box = screen.getByLabelText(/acordul scris al părinților/)
+  fireEvent.click(box)
+  fireEvent.click(screen.getByLabelText('Fă copertă'))
+  expect(box).not.toBeChecked()
+  expect(screen.getByText('Verifică oferta')).toBeDisabled()
+  fireEvent.click(box)
+  click('Verifică oferta')
+  expect(screen.getByText('Galerie 12 · 12.png')).toBeTruthy()
+  expect(screen.getByText('Copertă · 1.png')).toBeTruthy()
+  click('Vezi tot · Regulament')
+  expect(screen.getByText(rules)).toBeVisible()
+  click('Anulează')
+  expect(screen.getByLabelText('Regulament')).toHaveValue(rules)
+})

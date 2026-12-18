@@ -54,43 +54,57 @@ export function Files({ draft, change }: { draft: Proposal; change?: (d: Proposa
           />
         </label>
       )}
-      {photos.map(({ file, id }, i) => (
-        <div key={id} className="flex items-center gap-2">
-          <Thumb file={file} />
-          <span className="min-w-0 flex-1 truncate">
-            {i ? 'Galerie ' + i : 'Copertă'} · {file.name}
-          </span>
-          {change && (
-            <>
-              {i > 0 && (
-                <Button
-                  size="icon"
-                  variant="outline"
-                  aria-label={i === 1 ? 'Fă copertă' : 'Mută mai sus ' + i}
-                  onClick={() => {
-                    const next = photos.slice()
-                    next.splice(i, 1)
-                    next.splice(i - 1, 0, photos[i])
-                    change({ ...draft, photos: next, consent: false })
-                  }}
-                >
-                  <ArrowUp />
-                </Button>
+      {photos.length > 2 && <p>Copertă și {photos.length - 1} poze în galerie · Derulează lista</p>}
+      {photos.length > 0 && (
+        <div
+          role="region"
+          aria-label="Fotografii selectate"
+          tabIndex={0}
+          className="max-h-32 space-y-2 overflow-y-auto rounded-md focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {photos.map(({ file, id }, i) => (
+            <div key={id} className="flex items-center gap-2">
+              <Thumb file={file} />
+              <span className="min-w-0 flex-1 truncate">
+                {i ? 'Galerie ' + i : 'Copertă'} · {file.name}
+              </span>
+              {change && (
+                <>
+                  {i > 0 && (
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      aria-label={i === 1 ? 'Fă copertă' : 'Mută mai sus ' + i}
+                      onClick={() => {
+                        const next = photos.slice()
+                        next.splice(i, 1)
+                        next.splice(i - 1, 0, photos[i])
+                        change({ ...draft, photos: next, consent: false })
+                      }}
+                    >
+                      <ArrowUp />
+                    </Button>
+                  )}
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={'Elimină ' + file.name}
+                    onClick={() =>
+                      change({
+                        ...draft,
+                        consent: false,
+                        photos: photos.filter((p) => p.id !== id),
+                      })
+                    }
+                  >
+                    <X />
+                  </Button>
+                </>
               )}
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label={'Elimină ' + file.name}
-                onClick={() =>
-                  change({ ...draft, consent: false, photos: photos.filter((p) => p.id !== id) })
-                }
-              >
-                <X />
-              </Button>
-            </>
-          )}
+            </div>
+          ))}
         </div>
-      ))}
+      )}
       {photos.length > 1 && (
         <label className="flex min-h-touch-target items-center gap-2">
           <input
@@ -99,7 +113,8 @@ export function Files({ draft, change }: { draft: Proposal; change?: (d: Proposa
             checked={draft.consent}
             onChange={(e) => change?.({ ...draft, consent: e.target.checked })}
           />
-          Am acordul pentru pozele din galerie.
+          Pentru fiecare copil din aceste poze, am acordul scris al părinților pentru publicarea în
+          galerie.
         </label>
       )}
       {change && (
