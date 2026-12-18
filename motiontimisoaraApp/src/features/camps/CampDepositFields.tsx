@@ -50,7 +50,8 @@ export function CampDepositFields({
               Condițiile avansului (opțional)
             </summary>
             <p id="terms-help">
-              Explică separat fiecare situație și cum se calculează eventualele sume reținute.
+              Dacă reții o parte din avans, scrie cât și de ce. Suma trebuie să fie proporțională cu
+              costurile tale. Dacă anulezi tu tabăra, restitui tot. Nu scrie nume de persoane.
             </p>
             {keys.map((k) => (
               <div key={k} className="mt-3 space-y-1">

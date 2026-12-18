@@ -21,9 +21,10 @@ test('amprenta termenilor corespunde textului afișat pe /termeni', async () => 
     </MemoryRouter>,
   )
   const hash = await sha256Hex(termsTextForHash(container.textContent ?? ''))
-  expect(hash, 'Textul termenilor s-a schimbat: crește TERMS_VERSION și actualizează TERMS_SHA256').toBe(
-    TERMS_SHA256,
-  )
+  expect(
+    hash,
+    'Textul termenilor s-a schimbat: crește TERMS_VERSION și actualizează TERMS_SHA256',
+  ).toBe(TERMS_SHA256)
 })
 
 test('serverul înregistrează aceeași versiune a termenilor ca pagina', () => {
@@ -43,6 +44,7 @@ test('după o schimbare de preț, termeni sau regulament se cere din nou confirm
   expect(acceptanceResetCode('PRICE_CHANGED')).toBe(true)
   expect(acceptanceResetCode('RULES_CHANGED')).toBe(true)
   expect(acceptanceResetCode('TERMS_CHANGED')).toBe(true)
+  expect(acceptanceResetCode('DEPOSIT_TERMS_CHANGED')).toBe(true)
   expect(acceptanceResetCode('FORBIDDEN')).toBe(false)
   expect(acceptanceResetCode(undefined)).toBe(false)
 })

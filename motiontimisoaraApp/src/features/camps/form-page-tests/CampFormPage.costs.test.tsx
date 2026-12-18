@@ -268,7 +268,7 @@ test('la editare, categoriile salvate revin ca o componentă, iar copiază din l
   await waitFor(() => expect(screen.getByLabelText(/^Titlu/)).toHaveValue('Tabără de înot'))
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
   const lista = await screen.findByRole('list', { name: 'Categorii de vârstă' })
-  expect(screen.getByLabelText(/Ce sume se restituie/)).toHaveValue('Exemplu')
+  expect(screen.getByLabelText(/Ce sumă se restituie/)).toHaveValue('Exemplu')
   expect(screen.getByLabelText('Avans (%)')).toHaveValue('25')
   expect(within(lista).getByDisplayValue('Cazare')).toBeInTheDocument()
   expect(within(lista).getByDisplayValue('Masă')).toBeInTheDocument()

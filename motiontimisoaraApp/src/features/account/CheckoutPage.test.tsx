@@ -110,7 +110,12 @@ test.each(['success', 'offer', 'validation'])(
     await waitFor(() => expect(next()).toBeEnabled())
     fireEvent.click(next())
     const consent = () => screen.getByRole('checkbox', { name: /Confirm suma/ })
+    const terms = () => screen.getByRole('checkbox', { name: /accept condițiile avansului/ })
+    expect(terms()).not.toBeChecked()
     fireEvent.click(consent())
+    expect(next()).toBeDisabled()
+    expect(screen.getByText('Bifează condițiile avansului ca să continui.')).toBeVisible()
+    fireEvent.click(terms())
     expect(next()).toBeEnabled()
     version = 'v2'
     await act(async () => {
@@ -138,8 +143,10 @@ test.each(['success', 'offer', 'validation'])(
     fireEvent.click(screen.getByText('Condițiile avansului'))
     expect(screen.getByText('v2')).toBeVisible()
     expect(consent()).not.toBeChecked()
-    expect(next()).toBeDisabled()
+    expect(terms()).not.toBeChecked()
     fireEvent.click(consent())
+    expect(next()).toBeDisabled()
+    fireEvent.click(terms())
     expect(next()).toBeEnabled()
   },
 )

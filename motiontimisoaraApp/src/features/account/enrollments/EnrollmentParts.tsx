@@ -3,6 +3,7 @@ import { CalendarDays } from 'lucide-react'
 
 import type { EnrollmentRow } from '@/api/account'
 import { installment } from '@/features/payments/installment'
+import { organizerCancels } from '@/features/camps/terms/deposit-terms'
 import { Installments } from '@/features/payments/Installments'
 import { expiredMonthlyPayment } from '@/api/payments/enrollments'
 import { AcceptedPriceDetails } from '@/components/AcceptedPriceDetails'
@@ -94,6 +95,7 @@ export function PaymentSummary({ e, className }: { e: EnrollmentRow; className?:
       <div className="space-y-1 text-sm">
         <p>{paymentLabel(payment.status)}</p>
         <Installments payment={payment} />
+        <p className="text-muted-foreground">{organizerCancels}</p>
         <AcceptedPriceDetails snapshot={payment.pricing_snapshot} />
       </div>
     )

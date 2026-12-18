@@ -98,7 +98,8 @@ test('camp deposit uses accepted amounts per participant and never starts a card
     await user.click(await screen.findByRole('checkbox', { name }))
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
   await user.click(screen.getByText('Condițiile avansului'))
-  expect(screen.getByText(/Accept și condițiile avansului\.$/)).toBeVisible()
+  expect(screen.getByText(/primești înapoi tot ce ai plătit, inclusiv avansul/)).toBeVisible()
+  expect(screen.getByText(/varianta mai favorabilă pentru tine/)).toBeVisible()
   expect(screen.getByText('Prima zi a taberei')).toBeVisible()
   expect(screen.getByText('Avans 87,50 lei')).toBeVisible()
   const next = screen.getByRole('button', { name: 'Continuă' })
@@ -109,7 +110,11 @@ test('camp deposit uses accepted amounts per participant and never starts a card
   )
   expect(screen.getByText('Bebe · Gratuit')).toBeVisible()
   expect(screen.queryByText(/Card bancar/)).toBeNull()
+  const terms = screen.getByRole('checkbox', { name: /accept condițiile avansului/ })
+  expect(terms).not.toBeChecked()
   await user.click(screen.getByRole('checkbox', { name: /Confirm suma finală/ }))
+  expect(next).toBeDisabled()
+  await user.click(terms)
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
   expect(screen.getByText('Rest după avans 262,50 lei')).toBeVisible()
   expect(screen.getByText(/Locul se rezervă la înscriere/)).toHaveTextContent(
@@ -121,7 +126,14 @@ test('camp deposit uses accepted amounts per participant and never starts a card
   await user.click(screen.getByRole('button', { name: 'Înscriere cu obligație de plată' }))
   await waitFor(() =>
     expect(mocks.create).toHaveBeenCalledWith(
-      expect.objectContaining({ paymentMethod: 'CASH', includeSelf: true }),
+      expect.objectContaining({
+        paymentMethod: 'CASH',
+        includeSelf: true,
+        acceptance: expect.objectContaining({
+          depositTermsAccepted: true,
+          depositTermsVersion: 'v1',
+        }),
+      }),
     ),
   )
   await waitFor(() =>

@@ -3,9 +3,11 @@ export const questions = {
   depositDue: 'Până când se plătește avansul?',
   balanceDue: 'Până când se plătește restul?',
   nonpayment: 'Ce se întâmplă cu locul dacă o tranșă nu este plătită la timp?',
-  cancellation: 'Retragerea participantului și anularea de către organizator',
-  refund: 'Ce sume se restituie, de către cine, cum și când?',
+  cancellation: 'Ce se întâmplă dacă participantul se retrage?',
+  refund: 'Ce sumă se restituie la retragere, cum și în cât timp?',
 }
+export const organizerCancels =
+  'Dacă organizatorul anulează tabăra, primești înapoi tot ce ai plătit, inclusiv avansul, în cel mult 14 zile de la anulare.'
 export const keys = Object.keys(questions) as (keyof typeof questions)[]
 export const termsSchema = z.object(
   Object.fromEntries(

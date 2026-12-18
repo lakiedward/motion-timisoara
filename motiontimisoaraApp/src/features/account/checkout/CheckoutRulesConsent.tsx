@@ -42,14 +42,14 @@ function openFileNatively(event: MouseEvent<HTMLAnchorElement>, url: string) {
 }
 
 export function CheckoutRulesConsent({
-  withTerms,
+  deposit,
   kind,
   title,
   rules,
   checked,
   onCheckedChange,
 }: {
-  withTerms?: boolean
+  deposit?: { checked: boolean; onCheckedChange: (checked: boolean) => void }
   kind: EnrollmentKind
   title: string
   rules: OfferingRules | undefined
@@ -113,9 +113,21 @@ export function CheckoutRulesConsent({
               termenii și condițiile
             </a>
           )}
-          .{withTerms && ' Accept și condițiile avansului.'}
+          .
         </span>
       </label>
+      {deposit && (
+        <label className="flex cursor-pointer items-start gap-3 text-sm">
+          <Checkbox
+            checked={deposit.checked}
+            onChange={(e) => deposit.onCheckedChange(e.target.checked)}
+          />
+          <span>
+            Am citit și accept condițiile avansului, inclusiv ce se întâmplă cu banii dacă mă
+            retrag.
+          </span>
+        </label>
+      )}
       {text && (
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetContent side="bottom" className="mx-auto max-w-lg rounded-t-2xl">

@@ -162,7 +162,12 @@ export async function createEnrollment(input: {
   coursePackageId?: string
   priceVersions?: Record<string, string>
   billingDetails?: BillingDetails
-  acceptance?: { termsVersion: string; rulesFingerprint?: string }
+  acceptance?: {
+    termsVersion: string
+    rulesFingerprint?: string
+    depositTermsAccepted?: true
+    depositTermsVersion?: string
+  }
 }): Promise<CreateEnrollmentResponse> {
   const data = await invokeCheckoutFunction<CreateEnrollmentResponse>('create-enrollment', input)
   const enrollmentIds =
