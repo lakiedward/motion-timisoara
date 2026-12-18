@@ -1,5 +1,13 @@
 # Migrations
 
+00202_structured_history_only.sql (pending). Requires 00195–00198. Pause and drain import and
+dispatch before rollout, including clean installs. Install the updated dispatch-push and web
+worker before resuming jobs. Keep web off. Pending 00194 and 00198 use the same allowlist
+from the first batch. On upgrade remove imported parent announcements and their web jobs.
+Free text (including timetable reminders and edits) stays in Announcements and on Android.
+Actual schedule changes still notify. Already handed-off generic alerts cannot be recalled.
+Do not restore the old importer or backfill deleted notices on rollback.
+
 00199_mcp_inbox_access.sql (pending, #585). Apply after 00198 and before the inbox UI and MCP rollout.
 Requires Supabase Auth oauth_consents (id, user_id, client_id, granted_at, revoked_at).
 Existing and new assistants have no inbox access by default. After disclosure in Connected assistants,
@@ -547,7 +555,7 @@ deletes a row left with no field. Real text is unchanged and a second run change
 
 00197_web_push_gate.sql (pending). Apply 00194 through 00198 together with dispatch-push paused. 00195 revokes prior browser bindings and scrubs their tokens. 00196 enforces accepted objections. 00197 disables browser activation, queueing, claiming and preparation, removes leftover web deliveries and leaves history and Android preferences alone. No client override. Only isolated rollback fixtures simulate availability. A future release needs approval and fresh browser consent. Already handed-off deliveries cannot be recalled.
 
-00198_service_history_only.sql (pending). Release 00194–00198 as one transaction before enabling the UI, with dispatch-push suspended and running imports drained. The pending 00194 filters even the first batch. For existing installs pause notification-import before upgrade, apply 00198 after 00197 and resume imports only after commit. Keep web off. Only parent course/camp publication notices and their derived web queues are removed. Android and original events are unchanged. Test with supabase/tests/inbox/run.ps1.
+00198_service_history_only.sql (pending). Release 00194–00198 as one transaction before enabling the UI, with dispatch-push suspended and running imports drained. The pending 00194 filters even the first batch. For existing installs pause notification-import before upgrade, apply 00198 after 00197 and keep imports paused through the 00202 rollout above. Keep web off. Only parent course/camp publication notices and their derived web queues are removed. Android and original events are unchanged. Test with supabase/tests/inbox/run.ps1.
 
 00200_subscription_cancellation_time.sql (pending, independent of 00199). Apply before deploying send-subscription-emails. Records entry into cancellation for email eligibility. Records the first local FAILED invoice status independently of invoice creation. Existing cancellations and failures stay undated and excluded. Test with supabase/tests/inbox/run.ps1. Set SUBSCRIPTION_EMAILS_LIVE_FROM to the actual UTC cutover (YYYY-MM-DDTHH:mm:ss.sssZ) before live processing.
 

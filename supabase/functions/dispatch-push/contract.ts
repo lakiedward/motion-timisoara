@@ -113,7 +113,7 @@ export function parsePushDelivery(
   if (
     !/^\d{13}$/.test(data.expiresAt as string) || Number(data.expiresAt) <= now
   ) return null;
-  if (data.kind === "inbox" && platform !== "web") return null;
+  if ((data.kind === "inbox") !== (platform === "web")) return null;
   const paths = {
     inbox: "/account/notifications",
     announcement: "/account/announcements",

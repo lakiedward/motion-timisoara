@@ -139,7 +139,7 @@ export function PushListener() {
         const message: unknown = event.data
         if (!message || typeof message !== 'object' || !('type' in message)) return
         const payload = parsePushPayload('payload' in message ? message.payload : null)
-        if (!payload) return
+        if (payload?.kind !== 'inbox') return
         if (message.type === 'motion-push-open') {
           pendingTaps.set(`${payload.bindingId}:${payload.eventId}`, payload)
           if (pendingTaps.size > 20) pendingTaps.delete(pendingTaps.keys().next().value!)

@@ -30,21 +30,26 @@ SET LOCAL session_replication_role=origin;
 INSERT INTO private.push_events(id,source_type,source_id,context,not_before)
 SELECT pg_temp.u(i+200),CASE WHEN i=21 THEN 'camp' ELSE 'course' END,pg_temp.u(i),
  jsonb_build_object('clubId',pg_temp.u(11)),now()-interval '1 hour' FROM generate_series(20,71)i;
-INSERT INTO public.course_announcements(course_id,author_user_id,content) VALUES(pg_temp.u(8),pg_temp.u(2),'Test');
-UPDATE private.push_events SET not_before=now() WHERE source_type='course_announcement';
+-- Neither free text nor offers may consume the 50-slot batch.
+INSERT INTO public.course_announcements(course_id,author_user_id,content)
+SELECT pg_temp.u(8),pg_temp.u(2),'Test '||i FROM generate_series(1,52)i;
+UPDATE private.push_events SET not_before=now()-interval '30 minutes' WHERE source_type='course_announcement';
+INSERT INTO public.feedback_rounds(id,offer_kind,course_id,parent_id,round_number,opens_at,closes_at)
+VALUES(pg_temp.u(14),'COURSE',pg_temp.u(8),pg_temp.u(1),1,now(),now()+interval '1 day');
+UPDATE private.push_events SET not_before=now() WHERE source_type='feedback_round';
 SELECT private.import_notifications();
 DO $$ BEGIN
  ASSERT (SELECT count(*) FROM private.push_events e WHERE source_type IN ('course','camp')
    AND private.push_message(e,pg_temp.u(1)) IS NOT NULL)=2;
  ASSERT NOT EXISTS(SELECT FROM private.notification_inbox WHERE kind IN ('course','camp'));
- ASSERT (SELECT count(*) FROM private.notification_inbox WHERE kind='announcement')=1;
+ ASSERT (SELECT count(*) FROM private.notification_inbox WHERE kind='feedback')=1;
 END $$;
 -- Simulate prior read/unread history and queued rows without activating push.
 INSERT INTO private.notification_inbox(recipient,audience,kind,event_key,read_at)
 SELECT pg_temp.u(1),'PARENT',source_type,id::text,CASE WHEN source_type='camp' THEN now() END
 FROM private.push_events WHERE id IN (pg_temp.u(220),pg_temp.u(221));
 INSERT INTO private.push_events(source_type,source_id,inbox_checked_at)
-SELECT 'inbox',id,now() FROM private.notification_inbox WHERE kind IN ('course','camp','announcement');
+SELECT 'inbox',id,now() FROM private.notification_inbox WHERE kind IN ('course','camp','feedback');
 INSERT INTO private.push_deliveries(event_id,user_id,binding_id)
 SELECT id,pg_temp.u(1),pg_temp.u(CASE WHEN source_type='inbox' THEN 30 ELSE 31 END)
 FROM private.push_events WHERE source_type='inbox' OR id=pg_temp.u(220);
@@ -58,11 +63,13 @@ SELECT private.import_notifications();
 DO $$ BEGIN
  ASSERT NOT EXISTS(SELECT FROM private.notification_inbox WHERE kind IN ('course','camp'));
  ASSERT (SELECT count(*) FROM private.push_events WHERE source_type IN ('course','camp') AND inbox_checked_at IS NULL)=52;
+ ASSERT (SELECT count(*) FROM private.push_events WHERE source_type='course_announcement' AND inbox_checked_at IS NULL)=53;
  ASSERT (SELECT count(*) FROM private.push_events WHERE source_type='inbox')=1;
- ASSERT (SELECT count(*) FROM private.notification_inbox WHERE kind='announcement')=2;
+ ASSERT (SELECT count(*) FROM private.notification_inbox WHERE kind='feedback')=1;
+ ASSERT NOT EXISTS(SELECT FROM private.notification_inbox WHERE kind='announcement');
  ASSERT (SELECT count(*) FROM private.push_deliveries)=2;
  ASSERT EXISTS(SELECT FROM private.push_deliveries WHERE event_id=pg_temp.u(220) AND binding_id=pg_temp.u(31));
  ASSERT EXISTS(SELECT FROM private.push_deliveries d JOIN private.push_events e ON e.id=d.event_id
-   JOIN private.notification_inbox n ON n.id=e.source_id WHERE n.kind='announcement' AND d.binding_id=pg_temp.u(30));
+   JOIN private.notification_inbox n ON n.id=e.source_id WHERE n.kind='feedback' AND d.binding_id=pg_temp.u(30));
 END $$;
 ROLLBACK;

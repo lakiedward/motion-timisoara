@@ -151,6 +151,7 @@ on:
       - 'supabase/migrations/00195_notification_web.sql'
       - 'supabase/migrations/00196_notification_objection.sql'
       - 'supabase/migrations/00197_web_push_gate.sql'
+      - 'supabase/migrations/00202_structured_history_only.sql'
       - 'supabase/tests/inbox/**'
       - 'supabase/migrations/00193_notification_inbox.sql'
       - 'supabase/tests/child-health-consent/**'

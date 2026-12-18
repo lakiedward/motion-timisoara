@@ -143,11 +143,11 @@ const delivery = (token: string): PushDelivery => ({
   data: {
     eventId: id,
     bindingId: id,
-    kind: "announcement",
+    kind: "inbox",
     entityId: id,
-    path: "/account/announcements",
-    title: "Anunț nou",
-    body: "Ai un anunț nou în Motion.",
+    path: "/account/notifications",
+    title: "Motion",
+    body: "Ai o notificare nouă în Motion",
     expiresAt: String(Date.now() + 3600_000),
   },
 });
@@ -239,10 +239,16 @@ Deno.test("prepared web delivery requires a valid subscription and keeps android
   assert(web.data.body === "Ai o notificare nouă în Motion");
   assert(web.data.kind === "inbox");
   assert(!parsePushDelivery({ ...web, data: { ...web.data, path: "/admin" } }));
+  const announcement = {
+    ...base.data,
+    kind: "announcement" as const,
+    path: "/account/announcements",
+  };
+  assert(!parsePushDelivery({ ...base, data: announcement }));
   const legacy = parsePushDelivery({
     token: "android-token-abcdefghijklmnopqrstuvwxyz",
     ttlSeconds: 60,
-    data: base.data,
+    data: announcement,
   });
   assert(legacy?.platform === "android", "missing platform means android");
   assert(
@@ -269,6 +275,11 @@ Deno.test("web sender posts an encrypted payload and maps push service responses
       return Promise.resolve(new Response(null, { status }));
     },
   );
+  const blocked = await sender.send({
+    ...delivery(token),
+    data: { ...delivery(token).data, kind: "announcement" },
+  });
+  assert(blocked.outcome === "failed" && requests.length === 0);
   const sent = await sender.send(delivery(token));
   assert(sent.outcome === "sent" && sent.code === "WEBPUSH_ACCEPTED");
   const request = requests[0];
@@ -279,7 +290,7 @@ Deno.test("web sender posts an encrypted payload and maps push service responses
   assert(headers.Authorization.startsWith("vapid t="));
   assert(request.init.redirect === "error");
   const decrypted = await decrypt(request.init.body as Bytes, client);
-  assert(JSON.parse(decrypted.text).path === "/account/announcements");
+  assert(JSON.parse(decrypted.text).path === "/account/notifications");
   const outcomes: Record<number, string> = {
     410: "invalid_token",
     404: "invalid_token",

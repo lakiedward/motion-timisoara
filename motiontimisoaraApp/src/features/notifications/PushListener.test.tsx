@@ -262,16 +262,28 @@ it('rechecks browser permission on focus only while mounted', async () => {
   }
 })
 
+it('ignores legacy announcement messages from old browser workers', async () => {
+  const post = webWorker()
+  render(<PushListener />)
+  await ready()
+  await post({ type: 'motion-push-open', payload })
+  await post({ type: 'motion-push-received', payload })
+  expect(mocks.navigate).not.toHaveBeenCalled()
+  expect(mocks.invalidate).not.toHaveBeenCalled()
+})
+
+const webItem = { ...payload, kind: 'inbox', path: '/account/notifications' }
+
 it('opens a browser notification tap through the router once the binding is restored', async () => {
   const post = webWorker()
   render(<PushListener />)
   expect(mocks.listeners.size).toBe(0)
   expect(mocks.restore).toHaveBeenCalledWith('parent-a')
-  await post({ type: 'motion-push-open', payload })
+  await post({ type: 'motion-push-open', payload: webItem })
   expect(mocks.navigate).not.toHaveBeenCalled()
   await ready()
-  expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith('/account/announcements')
-  await post({ type: 'motion-push-open', payload })
+  expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith('/account/notifications')
+  await post({ type: 'motion-push-open', payload: webItem })
   expect(mocks.navigate).toHaveBeenCalledTimes(1)
 })
 
@@ -279,11 +291,11 @@ it('refreshes data for a browser notification without a second in-page toast', a
   const post = webWorker()
   render(<PushListener />)
   await ready()
-  await post({ type: 'motion-push-received', payload })
+  await post({ type: 'motion-push-received', payload: webItem })
   expect(mocks.invalidate).toHaveBeenCalledOnce()
   expect(mocks.toast).not.toHaveBeenCalled()
-  await post({ type: 'motion-push-received', payload: { ...payload, bindingId: payload.entityId } })
-  await post({ type: 'motion-push-open', payload: { ...payload, path: 'https://example.com' } })
+  await post({ type: 'motion-push-received', payload: { ...webItem, bindingId: payload.entityId } })
+  await post({ type: 'motion-push-open', payload: { ...webItem, path: 'https://example.com' } })
   await post('motion-push-open')
   expect(mocks.invalidate).toHaveBeenCalledOnce()
   expect(mocks.navigate).not.toHaveBeenCalled()
