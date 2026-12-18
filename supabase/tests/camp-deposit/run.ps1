@@ -27,11 +27,12 @@ try {
         Invoke-TestDocker @('cp', (Join-Path $PSScriptRoot "../child-health-consent/$file"), "${containerName}:/tmp/$file")
     }
     Invoke-TestDocker @('exec', $containerName, 'sh', '-c', 'sed -i "s/\r$//" /tmp/migrations/*.sql /tmp/replay.sh')
-    Invoke-TestDocker @('exec', $containerName, 'sh', '/tmp/replay.sh', $database, '99999')
-    foreach ($file in @('installments.sql','race.sh')) {
+    Invoke-TestDocker @('exec', $containerName, 'sh', '/tmp/replay.sh', $database, '00207')
+    foreach ($file in @('installments.sql','race.sh','terms-role.sql')) {
         Invoke-TestDocker @('cp', (Join-Path $PSScriptRoot $file), "${containerName}:/tmp/$file")
     }
     Invoke-TestDocker @('exec', $containerName, 'sed', '-i', 's/\r$//', '/tmp/race.sh')
+    Invoke-TestDocker @('exec', $containerName, 'psql', '-X', '-q', '-U', 'supabase_admin', '-d', $database, '-v', 'ON_ERROR_STOP=1', '-f', '/tmp/terms-role.sql')
     Invoke-TestDocker @('exec', $containerName, 'sh', '/tmp/race.sh', $database)
 } finally {
     & docker rm --force --volumes $containerName *> $null

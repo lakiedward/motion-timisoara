@@ -31,7 +31,8 @@ BEGIN
     AND position('UPDATE public.camps SET title' in prosrc)>0;
   f := replace(f,'v_rules TEXT;', 'v_rules TEXT; v_created boolean := false;');
   f := replace(f,'ON CONFLICT (id) DO NOTHING;', 'ON CONFLICT (id) DO NOTHING; v_created := FOUND;');
-  f := replace(f,'UPDATE public.camps SET title',$code$IF p_metadata ? 'deposit_terms' THEN
+  f := replace(f,'UPDATE public.camps SET title',$code$PERFORM set_config('motion.camp_terms_expected', '', true);
+    IF p_metadata ? 'deposit_terms' THEN
         IF v_created AND NOT (p_metadata ? 'expected_deposit_terms_revision') THEN
             PERFORM set_config('motion.camp_terms_expected', deposit_terms_revision::text, true)
             FROM public.camps WHERE id=p_camp_id;
@@ -45,6 +46,3 @@ BEGIN
     PERFORM public.save_camp_offer_pricing($code$);
   EXECUTE f;
 END $patch$;
--- Scope the trigger input to this invocation, including exception paths.
-ALTER FUNCTION public.save_camp_offer(uuid,jsonb,uuid,uuid,bigint,text,bigint,jsonb,text,jsonb,jsonb)
-  SET motion.camp_terms_expected TO '';

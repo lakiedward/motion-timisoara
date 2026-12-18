@@ -65,3 +65,31 @@ test "$old" != "$fresh"
 edit "$fresh" Both "jsonb_build_object('refund','V1','depositDue','V2')" 0
 test "$(sql -c "select title||':'||(deposit_terms->>'refund')||':'||(deposit_terms->>'depositDue') from camps where id='$camp'")" = Both:V1:V2
 echo 'Concurrent edit, stale deletion and explicit reconciliation passed'
+
+stale=$(sql -c 'select gen_random_uuid()')
+test "$(sql <<SQL | tail -1
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub='$club';
+do \$\$
+begin
+  begin
+    perform public.save_camp_offer('$camp',jsonb_build_object('title','Stale','slug','camp-test',
+      'period_start',current_date+5,'period_end',current_date+7,'allow_cash',true,
+      'expected_deposit_terms_revision','$stale','deposit_terms','{}'::jsonb),
+      md5('11')::uuid,null,12000,'RON',null,'[]','single','[]','{"amount":15000}');
+    raise exception 'stale edit was accepted';
+  exception when sqlstate 'PT409' then null;
+  end;
+  if coalesce(current_setting('motion.camp_terms_expected',true),'')<>'' then raise exception 'setting leaked after a refusal'; end if;
+  perform set_config('motion.camp_terms_expected','$stale',true);
+  perform public.save_camp_offer('$camp',jsonb_build_object('title','Plain','slug','camp-test',
+    'period_start',current_date+5,'period_end',current_date+7,'allow_cash',true),
+    md5('11')::uuid,null,12000,'RON',null,'[]','single','[]','{"amount":15000}');
+  if current_setting('motion.camp_terms_expected',true)<>'' then raise exception 'setting leaked after a save'; end if;
+end \$\$;
+select title||':'||(deposit_terms->>'refund') from public.camps where id='$camp';
+rollback;
+SQL
+)" = Plain:V1
+echo 'The expected revision never outlives one save'
