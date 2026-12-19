@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -31,6 +32,7 @@ vi.mock('@/api/auth', () => ({
 }))
 
 function renderLayout(ruta = '/admin') {
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } })
   return render(
     <MemoryRouter initialEntries={[ruta]}>
       <Routes>
@@ -42,11 +44,16 @@ function renderLayout(ruta = '/admin') {
         </Route>
       </Routes>
     </MemoryRouter>,
+    { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> },
   )
 }
 
 test('admin chrome include Tabere către formularul de tabără', () => {
   renderLayout()
+  expect(screen.getAllByRole('link', { name: 'Notificări' })[0]).toHaveAttribute(
+    'href',
+    '/account/notifications',
+  )
   expect(screen.getByRole('link', { name: 'Tabere' })).toHaveAttribute('href', '/admin/camps')
   expect(screen.getByRole('link', { name: 'Concursuri' })).toHaveAttribute(
     'href',

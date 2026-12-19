@@ -1,3 +1,4 @@
+import { NotificationBell } from '@/features/notifications/NotificationBell'
 import * as React from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { LogOut, Menu } from 'lucide-react'
@@ -208,7 +209,7 @@ function ProfileChip({ to, name }: { to: string; name: string }) {
       >
         {initialsOf(name)}
       </span>
-      {firstNameOf(name)}
+      <span className="max-w-20 truncate max-[360px]:sr-only">{firstNameOf(name)}</span>
     </Link>
   )
 }
@@ -265,10 +266,11 @@ export function PortalLayout({
   return (
     <div className="min-h-dvh lg:pl-64">
       <aside className="bg-card fixed inset-y-0 left-0 hidden w-64 flex-col border-r lg:flex">
-        <div className="flex h-16 items-center border-b px-5">
-          <Link to="/" className={logoLinkClassName}>
+        <div className="flex h-16 items-center justify-between border-b px-3">
+          <Link to="/" aria-label="Acasă, Motion România" className={logoLinkClassName}>
             <Logo />
           </Link>
+          {user?.id && <NotificationBell user={user} />}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <RoleLabel>{roleLabel}</RoleLabel>
@@ -282,7 +284,7 @@ export function PortalLayout({
         </div>
       </aside>
 
-      <header className="bg-card sticky top-0 z-30 flex h-16 items-center gap-3 border-b px-4 lg:hidden">
+      <header className="bg-card sticky top-0 z-30 flex h-16 items-center gap-1 border-b px-3 lg:hidden">
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon" className="size-touch-target" aria-label="Meniu">
@@ -325,10 +327,11 @@ export function PortalLayout({
             </div>
           </SheetContent>
         </Sheet>
-        <Link to="/" className={logoLinkClassName}>
-          <Logo />
+        <Link to="/" aria-label="Acasă, Motion România" className={logoLinkClassName}>
+          <Logo className="max-sm:[&>span:last-child]:hidden" />
         </Link>
         <div className="ml-auto flex items-center gap-1">
+          {user?.id && <NotificationBell user={user} />}
           <MotiButton />
           {profileTo && fullName ? (
             <ProfileChip to={profileTo} name={fullName} />

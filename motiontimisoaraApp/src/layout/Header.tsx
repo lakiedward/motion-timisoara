@@ -1,3 +1,4 @@
+import { NotificationBell } from '@/features/notifications/NotificationBell'
 import * as React from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { LayoutDashboard, LogOut, Menu, UserRound } from 'lucide-react'
@@ -76,9 +77,9 @@ export function Header() {
           : 'border-transparent bg-transparent',
       )}
     >
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4">
-        <Link to="/" aria-label="Acasă" className="shrink-0">
-          <Logo />
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-1 px-3 sm:gap-3 sm:px-4">
+        <Link to="/" aria-label="Acasă" className="flex min-h-touch-target min-w-touch-target shrink-0 items-center">
+          <Logo className={user ? 'max-[370px]:[&>span:last-child]:hidden' : undefined} />
         </Link>
 
         <nav
@@ -101,7 +102,10 @@ export function Header() {
           ))}
         </nav>
 
-        <ThemeToggle className="ml-auto" />
+        <div className="ml-auto flex items-center gap-1">
+          {user?.id && <NotificationBell user={user} />}
+          <ThemeToggle />
+        </div>
 
         <div className="hidden items-center gap-2 xl:flex">
           {user ? (

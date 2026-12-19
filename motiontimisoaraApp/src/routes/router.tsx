@@ -1,3 +1,5 @@
+import NotificationsPage from '@/features/notifications/NotificationsPage'
+import { inboxPath } from '@/features/notifications/inbox-query'
 import { createBrowserRouter } from 'react-router-dom'
 import RootLayout from '@/routes/RootLayout'
 import CoreLayout from '@/layout/CoreLayout'
@@ -173,6 +175,11 @@ export const router = createBrowserRouter([
           {
             element: <RequireAuth />,
             children: [
+              ...(usesNativeNavigation() ? [] : [{
+                path: inboxPath,
+                element: <NotificationsPage />,
+                handle: pageTitle('Notificări'),
+              }]),
               {
                 element: <AccountLayout />,
                 children: [

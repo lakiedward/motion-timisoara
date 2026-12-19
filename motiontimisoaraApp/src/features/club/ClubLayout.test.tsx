@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -34,6 +35,7 @@ vi.mock('@/api/auth', () => ({
 }))
 
 function renderLayout() {
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } })
   return render(
     <MemoryRouter initialEntries={['/club']}>
       <Routes>
@@ -43,11 +45,16 @@ function renderLayout() {
         </Route>
       </Routes>
     </MemoryRouter>,
+    { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> },
   )
 }
 
 test('club chrome keeps the portal nav links and logo to public home', () => {
   renderLayout()
+  expect(screen.getAllByRole('link', { name: 'Notificări' })[0]).toHaveAttribute(
+    'href',
+    '/account/notifications',
+  )
   const labels = [
     'Panou',
     'Profil club',
