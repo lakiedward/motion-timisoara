@@ -36,4 +36,8 @@ for way in one bulk parent; do
   test "$(sql -c "select count(*) from public.attendance a join public.children c on c.id = a.child_id where c.parent_id = public.test_id($i)")" = 0
   i=$((i + 1))
 done
+
+if sql -1 -c 'alter table public.payments drop column deposit_paid_at cascade' \
+  -f /tmp/migrations/00229_account_deletion_attendance.sql >/dev/null 2>/tmp/refusal; then exit 1; fi
+grep -q 'se aplică după 00203' /tmp/refusal
 echo 'Attendance and account deletion wait for each other'
