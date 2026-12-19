@@ -152,6 +152,9 @@ verify_jwt = true
 [functions.stripe-connect]
 verify_jwt = true
 
+[functions.clean-deleted-files]
+verify_jwt = true
+
 [functions.purge-expired-media]
 # Chemata de pg_cron cu un JWT service_role. `verify_jwt` verifica semnatura,
 # iar functia cere rolul service_role din el, fiindca `verify_jwt` lasa sa treaca
