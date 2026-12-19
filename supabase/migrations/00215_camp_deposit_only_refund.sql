@@ -72,6 +72,8 @@ BEGIN
                        ''undecided'', l.metadata -> ''undecided'',
                        ''currency'', l.metadata -> ''currency''
                    )
+               WHEN l.action = ''enrollment.retain'' THEN
+                   jsonb_build_object(''amount'', l.metadata -> ''amount'', ''currency'', l.metadata -> ''currency'')
                WHEN l.action IN (''payment.refund'', ''payment.refund_fail'')']
         ]),
         ('public.delete_my_account()', ARRAY[
@@ -158,7 +160,12 @@ CREATE TABLE public.camp_cancellations (
     organizer_cancelled_at TIMESTAMPTZ,
     organizer_actor_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
     organizer_actor_role TEXT CHECK (organizer_actor_role IN ('ORGANIZER', 'ADMIN')),
-    organizer_reason TEXT CHECK (char_length(organizer_reason) BETWEEN 3 AND 500)
+    organizer_reason TEXT CHECK (char_length(organizer_reason) BETWEEN 3 AND 500),
+    retained_amount BIGINT CHECK (retained_amount > 0),
+    retained_reason TEXT CHECK (char_length(retained_reason) BETWEEN 3 AND 500),
+    retained_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    retained_at TIMESTAMPTZ,
+    CHECK ((retained_amount IS NULL) = (retained_at IS NULL) AND (retained_amount IS NULL) = (retained_reason IS NULL))
 );
 ALTER TABLE public.camp_cancellations ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.camp_cancellations FROM PUBLIC, anon, authenticated, service_role;
@@ -284,7 +291,7 @@ BEGIN
         OR char_length(v_reason) NOT BETWEEN 3 AND 500 THEN
         RAISE EXCEPTION 'Scrie motivul anulării, între 3 și 500 de caractere.' USING ERRCODE = '22023';
     END IF;
-    IF v_today > v_camp.period_end OR (v_role <> 'ADMIN' AND v_by = 'PARTICIPANT' AND v_today >= v_camp.period_start) THEN
+    IF v_role <> 'ADMIN' AND (v_today > v_camp.period_end OR (v_by = 'PARTICIPANT' AND v_today >= v_camp.period_start)) THEN
         RAISE EXCEPTION 'Înscrierea nu se mai poate anula după începerea taberei.' USING ERRCODE = '22023';
     END IF;
 
@@ -356,12 +363,56 @@ BEGIN
 END;
 $$;
 
+CREATE FUNCTION public.retain_camp_deposit(p_enrollment_id UUID, p_amount BIGINT, p_reason TEXT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_payment public.payments;
+    v_undecided BIGINT;
+    v_retained BIGINT;
+    v_reason TEXT := nullif(btrim(p_reason), '');
+BEGIN
+    IF public.get_my_role() IS DISTINCT FROM 'ADMIN' THEN
+        RAISE EXCEPTION 'Doar un administrator poate decide suma reținută.' USING ERRCODE = '42501';
+    END IF;
+    IF v_reason IS NULL OR char_length(v_reason) NOT BETWEEN 3 AND 500 THEN
+        RAISE EXCEPTION 'Scrie motivul reținerii, între 3 și 500 de caractere.' USING ERRCODE = '22023';
+    END IF;
+    PERFORM 1 FROM public.enrollments WHERE id = p_enrollment_id AND kind = 'CAMP' AND status = 'CANCELLED' FOR UPDATE;
+    SELECT * INTO v_payment FROM public.payments
+        WHERE FOUND AND enrollment_id = p_enrollment_id AND deposit_amount > 0 FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Anulează întâi înscrierea.' USING ERRCODE = '22023';
+    END IF;
+    SELECT coalesce(retained_amount, 0) INTO v_retained
+        FROM public.camp_cancellations WHERE enrollment_id = p_enrollment_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Anulează întâi înscrierea.' USING ERRCODE = '22023';
+    END IF;
+    SELECT private.collected_amount(v_payment) - coalesce(sum(amount), 0) INTO v_undecided
+        FROM public.payment_refunds
+        WHERE payment_id = v_payment.id AND status IN ('pending', 'succeeded', 'requires_action');
+    IF v_retained >= v_undecided AND v_retained > 0 THEN RETURN false; END IF;
+    IF v_undecided <= 0 OR p_amount IS DISTINCT FROM v_undecided THEN
+        RAISE EXCEPTION 'Suma rămasă s-a schimbat. Verifică din nou.' USING ERRCODE = '22023';
+    END IF;
+    UPDATE public.camp_cancellations SET retained_amount = p_amount, retained_reason = v_reason,
+        retained_by = auth.uid(), retained_at = now() WHERE enrollment_id = p_enrollment_id;
+    PERFORM private.write_admin_audit(auth.uid(), 'enrollment.retain', 'enrollments', p_enrollment_id,
+        jsonb_build_object('amount', p_amount, 'currency', v_payment.currency));
+    RETURN true;
+END;
+$$;
+
 CREATE FUNCTION public.get_camp_cancellations()
 RETURNS TABLE (
     enrollment_id UUID, payment_id UUID, camp_id UUID, camp_title TEXT, participant_name TEXT,
     cancelled_by TEXT, reason TEXT, cancelled_at TIMESTAMPTZ, organizer_cancelled_at TIMESTAMPTZ,
     currency TEXT, collected_amount BIGINT, returned_amount BIGINT,
-    owed_refund_id UUID, owed_amount BIGINT, undecided_amount BIGINT, deposit_terms JSONB, history JSONB
+    owed_refund_id UUID, owed_amount BIGINT, undecided_amount BIGINT, retained_amount BIGINT, retained_reason TEXT, deposit_terms JSONB, history JSONB
 )
 LANGUAGE sql
 STABLE
@@ -372,12 +423,13 @@ AS $$
         cancellation.cancelled_by, cancellation.reason, cancellation.cancelled_at,
         cancellation.organizer_cancelled_at, payment.currency, private.collected_amount(payment),
         payment.amount_refunded, owed.id, coalesce(owed.amount, 0),
-        private.collected_amount(payment) - payment.amount_refunded - coalesce(owed.amount, 0),
+        held.amount - least(coalesce(cancellation.retained_amount, 0), held.amount),
+        least(coalesce(cancellation.retained_amount, 0), held.amount), cancellation.retained_reason,
         to_jsonb(payment) -> 'deposit_terms',
         (SELECT coalesce(jsonb_agg(jsonb_build_object(
                 'event', entry.event, 'at', entry.at, 'role', entry.role,
                 'name', CASE WHEN viewer.staff THEN actor.name END,
-                'reason', CASE WHEN viewer.staff OR entry.amount IS NULL THEN entry.reason END,
+                'reason', CASE WHEN viewer.staff OR entry.refund_id IS NULL THEN entry.reason END,
                 'refund_id', entry.refund_id, 'amount', entry.amount, 'status', entry.status
             ) ORDER BY entry.at, entry.position, entry.amount), '[]'::jsonb)
             FROM (
@@ -391,6 +443,9 @@ AS $$
                 UNION ALL SELECT 3, 'refund', refund.created_at, refund.origin, refund.admin_user_id,
                     refund.reason, refund.id, refund.amount, refund.status
                     FROM public.payment_refunds refund WHERE refund.payment_id = payment.id
+                UNION ALL SELECT 5, 'retained', cancellation.retained_at, 'ADMIN', cancellation.retained_by,
+                    cancellation.retained_reason, NULL, cancellation.retained_amount, NULL
+                    WHERE cancellation.retained_at IS NOT NULL
                 UNION ALL SELECT 4, 'refund_confirmed', refund.confirmed_at, refund.confirmed_role, refund.confirmed_by,
                     NULL, refund.id, refund.amount, refund.status
                     FROM public.payment_refunds refund
@@ -409,6 +464,9 @@ AS $$
         WHERE refund.payment_id = payment.id AND refund.status = 'pending' LIMIT 1
     ) owed ON true
     CROSS JOIN LATERAL (
+        SELECT private.collected_amount(payment) - payment.amount_refunded - coalesce(owed.amount, 0) AS amount
+    ) held
+    CROSS JOIN LATERAL (
         SELECT public.get_my_role() = 'ADMIN' OR private.caller_organizes_camp(camp.id) AS staff
     ) viewer
     WHERE enrollment.kind = 'CAMP' AND enrollment.status = 'CANCELLED'
@@ -418,8 +476,8 @@ AS $$
 $$;
 
 REVOKE ALL ON FUNCTION public.cancel_camp_enrollment(UUID, TEXT, TEXT), public.confirm_camp_refund(UUID),
-    public.get_camp_cancellations() FROM PUBLIC, anon, service_role;
+    public.retain_camp_deposit(UUID, BIGINT, TEXT), public.get_camp_cancellations() FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.cancel_camp_enrollment(UUID, TEXT, TEXT), public.confirm_camp_refund(UUID),
-    public.get_camp_cancellations() TO authenticated;
+    public.retain_camp_deposit(UUID, BIGINT, TEXT), public.get_camp_cancellations() TO authenticated;
 
 NOTIFY pgrst, 'reload schema';

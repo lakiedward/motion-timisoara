@@ -13,6 +13,18 @@ BEGIN
     PERFORM set_config('request.jwt.claim.sub', public.test_id(actor)::TEXT, true);
     RETURN public.confirm_camp_refund(public.test_owed(i));
 END $$;
+CREATE FUNCTION public.test_retain(i INT, actor INT, amount BIGINT, reason TEXT DEFAULT 'Retragere târzie')
+RETURNS BOOLEAN LANGUAGE plpgsql AS $$
+BEGIN
+    PERFORM set_config('request.jwt.claim.sub', public.test_id(actor)::TEXT, true);
+    RETURN public.retain_camp_deposit(public.test_id(200 + i), amount, reason);
+END $$;
+CREATE FUNCTION public.test_kept(i INT, actor INT) RETURNS TEXT LANGUAGE plpgsql AS $$
+BEGIN
+    PERFORM set_config('request.jwt.claim.sub', public.test_id(actor)::TEXT, true);
+    RETURN (SELECT concat_ws(':', returned_amount, undecided_amount, retained_amount, retained_reason)
+        FROM public.get_camp_cancellations() WHERE enrollment_id = public.test_id(200 + i));
+END $$;
 CREATE FUNCTION public.test_notice(actor INT, notice TEXT) RETURNS BIGINT LANGUAGE sql SECURITY DEFINER AS $$
     SELECT count(*) FROM private.notification_inbox WHERE recipient = public.test_id(actor) AND kind = notice
 $$;
@@ -42,7 +54,7 @@ BEGIN
     RETURN (SELECT string_agg(concat_ws(':', action, details->>'withdrawn_by', details->>'owed', details->>'undecided',
             details->>'amount', details->>'refund_kind', actor_user_id = public.test_id(4)), '|' ORDER BY action, details->>'amount')
         FROM public.admin_audit_log() WHERE entity_id IN (public.test_id(200 + i), public.test_id(300 + i))
-          AND action IN ('enrollment.cancel', 'payment.refund'));
+          AND action IN ('enrollment.cancel', 'enrollment.retain', 'payment.refund'));
 END $$;
 
 BEGIN;
@@ -120,6 +132,19 @@ BEGIN
         SET LOCAL ROLE service_role;
         PERFORM public.test_refund(i, 2500, false);
         ASSERT public.test_state(i) = 'CANCELLED:PENDING:2500:0', public.test_state(i);
+        SET LOCAL ROLE authenticated;
+        PERFORM public.test_refused(format('SELECT public.test_retain(%s, 1, 500)', i), '42501');
+        PERFORM public.test_refused(format('SELECT public.test_retain(%s, %s, 500)', i, organizer), '42501');
+        PERFORM public.test_refused(format('SELECT public.test_retain(%s, 4, 400)', i), '22023');
+        PERFORM public.test_refused(format('SELECT public.test_retain(%s, 4, 500, '' '')', i), '22023');
+        ASSERT public.test_retain(i, 4, 500) AND NOT public.test_retain(i, 4, 500);
+        ASSERT public.test_kept(i, 1) = '2500:0:500:Retragere târzie', public.test_kept(i, 1);
+        ASSERT public.test_history(i, 1) LIKE '%|retained:ADMIN:Retragere târzie:500:ascuns', public.test_history(i, 1);
+        ASSERT public.test_log(i) LIKE '%enrollment.retain:500%', public.test_log(i);
+        SET LOCAL ROLE service_role;
+        PERFORM public.test_refund(i, 200, false);
+        SET LOCAL ROLE authenticated;
+        ASSERT public.test_kept(i, 1) = '2700:0:300:Retragere târzie', public.test_kept(i, 1);
     END LOOP;
 
     FOR i IN 5..10 LOOP
@@ -182,6 +207,18 @@ DO $$ BEGIN
     PERFORM public.test_collect(1, 'DEPOSIT');
     PERFORM public.test_refused('SELECT public.test_cancel(1, 1)', '22023');
     ASSERT public.test_cancel(1, 2, 'Vreme rea')->>'owed' = '3000';
+    PERFORM public.test_collect(3, 'DEPOSIT');
+    PERFORM public.test_collect(4, 'DEPOSIT');
+    PERFORM public.test_refused('SELECT public.test_retain(3, 4, 3000)', '22023');
+    RESET ROLE;
+    UPDATE public.camps SET period_end = current_date - 1;
+    SET LOCAL ROLE authenticated;
+    PERFORM public.test_refused('SELECT public.test_cancel(3, 2, ''Prea târziu'')', '22023');
+    PERFORM public.test_refused('SELECT public.test_cancel(3, 1)', '22023');
+    ASSERT public.test_cancel(3, 4, 'Nu a venit', 'PARTICIPANT')->>'undecided' = '3000';
+    ASSERT public.test_retain(3, 4, 3000);
+    ASSERT public.test_kept(3, 4) = '0:0:3000:Retragere târzie', public.test_kept(3, 4);
+    ASSERT public.test_cancel(4, 4, 'Nu s-a ținut', 'ORGANIZER')->>'owed' = '3000';
 END $$;
 ROLLBACK;
 
