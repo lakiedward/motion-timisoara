@@ -104,6 +104,28 @@ END;
 $$;
 REVOKE ALL ON FUNCTION private.require_child_parent(UUID) FROM PUBLIC, anon, authenticated;
 
+CREATE OR REPLACE FUNCTION private.refuse_child_with_history()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+    PERFORM 1 FROM public.enrollments WHERE child_id = OLD.id ORDER BY id FOR UPDATE;
+    PERFORM 1 FROM public.payments
+        WHERE enrollment_id IN (SELECT id FROM public.enrollments WHERE child_id = OLD.id)
+          AND status IN ('PENDING', 'FAILED')
+        ORDER BY id FOR UPDATE;
+    IF EXISTS (SELECT 1 FROM public.profiles WHERE id = OLD.parent_id) THEN
+        IF NOT private.child_has_history(OLD.id) THEN RETURN OLD; END IF;
+    ELSIF NOT private.child_has_collected_money(OLD.id) THEN
+        RETURN OLD;
+    END IF;
+    RAISE EXCEPTION 'Copilul are plăți sau prezențe, iar profilul nu se poate șterge direct.'
+        USING ERRCODE = '23503', HINT = 'child_has_history';
+END;
+$$;
+
 CREATE FUNCTION public.get_child_deletion_preview(p_child_id UUID)
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -178,7 +200,12 @@ BEGIN
     PERFORM private.require_child_parent(p_child_id);
     SELECT coalesce(array_agg(id), '{}') INTO v_enrollments FROM public.enrollments WHERE child_id = p_child_id;
     PERFORM 1 FROM public.enrollments WHERE id = ANY (v_enrollments) ORDER BY id FOR UPDATE;
-    PERFORM 1 FROM public.payments WHERE enrollment_id = ANY (v_enrollments) ORDER BY id FOR UPDATE;
+    BEGIN
+        PERFORM 1 FROM public.payments WHERE enrollment_id = ANY (v_enrollments) ORDER BY id FOR UPDATE NOWAIT;
+    EXCEPTION WHEN lock_not_available THEN
+        RAISE EXCEPTION 'O plată a copilului se actualizează chiar acum. Încearcă din nou în câteva secunde.'
+            USING ERRCODE = '22023', HINT = 'child_payment_busy';
+    END;
 
     IF private.child_has_history(p_child_id) IS DISTINCT FROM p_expect_history THEN
         RAISE EXCEPTION 'Situația copilului s-a schimbat. Citește din nou înainte să ștergi.'
