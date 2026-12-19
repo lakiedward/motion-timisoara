@@ -12,6 +12,8 @@ import {
   soldText,
   soldTitle,
 } from "../_shared/moti-agent/request/form.ts";
+import { looksSensitive } from "../_shared/moti/privacy.ts";
+import { stopReply } from "../_shared/moti-agent/offer-guard.ts";
 import { stopAnswer } from "../_shared/moti-agent/request/local.ts";
 import { offerRequest } from "../_shared/moti-agent/request/offer-request.ts";
 import {
@@ -167,6 +169,9 @@ export async function prepareOffer(
     numbers ? numbersNote : undefined,
     severalDays(request.message) ? daysNote : undefined,
   );
+  if (looksSensitive(source)) {
+    return { status: "stopped", ...shown, reply: stopReply.person };
+  }
   const stop = stopAnswer(request);
   if (stop) {
     const long = (described(request.message)?.value.length ?? 0) >

@@ -203,6 +203,9 @@ Deno.test("local answers never reserve and never leave", async () => {
       ["maria are astm, curs joi la 17, 50 lei", "stopped"],
       ["Curs de înot, sunați la 0722 123 456", "stopped"],
       ["Curs, scrie-mi pe ana@exemplu.ro", "stopped"],
+      ["Curs de înot luni, 0722123456", "stopped"],
+      ["Tabără 900 lei, card 4111 1111 1111 1111", "stopped"],
+      ['Curs, descriere: "Sună la 0722 123 456"', "stopped"],
       ["Curs luni la 17, locuiesc pe strada Mare 5", "stopped"],
       ["Curs de înot\nluni", "stopped"],
     ]
@@ -384,4 +387,10 @@ Deno.test("the function only checks the account and the budget", async () => {
   eq([...source.matchAll(/\.from\("(\w+)"/g)].map((m) => m[1]), ["clubs"]);
   ok(!/\.(?:insert|update|upsert|delete)\(/.test(source));
   ok(source.includes('Deno.env.get("MOTI_OFFER_ENABLED") === "true"'));
+  ok(!source.includes("MOTI_AI_ENABLED"));
+  const guide = await Deno.readTextFile(
+    new URL("../moti-guide/index.ts", import.meta.url),
+  );
+  ok(guide.includes('Deno.env.get("MOTI_AI_ENABLED") === "true"'));
+  ok(!guide.includes("MOTI_OFFER_ENABLED"));
 });
