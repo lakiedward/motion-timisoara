@@ -53,4 +53,22 @@ for adult in true false; do
     test "$result" = REFUNDED:5000:succeeded:CANCELLED:true
   done
 done
+
+for direction in 1 -1; do
+  person="$(sql -c "select nextval('public.test_person')")"
+  parent="$(sql -c "select public.test_id($person)")"
+  sql -f /tmp/race-family.sql -v person="$person" -v direction="$direction"
+  sql -c "create trigger test_hold before update of amount_refunded on public.payments
+    for each row execute function public.test_hold()"
+  sql -c "select public.record_stripe_refund('re_family$person', null, null, null, 10000, 'RON', 'succeeded', null)" >/dev/null &
+  running=$!
+  wait_for_hold
+  delete_account
+  wait "$running"
+  sql -c "drop trigger test_hold on public.payments"
+  test "$(sql -c "select string_agg(payment.status || ':' || refund.status || ':' || enrollment.status, ',')
+    from public.payment_refunds refund join public.payments payment on payment.id = refund.payment_id
+    join public.enrollments enrollment on enrollment.id = payment.enrollment_id
+    where refund.stripe_refund_id = 're_family$person'")" = REFUNDED:succeeded:CANCELLED,REFUNDED:succeeded:CANCELLED
+done
 echo 'Card refunds settle while the account is deleted'
