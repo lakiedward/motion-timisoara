@@ -75,7 +75,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
         </li>
         <li>
           <strong>Plăți:</strong> suma, metoda, starea plății și datele de facturare (nume, email,
-          adresă). Datele cardului ajung doar la Stripe, nu la noi.
+          adresă). La plata cu cardul păstrăm marca și ultimele patru cifre ale cardului, ca să
+          recunoaștem plata. Numărul complet, data expirării și codul CVC ajung doar la Stripe, nu
+          la noi.
         </li>
         <li>
           <strong>Cluburi și antrenori:</strong> profilul public, datele firmei, contul bancar
@@ -84,7 +86,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
         <li>
           <strong>Facturare pentru cluburi și antrenori:</strong> numele sau denumirea, CUI dacă ai
           firmă sau PFA, adresa de facturare, planul ales, perioadele și starea plății, facturile
-          emise și versiunea termenilor acceptată. Datele cardului ajung doar la Stripe.
+          emise și versiunea termenilor acceptată. La plata cu cardul păstrăm marca și ultimele
+          patru cifre ale cardului. Numărul complet, data expirării și codul CVC ajung doar la
+          Stripe.
         </li>
         <li>
           <strong>Mesaje, recenzii și păreri:</strong> ce trimiți prin formularul de contact,
@@ -219,7 +223,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Stripe:</strong> plățile cu cardul, inclusiv plata clubului sau a antrenorului
-            către platformă. Datele cardului ajung doar la Stripe.
+            către platformă. Numărul complet al cardului ajunge doar la Stripe. Stripe păstrează
+            datele scrise în pagina lui de plată, de exemplu emailul, după regulile lui.
           </li>
           <li>
             <strong>Programul de facturare al operatorului și ANAF:</strong> primesc datele de pe
@@ -304,10 +309,11 @@ export const GDPR_SECTIONS: LegalSection[] = [
             <strong>Înscrieri și prezență:</strong> cât timp ai cont, ca să vezi istoricul și
             ședințele rămase. După ștergerea contului pot rămâne, fără numele tău sau al copilului,
             înscrierile, prezența, sosirea și plecarea din tabără și rezultatele la concursuri. Din
-            data nașterii copilului rămâne doar anul, iar la concursuri și vârsta de la înscriere.
-            Le folosim ca evidență a activității și ca să putem răspunde la o reclamație despre
-            ședințe sau plăți. Nu au încă un termen automat de ștergere. Poți cere oricând să le
-            ștergem; îți spunem dacă legea sau o reclamație deschisă ne obligă să păstrăm ceva.
+            data nașterii copilului rămâne doar anul. La concursuri rămâne și vârsta de la
+            înscriere, iar data nașterii adultului înscris se șterge. Le folosim ca evidență a
+            activității și ca să putem răspunde la o reclamație despre ședințe sau plăți. Nu au încă
+            un termen automat de ștergere. Poți cere oricând să le ștergem; îți spunem dacă legea
+            sau o reclamație deschisă ne obligă să păstrăm ceva.
           </li>
           <li>
             <strong>Dovada că ai acceptat termenii și regulamentul ofertei:</strong> oferta,
@@ -364,12 +370,17 @@ export const GDPR_SECTIONS: LegalSection[] = [
             timp există contul, ca dovadă a modificărilor și pentru securitate.
           </li>
           <li>
+            <strong>Jurnalele de autentificare:</strong> cel mult 7 zile, pentru securitate. Pot
+            conține emailul, data și tipul acțiunii, de exemplu conectarea sau schimbarea parolei.
+            Se șterg automat la termen, și dacă ți-ai șters contul între timp.
+          </li>
+          <li>
             <strong>Linkurile de încărcare a pozelor:</strong> expiră după 30 de minute.
           </li>
         </ul>
         <p>
-          Copiile de siguranță ale furnizorilor se rotesc după termenele lor, așa că o ștergere
-          ajunge în ele cu întârziere.
+          Copiile de siguranță și celelalte jurnale tehnice ale furnizorilor au propriile termene de
+          păstrare, așa că datele șterse din cont dispar din ele mai târziu.
         </p>
       </>
     ),

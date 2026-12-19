@@ -17,13 +17,16 @@ test('pagina publică explică pașii, ce se șterge și ce rămâne', () => {
   expect(screen.getByRole('heading', { name: /Ce se șterge/ })).toBeInTheDocument()
   expect(screen.getByText(/Plățile făcute și facturile/)).toBeInTheDocument()
   expect(document.getElementById('ce-pastram')).toHaveTextContent(
-    'Înscrierile, prezența, sosirea și plecarea din tabără și rezultatele la concursuri, fără numele tău sau al copiilor, ca evidență a organizatorului. Din data nașterii copiilor rămâne doar anul, iar la concursuri și vârsta de la înscriere',
+    'Înscrierile, prezența, sosirea și plecarea din tabără și rezultatele la concursuri, fără numele tău sau al copiilor, ca evidență a organizatorului. Din data nașterii copiilor rămâne doar anul. La concursuri rămâne și vârsta de la înscriere, iar data nașterii adultului înscris se șterge',
   )
   expect(document.getElementById('ce-pastram')).toHaveTextContent(
     'Dovada că ai acceptat termenii și regulamentul: oferta, înscrierile, metoda de plată, versiunea sau textul acceptat, data și ora',
   )
   expect(document.getElementById('ce-pastram')).toHaveTextContent(
     'Mesajele trimise prin formularul de contact, cu numele și emailul scrise în ele, până ne ceri să le ștergem',
+  )
+  expect(document.getElementById('ce-pastram')).toHaveTextContent(
+    'Jurnalele de autentificare, care pot conține emailul tău, cel mult 7 zile, pentru securitate',
   )
   expect(document.getElementById('ce-pastram')).toHaveTextContent(
     'Înscrierile, prezența, rezultatele și dovada acceptării nu au încă un termen automat de ștergere',

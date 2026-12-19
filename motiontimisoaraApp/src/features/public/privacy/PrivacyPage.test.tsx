@@ -202,7 +202,7 @@ it('spune cine vede părerile, cât le păstrăm și ce rămâne din marcarea pr
     'Prezența în sine rămâne în istoricul înscrierii. Înregistrările tehnice pot rămâne până la acest termen și după ce îți ștergi contul.',
   )
   expect(kept).toHaveTextContent(
-    'După ștergerea contului pot rămâne, fără numele tău sau al copilului, înscrierile, prezența, sosirea și plecarea din tabără și rezultatele la concursuri. Din data nașterii copilului rămâne doar anul, iar la concursuri și vârsta de la înscriere.',
+    'După ștergerea contului pot rămâne, fără numele tău sau al copilului, înscrierile, prezența, sosirea și plecarea din tabără și rezultatele la concursuri. Din data nașterii copilului rămâne doar anul. La concursuri rămâne și vârsta de la înscriere, iar data nașterii adultului înscris se șterge.',
   )
   expect(kept).toHaveTextContent(
     'Dovada că ai acceptat termenii și regulamentul ofertei: oferta, înscrierile, metoda de plată, versiunea sau textul acceptat, data și ora.',
@@ -213,7 +213,28 @@ it('spune cine vede părerile, cât le păstrăm și ce rămâne din marcarea pr
   expect(kept).toHaveTextContent(
     'Mesajele din formularul de contact: numele, emailul, subiectul și mesajul scrise de tine. Nu sunt legate de cont, deci rămân și după ștergerea lui.',
   )
+  expect(kept).toHaveTextContent(
+    'Jurnalele de autentificare: cel mult 7 zile, pentru securitate. Pot conține emailul, data și tipul acțiunii, de exemplu conectarea sau schimbarea parolei. Se șterg automat la termen, și dacă ți-ai șters contul între timp.',
+  )
+  expect(kept).toHaveTextContent(
+    'Copiile de siguranță și celelalte jurnale tehnice ale furnizorilor au propriile termene de păstrare, așa că datele șterse din cont dispar din ele mai târziu.',
+  )
   expect(document.body).not.toHaveTextContent('nu conțin numele copilului.')
+})
+
+it('spune ce date ale cardului păstrăm și ce ajunge doar la Stripe', () => {
+  renderPage()
+  const kept = 'La plata cu cardul păstrăm marca și ultimele patru cifre ale cardului'
+  expect(document.body).toHaveTextContent(
+    `${kept}, ca să recunoaștem plata. Numărul complet, data expirării și codul CVC ajung doar la Stripe, nu la noi.`,
+  )
+  expect(document.body).toHaveTextContent(
+    `${kept}. Numărul complet, data expirării și codul CVC ajung doar la Stripe.`,
+  )
+  expect(document.body).toHaveTextContent(
+    'Numărul complet al cardului ajunge doar la Stripe. Stripe păstrează datele scrise în pagina lui de plată, de exemplu emailul, după regulile lui.',
+  )
+  expect(document.body).not.toHaveTextContent('Datele cardului ajung doar la Stripe')
 })
 
 it('distinge data nașterii colectată pe site de vârsta transmisă asistentului', () => {

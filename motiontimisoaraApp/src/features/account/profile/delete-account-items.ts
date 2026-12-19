@@ -6,8 +6,9 @@ export const DELETED_ITEMS = [
 
 export const KEPT_ITEMS = [
   'Plățile făcute și facturile, cu datele de facturare, cât cere legislația contabilă și fiscală',
-  'Înscrierile, prezența, sosirea și plecarea din tabără și rezultatele la concursuri, fără numele tău sau al copiilor, ca evidență a organizatorului. Din data nașterii copiilor rămâne doar anul, iar la concursuri și vârsta de la înscriere',
+  'Înscrierile, prezența, sosirea și plecarea din tabără și rezultatele la concursuri, fără numele tău sau al copiilor, ca evidență a organizatorului. Din data nașterii copiilor rămâne doar anul. La concursuri rămâne și vârsta de la înscriere, iar data nașterii adultului înscris se șterge',
   'Dovada că ai acceptat termenii și regulamentul: oferta, înscrierile, metoda de plată, versiunea sau textul acceptat, data și ora',
   'Înregistrările tehnice ale marcării prezenței, fără numele tău sau al copilului, până la 30 de zile de la marcare, apoi se șterg automat',
   'Mesajele trimise prin formularul de contact, cu numele și emailul scrise în ele, până ne ceri să le ștergem',
+  'Jurnalele de autentificare, care pot conține emailul tău, cel mult 7 zile, pentru securitate',
 ]
