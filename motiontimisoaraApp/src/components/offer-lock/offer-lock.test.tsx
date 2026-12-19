@@ -188,6 +188,9 @@ describe.each(forms)('$name', (form) => {
     expect(await screen.findByText(/^Prețul rămâne cel salvat: .* are înscrieri\.$/)).toBeVisible()
     expect(screen.getByText('Curs salvat pe ofertă: 5 lei/EUR')).toBeVisible()
     for (const control of lockedControls()) expect(control).toBeDisabled()
+    expect(
+      screen.queryByText('Schimbarea monedei nu convertește automat valorile introduse.'),
+    ).not.toBeInTheDocument()
     expect(price()).toHaveAccessibleDescription(/are înscrieri/)
     expect(screen.getByLabelText(/^Sport/)).toHaveAccessibleDescription(/are înscrieri/)
     expect(screen.getByLabelText(/^Locație/)).toHaveAccessibleDescription(/are înscrieri/)
@@ -206,6 +209,9 @@ describe.each(forms)('$name', (form) => {
     const user = await open(form)
     expect(await screen.findByText(/Curs BNR din 19.09.2026: 5,123456/)).toBeVisible()
     for (const control of lockedControls()) expect(control).toBeEnabled()
+    expect(
+      screen.getByText('Schimbarea monedei nu convertește automat valorile introduse.'),
+    ).toBeInTheDocument()
     await user.clear(price())
     await user.type(price(), '12')
     await pickSelectMenuValue(screen.getByLabelText(/^Sport/), ids.otherSport)
