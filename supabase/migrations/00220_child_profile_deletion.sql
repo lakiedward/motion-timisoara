@@ -209,9 +209,9 @@ BEGIN
         FROM public.payments payment
         WHERE payment.id = refund.payment_id AND payment.enrollment_id = ANY (v_enrollments);
     IF to_regclass('public.camp_cancellations') IS NOT NULL THEN
-        EXECUTE 'UPDATE public.camp_cancellations SET reason = NULL
-            WHERE enrollment_id = ANY ($1) AND reason IS NOT NULL
-              AND (cancelled_by = ''PARTICIPANT'' OR actor_role = ''PARTICIPANT'')' USING v_enrollments;
+        EXECUTE 'UPDATE public.camp_cancellations SET reopened_reason = NULL,
+            reason = CASE WHEN cancelled_by = ''PARTICIPANT'' OR actor_role = ''PARTICIPANT'' THEN NULL ELSE reason END
+            WHERE enrollment_id = ANY ($1)' USING v_enrollments;
     END IF;
 
     DELETE FROM public.child_consent_events WHERE child_id = p_child_id;

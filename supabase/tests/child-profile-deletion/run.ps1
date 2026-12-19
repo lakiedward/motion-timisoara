@@ -25,11 +25,11 @@ try {
     }
     Invoke-TestDocker @('exec', $containerName, 'sh', '-c', 'sed -i "s/\r$//" /tmp/migrations/*.sql /tmp/replay.sh')
     Invoke-TestDocker @('exec', $containerName, 'sh', '/tmp/replay.sh', $database, '99999')
-    foreach ($file in @('../child-delete-history/setup.sql', 'offers.sql', 'deletion.sql', 'race.sh')) {
+    foreach ($file in @('../child-delete-history/setup.sql', 'offers.sql', 'deletion.sql', 'cancellation.sql', 'race.sh')) {
         Invoke-TestDocker @('cp', (Join-Path $PSScriptRoot $file), "${containerName}:/tmp/$(Split-Path $file -Leaf)")
     }
     Invoke-TestDocker @('exec', $containerName, 'sed', '-i', 's/\r$//', '/tmp/race.sh')
-    foreach ($file in @('setup.sql', 'offers.sql', 'deletion.sql')) {
+    foreach ($file in @('setup.sql', 'offers.sql', 'deletion.sql', 'cancellation.sql')) {
         Invoke-TestDocker @('exec', $containerName, 'psql', '-X', '-q', '-U', 'supabase_admin', '-d', $database, '-v', 'ON_ERROR_STOP=1', '-f', "/tmp/$file")
     }
     Invoke-TestDocker @('exec', $containerName, 'sh', '/tmp/race.sh', $database)
