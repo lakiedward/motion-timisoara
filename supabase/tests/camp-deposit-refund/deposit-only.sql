@@ -201,6 +201,26 @@ END $$;
 ROLLBACK;
 
 BEGIN;
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN
+    PERFORM public.test_collect(3, 'DEPOSIT');
+    PERFORM public.test_cancel(3, 1);
+    ASSERT public.test_retain(3, 4, 3000);
+    ASSERT public.test_kept(3, 4) = '0:0:3000:Retragere târzie', public.test_kept(3, 4);
+    ASSERT public.test_cancel(3, 2, 'Tabăra nu se mai ține')->>'undecided' = '3000';
+    ASSERT public.test_kept(3, 4) = '0:3000:0', public.test_kept(3, 4);
+    ASSERT public.test_kept(3, 1) = '0:3000:0', public.test_kept(3, 1);
+    ASSERT public.test_history(3, 4) LIKE '%retained:ADMIN:Retragere târzie:3000:nume%'
+        AND public.test_history(3, 4) LIKE '%organizer_cancelled:ORGANIZER:Tabăra nu se mai ține:-:nume%', public.test_history(3, 4);
+    ASSERT public.test_retain(3, 4, 3000, 'Cost nerecuperat') AND NOT public.test_retain(3, 4, 3000);
+    ASSERT public.test_cancel(3, 2, 'A doua oară')->>'changed' = 'false';
+    ASSERT public.test_kept(3, 4) = '0:0:3000:Cost nerecuperat', public.test_kept(3, 4);
+    ASSERT public.test_history(3, 4) LIKE '%Retragere târzie:3000%' AND public.test_history(3, 4) LIKE '%Cost nerecuperat:3000%'
+        AND public.test_history(3, 4) NOT LIKE '%A doua oară%', public.test_history(3, 4);
+END $$;
+ROLLBACK;
+
+BEGIN;
 UPDATE public.camps SET period_start = current_date - 1;
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN

@@ -165,6 +165,10 @@ CREATE TABLE public.camp_cancellations (
     retained_reason TEXT CHECK (char_length(retained_reason) BETWEEN 3 AND 500),
     retained_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
     retained_at TIMESTAMPTZ,
+    reopened_amount BIGINT,
+    reopened_reason TEXT,
+    reopened_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    reopened_at TIMESTAMPTZ,
     CHECK ((retained_amount IS NULL) = (retained_at IS NULL) AND (retained_amount IS NULL) = (retained_reason IS NULL))
 );
 ALTER TABLE public.camp_cancellations ENABLE ROW LEVEL SECURITY;
@@ -298,7 +302,10 @@ BEGIN
     v_actor_role := CASE WHEN v_role = 'ADMIN' THEN 'ADMIN' ELSE v_by END;
     IF v_late THEN
         UPDATE public.camp_cancellations SET organizer_cancelled_at = now(), organizer_actor_id = auth.uid(),
-            organizer_actor_role = v_actor_role, organizer_reason = v_reason
+            organizer_actor_role = v_actor_role, organizer_reason = v_reason,
+            reopened_amount = retained_amount, reopened_reason = retained_reason,
+            reopened_by = retained_by, reopened_at = retained_at,
+            retained_amount = NULL, retained_reason = NULL, retained_by = NULL, retained_at = NULL
             WHERE enrollment_id = v_enrollment.id;
         IF v_role = 'ADMIN' THEN
             PERFORM private.write_admin_audit(auth.uid(), 'enrollment.cancel', 'enrollments', v_enrollment.id,
@@ -446,6 +453,9 @@ AS $$
                 UNION ALL SELECT 5, 'retained', cancellation.retained_at, 'ADMIN', cancellation.retained_by,
                     cancellation.retained_reason, NULL, cancellation.retained_amount, NULL
                     WHERE cancellation.retained_at IS NOT NULL
+                UNION ALL SELECT 5, 'retained', cancellation.reopened_at, 'ADMIN', cancellation.reopened_by,
+                    cancellation.reopened_reason, NULL, cancellation.reopened_amount, NULL
+                    WHERE cancellation.reopened_at IS NOT NULL
                 UNION ALL SELECT 4, 'refund_confirmed', refund.confirmed_at, refund.confirmed_role, refund.confirmed_by,
                     NULL, refund.id, refund.amount, refund.status
                     FROM public.payment_refunds refund
