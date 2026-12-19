@@ -1,4 +1,5 @@
 import { withCors } from "./_shared/cors.ts";
+import { TERMS_VERSION } from "./_shared/terms-version.ts";
 import type { EnrollmentServices } from "./_shared/enrollment-pricing.ts";
 import { createValidationHandler } from "./validate-enrollment/handler.ts";
 import { createEnrollmentHandler } from "./create-enrollment/handler.ts";
@@ -142,7 +143,7 @@ function setup() {
     db,
     stripeCalls,
     validate: (body: Row) => post(createValidationHandler(services), body),
-    create: (body: Row) => post(createEnrollmentHandler(services), body),
+    create: (body: Row) => post(createEnrollmentHandler(services), { acceptance: { termsVersion: TERMS_VERSION }, ...body }),
     validateCompetition: (body: Row) => post(validateCompetitionRegistrationHandler(services), body),
     createCompetition: (body: Row) => post(createCompetitionRegistrationHandler(services), body),
     intent: (body: Row) => post(createPaymentIntentHandler({ db: services.db, getUser,
