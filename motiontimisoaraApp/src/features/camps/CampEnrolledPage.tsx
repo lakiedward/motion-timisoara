@@ -7,6 +7,7 @@ import { getInscrisiiTaberei } from '@/api/camp-enrolled'
 import { campRulesFileAfisabil } from '@/api/camp-rules-file'
 import { getTabaraDeEditat } from '@/api/camps-admin'
 import { formatZi } from '@/api/camps'
+import { CASH_PAYMENTS_QUERY_KEY, getCashPayments } from '@/api/payments/cash-payments'
 import { plural } from '@/lib/plural'
 import { Button } from '@/components/ui/button'
 import { StatusView } from '@/components/ui/status-view'
@@ -16,6 +17,8 @@ import {
 } from '@/features/live-location/camps/CampParticipationPanel'
 import { useCampStaffParticipation } from '@/features/live-location/camps/useCampStaffParticipation'
 import type { CampPortalBaza } from './camp-portal'
+import { OrganizerCancelButton } from './cancellations/OrganizerCancelButton'
+import { OrganizerCancellations } from './cancellations/OrganizerCancellations'
 import { CampRulesCard } from './enrolled/CampRulesCard'
 import { ParticipantFilterBar } from './enrolled/ParticipantFilterBar'
 import { ParticipantRows } from './enrolled/ParticipantRows'
@@ -54,6 +57,18 @@ export default function CampEnrolledPage({ baza }: { baza: CampPortalBaza }) {
     queryFn: () => getInscrisiiTaberei(campId),
   })
 
+  const organizer =
+    !!tabara && (baza === '/club/camps' || (baza === '/coach/camps' && !tabara.club_id))
+  const cash = useQuery({
+    queryKey: CASH_PAYMENTS_QUERY_KEY,
+    queryFn: getCashPayments,
+    enabled: organizer && inscrisi.length > 0,
+  })
+  const deposits = new Map(
+    (cash.data ?? [])
+      .filter((row) => row.kind === 'CAMP' && row.entity_id === campId && row.deposit_amount)
+      .map((row) => [row.enrollment_id, row]),
+  )
   const sosire = useCampStaffParticipation(campId)
   const participanti = sosire.participants.data
   const poateConfirma = (participanti?.participants.length ?? 0) > 0
@@ -165,6 +180,8 @@ export default function CampEnrolledPage({ baza }: { baza: CampPortalBaza }) {
         </div>
       )}
 
+      {organizer && <OrganizerCancellations campId={campId} />}
+
       <div className="mt-6">
         {isError ? (
           <StatusView
@@ -223,7 +240,17 @@ export default function CampEnrolledPage({ baza }: { baza: CampPortalBaza }) {
                 groups={grupuri}
                 ziuaTaberei={ziuaTaberei}
                 baza={baza}
-                sosire={(c) => arrival(c, 'space-y-2')}
+                sosire={(c) => (
+                  <>
+                    {arrival(c, 'space-y-2')}
+                    {deposits.has(c.enrollmentId) && (
+                      <OrganizerCancelButton
+                        name={c.nume}
+                        payment={deposits.get(c.enrollmentId)!}
+                      />
+                    )}
+                  </>
+                )}
               />
             )}
           </>

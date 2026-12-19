@@ -51,6 +51,54 @@ export const paymentTools = [
     },
   }),
   defineTool({
+    name: "list_camp_cancellations",
+    title: "Înscrieri anulate și bani de restituit",
+    description: "Înscrierile anulate la taberele tale pentru care s-au încasat bani cu avans, în subunități. owed_amount pozitiv înseamnă de restituit de organizator, returned_amount sumă deja restituită, retained_amount sumă rămasă la organizator cu retained_reason motivul, undecided_amount sumă asupra căreia decide administratorul platformei.",
+    input: z.object({ campId: id("taberei").optional() }),
+    kind: "read",
+    roles: ["COACH", "CLUB"],
+    run: async ({ campId }, ctx) => {
+      const { data, error } = await ctx.db.rpc("get_camp_cancellations");
+      if (error) throw fromDb(error, "Nu am putut încărca restituirile.");
+      const rows = (data ?? []) as { camp_id: string }[];
+      return { cancellations: campId ? rows.filter((row) => row.camp_id === campId) : rows };
+    },
+  }),
+  defineTool({
+    name: "cancel_camp_enrollment",
+    title: "Anulează o înscriere la tabără cu avans",
+    description: "Anulează înscrierea în numele organizatorului. Locul se eliberează imediat, anularea nu se poate retrage, iar organizatorul trebuie să restituie tot ce s-a plătit. Cere confirmarea explicită a organizatorului pentru participant și motiv. Dacă participantul vrea să se retragă, anulează din contul lui. Motivul nu conține nume sau date medicale.",
+    input: z.object({
+      enrollmentId: id("înscrierii din list_camp_enrollments"),
+      reason: z.string().trim().min(3).max(500).describe("Motivul anulării, fără nume sau date medicale"),
+    }),
+    kind: "destructive",
+    openWorld: true,
+    roles: ["COACH", "CLUB"],
+    run: async ({ enrollmentId, reason }, ctx) => {
+      const { data, error } = await ctx.db.rpc("cancel_camp_enrollment", {
+        p_enrollment_id: enrollmentId,
+        p_reason: reason,
+      });
+      if (error) throw fromDb(error, "Nu am putut anula înscrierea.");
+      return { id: enrollmentId, ...(data as Record<string, unknown>) };
+    },
+  }),
+  defineTool({
+    name: "confirm_camp_refund",
+    title: "Confirmă banii restituiți",
+    description: "Confirmă că organizatorul a dat înapoi în numerar suma owed_amount. Cere confirmarea explicită pentru participant și sumă, numai după ce banii au fost dați. Confirmarea nu se poate anula. confirmed fals înseamnă că era deja confirmată.",
+    input: z.object({ refundId: id("restituirii (owed_refund_id din list_camp_cancellations)") }),
+    kind: "destructive",
+    openWorld: true,
+    roles: ["COACH", "CLUB"],
+    run: async ({ refundId }, ctx) => {
+      const { data, error } = await ctx.db.rpc("confirm_camp_refund", { p_refund_id: refundId });
+      if (error) throw fromDb(error, "Nu am putut confirma restituirea.");
+      return { id: refundId, confirmed: data === true };
+    },
+  }),
+  defineTool({
     name: "get_card_payments_month",
     title: "Plățile cu cardul luna asta",
     description: "Suma încasată cu cardul luna aceasta, comisionul Stripe și suma netă, în bani.",

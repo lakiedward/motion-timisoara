@@ -77,6 +77,13 @@ export function DeleteAccountSection({ userId }: { userId: string }) {
             , iar ședințele plătite nu se rambursează automat. Vorbește cu clubul înainte.
           </p>
         ) : null}
+        {summary.moneyToRecover ? (
+          <p role="alert" className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
+            Ai de recuperat bani pentru o înscriere la tabără. După ștergerea contului nu mai avem
+            numele, emailul și telefonul din cont ca să te contactăm. Stabilește restituirea cu
+            organizatorul înainte să ștergi contul.
+          </p>
+        ) : null}
         <label className="flex min-h-touch-target cursor-pointer items-center gap-3 text-sm">
           <Checkbox
             checked={understood}

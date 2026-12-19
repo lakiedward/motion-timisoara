@@ -4,6 +4,7 @@ import { CalendarDays } from 'lucide-react'
 import type { EnrollmentRow } from '@/api/account'
 import { installment } from '@/features/payments/installment'
 import { organizerCancels } from '@/features/camps/terms/deposit-terms'
+import { ParticipantRefund } from '@/features/camps/cancellations/ParticipantCancellation'
 import { Installments } from '@/features/payments/Installments'
 import { expiredMonthlyPayment } from '@/api/payments/enrollments'
 import { AcceptedPriceDetails } from '@/components/AcceptedPriceDetails'
@@ -90,6 +91,7 @@ export function SessionsLeft({ e }: { e: EnrollmentRow }) {
 export function PaymentSummary({ e, className }: { e: EnrollmentRow; className?: string }) {
   const payment = e.payments?.[0]
   if (!payment) return null
+  if (installment(payment) && e.status === 'CANCELLED') return <ParticipantRefund e={e} />
   if (installment(payment))
     return (
       <div className="space-y-1 text-sm">

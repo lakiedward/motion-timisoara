@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SportIllustration } from '@/components/sport/SportIllustration'
 import { cn } from '@/lib/utils'
+import { ParticipantCancelButton } from '@/features/camps/cancellations/ParticipantCancellation'
 import { KIND_LABEL, byAttention, needsPayment, participantName } from './enrollment-display'
 import {
   BuySessionsButton,
@@ -103,6 +104,7 @@ export function EnrollmentPhotoCards({ enrollments, paymentId, setPaymentId }: P
                   </Link>
                 </Button>
               )}
+              <ParticipantCancelButton e={e} participant={person} />
             </div>
           </article>
         )

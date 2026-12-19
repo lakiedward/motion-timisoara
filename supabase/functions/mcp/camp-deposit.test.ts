@@ -133,3 +133,32 @@ Deno.test("installments: pending club and delegated non-owner stopped, server de
   assertEquals(calls.length, 1);
   assertEquals(logs.map((entry) => entry.ok), [false, false, false]);
 });
+
+Deno.test("cancellations: the organizer's reason is required and each tool calls one RPC", async () => {
+  const tool = (name: string) => allTools.find((entry) => entry.name === name)!;
+  const cancel = tool("cancel_camp_enrollment");
+  const refund = tool("confirm_camp_refund");
+  assertEquals([cancel.kind, refund.kind], ["destructive", "destructive"]);
+  assert(!cancel.input.safeParse({ enrollmentId: paymentId }).success);
+  assert(!cancel.input.safeParse({ enrollmentId: paymentId, reason: "ab" }).success);
+  for (const role of ["COACH", "CLUB"] as const) {
+    const { ctx, calls } = fixture(role);
+    assert(!(await runTool(cancel, cancel.input.parse({ enrollmentId: paymentId, reason: " Grup mic " }), ctx)).isError);
+    assert(!(await runTool(refund, refund.input.parse({ refundId: paymentId }), ctx)).isError);
+    assertEquals(calls, [
+      { name: "cancel_camp_enrollment", args: { p_enrollment_id: paymentId, p_reason: "Grup mic" } },
+      { name: "confirm_camp_refund", args: { p_refund_id: paymentId } },
+    ]);
+  }
+  const { ctx } = fixture("CLUB", true);
+  assert((await runTool(cancel, cancel.input.parse({ enrollmentId: paymentId, reason: "Grup mic" }), ctx)).isError);
+});
+
+Deno.test("cancellations list can be limited to one camp", async () => {
+  const tool = allTools.find((entry) => entry.name === "list_camp_cancellations")!;
+  const rows = [{ camp_id: paymentId, owed_amount: 3000 }, { camp_id: "other" }];
+  const { ctx } = fixture("CLUB");
+  const db = { rpc: () => ({ data: rows }) } as unknown as ToolContext["db"];
+  const response = await runTool(tool, tool.input.parse({ campId: paymentId }), { ...ctx, db });
+  assertEquals(JSON.parse(response.content[0].text), { cancellations: [rows[0]] });
+});

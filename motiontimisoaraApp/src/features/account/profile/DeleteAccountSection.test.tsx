@@ -16,10 +16,15 @@ const deletion = vi.hoisted(() => {
     signOutDeletedAccount: vi.fn(),
   }
 })
+const refunds = vi.hoisted(() => ({ getCampCancellations: vi.fn() }))
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 
 vi.mock('@/api/account', () => api)
 vi.mock('@/api/account-deletion', () => deletion)
+vi.mock('@/api/payments/camp-cancellations', () => ({
+  CAMP_CANCELLATIONS_QUERY_KEY: ['camp-cancellations'],
+  ...refunds,
+}))
 vi.mock('sonner', () => ({ toast: toasts }))
 
 function renderSection() {
@@ -99,4 +104,23 @@ test('o eroare lasă dialogul deschis și arată mesajul', async () => {
   expect(screen.getByRole('alertdialog')).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(deletion.signOutDeletedAccount).not.toHaveBeenCalled()
+})
+
+test.each([
+  [{ owed: 30000, undecided: 0, returned: 0 }, true],
+  [{ owed: 0, undecided: 30000, returned: 0 }, true],
+  [{ owed: 0, undecided: 0, returned: 30000 }, false],
+])('banii de recuperat de la o tabără sunt anunțați înainte de ștergere: %j', async (row, warns) => {
+  api.getMyEnrollments.mockResolvedValue([
+    { id: 'e1', status: 'CANCELLED', payments: [{ deposit_amount: 30000 }] },
+  ])
+  refunds.getCampCancellations.mockResolvedValue([row])
+  renderSection()
+  await userEvent.click(screen.getByRole('button', { name: 'Șterge contul' }))
+  await waitFor(() => expect(refunds.getCampCancellations).toHaveBeenCalled())
+  if (warns)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ai de recuperat bani')
+  else expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('checkbox'))
+  expect(screen.getAllByRole('button', { name: 'Șterge contul' }).at(-1)).toBeEnabled()
 })
