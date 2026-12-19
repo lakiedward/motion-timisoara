@@ -3429,6 +3429,8 @@ enrollment_monthly_packages: {
           paid_at: string | null
           platform_fee_amount: number | null
           pricing_snapshot: Json | null
+          refund_required_at: string | null
+          release_requested_at: string | null
           status: string
           stripe_destination_account: string | null
           stripe_fee_amount: number | null
@@ -3461,6 +3463,8 @@ enrollment_monthly_packages: {
           paid_at?: string | null
           platform_fee_amount?: number | null
           pricing_snapshot?: Json | null
+          refund_required_at?: string | null
+          release_requested_at?: string | null
           status: string
           stripe_destination_account?: string | null
           stripe_fee_amount?: number | null
@@ -3493,6 +3497,8 @@ enrollment_monthly_packages: {
           paid_at?: string | null
           platform_fee_amount?: number | null
           pricing_snapshot?: Json | null
+          refund_required_at?: string | null
+          release_requested_at?: string | null
           status?: string
           stripe_destination_account?: string | null
           stripe_fee_amount?: number | null
@@ -4522,6 +4528,7 @@ enrollment_monthly_packages: {
         }
         Returns: undefined
       }
+      finish_payment_release: { Args: { p_gateway_id: string }; Returns: number }
       freeze_payment_intent_request: {
         Args: { p_params: Json; p_payment_id: string }
         Returns: Json
