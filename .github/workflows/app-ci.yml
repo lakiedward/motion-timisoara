@@ -128,6 +128,10 @@ on:
       - 'supabase/tests/*admin-payments-refunds*'
       - 'supabase/migrations/00106_parent_account_deletion.sql'
       - 'supabase/tests/*parent-account-deletion*'
+      - 'supabase/migrations/00229_account_deletion_attendance.sql'
+      - 'supabase/tests/account-deletion-attendance/**'
+      - 'supabase/migrations/00230_account_deletion_writes.sql'
+      - 'supabase/tests/account-deletion-writes/**'
       - 'supabase/migrations/00107_subscriptions.sql'
       - 'supabase/tests/*subscriptions*'
       - 'supabase/migrations/00116_subscription_access_rules.sql'
@@ -151,7 +155,12 @@ on:
       - 'supabase/migrations/00195_notification_web.sql'
       - 'supabase/migrations/00196_notification_objection.sql'
       - 'supabase/migrations/00197_web_push_gate.sql'
+      - 'supabase/migrations/00198_service_history_only.sql'
+      - 'supabase/migrations/00199_mcp_inbox_access.sql'
+      - 'supabase/migrations/00223_notification_lock_order.sql'
       - 'supabase/tests/inbox/**'
+      - 'supabase/releases/notification-history/**'
+      - 'supabase/tests/notification-history-release/**'
       - 'supabase/migrations/00193_notification_inbox.sql'
       - 'supabase/tests/child-health-consent/**'
       - 'supabase/migrations/00189_child_health_reminder.sql'
@@ -370,6 +379,12 @@ jobs:
       - name: Verify parent account deletion
         shell: pwsh
         run: ./supabase/tests/run-parent-account-deletion.ps1
+      - name: Verify attendance during account deletion
+        shell: pwsh
+        run: ./supabase/tests/account-deletion-attendance/run.ps1
+      - name: Verify enrollment, attendance and consent during account deletion
+        shell: pwsh
+        run: ./supabase/tests/account-deletion-writes/run.ps1
       - name: Verify subscription schema and access
         shell: pwsh
         run: ./supabase/tests/run-subscriptions.ps1
@@ -394,6 +409,10 @@ jobs:
       - name: Verify notification isolation
         shell: pwsh
         run: ./supabase/tests/inbox/run.ps1
+
+      - name: Verify the notification history release package
+        shell: pwsh
+        run: ./supabase/tests/notification-history-release/run.ps1
       - name: Verify the separate consent for children's health data
         shell: pwsh
         run: ./supabase/tests/child-health-consent/run.ps1
