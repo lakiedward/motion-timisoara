@@ -133,6 +133,8 @@ on:
       - 'supabase/tests/account-deletion-card/**'
       - 'supabase/migrations/00218_child_delete_history_guard.sql'
       - 'supabase/tests/child-delete-history/**'
+      - 'supabase/migrations/00220_child_profile_deletion.sql'
+      - 'supabase/tests/child-profile-deletion/**'
       - 'supabase/migrations/00107_subscriptions.sql'
       - 'supabase/tests/*subscriptions*'
       - 'supabase/migrations/00116_subscription_access_rules.sql'
@@ -385,6 +387,10 @@ jobs:
       - name: Verify child deletion keeps money and history
         shell: pwsh
         run: ./supabase/tests/child-delete-history/run.ps1
+
+      - name: Verify child profile deletion clears personal data
+        shell: pwsh
+        run: ./supabase/tests/child-profile-deletion/run.ps1
       - name: Verify subscription schema and access
         shell: pwsh
         run: ./supabase/tests/run-subscriptions.ps1
