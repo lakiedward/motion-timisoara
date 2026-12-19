@@ -68,7 +68,14 @@ export function DeleteAccountSection({ userId }: { userId: string }) {
         confirmDisabled={!understood || summary.loading}
         onConfirm={() => void onDelete()}
       >
-        <DeletionLists />
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Ce se șterge și ce păstrăm"
+          className="focus-visible:outline-ring max-h-[40dvh] overflow-y-auto rounded-md focus-visible:outline-2"
+        >
+          <DeletionLists />
+        </div>
         {summary.activeCount ? (
           <p role="alert" className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
             {summary.activeCount === 1
@@ -76,6 +83,35 @@ export function DeleteAccountSection({ userId }: { userId: string }) {
               : `Ai ${summary.activeCount} înscrieri active. Se anulează`}
             , iar ședințele plătite nu se rambursează automat. Vorbește cu clubul înainte.
           </p>
+        ) : null}
+        {summary.moneyToRecover || summary.paidActiveDeposit ? (
+          <p role="alert" className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
+            {summary.paidActiveDeposit && summary.moneyToRecover
+              ? 'Ai de recuperat bani pentru o înscriere anulată la tabără. Ai plătit și pentru o înscriere încă valabilă: se anulează odată cu contul, iar banii nu se restituie automat. '
+              : summary.paidActiveDeposit
+                ? 'Ai plătit pentru o înscriere la tabără. Odată cu contul se anulează și înscrierea, iar banii nu se restituie automat. '
+                : 'Ai de recuperat bani pentru o înscriere la tabără. '}
+            După ștergerea contului nu mai avem numele, emailul și telefonul din cont ca să te
+            contactăm. Stabilește restituirea cu organizatorul înainte să ștergi contul.
+          </p>
+        ) : null}
+        {summary.checkFailed ? (
+          <div role="alert" className="bg-destructive/10 grid gap-2 rounded-md p-3 text-sm">
+            <p className="text-destructive">
+              Nu am putut verifica dacă ai înscrieri active sau bani de recuperat. Încearcă din nou
+              înainte să ștergi contul: după ștergere nu mai avem numele, emailul și telefonul din
+              cont ca să te contactăm.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-touch-target"
+              disabled={pending}
+              onClick={summary.retry}
+            >
+              Reîncearcă
+            </Button>
+          </div>
         ) : null}
         <label className="flex min-h-touch-target cursor-pointer items-center gap-3 text-sm">
           <Checkbox

@@ -26,6 +26,7 @@
     "attendance/entrance.ts",
     "attendance/admin-sessions.ts",
     "payments/cash-payments.ts",
+    "payments/camp-cancellations.ts",
     "payments/card-payments-month.ts",
     "competition/competition-cash.ts",
     "competition/competition-coaches.ts",
@@ -767,6 +768,27 @@
       "tools": [
         "list_sessions"
       ]
+    },
+    "payments/camp-cancellations.ts#getCampCancellations": {
+      "tools": [
+        "list_camp_cancellations"
+      ]
+    },
+    "payments/camp-cancellations.ts#getCampDeposits": {
+      "excluded": "Site-only check for showing the cancel button; cancel_camp_enrollment validates the deposit and returns the owed amount."
+    },
+    "payments/camp-cancellations.ts#cancelCampEnrollment": {
+      "tools": [
+        "cancel_camp_enrollment"
+      ]
+    },
+    "payments/camp-cancellations.ts#confirmCampRefund": {
+      "tools": [
+        "confirm_camp_refund"
+      ]
+    },
+    "payments/camp-cancellations.ts#getPaymentEnrollmentId": {
+      "excluded": "Admin-only lookup for the refund sheet."
     },
     "camp-deposit.ts#confirmCampInstallment": {
       "tools": [

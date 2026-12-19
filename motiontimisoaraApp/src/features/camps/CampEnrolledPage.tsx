@@ -7,6 +7,9 @@ import { getInscrisiiTaberei } from '@/api/camp-enrolled'
 import { campRulesFileAfisabil } from '@/api/camp-rules-file'
 import { getTabaraDeEditat } from '@/api/camps-admin'
 import { formatZi } from '@/api/camps'
+import { CAMP_DEPOSITS_QUERY_KEY, getCampDeposits } from '@/api/payments/camp-cancellations'
+import { useAuth } from '@/lib/auth-context'
+import { bucharestDate } from '@/lib/course-packages/package-days'
 import { plural } from '@/lib/plural'
 import { Button } from '@/components/ui/button'
 import { StatusView } from '@/components/ui/status-view'
@@ -16,6 +19,8 @@ import {
 } from '@/features/live-location/camps/CampParticipationPanel'
 import { useCampStaffParticipation } from '@/features/live-location/camps/useCampStaffParticipation'
 import type { CampPortalBaza } from './camp-portal'
+import { OrganizerCancelButton } from './cancellations/OrganizerCancelButton'
+import { OrganizerCancellations } from './cancellations/OrganizerCancellations'
 import { CampRulesCard } from './enrolled/CampRulesCard'
 import { ParticipantFilterBar } from './enrolled/ParticipantFilterBar'
 import { ParticipantRows } from './enrolled/ParticipantRows'
@@ -32,6 +37,7 @@ import {
 export default function CampEnrolledPage({ baza }: { baza: CampPortalBaza }) {
   const { id } = useParams()
   const campId = id as string
+  const { user } = useAuth()
   const [filters, setFilters] = useState<ParticipantFilters>(NO_PARTICIPANT_FILTERS)
 
   const {
@@ -54,6 +60,23 @@ export default function CampEnrolledPage({ baza }: { baza: CampPortalBaza }) {
     queryFn: () => getInscrisiiTaberei(campId),
   })
 
+  const organizer =
+    !!tabara &&
+    (baza === '/club/camps' ||
+      (baza === '/coach/camps' && !tabara.club_id && tabara.coach_id === user?.id))
+  const canCancel = organizer && inscrisi.length > 0 && tabara.period_end >= bucharestDate()
+  const depositList = useQuery({
+    queryKey: [...CAMP_DEPOSITS_QUERY_KEY, campId],
+    queryFn: () => getCampDeposits(campId),
+    enabled: canCancel,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  })
+  const deposits = new Map(
+    canCancel ? depositList.data?.map((row) => [row.enrollmentId, row]) : undefined,
+  )
+  const depositsFailed =
+    canCancel && !depositList.data && (depositList.isError || depositList.isPaused)
   const sosire = useCampStaffParticipation(campId)
   const participanti = sosire.participants.data
   const poateConfirma = (participanti?.participants.length ?? 0) > 0
@@ -165,6 +188,8 @@ export default function CampEnrolledPage({ baza }: { baza: CampPortalBaza }) {
         </div>
       )}
 
+      {organizer && <OrganizerCancellations campId={campId} />}
+
       <div className="mt-6">
         {isError ? (
           <StatusView
@@ -193,6 +218,22 @@ export default function CampEnrolledPage({ baza }: { baza: CampPortalBaza }) {
               <p role="alert" className="text-destructive mb-4 text-sm">
                 {sosire.mutation.error.message}
               </p>
+            )}
+            {depositsFailed && (
+              <div role="alert" className="mb-4 space-y-2">
+                <p className="text-destructive text-sm">
+                  Nu am putut verifica avansurile, deci nu poți anula înscrieri acum.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-touch-target"
+                  disabled={depositList.isFetching}
+                  onClick={() => void depositList.refetch()}
+                >
+                  Reîncearcă avansurile
+                </Button>
+              </div>
             )}
             <ParticipantFilterBar
               filters={filters}
@@ -223,7 +264,18 @@ export default function CampEnrolledPage({ baza }: { baza: CampPortalBaza }) {
                 groups={grupuri}
                 ziuaTaberei={ziuaTaberei}
                 baza={baza}
-                sosire={(c) => arrival(c, 'space-y-2')}
+                sosire={(c) => (
+                  <>
+                    {arrival(c, 'space-y-2')}
+                    {deposits.has(c.enrollmentId) && (
+                      <OrganizerCancelButton
+                        name={c.nume}
+                        deposit={deposits.get(c.enrollmentId)!}
+                        onOpen={() => void depositList.refetch()}
+                      />
+                    )}
+                  </>
+                )}
               />
             )}
           </>

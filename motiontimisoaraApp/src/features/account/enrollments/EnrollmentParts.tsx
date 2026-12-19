@@ -3,6 +3,7 @@ import { CalendarDays } from 'lucide-react'
 
 import type { EnrollmentRow } from '@/api/account'
 import { installment } from '@/features/payments/installment'
+import { ParticipantRefund } from '@/features/camps/cancellations/ParticipantCancellation'
 import { acceptedTerms } from '@/features/camps/terms/deposit-terms'
 import { DepositTermsPanel } from '@/features/camps/terms/DepositTermsPanel'
 import { Installments } from '@/features/payments/Installments'
@@ -91,6 +92,20 @@ export function SessionsLeft({ e }: { e: EnrollmentRow }) {
 export function PaymentSummary({ e, className }: { e: EnrollmentRow; className?: string }) {
   const payment = e.payments?.[0]
   if (!payment) return null
+  if (installment(payment) && e.status === 'CANCELLED')
+    return (
+      <div className="space-y-1 text-sm">
+        <ParticipantRefund e={e} />
+        {payment.deposit_paid_at && (
+          <DepositTermsPanel
+            compact
+            title="Condițiile acceptate la înscriere"
+            terms={acceptedTerms(payment.deposit_terms)}
+            organizerRule={false}
+          />
+        )}
+      </div>
+    )
   if (installment(payment))
     return (
       <div className="space-y-1 text-sm">
@@ -100,7 +115,7 @@ export function PaymentSummary({ e, className }: { e: EnrollmentRow; className?:
           compact
           title="Condițiile acceptate la înscriere"
           terms={acceptedTerms(payment.deposit_terms)}
-          organizerRule={e.status !== 'CANCELLED' && payment.status !== 'REFUNDED'}
+          organizerRule={payment.status !== 'REFUNDED'}
         />
         <AcceptedPriceDetails snapshot={payment.pricing_snapshot} />
       </div>

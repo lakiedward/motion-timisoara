@@ -133,3 +133,99 @@ Deno.test("installments: pending club and delegated non-owner stopped, server de
   assertEquals(calls.length, 1);
   assertEquals(logs.map((entry) => entry.ok), [false, false, false]);
 });
+
+type Row = Record<string, unknown>;
+
+function cancellationFixture(role: "COACH" | "CLUB", tables: Record<string, Row[]>, cancellations: Row[] = []) {
+  const { ctx } = fixture(role);
+  const calls: { name: string; args?: Row }[] = [];
+  const from = (table: string) => {
+    let rows = tables[table] ?? [];
+    const query = {
+      select: () => query,
+      insert: () => ({}),
+      gte: () => ({ count: 0 }),
+      eq: (column: string, value: unknown) => (rows = rows.filter((row) => row[column] === value), query),
+      is: (column: string, value: unknown) => (rows = rows.filter((row) => row[column] === value), query),
+      maybeSingle: () => ({ data: rows[0] ?? null, error: null }),
+      then: (done: (result: { data: Row[]; error: null }) => unknown) => done({ data: rows, error: null }),
+    };
+    return query;
+  };
+  const db = {
+    from,
+    rpc: (name: string, args?: Row) => {
+      calls.push(args ? { name, args } : { name });
+      return { data: name === "get_camp_cancellations" ? cancellations : { changed: true }, error: null };
+    },
+  } as unknown as ToolContext["db"];
+  return { ctx: { ...ctx, db } as ToolContext, calls };
+}
+
+const otherId = "22222222-2222-4222-8222-222222222222";
+const clubCampId = "33333333-3333-4333-8333-333333333333";
+const camps = [
+  { id: paymentId, coach_id: paymentId, club_id: null },
+  { id: clubCampId, coach_id: paymentId, club_id: paymentId },
+  { id: otherId, coach_id: otherId, club_id: null },
+];
+const ownCamp = { COACH: paymentId, CLUB: clubCampId } as const;
+const cancelTool = allTools.find((entry) => entry.name === "cancel_camp_enrollment")!;
+const listTool = allTools.find((entry) => entry.name === "list_camp_cancellations")!;
+
+for (const role of ["COACH", "CLUB"] as const) {
+  Deno.test(`cancellations: ${role} cancels only at camps they organize`, async () => {
+    assertEquals(cancelTool.kind, "destructive");
+    assert(!cancelTool.input.safeParse({ enrollmentId: paymentId }).success);
+    assert(!cancelTool.input.safeParse({ enrollmentId: paymentId, reason: "ab" }).success);
+    const args = cancelTool.input.parse({ enrollmentId: paymentId, reason: " Grup mic " });
+    const attempt = async (campId: string) => {
+      const { ctx, calls } = cancellationFixture(role, {
+        camps,
+        enrollments: [{ id: paymentId, kind: "CAMP", entity_id: campId }],
+      });
+      return { response: await runTool(cancelTool, args, ctx), calls };
+    };
+    const own = await attempt(ownCamp[role]);
+    assert(!own.response.isError);
+    assertEquals(own.calls, [
+      { name: "cancel_camp_enrollment", args: { p_enrollment_id: paymentId, p_reason: "Grup mic" } },
+    ]);
+    for (const { id } of camps.filter((camp) => camp.id !== ownCamp[role])) {
+      const foreign = await attempt(id);
+      assert(foreign.response.isError);
+      assertEquals(foreign.calls, []);
+    }
+    const unseen = cancellationFixture(role, { camps });
+    assert((await runTool(cancelTool, args, unseen.ctx)).isError);
+    assertEquals(unseen.calls, []);
+  });
+
+  Deno.test(`cancellations: ${role} lists only organized camps and no participant text`, async () => {
+    const row = (camp_id: string, cancelled_by: string) => ({
+      camp_id, cancelled_by, owed_amount: 3000, reason: "Motiv", history: [{ reason: "Motiv" }], deposit_terms: { refund: "x" },
+    });
+    const rows = [...camps.map((camp) => row(camp.id, "PARTICIPANT")), row(ownCamp[role], "ORGANIZER")];
+    const expected = [
+      { camp_id: ownCamp[role], cancelled_by: "PARTICIPANT", owed_amount: 3000 },
+      { camp_id: ownCamp[role], cancelled_by: "ORGANIZER", owed_amount: 3000, reason: "Motiv" },
+    ];
+    const list = async (input: object) => {
+      const { ctx } = cancellationFixture(role, { camps }, rows);
+      return JSON.parse((await runTool(listTool, listTool.input.parse(input), ctx)).content[0].text).cancellations;
+    };
+    assertEquals(await list({}), expected);
+    assertEquals(await list({ campId: ownCamp[role] }), expected);
+    assertEquals(await list({ campId: otherId }), []);
+  });
+}
+
+Deno.test("cancellations: a refund confirmation calls one RPC and a server denial is an error", async () => {
+  const refund = allTools.find((entry) => entry.name === "confirm_camp_refund")!;
+  assertEquals(refund.kind, "destructive");
+  const args = refund.input.parse({ refundId: paymentId });
+  const { ctx, calls } = fixture("COACH");
+  assert(!(await runTool(refund, args, ctx)).isError);
+  assertEquals(calls, [{ name: "confirm_camp_refund", args: { p_refund_id: paymentId } }]);
+  assert((await runTool(refund, args, fixture("CLUB", true).ctx)).isError);
+});
