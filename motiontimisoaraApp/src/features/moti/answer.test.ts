@@ -168,3 +168,50 @@ describe('acting as club', () => {
     ])
   })
 })
+
+describe.each([coach, club])('Web notifications for $role', (context) => {
+  test.each([
+    ['Unde văd notificările?', 'notifications'],
+    ['Unde găsesc lista de notificări?', 'notifications'],
+    ['Ce înseamnă clopoțelul?', 'notifications'],
+    ['Cum marchez o notificare ca citită?', 'notifications'],
+    ['Cum marchez toate notificările ca citite?', 'notifications'],
+    ['Cum marchez toate notificările ca citite în browser?', 'notifications'],
+    ['În browser cum marchez o notificare ca citită?', 'notifications'],
+    ['Cum citesc notificările în browser?', 'notifications'],
+    ['Unde văd istoricul notificărilor în browser?', 'notifications'],
+    ['Cum văd toate notificările în browser?', 'notifications'],
+    ['Unde găsesc lista notificărilor în browser?', 'notifications'],
+    ['Unde văd setările de notificare în browser?', 'browser-alerts'],
+    ['Cum opresc toate notificările în browser?', 'browser-alerts'],
+    ['Cum opresc alertele din browser?', 'browser-alerts'],
+    ['Marchează toate ca citite', 'notifications'],
+    ['Cum activez alertele în browser?', 'browser-alerts'],
+    ['Cum dezactivez notificările?', 'browser-alerts'],
+    ['Serviciul de alerte este oprit, mai văd istoricul?', 'browser-alerts'],
+    ['Cum marchez prezența la o ședință?', 'attendance-mark'],
+    ['Cum marchez un copil absent?', 'attendance-mark'],
+  ])('%s works with the service off', async (question, key) => {
+    const ask = vi.fn().mockResolvedValue({ status: 'unavailable' })
+    const answer = await answerWith(question, context, ask)
+    expect(ids(answer)).toEqual([context.role.toLowerCase() + '.' + key])
+    expect(ask).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    'Cum opresc accesul asistentului la notificări?',
+    'Cum dau asistentului acces la notificări?',
+    'Cum retrag accesul asistentului la notificări în browser?',
+  ])('%s never opens the personal inbox or browser settings', async (question) => {
+    const ask = vi.fn().mockResolvedValue({ status: 'unavailable' })
+    const answer = await answerWith(question, context, ask)
+    const portal = context.role.toLowerCase()
+    expect(ids(answer)).not.toContain(portal + '.browser-alerts')
+    expect(ids(answer)).not.toContain(portal + '.notifications')
+    expect(ask).not.toHaveBeenCalled()
+  })
+
+  test('browser guides stay off native', () => {
+    expect(visibleGuides(context.role, 'native').some((g) => g.category === 'Notificări')).toBe(false)
+  })
+})

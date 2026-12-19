@@ -40,6 +40,7 @@ export const MOTI_CATEGORIES = [
   "Plăți",
   "Anunțuri",
   "Profil",
+  "Notificări",
 ] as const;
 
 export type MotiCategory = (typeof MOTI_CATEGORIES)[number];

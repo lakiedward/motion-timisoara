@@ -655,3 +655,21 @@ Deno.test("camp directions name Participanți and keep both search phrases in bo
     }
   }
 });
+
+Deno.test("web notifications keep history separate from optional browser alerts", () => {
+  for (const role of ["COACH", "CLUB"] as const) {
+    const guides = guidesForRole(role);
+    const inbox = guides.find((g) => g.id === role.toLowerCase() + ".notifications");
+    const alerts = guides.find((g) => g.id === role.toLowerCase() + ".browser-alerts");
+    assert(inbox && alerts);
+    assertEquals(inbox.platforms, ["web"]);
+    assertEquals(alerts.platforms, ["web"]);
+    assert(inbox.answer.includes("30 de zile"));
+    assert(inbox.steps.join(" ").includes("Marchează ca citită"));
+    assert(inbox.steps.join(" ").includes("Marchează toate ca citite"));
+    assert(alerts.answer.includes("Dacă activarea nu e disponibilă"));
+    for (const label of ["Configurează alertele", "Activează alertele", "Dezactivează notificările"]) {
+      assert(alerts.steps.some((step) => step.includes(label)));
+    }
+  }
+});
