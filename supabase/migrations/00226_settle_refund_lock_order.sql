@@ -25,7 +25,7 @@ BEGIN
     PERFORM 1 FROM public.enrollments enrollment
         JOIN public.payments payment ON payment.enrollment_id = enrollment.id
         JOIN public.payment_refunds refund ON refund.payment_id = payment.id
-        WHERE refund.id = p_refund_id FOR UPDATE OF enrollment;
+        WHERE refund.id = p_refund_id AND refund.cancel_enrollment FOR UPDATE OF enrollment;
     PERFORM 1 FROM public.payments payment
         JOIN public.payment_refunds refund ON refund.payment_id = payment.id
         WHERE refund.id = p_refund_id FOR UPDATE OF payment;
