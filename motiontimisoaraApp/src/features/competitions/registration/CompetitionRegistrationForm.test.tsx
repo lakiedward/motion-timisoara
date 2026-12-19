@@ -7,12 +7,14 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 import { CompetitionRegistrationForm } from './CompetitionRegistrationForm'
 import { getMyChildren } from '@/api/account'
+import { EnrollmentRequestError } from '@/api/checkout'
 import {
   createCompetitionRegistration,
   validateCompetitionRegistration,
 } from '@/api/competition/competition-registration'
 import type { PublicCompetition } from '@/api/competition/competitions'
 import type { CompetitionCategory, CompetitionRoute } from '@/api/competition/competition-offers'
+import { TERMS_VERSION } from '@/features/account/checkout/checkout-acceptance'
 
 const authRole = vi.hoisted(() => ({ value: 'PARENT' }))
 const card = vi.hoisted(() => ({ ready: false }))
@@ -172,6 +174,7 @@ test('categoria eligibilă gratuită se înscrie fără card sau cash', async ()
       paymentMethod: 'CARD',
       priceVersions: { 'child-1': 'a'.repeat(64) },
       billingDetails: undefined,
+      acceptance: { termsVersion: TERMS_VERSION },
     }),
   )
   expect(await screen.findByText('Înscrieri salvate')).toBeInTheDocument()
@@ -275,6 +278,7 @@ test('adultul fără copii se înscrie gratuit cu data nașterii introdusă doar
       paymentMethod: 'CARD',
       priceVersions: { self: 'b'.repeat(64) },
       billingDetails: undefined,
+      acceptance: { termsVersion: TERMS_VERSION },
     }),
   )
 })
@@ -399,8 +403,42 @@ test('adultul poate alege numerar înainte de facturare pentru înscrierea cu ta
       paymentMethod: 'CASH',
       priceVersions: { self: 'c'.repeat(64) },
       billingDetails: undefined,
+      acceptance: { termsVersion: TERMS_VERSION },
     }),
   )
+})
+
+test('termenii schimbați cer o nouă confirmare la Detalii', async () => {
+  const user = userEvent.setup()
+  vi.mocked(validateCompetitionRegistration).mockResolvedValue({
+    results: [
+      {
+        participantKey: 'child-1',
+        childId: 'child-1',
+        categoryId: category.id,
+        routeId: category.route_id,
+        name: 'Copil Audit',
+        eligible: true,
+        amount: 5000,
+        currency: 'RON',
+        priceVersion: 'a'.repeat(64),
+      },
+    ],
+    allowCash: true,
+  })
+  vi.mocked(createCompetitionRegistration).mockRejectedValue(
+    new EnrollmentRequestError('Termenii s-au actualizat.', 'TERMS_CHANGED'),
+  )
+  renderRegistration()
+  await pickCategory(user, await screen.findByLabelText('Copil Audit'), category)
+  await goNext(user)
+  await user.click(screen.getByRole('radio', { name: /Cash, la antrenor/ }))
+  await user.click(screen.getByRole('checkbox', { name: /Confirm categoriile/ }))
+  await goNext(user)
+  await user.click(screen.getByRole('button', { name: 'Finalizează' }))
+  expect(await screen.findByRole('checkbox', { name: /Confirm categoriile/ })).not.toBeChecked()
+  expect(toast.error).toHaveBeenCalledWith('Termenii s-au actualizat.')
+  expect(screen.queryByText(/Prețurile s-au schimbat/)).not.toBeInTheDocument()
 })
 
 test('?categorie= preselectează categoria când părintele are un singur copil', async () => {

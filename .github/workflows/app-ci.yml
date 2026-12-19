@@ -102,6 +102,8 @@ on:
       - 'supabase/tests/*parent-entrance-checkin*'
       - 'supabase/migrations/00102_checkout_acceptances.sql'
       - 'supabase/tests/*checkout-acceptances*'
+      - 'supabase/migrations/00232_competition_acceptance.sql'
+      - 'supabase/tests/competition-acceptance/**'
       - 'supabase/migrations/00147_course_session_renewal.sql'
       - 'supabase/tests/*course-session-renewal*'
       - 'supabase/migrations/00149_course_package_checkout.sql'
@@ -344,6 +346,9 @@ jobs:
       - name: Verify checkout acceptance log
         shell: pwsh
         run: ./supabase/tests/run-checkout-acceptances.ps1
+      - name: Verify competition registration acceptance
+        shell: pwsh
+        run: ./supabase/tests/competition-acceptance/run.ps1
       - name: Verify course session renewal
         shell: pwsh
         run: ./supabase/tests/run-course-session-renewal.ps1

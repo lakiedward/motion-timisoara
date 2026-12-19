@@ -7,6 +7,7 @@ import {
 import { createCompetitionRegistrationHandler } from "./create-competition-registration/handler.ts";
 import { validateCompetitionRegistrationHandler } from "./validate-competition-registration/handler.ts";
 import { withCors } from "./_shared/cors.ts";
+import { TERMS_SHA256, TERMS_VERSION } from "./_shared/terms-version.ts";
 
 type Row = Record<string, unknown>;
 
@@ -229,6 +230,7 @@ Deno.test(
         ...selfSelection,
         paymentMethod: "CARD",
         priceVersions: { self: quote.results[0].priceVersion },
+        acceptance: { termsVersion: TERMS_VERSION },
       }),
     );
     equal(response.status, 200);
@@ -326,12 +328,18 @@ Deno.test(
         ...context.selection,
         paymentMethod: "CARD",
         priceVersions: { child: quote.results[0].priceVersion },
+        acceptance: { termsVersion: TERMS_VERSION },
       }),
     );
     equal(response.status, 200);
     equal((await response.json()).enrollmentIds, ["enrollment"]);
     equal(context.rpcCalls.length, 1);
-    equal(context.rpcCalls[0].name, "save_competition_registration");
+    equal(context.rpcCalls[0].name, "save_competition_registration_with_acceptance");
+    equal(context.rpcCalls[0].args.p_acceptance, {
+      termsVersion: TERMS_VERSION,
+      termsSha256: TERMS_SHA256,
+      clientTermsVersion: TERMS_VERSION,
+    });
     equal(context.rpcCalls[0].args.p_parent_id, "parent");
     equal(context.rpcCalls[0].args.p_method, "CARD");
     const saved = (context.rpcCalls[0].args.p_quotes as Row[])[0];
@@ -358,6 +366,7 @@ Deno.test(
         ...context.selection,
         paymentMethod: "CASH",
         priceVersions: { child: quote.results[0].priceVersion },
+        acceptance: { termsVersion: TERMS_VERSION },
       }),
     );
     equal(response.status, 200);
@@ -378,6 +387,7 @@ Deno.test(
         ...context.selection,
         paymentMethod: "CARD",
         priceVersions: { child: "stale" },
+        acceptance: { termsVersion: TERMS_VERSION },
       }),
     );
     equal(stale.status, 409);
@@ -393,6 +403,7 @@ Deno.test(
         ...context.selection,
         paymentMethod: "CASH",
         priceVersions: { child: quote.results[0].priceVersion },
+        acceptance: { termsVersion: TERMS_VERSION },
       }),
     );
     equal(cash.status, 409);
@@ -426,6 +437,7 @@ Deno.test(
         ...context.selection,
         paymentMethod: "CARD",
         priceVersions: { child: quote.results[0].priceVersion },
+        acceptance: { termsVersion: TERMS_VERSION },
       }),
     );
     equal(response.status, 409);
@@ -476,6 +488,7 @@ Deno.test(
         ...context.selection,
         paymentMethod: "CARD",
         priceVersions: {},
+        acceptance: { termsVersion: TERMS_VERSION },
       }),
     );
     equal(response.status, 409);
@@ -596,5 +609,33 @@ Deno.test(
       p_kind: "COMPETITION",
       p_entity_id: "competition",
     });
+  },
+);
+
+Deno.test(
+  "a registration without the version of the accepted terms is not saved",
+  async () => {
+    const context = fixture();
+    const quote = await quoteCompetitionRegistration(
+      context.db,
+      "parent",
+      "competition",
+      context.selection.selections,
+    );
+    for (const acceptance of [undefined, null, {}, { termsVersion: "1.0" }]) {
+      const response = await withCors(
+        createCompetitionRegistrationHandler(context.services),
+      )(
+        context.request({
+          ...context.selection,
+          paymentMethod: "CARD",
+          priceVersions: { child: quote.results[0].priceVersion },
+          acceptance,
+        }),
+      );
+      equal(response.status, 409);
+      equal((await response.json()).code, "TERMS_CHANGED");
+    }
+    equal(context.rpcCalls.length, 0);
   },
 );

@@ -44,13 +44,7 @@ export async function rulesFingerprint(file: string | null, text: string | null)
   return "none";
 }
 
-export async function buildCheckoutAcceptance(
-  db: SupabaseClient,
-  kind: string,
-  entityId: string,
-  client: ClientAcceptance | undefined,
-  currentTermsOnly = false,
-): Promise<CheckoutAcceptance> {
+export function acceptedTerms(client: ClientAcceptance | undefined, currentTermsOnly = false) {
   const termsVersion = typeof client?.termsVersion === "string" ? client.termsVersion : "";
   const termsSha256 = ACCEPTED_TERMS.get(termsVersion);
   if (!termsSha256 || (currentTermsOnly && termsVersion !== TERMS_VERSION)) {
@@ -59,6 +53,17 @@ export async function buildCheckoutAcceptance(
       code: "TERMS_CHANGED",
     }, 409);
   }
+  return { termsVersion, termsSha256, clientTermsVersion: termsVersion };
+}
+
+export async function buildCheckoutAcceptance(
+  db: SupabaseClient,
+  kind: string,
+  entityId: string,
+  client: ClientAcceptance | undefined,
+  currentTermsOnly = false,
+): Promise<CheckoutAcceptance> {
+  const terms = acceptedTerms(client, currentTermsOnly);
 
   const source = RULES[kind];
   const columns = source.text ? "rules, rules_file_storage_path, rules_file_name" : "rules_file_storage_path, rules_file_name";
@@ -88,9 +93,7 @@ export async function buildCheckoutAcceptance(
   }
 
   return {
-    termsVersion,
-    termsSha256,
-    clientTermsVersion: termsVersion,
+    ...terms,
     rulesSource: path ? "FILE" : text ? "TEXT" : null,
     rulesFilePath: path,
     rulesFileName: path ? row.rules_file_name : null,
