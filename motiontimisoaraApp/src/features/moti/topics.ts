@@ -70,6 +70,18 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
     return notice('Motion nu oferă apeluri video în aplicație.')
   }
   const assistant = /\b(asistent\w*|mcp)\b/.test(q)
+  const teamAssistant =
+    assistant &&
+    /\b(echip\w*|tab[ae]r\w*|curs\w*|grup\w*|antrenor\w*)\b/.test(q) &&
+    /\b(elimin\w*|sterg\w*|scot|retrag\w*|deconect\w*)\b/.test(q) &&
+    !/\b(ai|mcp|conectat\w*|notificar\w*)\b/.test(q)
+  const unsupportedAssistantTask =
+    assistant &&
+    (/\b(conectez|conectam|conectare\w*|conecta)\b/.test(q) ||
+      (/\b(trimit\w*|expediez|scriu|(dau|fac) o (notificare|alerta))\b/.test(q) &&
+        /\b(notificar\w*|alert(a|e))\b/.test(q) &&
+        !/\b(parint\w*|famili\w*|cursant\w*)\b/.test(q)))
+  if (teamAssistant || unsupportedAssistantTask) return { kind: 'none' }
   const revokeAccountAccess =
     /\b(retrag\w*|revoc\w*|opresc)\b/.test(q) && /\bacces(ul)?\b/.test(q) && /\bla cont(ul)?\b/.test(q)
   if (

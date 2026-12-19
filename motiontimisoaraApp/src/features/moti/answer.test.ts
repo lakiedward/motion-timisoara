@@ -280,6 +280,9 @@ describe.each([coach, club])('Notification words in other questions for $role', 
     ['Cum marchez notificarea despre plată ca citită?', 'notifications'],
     ['Cum opresc alertele despre plăți?', 'browser-alerts'],
     ['Cum fac să nu mai primesc notificări?', 'browser-alerts'],
+    ['Asistentul nu a venit la curs, cum îl trec absent?', 'attendance-mark'],
+    ['Cum deconectez asistentul AI al antrenorului?', 'assistant-disconnect'],
+    ['Cum dau asistentului acces la notificările de la curs?', 'assistant-inbox-access'],
   ])('%s opens %s', async (question, key) => {
     expect(ids(await answerWith(question, context, off()))).toEqual([
       context.role.toLowerCase() + '.' + key,
@@ -298,6 +301,11 @@ describe.each([coach, club])('Notification words in other questions for $role', 
     'Unde văd alertele medicale ale copiilor?',
     'De ce nu au primit părinții notificarea?',
     'Cum activez notificările pentru părinți?',
+    'Cum elimin un asistent din echipa taberei?',
+    'Cum scot asistentul de antrenor de la curs?',
+    'Cum trimit o notificare unui asistent?',
+    'Cum dau o notificare asistentului?',
+    'Cum conectez un asistent AI?',
   ])('%s says there is no guide', async (question) => {
     expect((await answerWith(question, context, off())).kind).toBe('none')
   })
