@@ -25,7 +25,7 @@ try {
     }
     Invoke-TestDocker @('exec', $containerName, 'sh', '-c', 'sed -i "s/\r$//" /tmp/migrations/*.sql /tmp/replay.sh')
     Invoke-TestDocker @('exec', $containerName, 'sh', '/tmp/replay.sh', $database, '99999')
-    foreach ($file in @('setup.sql','refund.sql','refund.sh')) {
+    foreach ($file in @('setup.sql','refund.sql','deposit-only.sql','deposit-list.sql','refund.sh')) {
         Invoke-TestDocker @('cp', (Join-Path $PSScriptRoot $file), "${containerName}:/tmp/$file")
     }
     Invoke-TestDocker @('exec', $containerName, 'sed', '-i', 's/\r$//', '/tmp/refund.sh')
