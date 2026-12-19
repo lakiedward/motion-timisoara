@@ -34,6 +34,9 @@ DELETE FROM public.payments WHERE id = public.test_id(406);
 DO $$ BEGIN
     ASSERT (SELECT payment_id IS NULL AND payer_snapshot IS NULL AND description_snapshot = 'COURSE' AND amount = 1000
         FROM public.payment_refunds WHERE id = public.test_id(606));
+    UPDATE public.profiles SET deleted_at = now() WHERE id = public.test_id(20);
+    ASSERT (SELECT bool_and(admin_name IS NULL) AND count(*) FILTER (WHERE admin_user_id = public.test_id(20)) > 0
+        FROM public.payment_refunds), 'The name of a deleted organizer stays';
     ASSERT NOT has_function_privilege('authenticated', 'private.refund_snapshot_names()', 'EXECUTE');
     ASSERT NOT has_function_privilege('authenticated', 'private.clear_deleted_account_refund_names()', 'EXECUTE');
 END $$;

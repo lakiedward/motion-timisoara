@@ -50,6 +50,7 @@ BEGIN
         LEFT JOIN public.children child ON child.id = enrollment.child_id
         WHERE refund.payment_id = payment.id
           AND NEW.id IN (child.parent_id, enrollment.adult_profile_id);
+    UPDATE public.payment_refunds SET admin_name = NULL WHERE admin_user_id = NEW.id AND admin_name IS NOT NULL;
     RETURN NULL;
 END;
 $$;
@@ -73,3 +74,6 @@ UPDATE public.payment_refunds refund SET payer_snapshot = left(payment.billing_n
     LEFT JOIN public.children child ON child.id = enrollment.child_id
     JOIN public.profiles account ON account.id = coalesce(child.parent_id, enrollment.adult_profile_id)
     WHERE refund.payment_id = payment.id AND account.deleted_at IS NOT NULL;
+UPDATE public.payment_refunds refund SET admin_name = NULL
+    FROM public.profiles account
+    WHERE refund.admin_user_id = account.id AND account.deleted_at IS NOT NULL;
