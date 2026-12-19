@@ -77,7 +77,7 @@ const giveUp =
   /\b(?:renunt\w*|las-o\s+balta|nu\s+mai\s+vreau|anul(?:eaza|am))\b/;
 const keepGoing = /\bnu\s+(?:mai\s+)?(?:anul|renun)|\bnu[- ](?:mi |o |l )?anul/;
 
-export function createStrictLunaPlan(send: Send, known?: Kind) {
+export function createStrictLunaPlan(send: Send | null, known?: Kind) {
   return createOfflineLunaPlan(async ({ message, tool, fields }) => {
     const { text, restore } = outgoing(message, false, true);
     const plain = fold(message);
@@ -108,7 +108,7 @@ export function createStrictLunaPlan(send: Send, known?: Kind) {
     if (giveUp.test(plain) && !keepGoing.test(plain) && !left.length) {
       return { kind: "cancel" };
     }
-    if (!kind || left.length) {
+    if (send && (!kind || left.length)) {
       const body: LunaRequest = {
         ...structuredClone(contract),
         instructions,

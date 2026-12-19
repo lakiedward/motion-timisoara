@@ -213,9 +213,9 @@ export function stopReason(
 }
 
 const personal =
-  "Nu am trimis mesajul, pentru că pare să conțină date personale. Scoate numele, contactele și datele de sănătate, apoi încearcă din nou.";
+  "Mesajul pare să conțină date personale, așa că nu l-am folosit. Scoate numele, contactele și datele de sănătate sau deschide formularul gol.";
 export const stopReply: Record<StopReason, string> = {
   person: personal,
   name: personal,
-  pasted: "Nu am trimis textul. Scrie pe scurt ce ofertă vrei.",
+  pasted: "Mesajul e prea lung sau pare copiat. Scrie pe scurt ce ofertă vrei.",
 };

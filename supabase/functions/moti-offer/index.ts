@@ -21,6 +21,7 @@ const handler = createOfferHandler({
   },
   config: () => ({
     enabled: Deno.env.get("MOTI_OFFER_ENABLED") === "true",
+    model: Deno.env.get("MOTI_OFFER_MODEL_ENABLED") === "true",
     apiKey: Deno.env.get("MOTI_OPENAI_API_KEY") ?? "",
     baseUrl: Deno.env.get("MOTI_OPENAI_BASE_URL") ||
       "https://api.openai.com/v1",

@@ -105,6 +105,18 @@ for (const role of ["CLUB", "COACH"]) {
     });
   });
 
+  Deno.test(role + " half of a title is not accepted", async () => {
+    for (
+      const message of [
+        "Activitatea Duminica în mișcare, la Parcul Central",
+        "Activitate, Zbrancovia cu noi, vineri",
+      ]
+    ) {
+      const { args } = await run(message, offer({ name: "[T1]" }), "activity");
+      eq(args?.name, undefined, message);
+    }
+  });
+
   Deno.test(role + " a rejected or alternative day stays empty", async () => {
     for (
       const [text, day] of [

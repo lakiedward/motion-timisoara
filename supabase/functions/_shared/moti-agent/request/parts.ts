@@ -199,7 +199,8 @@ export function localParts(
 }
 
 export const isTitle = (value: string) =>
-  /\p{Lu}/u.test(value) && !generic.test(fold(value)) && !isTown(value) &&
+  /\p{Lu}/u.test(value) && !!cleanName(value, true) &&
+  !generic.test(fold(value)) && !isTown(value) &&
   !isVenue.test(fold(value));
 
 export function modelName(text: string, value: string) {
@@ -209,7 +210,11 @@ export function modelName(text: string, value: string) {
     `^(?:.*\\b)?${offer}\\s+(?:nou[a]?\\s*:?\\s*)?(?=${mark})`,
   ).exec(fold(value));
   const name = lead ? value.slice(lead[0].length) : value;
-  return person.test(fold(text.slice(0, text.indexOf(name)))) ||
+  const from = text.indexOf(name);
+  return person.test(fold(text.slice(0, from))) ||
+      /^\s+(?:din|de|pentru|cu|in|si)\s/.test(
+        fold(text.slice(from + name.length)),
+      ) ||
       /^[^\[]*[,;]/.test(name)
     ? undefined
     : name;

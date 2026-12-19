@@ -35,7 +35,7 @@ export type OfferDeps =
     | "log"
     | "timeoutMs"
   >
-  & { config(): MotiConfig };
+  & { config(): MotiConfig & { model: boolean } };
 
 type Reason = "off" | "limit" | "failed";
 const replies: Record<Reason, string> = {
@@ -186,19 +186,23 @@ export function createOfferHandler(deps: OfferDeps) {
       });
     };
     const config = deps.config();
-    if (!config.enabled || !config.apiKey) return unavailable("off");
-    if (stoppedByOverrun) return unavailable("limit");
+    if (!config.enabled || config.model && !config.apiKey) {
+      return unavailable("off");
+    }
+    if (config.model && stoppedByOverrun) return unavailable("limit");
 
     let reason: Reason | undefined;
     const answer = await prepareOffer(
       input.message,
       role,
       input.draft,
-      async (body) => {
-        const result = await ask(userId, config, body);
-        if ("value" in result) return result.value;
-        reason = result.reason;
-      },
+      config.model
+        ? async (body) => {
+          const result = await ask(userId, config, body);
+          if ("value" in result) return result.value;
+          reason = result.reason;
+        }
+        : null,
     );
     if (reason) return unavailable(reason);
     deps.log({ event: "moti_offer", outcome: answer.status, role });

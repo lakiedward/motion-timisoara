@@ -44,7 +44,12 @@ function setup(
     authenticate: () => Promise.resolve("user-1"),
     activeRole: () => Promise.resolve("COACH"),
     ownsClub: () => Promise.resolve(false),
-    config: () => ({ enabled: true, apiKey: "key", baseUrl: "http://ai/v1" }),
+    config: () => ({
+      enabled: true,
+      model: true,
+      apiKey: "key",
+      baseUrl: "http://ai/v1",
+    }),
     reserve: (...args) => {
       money.push(["reserve", ...args]);
       return Promise.resolve(granted);
@@ -97,7 +102,8 @@ Deno.test("a message with numbers fills everything except the numbers", async ()
       location: "Bazinul Dacia",
       weekday: 1,
     },
-    note: "Prețul, locurile și orele se completează în formular.",
+    note:
+      "Am completat: numele, locul și ziua. Verifică-le și adaugă restul în formular.",
   });
   eq([s.sent, s.money], [[], []]);
 });
@@ -170,6 +176,73 @@ Deno.test("a correction changes only its own field", async () => {
   ok(!/Delfinii|Sala Mare|Text ales/.test(all));
 });
 
+Deno.test("without the model nothing leaves and nothing is spent", async () => {
+  const config = () => ({
+    enabled: true,
+    model: false,
+    apiKey: "",
+    baseUrl: "http://ai",
+  });
+  const never = (): never => {
+    throw Error("called");
+  };
+  const cases: [string, string, Row | undefined][] = [
+    ["Cursul Delfinii la Bazinul Dacia, luni la 17", "proposal", {
+      kind: "course",
+      name: "Delfinii",
+      location: "Bazinul Dacia",
+      weekday: 1,
+    }],
+    [vague, "proposal", { kind: "course", weekday: 1 }],
+    ["Curs de înot, Zbrancovia", "clarify", { kind: "course" }],
+    ["Zbrancovia, luni", "clarify", undefined],
+    ["Curs cu maria", "stopped", { kind: "course" }],
+    ["Renunț", "cancelled", undefined],
+  ];
+  for (const as of [{}, { as: "club" }]) {
+    for (const [message, status, draft] of cases) {
+      const s = setup(never, {
+        config,
+        ownsClub: () => Promise.resolve(true),
+        reserve: never,
+        settle: never,
+        keep: never,
+        stopMonth: never,
+      });
+      const { body } = await s.ask(message, as);
+      eq([body.status, body.draft], [status, draft], message);
+      eq([s.sent, s.money], [[], []], message);
+      ok(!JSON.stringify(s.logs).includes("Zbrancovia"));
+    }
+  }
+});
+
+Deno.test("answers say plainly what was filled", async () => {
+  const say = async (message: string, extra: Row = {}) => {
+    const { body } = await setup(() => reply(offer())).ask(message, extra);
+    return body.note ?? body.reply;
+  };
+  eq(
+    await say("Curs luni"),
+    "Am completat: ziua. Verific-o și adaugă restul în formular.",
+  );
+  eq(
+    await say("Pune joi la Sala Mare", {
+      draft: { kind: "course", name: "Delfinii" },
+    }),
+    "Am completat: locul și ziua. Verifică-le și adaugă restul în formular.",
+  );
+  eq(
+    await say("Curs"),
+    "Nu am înțeles detaliile. Deschide formularul și completează-le acolo.",
+  );
+  eq(
+    await say("luni"),
+    "Ce vrei să adaugi: un curs, o activitate sau o tabără?",
+  );
+  ok(String(await say("Curs cu maria")).includes("nu l-am folosit"));
+});
+
 Deno.test("local answers never reserve and never leave", async () => {
   for (
     const [message, status] of [
@@ -233,8 +306,8 @@ Deno.test("personal data next to numbers never leaves", async () => {
 Deno.test("off, limits, refusals and silence give a clear answer", async () => {
   for (
     const config of [
-      { enabled: false, apiKey: "key", baseUrl: "http://ai" },
-      { enabled: true, apiKey: "", baseUrl: "http://ai" },
+      { enabled: false, model: true, apiKey: "key", baseUrl: "http://ai" },
+      { enabled: true, model: true, apiKey: "", baseUrl: "http://ai" },
     ]
   ) {
     const s = setup(undefined, { config: () => config });
@@ -364,6 +437,7 @@ Deno.test("the function only checks the account and the budget", async () => {
   eq([...source.matchAll(/\.from\("(\w+)"/g)].map((m) => m[1]), ["clubs"]);
   ok(!/\.(?:insert|update|upsert|delete)\(/.test(source));
   ok(source.includes('Deno.env.get("MOTI_OFFER_ENABLED") === "true"'));
+  ok(source.includes('Deno.env.get("MOTI_OFFER_MODEL_ENABLED") === "true"'));
   ok(!source.includes("MOTI_AI_ENABLED"));
   const guide = await Deno.readTextFile(
     new URL("../moti-guide/index.ts", import.meta.url),

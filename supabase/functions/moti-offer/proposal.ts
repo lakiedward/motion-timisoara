@@ -23,7 +23,6 @@ import {
 } from "../_shared/moti-agent/request/text.ts";
 import {
   mentionsAnyDay,
-  severalDays,
   weekdayNumber,
 } from "../_shared/moti-agent/request/weekday.ts";
 
@@ -134,22 +133,31 @@ const changesExisting = (message: string) => {
 };
 
 const numbersNote = "Prețul, locurile și orele se completează în formular.";
-const daysNote = "Zilele se aleg în formular.";
-const placeNote = "Locația se alege în formular.";
 const onlyNumbers = (message: string) =>
   formOnly(message) && !namedKind(message) && !described(message) &&
   !titled(message) && !mentionsAnyDay(blanked(message)) &&
   !/\[T\d+\]/.test(outgoing(message, false, true).text);
 
-const choose = "Spune dacă vrei un curs, o activitate sau o tabără.";
-const more: Record<OfferKind, string> = {
-  course:
-    "Poți scrie numele cursului, locația și ziua. Sau deschide formularul și completează acolo.",
-  activity:
-    "Poți scrie numele activității și locația. Sau deschide formularul și completează acolo.",
-  camp:
-    "Poți scrie numele taberei și locația. Sau deschide formularul și completează acolo.",
-};
+const choose = "Ce vrei să adaugi: un curs, o activitate sau o tabără?";
+const unread =
+  "Nu am înțeles detaliile. Deschide formularul și completează-le acolo.";
+const labels = {
+  name: ["numele", "Verifică-l"],
+  description: ["descrierea", "Verific-o"],
+  location: ["locul", "Verifică-l"],
+  weekday: ["ziua", "Verific-o"],
+} as const;
+function filledNote(draft: OfferDraft, previous?: OfferDraft) {
+  const keys = (Object.keys(labels) as (keyof typeof labels)[]).filter((key) =>
+    draft[key] !== undefined && draft[key] !== previous?.[key]
+  );
+  if (!keys.length) return;
+  const names = keys.map((key) => labels[key][0]);
+  const last = names.pop();
+  const listed = names.length ? `${names.join(", ")} și ${last}` : last;
+  const check = keys.length > 1 ? "Verifică-le" : labels[keys[0]][1];
+  return `Am completat: ${listed}. ${check} și adaugă restul în formular.`;
+}
 const join = (...parts: (string | undefined)[]) =>
   parts.filter(Boolean).join(" ");
 
@@ -157,18 +165,12 @@ export async function prepareOffer(
   source: string,
   role: "CLUB" | "COACH",
   previous: OfferDraft | undefined,
-  send: Send,
+  send: Send | null,
 ): Promise<OfferAnswer> {
   const guess = namedKind(source);
   const kept = previous ?? (guess ? { kind: guess } : undefined);
   const shown = kept ? { draft: kept } : {};
   const request = offerRequest(source);
-  const numbers = formOnly(request.message) || formOnly(request.typed);
-  const hints = join(
-    request.note,
-    numbers ? numbersNote : undefined,
-    severalDays(request.message) ? daysNote : undefined,
-  );
   if (looksSensitive(source)) {
     return { status: "stopped", ...shown, reply: stopReply.person };
   }
@@ -199,7 +201,7 @@ export async function prepareOffer(
     return {
       status: "clarify",
       ...shown,
-      reply: join(hints, kept ? more[kept.kind] : choose),
+      reply: kept ? unread : choose,
     };
   }
   const plan: Plan = await createStrictLunaPlan(send, guess)(
@@ -217,7 +219,7 @@ export async function prepareOffer(
     return {
       status: "clarify",
       ...shown,
-      reply: join(hints, kept ? more[kept.kind] : choose),
+      reply: kept ? unread : choose,
     };
   }
   const draft = fromPlan(plan.draft);
@@ -243,10 +245,6 @@ export async function prepareOffer(
   const changed = draft.description !== previous?.description
     ? descriptionNote(draft.description ?? "")
     : [];
-  const note = join(
-    hints,
-    dropped.location ? placeNote : undefined,
-    ...changed,
-  );
-  return { status: "proposal", draft, ...(note ? { note } : {}) };
+  const note = join(filledNote(draft, previous) ?? unread, ...changed);
+  return { status: "proposal", draft, note };
 }

@@ -27,9 +27,6 @@ function daysIn(message: string) {
     }))
   );
 }
-export const severalDays = (message: string) =>
-  new Set(daysIn(message).filter((d) => d.kept).map((d) => d.name)).size > 1;
-
 export function chosenDay(message: string, day: string, creating: boolean) {
   const found = daysIn(message);
   const days = new Set(found.map((d) => d.name));
