@@ -143,17 +143,48 @@ test('a server refusal becomes a Romanian error', async () => {
   await expect(getAdminAuditLog()).rejects.toThrow('Nu am putut încărca jurnalul.')
 })
 
-test.each(['payment.deposit', 'payment.balance'])('keeps %s distinct from refunds', async (action) => {
-  const details = { amount: 12550, currency: 'RON', method: 'CASH' }
+test.each(['payment.deposit', 'payment.balance'])(
+  'keeps %s distinct from refunds',
+  async (action) => {
+    const details = { amount: 12550, currency: 'RON', method: 'CASH' }
+    rpc.mockResolvedValue({
+      data: [details, { ...details, amount: -1 }, null].map((value) => ({
+        action,
+        entity_type: 'payments',
+        details: value,
+      })),
+      error: null,
+    })
+    const [valid, invalid, missing] = await getAdminAuditLog()
+    expect(valid.installment).toEqual(details)
+    expect(valid.refund).toBeUndefined()
+    expect(invalid.installment).toBeUndefined()
+    expect(missing.installment).toBeUndefined()
+  },
+)
+
+test('reads who withdrew from a camp and ignores incomplete details', async () => {
+  const row = {
+    id: 'log-1',
+    created_at: '2026-12-19T10:00:00Z',
+    action: 'enrollment.cancel',
+    entity_type: 'enrollments',
+    entity_id: 'e1',
+    source: 'admin',
+  }
   rpc.mockResolvedValue({
-    data: [details, { ...details, amount: -1 }, null].map((value) => ({
-      action, entity_type: 'payments', details: value,
-    })),
+    data: [
+      { ...row, details: { withdrawn_by: 'ORGANIZER', owed: 3000, undecided: 0, currency: 'RON' } },
+      { ...row, details: { withdrawn_by: 'ORGANIZER' } },
+    ],
     error: null,
   })
-  const [valid, invalid, missing] = await getAdminAuditLog()
-  expect(valid.installment).toEqual(details)
-  expect(valid.refund).toBeUndefined()
-  expect(invalid.installment).toBeUndefined()
-  expect(missing.installment).toBeUndefined()
+  const rows = await getAdminAuditLog()
+  expect(rows[0].cancellation).toEqual({
+    withdrawnBy: 'ORGANIZER',
+    owed: 3000,
+    undecided: 0,
+    currency: 'RON',
+  })
+  expect(rows[1].cancellation).toBeUndefined()
 })
