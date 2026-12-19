@@ -128,6 +128,10 @@ on:
       - 'supabase/tests/*admin-payments-refunds*'
       - 'supabase/migrations/00106_parent_account_deletion.sql'
       - 'supabase/tests/*parent-account-deletion*'
+      - 'supabase/migrations/00218_child_delete_history_guard.sql'
+      - 'supabase/tests/child-delete-history/**'
+      - 'supabase/migrations/00221_profile_protected_fields.sql'
+      - 'supabase/tests/profile-protected-fields/**'
       - 'supabase/migrations/00107_subscriptions.sql'
       - 'supabase/tests/*subscriptions*'
       - 'supabase/migrations/00116_subscription_access_rules.sql'
@@ -145,13 +149,21 @@ on:
       - 'supabase/functions/_shared/acting-as.ts'
       - 'supabase/tests/club-owned-by-coach/**'
       - 'supabase/migrations/00173_camp_course_feedback.sql'
+      - 'supabase/migrations/00208_attendance_operations_retention.sql'
+      - 'supabase/tests/attendance-operations-retention/**'
+      - 'supabase/migrations/00207_feedback_parent_name_private.sql'
       - 'supabase/tests/camp-course-feedback/**'
       - 'supabase/migrations/00188_child_health_consent.sql'
       - 'supabase/migrations/00194_notification_events.sql'
       - 'supabase/migrations/00195_notification_web.sql'
       - 'supabase/migrations/00196_notification_objection.sql'
       - 'supabase/migrations/00197_web_push_gate.sql'
+      - 'supabase/migrations/00198_service_history_only.sql'
+      - 'supabase/migrations/00199_mcp_inbox_access.sql'
+      - 'supabase/migrations/00223_notification_lock_order.sql'
       - 'supabase/tests/inbox/**'
+      - 'supabase/releases/notification-history/**'
+      - 'supabase/tests/notification-history-release/**'
       - 'supabase/migrations/00193_notification_inbox.sql'
       - 'supabase/tests/child-health-consent/**'
       - 'supabase/migrations/00189_child_health_reminder.sql'
@@ -361,6 +373,9 @@ jobs:
       - name: Verify admin payment history and refunds
         shell: pwsh
         run: ./supabase/tests/run-admin-payments-refunds.ps1
+      - name: Verify refunds of two-installment camp payments
+        shell: pwsh
+        run: ./supabase/tests/camp-deposit-refund/run.ps1
       - name: Verify admin subscriptions panel
         shell: pwsh
         run: ./supabase/tests/run-admin-subscriptions.ps1
@@ -370,6 +385,13 @@ jobs:
       - name: Verify parent account deletion
         shell: pwsh
         run: ./supabase/tests/run-parent-account-deletion.ps1
+      - name: Verify child deletion keeps money and history
+        shell: pwsh
+        run: ./supabase/tests/child-delete-history/run.ps1
+
+      - name: Verify protected profile fields
+        shell: pwsh
+        run: ./supabase/tests/profile-protected-fields/run.ps1
       - name: Verify subscription schema and access
         shell: pwsh
         run: ./supabase/tests/run-subscriptions.ps1
@@ -391,9 +413,16 @@ jobs:
       - name: Verify parent feedback for camps and courses SQL
         shell: pwsh
         run: ./supabase/tests/camp-course-feedback/run.ps1
+      - name: Verify attendance receipts without names and their 30-day purge
+        shell: pwsh
+        run: ./supabase/tests/attendance-operations-retention/run.ps1
       - name: Verify notification isolation
         shell: pwsh
         run: ./supabase/tests/inbox/run.ps1
+
+      - name: Verify the notification history release package
+        shell: pwsh
+        run: ./supabase/tests/notification-history-release/run.ps1
       - name: Verify the separate consent for children's health data
         shell: pwsh
         run: ./supabase/tests/child-health-consent/run.ps1
