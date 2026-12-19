@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Info } from 'lucide-react'
 import { toast } from 'sonner'
@@ -34,6 +34,7 @@ export type RefundTarget = {
   note: string
   byCard: boolean
   canCancel: boolean
+  organizerSees?: boolean
 }
 
 export function RefundForm({ target, onDone }: { target: RefundTarget; onDone: () => void }) {
@@ -45,6 +46,7 @@ export function RefundForm({ target, onDone }: { target: RefundTarget; onDone: (
   const [cancelEnrollment, setCancelEnrollment] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [touched, setTouched] = useState(false)
+  const sent = useRef(false)
 
   const amount = mode === 'full' ? left : parseRonInput(amountText)
   const amountError =
@@ -72,6 +74,7 @@ export function RefundForm({ target, onDone }: { target: RefundTarget; onDone: (
       onDone()
     },
     onError: (error: Error) => {
+      sent.current = false
       setConfirming(false)
       toast.error(error.message || 'Nu am putut face rambursarea.')
     },
@@ -145,6 +148,7 @@ export function RefundForm({ target, onDone }: { target: RefundTarget; onDone: (
           }
         />
         <p id="refund-reason-hint" className="text-muted-foreground text-xs">
+          {target.organizerSees && 'Organizatorul vede motivul și numele tău. '}
           {REASON_HINT}
         </p>
         {reasonError && (
@@ -186,8 +190,9 @@ export function RefundForm({ target, onDone }: { target: RefundTarget; onDone: (
         confirmLabel="Da, rambursează"
         destructive
         pending={refund.isPending}
-        onConfirm={() =>
-          amount &&
+        onConfirm={() => {
+          if (!amount || sent.current) return
+          sent.current = true
           refund.mutate({
             source: target.source,
             id: target.id,
@@ -195,7 +200,7 @@ export function RefundForm({ target, onDone }: { target: RefundTarget; onDone: (
             reason: reason.trim(),
             cancelEnrollment: canCancel && cancelEnrollment,
           })
-        }
+        }}
       />
     </section>
   )

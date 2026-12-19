@@ -1,7 +1,9 @@
 import { vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+
+import { toast } from 'sonner'
 
 import AdminPaymentsPage from './AdminPaymentsPage'
 import { getAdminPayments, refundPayment, type AdminPayment } from '@/api/payments/admin-payments'
@@ -15,7 +17,7 @@ import {
 import { retainCampDeposit } from '@/api/payments/camp-retention'
 import { adminPayment } from '@/test/admin-payment-fixture'
 import { returnState } from './camp-returns'
-import { refundableAmount, statusLabel } from './payment-history'
+import { paymentsCsv, refundableAmount, statusLabel } from './payment-history'
 
 vi.mock('@/api/payments/admin-payments', () => ({
   ADMIN_PAYMENTS_QUERY_KEY: ['admin-payments'],
@@ -185,7 +187,7 @@ test.each([
   expect(within(sheet).getByText('Alege cine s-a retras.')).toBeInTheDocument()
   expect(within(sheet).getByText('Scrie motivul (minim 3 caractere).')).toBeInTheDocument()
   expect(
-    within(sheet).getByText('Participantul vede motivul. Nu scrie nume sau date medicale.'),
+    within(sheet).getByText(/Participantul vede motivul.*Nu scrie nume sau date medicale\./),
   ).toBeInTheDocument()
 
   await user.click(within(sheet).getByRole('button', { name: label }))
@@ -202,6 +204,53 @@ test.each([
     }),
   )
   expect(getPaymentEnrollmentId).toHaveBeenCalledWith('p1')
+  expect(toast.success).toHaveBeenCalledWith('Înscrierea a fost anulată. De decis: 100,00 lei.')
+})
+
+test('anularea se oprește dacă avansul a fost confirmat între timp', async () => {
+  vi.mocked(getAdminPayments)
+    .mockResolvedValueOnce([deposit({ deposit_paid_at: null, collected_amount: 0 })])
+    .mockResolvedValue([deposit()])
+  const user = renderPage()
+  await user.click(await screen.findByRole('button', { name: /Detalii plată Andreea Popescu/ }))
+  const sheet = await screen.findByRole('dialog')
+  await user.click(within(sheet).getByRole('button', { name: 'Anulează înscrierea' }))
+  await user.click(within(sheet).getByRole('button', { name: 'Organizatorul' }))
+  await user.type(within(sheet).getByLabelText('Motivul anulării'), 'Vreme rea')
+  await user.click(within(sheet).getByRole('button', { name: 'Anulează înscrierea' }))
+  const dialog = await screen.findByRole('alertdialog')
+  expect(dialog).toHaveTextContent('A anulat organizatorul. Nu sunt bani de restituit.')
+  expect(within(dialog).getByRole('button', { name: 'Renunță' })).toBeInTheDocument()
+  await user.click(within(dialog).getByRole('button', { name: 'Da, anulează înscrierea' }))
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(
+      'Situația s-a schimbat între timp. Verifică din nou suma.',
+    ),
+  )
+  expect(cancelCampEnrollment).not.toHaveBeenCalled()
+  expect(await within(sheet).findByText(/100,00 lei, trece la „De restituit”/)).toBeInTheDocument()
+})
+
+test('reținerea se oprește dacă organizatorul a anulat între timp', async () => {
+  vi.mocked(getCampCancellations)
+    .mockResolvedValueOnce([cancellation()])
+    .mockResolvedValue([cancellation({ organizerCancelledAt: '2026-11-08T08:00:00Z' })])
+  const user = renderPage()
+  await user.click(await screen.findByRole('button', { name: 'De restituit 1' }))
+  await user.click(screen.getByRole('button', { name: /^Matei/ }))
+  const sheet = await screen.findByRole('dialog')
+  await user.click(within(sheet).getByRole('button', { name: 'Reține 100,00 lei' }))
+  await user.type(within(sheet).getByLabelText('Motivul reținerii'), 'Conform condițiilor')
+  await user.click(within(sheet).getByRole('button', { name: 'Reține 100,00 lei' }))
+  await user.click(await screen.findByRole('button', { name: 'Da, reține suma' }))
+  await waitFor(() => expect(toast.error).toHaveBeenCalled())
+  expect(retainCampDeposit).not.toHaveBeenCalled()
+  expect(await within(sheet).findByText(/Ulterior a anulat și organizatorul/)).toBeInTheDocument()
+})
+
+test('fișierul CSV arată avansul încasat, ca lista', () => {
+  const row = paymentsCsv([deposit({ enrollment_status: 'CANCELLED', undecided_amount: 0 })])
+  expect(row).toContain(';Cash;100,00;0,00;Sumă reținută;')
 })
 
 test('anularea nu apare la plățile fără avans sau deja anulate', async () => {
@@ -275,7 +324,11 @@ test('decizia pornește de la condițiile acceptate și rambursează o parte', a
   await user.type(within(sheet).getByLabelText('Sumă (lei)'), '80')
   await user.type(within(sheet).getByLabelText('Motiv (apare în istoric)'), 'Conform condițiilor')
   await user.click(within(sheet).getByRole('button', { name: 'Rambursează 80,00 lei' }))
-  await user.click(await screen.findByRole('button', { name: 'Da, rambursează' }))
+  const confirm = await screen.findByRole('button', { name: 'Da, rambursează' })
+  act(() => {
+    confirm.click()
+    confirm.click()
+  })
   await waitFor(() =>
     expect(refundPayment).toHaveBeenCalledWith(
       {
@@ -288,6 +341,7 @@ test('decizia pornește de la condițiile acceptate și rambursează o parte', a
       expect.anything(),
     ),
   )
+  expect(refundPayment).toHaveBeenCalledTimes(1)
 })
 
 test('suma nedecisă se reține cu motiv, după întrebare', async () => {

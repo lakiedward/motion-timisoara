@@ -31,6 +31,7 @@ import {
   CASH_REFUND_NOTE,
   cardLabel,
   describe,
+  listAmount,
   paymentTime,
   receiverLabel,
   refundableAmount,
@@ -221,6 +222,11 @@ function CashConfirm({ payment }: { payment: AdminPayment }) {
   )
 }
 
+function amountTitle(payment: AdminPayment) {
+  if (!payment.deposit_amount) return 'Sumă'
+  return listAmount(payment) === payment.amount ? 'Preț total' : 'Avans încasat'
+}
+
 export function PaymentDetailSheet({
   payment,
   cancellation,
@@ -309,11 +315,11 @@ export function PaymentDetailSheet({
             <div className="flex flex-col gap-5 px-4 pb-6">
               <div className="bg-muted/40 rounded-xl border px-4 py-3">
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-muted-foreground text-sm">Sumă</p>
+                  <p className="text-muted-foreground text-sm">{amountTitle(payment)}</p>
                   <Badge variant={statusVariant(payment)}>{statusLabel(payment)}</Badge>
                 </div>
                 <p className="font-display text-3xl font-extrabold tabular-nums">
-                  {formatMoney(payment.amount, payment.currency)}
+                  {formatMoney(listAmount(payment), payment.currency)}
                 </p>
                 {payment.amount_refunded > 0 && (
                   <p className="text-muted-foreground text-sm">
@@ -374,6 +380,7 @@ export function PaymentDetailSheet({
                         payment.source === 'PAYMENT' &&
                         !payment.deposit_amount &&
                         payment.enrollment_status !== 'CANCELLED',
+                      organizerSees: !!payment.deposit_amount,
                     }}
                     onDone={close}
                   />

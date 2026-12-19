@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { ADMIN_AUDIT_QUERY_KEY } from '@/api/audit/admin-audit'
 import {
   CAMP_CANCELLATIONS_QUERY_KEY,
+  getCampCancellations,
   type CampCancellation,
 } from '@/api/payments/camp-cancellations'
 import { retainCampDeposit } from '@/api/payments/camp-retention'
@@ -14,7 +15,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { formatMoney } from '@/lib/money'
 import { returnState } from './camp-returns'
-import { REASON_HINT } from './payment-history'
+import { CHANGED_MESSAGE, REASON_HINT } from './payment-history'
 
 const TOUCH = 'h-touch-target min-h-touch-target lg:h-9 lg:min-h-9'
 
@@ -35,12 +36,24 @@ export function RetainForm({
   const error = touched && !valid ? 'Scrie motivul (minim 3 caractere).' : null
 
   const retain = useMutation({
-    mutationFn: () =>
-      retainCampDeposit({
+    mutationFn: async () => {
+      const latest = await queryClient.fetchQuery({
+        queryKey: CAMP_CANCELLATIONS_QUERY_KEY,
+        queryFn: getCampCancellations,
+        staleTime: 0,
+      })
+      const current = latest.find((item) => item.enrollmentId === cancellation.enrollmentId)
+      if (
+        current?.undecided !== cancellation.undecided ||
+        current.organizerCancelledAt !== cancellation.organizerCancelledAt
+      )
+        throw new Error(CHANGED_MESSAGE)
+      return retainCampDeposit({
         enrollmentId: cancellation.enrollmentId,
         amount: cancellation.undecided,
         reason: reason.trim(),
-      }),
+      })
+    },
     onSuccess: (changed) => {
       if (changed) toast.success('Suma reținută a fost notată.')
       else toast.info('Suma era deja notată ca reținută.')
@@ -89,7 +102,7 @@ export function RetainForm({
           aria-describedby={error ? 'retain-reason-hint retain-reason-error' : 'retain-reason-hint'}
         />
         <p id="retain-reason-hint" className="text-muted-foreground text-xs">
-          Participantul vede suma și motivul. {REASON_HINT}
+          Participantul vede suma și motivul, iar organizatorul și numele tău. {REASON_HINT}
         </p>
         {error && (
           <p id="retain-reason-error" className="text-destructive text-sm">
@@ -111,6 +124,7 @@ export function RetainForm({
         title={`Reții ${amount}?`}
         description="Participantul vede suma și motivul. Dacă te răzgândești, poți nota ulterior o restituire din plată."
         confirmLabel="Da, reține suma"
+        cancelLabel="Renunță"
         pending={retain.isPending}
         onConfirm={() => retain.mutate()}
       />

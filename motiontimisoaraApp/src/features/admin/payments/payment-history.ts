@@ -6,6 +6,7 @@ const TZ = 'Europe/Bucharest'
 
 export const CASH_REFUND_NOTE =
   'Rambursarea cash doar se notează: confirmi că ai dat banii înapoi personal.'
+export const CHANGED_MESSAGE = 'Situația s-a schimbat între timp. Verifică din nou suma.'
 export const REASON_HINT = 'Nu scrie nume sau date medicale.'
 
 export type PeriodPreset = 'today' | '7d' | 'month' | 'last-month' | 'custom'
@@ -369,7 +370,7 @@ export function paymentsCsv(payments: AdminPayment[]): string {
     p.payer_name,
     p.payer_email,
     cardLabel(p),
-    csvNumber.format(baniToRon(p.amount)),
+    csvNumber.format(baniToRon(listAmount(p))),
     csvNumber.format(baniToRon(p.amount_refunded)),
     statusLabel(p),
     p.receiver_name,

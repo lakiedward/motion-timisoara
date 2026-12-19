@@ -124,6 +124,7 @@ export function CampReturns({
                       note: CASH_REFUND_NOTE,
                       byCard: false,
                       canCancel: false,
+                      organizerSees: true,
                     }}
                     onDone={close}
                   />

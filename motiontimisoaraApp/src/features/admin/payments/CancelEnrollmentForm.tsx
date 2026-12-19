@@ -8,6 +8,7 @@ import {
   CAMP_CANCELLATIONS_QUERY_KEY,
   cancelCampEnrollment,
   getPaymentEnrollmentId,
+  type CancellationResult,
   type WithdrawnBy,
 } from '@/api/payments/camp-cancellations'
 import { CASH_PAYMENTS_QUERY_KEY } from '@/api/payments/cash-payments'
@@ -16,9 +17,13 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { formatMoney } from '@/lib/money'
-import { REASON_HINT } from './payment-history'
+import { CHANGED_MESSAGE, REASON_HINT } from './payment-history'
 
 const TOUCH = 'h-touch-target min-h-touch-target lg:h-9 lg:min-h-9'
+const WITHDRAWN: Record<WithdrawnBy, string> = {
+  PARTICIPANT: 'S-a retras participantul.',
+  ORGANIZER: 'A anulat organizatorul.',
+}
 const OPTIONS: { value: WithdrawnBy; label: string }[] = [
   { value: 'PARTICIPANT', label: 'Participantul' },
   { value: 'ORGANIZER', label: 'Organizatorul' },
@@ -30,6 +35,12 @@ function consequence(by: WithdrawnBy, held: number, currency: string) {
   return by === 'ORGANIZER'
     ? `Toată suma rămasă, ${amount}, trece la „De restituit”.`
     : `Din ${amount}, stabilești tu cât se restituie și cât se reține, după condițiile acceptate la înscriere.`
+}
+
+function outcome(result: CancellationResult, currency: string) {
+  if (result.owed > 0) return `De restituit: ${formatMoney(result.owed, currency)}.`
+  if (result.undecided > 0) return `De decis: ${formatMoney(result.undecided, currency)}.`
+  return 'Nu sunt bani de restituit.'
 }
 
 export function CancelEnrollmentForm({
@@ -50,14 +61,29 @@ export function CancelEnrollmentForm({
   const byError = touched && !by ? 'Alege cine s-a retras.' : null
 
   const cancel = useMutation({
-    mutationFn: async (withdrawnBy: WithdrawnBy) =>
-      cancelCampEnrollment({
+    mutationFn: async (withdrawnBy: WithdrawnBy) => {
+      await queryClient.refetchQueries(
+        { queryKey: ADMIN_PAYMENTS_QUERY_KEY, type: 'active' },
+        { throwOnError: true },
+      )
+      const current = queryClient
+        .getQueriesData<AdminPayment[]>({ queryKey: ADMIN_PAYMENTS_QUERY_KEY, type: 'active' })
+        .flatMap(([, rows]) => rows ?? [])
+        .find((row) => row.source === payment.source && row.id === payment.id)
+      if (
+        current?.enrollment_status !== payment.enrollment_status ||
+        current.collected_amount !== payment.collected_amount
+      )
+        throw new Error(CHANGED_MESSAGE)
+      return cancelCampEnrollment({
         enrollmentId: await getPaymentEnrollmentId(payment.id),
         reason: reason.trim(),
         withdrawnBy,
-      }),
+      })
+    },
     onSuccess: (result) => {
-      if (result.changed) toast.success('Înscrierea a fost anulată.')
+      if (result.changed)
+        toast.success(`Înscrierea a fost anulată. ${outcome(result, payment.currency)}`)
       else toast.info('Înscrierea era deja anulată. Verifică istoricul.')
       onDone()
     },
@@ -124,7 +150,7 @@ export function CancelEnrollmentForm({
           }
         />
         <p id="cancel-reason-hint" className="text-muted-foreground text-xs">
-          Participantul vede motivul. {REASON_HINT}
+          Participantul vede motivul, iar organizatorul și numele tău. {REASON_HINT}
         </p>
         {reasonError && (
           <p id="cancel-reason-error" className="text-destructive text-sm">
@@ -145,8 +171,9 @@ export function CancelEnrollmentForm({
         open={confirming}
         onOpenChange={setConfirming}
         title={`Anulezi înscrierea lui ${payment.participant_name ?? 'participant'}?`}
-        description={`Locul se eliberează imediat și nu poți reveni asupra anulării. ${by ? consequence(by, held, payment.currency) : ''}`}
+        description={`${by ? `${WITHDRAWN[by]} ${consequence(by, held, payment.currency)} ` : ''}Locul se eliberează imediat și nu poți reveni asupra anulării.`}
         confirmLabel="Da, anulează înscrierea"
+        cancelLabel="Renunță"
         destructive
         pending={cancel.isPending}
         onConfirm={() => by && cancel.mutate(by)}
