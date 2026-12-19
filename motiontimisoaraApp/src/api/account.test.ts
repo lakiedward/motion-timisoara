@@ -11,6 +11,10 @@ vi.mock('@/lib/supabase', () => ({
     auth: {
       getUser: async () => ({ data: { user: { id: 'parent-1' } }, error: null }),
     },
+    rpc: async (name: string) => {
+      tables.push(name)
+      return responses.get(name) ?? { data: [], error: null }
+    },
     from(name: string) {
       tables.push(name)
       const current = name
@@ -44,13 +48,13 @@ beforeEach(() => {
   tables.length = 0
   filters.length = 0
   responses.clear()
-  responses.set('children', { data: [{ id: 'child-1' }], error: null })
+  responses.set('my_child_ids', { data: ['child-1'], error: null })
 })
 
 test('an empty enrollment list does not look up offer titles', async () => {
   responses.set('enrollments', { data: [], error: null })
   expect(await getMyEnrollments()).toEqual([])
-  expect(tables).toEqual(['children', 'enrollments'])
+  expect(tables).toEqual(['my_child_ids', 'enrollments'])
   expect(filters).toEqual(['adult_profile_id.eq.parent-1,child_id.in.(child-1)'])
 })
 
@@ -95,7 +99,7 @@ test('camp, course and activity titles and links come from the matching offer', 
   ])
   expect(rows[1]?.offer?.schedule).toEqual({ type: 'session', startsAt: '2026-10-22T14:00:00Z' })
   expect(tables).toEqual([
-    'children',
+    'my_child_ids',
     'enrollments',
     'camps',
     'courses',
@@ -105,7 +109,7 @@ test('camp, course and activity titles and links come from the matching offer', 
 })
 
 test('a participant without children only requests their own adult enrollments', async () => {
-  responses.set('children', { data: [], error: null })
+  responses.set('my_child_ids', { data: [], error: null })
   expect(await getMyEnrollments()).toEqual([])
   expect(filters).toEqual(['adult_profile_id.eq.parent-1'])
 })

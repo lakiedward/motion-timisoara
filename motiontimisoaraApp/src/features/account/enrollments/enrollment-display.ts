@@ -40,7 +40,12 @@ export function enrollmentTitle(e: EnrollmentRow) {
   return e.offerTitle?.trim() || KIND_LABEL[e.kind] || e.kind
 }
 
+export function childDeleted(e: EnrollmentRow) {
+  return !e.child && !e.adult_profile_id && !!e.child_id
+}
+
 export function participantName(e: EnrollmentRow) {
+  if (childDeleted(e)) return 'Copil șters'
   return e.child?.name ?? (e.adult_profile_id ? 'Tu' : '')
 }
 

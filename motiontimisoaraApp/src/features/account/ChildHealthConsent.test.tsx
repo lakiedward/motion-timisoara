@@ -21,7 +21,6 @@ import {
 
 vi.mock('@/api/account', () => ({
   childAge: () => 10,
-  deleteChild: vi.fn(),
   getMyChildren: vi.fn(),
   getMyEnrollments: vi.fn(),
   getChild: vi.fn(),

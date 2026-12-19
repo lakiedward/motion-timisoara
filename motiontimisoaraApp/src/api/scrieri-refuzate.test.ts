@@ -1,6 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 
-import * as account from './account'
 import * as admin from './admin'
 import * as club from './club'
 import * as clubImages from './club-images'
@@ -79,7 +78,6 @@ const scrieri: [string, () => Promise<unknown>][] = [
   ['admin.deleteSport', () => admin.deleteSport('s')],
   ['admin.deleteInviteCode', () => admin.deleteInviteCode('k')],
   ['admin.setCourseActiveAdmin', () => admin.setCourseActiveAdmin('x', false)],
-  ['account.deleteChild', () => account.deleteChild('ch')],
 ]
 
 test.each(scrieri)('%s aruncă atunci când nu a atins niciun rând', async (_nume, scrie) => {
@@ -95,13 +93,6 @@ test.each(scrieri)('%s cere rândul înapoi, nu se mulțumește cu 204', async (
 
 test.each(scrieri)('%s trece când rândul chiar a fost atins', async (_nume, scrie) => {
   await expect(scrie()).resolves.not.toThrow()
-})
-
-// Regresie separată: `deleteChild` întorcea răspunsul brut în loc să arunce, deci
-// `onError` din pagină nu se declanșa niciodată — nici pentru o eroare reală.
-test('account.deleteChild aruncă și pentru o eroare obișnuită a bazei', async () => {
-  raspuns = { data: null, error: { code: '42501', message: 'permission denied' } }
-  await expect(account.deleteChild('ch')).rejects.toMatchObject({ code: '42501' })
 })
 
 const scrieriPeColoaneRestranse: [string, () => Promise<unknown>][] = [

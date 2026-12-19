@@ -441,3 +441,21 @@ test('an active course offers more sessions, a cash request can be changed and a
     '/account/checkout?kind=COURSE&id=course-9&renew=enr-cash',
   )
 })
+
+test('a deleted child keeps the enrollment without a name or an attendance link', async () => {
+  load.mockResolvedValue([
+    row({
+      id: 'kept',
+      kind: 'COURSE',
+      status: 'CANCELLED',
+      child_id: 'c1',
+      offerTitle: 'Curs de înot',
+    }),
+  ])
+  renderPage()
+
+  const card = await screen.findByRole('article', { name: 'Curs de înot' })
+  expect(within(card).getByText('Copil șters')).toBeInTheDocument()
+  expect(within(card).queryByRole('link', { name: /prezența/ })).not.toBeInTheDocument()
+  expect(within(card).queryByRole('button', { name: 'Finalizează plata' })).not.toBeInTheDocument()
+})
