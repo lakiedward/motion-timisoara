@@ -36,7 +36,7 @@ async function save(user: ReturnType<typeof userEvent.setup>) {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Continuă' })).toBeEnabled())
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
   await screen.findByRole('heading', { name: 'Verificare' })
-  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  await user.click(screen.getByRole('button', { name: 'Salvează tabăra' }))
   await waitFor(() => expect(saveCampOffer).toHaveBeenCalledOnce())
   const call = vi.mocked(saveCampOffer).mock.calls[0]
   return { offer: call[3], agePrices: call[5] }
