@@ -25,7 +25,7 @@ const clubs = [
   { id: '00000000-0000-4000-8000-0000000000a2', name: 'Alt Club', city: null, email: null },
 ]
 
-function renderForm() {
+async function renderForm() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
@@ -35,11 +35,11 @@ function renderForm() {
     </QueryClientProvider>,
   )
   fireEvent.click(screen.getByRole('button', { name: 'Adaugă antrenor' }))
+  await waitFor(() => expect(screen.getByLabelText('Prenume')).toHaveFocus())
 }
 
 async function clubsLoaded() {
   await waitFor(() => expect(screen.queryByText('Se încarcă cluburile…')).toBeNull())
-  await waitFor(() => expect(screen.getByLabelText('Prenume')).toHaveFocus())
 }
 
 async function chooseClub(name: string) {
@@ -60,7 +60,7 @@ beforeEach(() => {
 })
 
 test('club defaults to an independent coach and lists existing clubs', async () => {
-  renderForm()
+  await renderForm()
   const club = screen.getByLabelText('Club (opțional)')
   expect(club).toHaveTextContent('Fără club — antrenor independent')
   await clubsLoaded()
@@ -79,7 +79,7 @@ test('selected club is sent and named in the confirmation', async () => {
     tempPassword: 'synthetic-only-value',
     clubId: clubs[0].id,
   })
-  renderForm()
+  await renderForm()
   await clubsLoaded()
   fillCoach()
   await chooseClub('Club Sintetic (Timișoara)')
@@ -104,7 +104,7 @@ test('without a club the request omits it and the confirmation says independent'
     tempPassword: 'synthetic-only-value',
     clubId: null,
   })
-  renderForm()
+  await renderForm()
   fillCoach()
   fireEvent.click(screen.getByRole('button', { name: 'Creează antrenor' }))
   expect(await screen.findByText('Antrenor independent, fără club.')).toBeVisible()
@@ -119,7 +119,7 @@ test('failed club list keeps independent creation available with a retry', async
     tempPassword: 'synthetic-only-value',
     clubId: null,
   })
-  renderForm()
+  await renderForm()
   expect(
     await screen.findByText('Lista cluburilor nu s-a încărcat. Poți crea un antrenor independent.'),
   ).toBeVisible()
@@ -143,7 +143,7 @@ test('first and last name are validated separately and sent as one full name', a
     tempPassword: 'synthetic-only-value',
     clubId: null,
   })
-  renderForm()
+  await renderForm()
   fireEvent.change(screen.getByLabelText('Prenume'), { target: { value: 'A' } })
   fireEvent.change(screen.getByLabelText('Nume'), { target: { value: 'Popescu' } })
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'coach@example.test' } })
@@ -166,7 +166,7 @@ test('fields are cleared after success so the same surname can be entered again'
     tempPassword: 'synthetic-only-value',
     clubId: null,
   }))
-  renderForm()
+  await renderForm()
   fillCoach()
   fireEvent.click(screen.getByRole('button', { name: 'Creează antrenor' }))
   await screen.findByText('Ultimul antrenor creat: coach@example.test')
