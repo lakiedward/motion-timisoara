@@ -1,3 +1,4 @@
+import { fromCamp, depositLabel } from '@/features/camps/deposit'
 import { OfferExchangeNote } from '@/components/OfferExchangeNote'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -57,6 +58,12 @@ export default function CampPricingCard({
 
   return (
     <div className={cn('bg-card rounded-xl border p-6', className)}>
+      {fromCamp(tabara).depositMode !== 'OFF' && (
+        <p className="mb-2 text-sm font-medium">
+          Avans {depositLabel(fromCamp(tabara), tabara.currency)} per participant plătitor. Doar
+          cash, în două tranșe.
+        </p>
+      )}
       {byAge && (
         <div>
           <h2 className="font-display mb-1 text-lg font-bold">Preț pe categorii de vârstă</h2>

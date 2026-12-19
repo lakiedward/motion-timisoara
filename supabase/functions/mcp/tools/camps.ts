@@ -27,13 +27,17 @@ export const requirements = z.array(z.object({
 const campFields = {
   title: z.string().trim().min(3).max(150),
   description: z.string().trim().max(10_000).nullable().optional(),
-  rules: z.string().trim().max(20_000).nullable().optional().describe("Regulamentul, ca text."),
+  rules: z.string().trim().max(20_000).nullable().optional().describe(
+    "Regulamentul în format text. La editare, omite rules pentru a păstra textul. Trimite null sau text gol doar dacă utilizatorul cere ștergerea textului. Fișierul rămâne neschimbat.",
+  ),
   periodStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Prima zi, AAAA-LL-ZZ."),
   periodEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Ultima zi, AAAA-LL-ZZ."),
   locationId: id("locației").nullable().optional(),
   locationText: z.string().trim().max(300).nullable().optional().describe("Locul, ca text, dacă nu e o locație salvată."),
   capacity: z.number().int().min(1).max(10_000).nullable().optional(),
-  allowCash: z.boolean().optional().describe("Părinții pot plăti cash."),
+  allowCash: z.boolean().optional().describe("Părinții pot plăti în numerar. Omite allowCash la editare pentru a păstra setarea. Avansul activează plata în numerar."),
+  depositMode: z.enum(["OFF", "FIXED", "PERCENT"]).optional().describe("Avans per participant, doar în numerar. Trebuie să fie sub fiecare tarif pozitiv, inclusiv cel de adult. Participanții gratuiți nu plătesc avans. La editare omite depositMode și depositValue pentru a păstra avansul."),
+  depositValue: z.number().int().nonnegative().optional().describe("FIXED în bani sau cenți, PERCENT între 1 și 99, OFF cu 0."),
   currency,
   eurRonRateMicros: eurRate.nullable().optional(),
   agePrices: z.array(agePrice).min(1).max(20).describe("Categoriile de vârstă cu prețurile lor, fără suprapuneri."),
@@ -79,7 +83,36 @@ async function uniqueSlug(ctx: ToolContext, title: string, campId: string): Prom
 
 type CampArgs = z.infer<z.ZodObject<typeof campFields>>;
 
-async function saveCamp(ctx: ToolContext, campId: string, slug: string, args: CampArgs, rate: number | null) {
+export function campPaymentFields(args: Pick<CampArgs, "depositMode" | "depositValue" | "allowCash">, rates: number[], current?: Record<string, unknown>) {
+  const { depositMode, depositValue } = args;
+  if ((depositMode === undefined) !== (depositValue === undefined)) {
+    throw new ToolError("Trimite împreună depositMode și depositValue.", "INVALID");
+  }
+  const mode = depositMode ?? current?.deposit_mode ?? "OFF";
+  const value = depositValue ?? current?.deposit_value ?? 0;
+  const valid = typeof value === "number" && Number.isSafeInteger(value) && (
+    (mode === "OFF" && value === 0) ||
+    (mode === "FIXED" && value > 0) ||
+    (mode === "PERCENT" && value > 0 && value <= 99)
+  );
+  if (!valid) {
+    throw new ToolError("Avans invalid. Folosește OFF cu 0, o sumă pozitivă sau un procent întreg între 1 și 99.", "INVALID");
+  }
+  if (mode !== "OFF") {
+    const paid = rates.filter((amount) => amount > 0);
+    if (!paid.length || paid.some((amount) => {
+      const part = mode === "FIXED" ? value : Math.round(amount * value / 100);
+      return part <= 0 || part >= amount;
+    })) throw new ToolError("Avansul cere un tarif cu plată și trebuie să fie pozitiv și mai mic decât fiecare tarif cu plată.", "INVALID");
+  }
+  return {
+    allow_cash: mode !== "OFF" || (args.allowCash ?? current?.allow_cash === true),
+    // Let save_camp_offer preserve the stored pair atomically on edits.
+    ...(!current || depositMode !== undefined ? { deposit_mode: mode, deposit_value: value } : {}),
+  };
+}
+
+async function saveCamp(ctx: ToolContext, campId: string, slug: string, args: CampArgs, rate: number | null, current?: Record<string, unknown>) {
   if (args.periodEnd < args.periodStart) throw new ToolError("Ultima zi a taberei este înainte de prima.", "INVALID");
   for (const p of args.agePrices) {
     if (p.ageFrom > p.ageTo) throw new ToolError("La o categorie, vârsta minimă e mai mare decât cea maximă.", "INVALID");
@@ -90,13 +123,13 @@ async function saveCamp(ctx: ToolContext, campId: string, slug: string, args: Ca
     title: args.title,
     slug,
     description: args.description?.trim() ? args.description : null,
-    rules: args.rules?.trim() ? args.rules : null,
+    ...(args.rules !== undefined ? { rules: args.rules?.trim() || null } : {}),
     period_start: args.periodStart,
     period_end: args.periodEnd,
     location_id: args.locationId ?? null,
     location_text: args.locationText?.trim() ? args.locationText : null,
     capacity: args.capacity ?? null,
-    allow_cash: args.allowCash ?? false,
+    ...campPaymentFields(args, [...args.agePrices.map((p) => sum(p.components)), sum(args.adultPrice)], current),
   };
   if (args.campRequirements) metadata.camp_requirements = args.campRequirements;
   const { error } = await ctx.db.rpc("save_camp_offer", {
@@ -223,7 +256,9 @@ export const campTools = [
     name: "save_camp",
     title: "Creează sau modifică o tabără",
     description:
-      "Fără id creează o tabără nouă (poza principală obligatorie; tabăra devine publică imediat). Cu id înlocuiește detaliile și prețurile taberei existente: trimite toate câmpurile, luate din get_camp și schimbate unde trebuie.",
+      "Fără id creează o tabără nouă (poza principală obligatorie, tabăra devine publică imediat). Cu id înlocuiește detaliile și prețurile taberei existente. " +
+      "Preia detaliile și tarifele din get_camp. Dacă nu schimbi plata în numerar, omite allowCash. Dacă nu schimbi avansul, omite împreună depositMode și depositValue. Omite rules dacă utilizatorul nu cere modificarea regulamentului în format text. " +
+      "Trimite null sau text gol, inclusiv doar spații, numai la cererea explicită de ștergere a textului. Fișierul și acceptările anterioare rămân neschimbate.",
     input: z.object({
       id: id("taberei, doar la modificare").optional(),
       ...campFields,
@@ -236,7 +271,7 @@ export const campTools = [
       const rate = await resolveRate(ctx, args.currency, args.eurRonRateMicros);
       if (args.id) {
         const current = await readCamp(ctx, args.id);
-        await saveCamp(ctx, args.id, current.slug as string, args, rate);
+        await saveCamp(ctx, args.id, current.slug as string, args, rate, current);
         const hero = args.heroImageUrl ? await setHeroFromUrl(ctx, "camps", args.id, args.heroImageUrl) : null;
         return { id: args.id, created: false, ...(hero?.warning ? { warning: hero.warning } : {}) };
       }

@@ -394,3 +394,14 @@ Deno.test("a Checkout payment that does not match the saved session or total is 
   equal((await missing.handler(webhookRequest("valid"))).status, 409);
   equal(foreign.calls.length + short.calls.length + missing.calls.length, 0);
 });
+
+for (const role of ["ADMIN", "CLUB", "COACH"]) {
+  Deno.test("no full confirmation on installments for " + role, async () => {
+    const services = database("CAMP", role);
+    for (const date of [null, "2026-01-01"]) {
+      Object.assign(services.payment, { deposit_amount: 2500, deposit_paid_at: date });
+      equal((await cashPaymentHandler(services)(cashRequest())).status, 409);
+    }
+    equal(services.calls, []);
+  });
+}

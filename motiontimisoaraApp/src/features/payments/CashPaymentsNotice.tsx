@@ -21,7 +21,12 @@ export function CashPaymentsNotice({ to }: { to: string }) {
   })
   const pending = (data ?? []).filter((p) => p.status === 'PENDING')
   if (!isError && pending.length === 0) return null
-  const total = pending.reduce((sum, p) => sum + p.amount, 0)
+  const total = pending.reduce(
+    (sum, p) =>
+      sum +
+      (p.balance_amount ?? (p.deposit_paid_at ? p.amount - (p.deposit_amount ?? 0) : p.amount)),
+    0,
+  )
   const title = isError
     ? 'Plăți cash'
     : `${plural(pending.length, 'plată cash', 'plăți cash')} de confirmat`
@@ -40,8 +45,7 @@ export function CashPaymentsNotice({ to }: { to: string }) {
           </p>
         ) : (
           <p className="text-muted-foreground mt-1 text-sm">
-            {formatMoney(total, pending[0].currency)} de încasat. Confirmă după ce primești banii,
-            ca înscrierile să devină active.
+            {formatMoney(total, pending[0].currency)} de încasat. Confirmă doar banii primiți.
           </p>
         )}
       </div>

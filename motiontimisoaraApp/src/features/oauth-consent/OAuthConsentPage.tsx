@@ -1,3 +1,4 @@
+import { separateAccess, inboxScope } from '@/components/connected-assistants/inbox-notice'
 import { useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -40,19 +41,23 @@ function ErrorNote({ message }: { message: string }) {
 function ConsentView({ request }: { request: Consent }) {
   const decide = useMutation({
     mutationFn: (allow: boolean) =>
-      allow ? approveOAuthRequest(request.authorizationId) : denyOAuthRequest(request.authorizationId),
+      allow
+        ? approveOAuthRequest(request.authorizationId)
+        : denyOAuthRequest(request.authorizationId),
     onSuccess: leaveTo,
   })
   const busy = decide.isPending || decide.isSuccess
   const failure =
-    decide.error instanceof OAuthConsentError ? decide.error.message : decide.error && OAUTH_CONSENT_ERROR
+    decide.error instanceof OAuthConsentError
+      ? decide.error.message
+      : decide.error && OAUTH_CONSENT_ERROR
   const account = request.role === 'CLUB' ? 'club' : 'antrenor'
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-2">
       <section
         aria-label="Asistentul care cere acces"
-        className="bg-card text-card-foreground flex flex-col gap-3 rounded-xl border p-4"
+        className="bg-card text-card-foreground flex flex-col gap-2 rounded-xl border p-3"
       >
         <div className="flex items-center gap-3">
           <span className="bg-accent text-accent-foreground grid size-10 shrink-0 place-items-center rounded-full">
@@ -67,12 +72,23 @@ function ConsentView({ request }: { request: Consent }) {
         </div>
         {request.allowed && (
           <p className="text-sm">
-            Poate vedea și modifica tot ce ține de contul tău de {account}: cursuri, tabere,
-            locații, anunțuri, prezență și plăți cash. Vede numele, vârsta sau data nașterii și
-            prezența copiilor înscriși la ofertele tale. Aceste date ajung la furnizorul asistentului
-            ales de tine. Nu vede datele de sănătate și contactele părinților. Poți opri accesul
-            oricând din profilul tău, la „Asistenți conectați”.
+            Poate vedea și modifica datele din următoarele secțiuni ale contului tău de {account}:
+            cursuri, tabere, locații, anunțuri, prezență și plăți cash. Vede numele, vârsta și
+            prezența copiilor înscriși la ofertele tale. Aceste date ajung la furnizorul
+            asistentului ales de tine. Nu vede datele de sănătate și contactele părinților. Poți
+            opri accesul oricând din profilul tău, la „Asistenți conectați”.
           </p>
+        )}
+        {request.allowed && (
+          <div className="text-sm">
+            <p>{separateAccess}</p>
+            <details>
+              <summary className="min-h-touch-target cursor-pointer py-3 font-semibold text-primary">
+                Ce poate face cu notificările?
+              </summary>
+              <p>{inboxScope}</p>
+            </details>
+          </div>
         )}
       </section>
 
@@ -94,12 +110,22 @@ function ConsentView({ request }: { request: Consent }) {
           <Button type="button" disabled={busy} onClick={() => decide.mutate(true)}>
             {decide.isPending && decide.variables ? 'Se conectează…' : 'Permite accesul'}
           </Button>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => decide.mutate(false)}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => decide.mutate(false)}
+          >
             Refuz
           </Button>
         </div>
       ) : (
-        <Button type="button" variant="outline" disabled={busy} onClick={() => decide.mutate(false)}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={() => decide.mutate(false)}
+        >
           Înapoi
         </Button>
       )}

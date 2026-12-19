@@ -24,6 +24,7 @@ export type ClubRejection = {
 
 export type ToolContext = Caller & {
   db: SupabaseClient;
+  inboxAllowed?: boolean;
   siteUrl: string;
   now: () => Date;
   invoke: (name: string, body: unknown) => Promise<unknown>;

@@ -200,7 +200,11 @@ test('formularul are Înapoi, câmpuri obligatorii marcate și Anulează', () =>
     'href',
     '/club/competitions',
   )
-  expect(screen.queryByText('Renunță')).not.toBeInTheDocument()
+  const save = screen.getByRole('button', { name: 'Salvează' })
+  expect(save).toHaveAccessibleDescription(/^Prima salvare face concursul vizibil public/)
+  expect(save.parentElement).toContainElement(
+    screen.getByText('Prima salvare face concursul vizibil public.'),
+  )
 })
 
 test('ștergerea cere confirmare în dialogul comun și Anulează păstrează concursul', async () => {
@@ -226,7 +230,10 @@ test('ștergerea cere confirmare în dialogul comun și Anulează păstrează co
     .mockRejectedValueOnce(new Error('Oferta are înscrieri, prezențe sau rezultate salvate.'))
     .mockResolvedValueOnce(undefined)
   deseneazaEditare()
-  await user.click(await screen.findByRole('button', { name: 'Șterge concursul' }))
+  const remove = await screen.findByRole('button', { name: 'Șterge concursul' })
+  const cancel = screen.getByRole('link', { name: 'Anulează' })
+  expect(remove.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  await user.click(remove)
   const dialog = await screen.findByRole('alertdialog')
   expect(dialog).toHaveTextContent('Ștergi concursul?')
   await user.click(screen.getByRole('button', { name: 'Anulează' }))

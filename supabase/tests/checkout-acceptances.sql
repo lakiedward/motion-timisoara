@@ -179,5 +179,45 @@ END;
 $$;
 RESET ROLE;
 
+CREATE TABLE public.camps(id uuid PRIMARY KEY,rules text,rules_file_storage_path text,rules_file_name text);
+GRANT SELECT,UPDATE ON public.camps TO service_role;
+\i /tmp/migrations/00205_camp_rules_proof.sql
+SET LOCAL ROLE service_role;
+DO $$
+DECLARE
+  parent uuid := '00000000-0000-0000-0000-000000000001';
+  camp uuid := gen_random_uuid();
+  terms jsonb := jsonb_build_object('termsVersion','1.0','termsSha256',repeat('a',64));
+  proof jsonb;
+  h text := encode(sha256(convert_to('Regulă','UTF8')),'hex');
+BEGIN
+  ASSERT (SELECT count(*)=2 FROM public.checkout_acceptances WHERE rules_text IS NULL);
+  INSERT INTO public.camps VALUES(camp,NULL,NULL,NULL);
+  PERFORM public.save_enrollment_batch_with_acceptance(parent,'CAMP',camp,'CASH','[]',NULL,terms);
+  UPDATE public.camps SET rules=E' \tRegulă\n';
+  proof:=terms||jsonb_build_object('rulesText','Regulă','rulesSha256',h,'rulesSource','TEXT');
+  PERFORM public.save_enrollment_batch_with_acceptance(parent,'CAMP',camp,'CASH','[]',NULL,proof);
+  UPDATE public.camps SET rules_file_storage_path='v1',rules_file_name='a.pdf';
+  proof:=proof||jsonb_build_object('rulesTextSha256',h,'rulesSource','FILE','rulesFilePath','v1',
+     'rulesFileName','a.pdf','rulesSha256',repeat('c',64));
+  PERFORM public.save_enrollment_batch_with_acceptance(parent,'CAMP',camp,'CASH','[]',NULL,proof);
+  UPDATE public.camps SET rules_file_storage_path='v2';
+  BEGIN
+    PERFORM public.save_enrollment_batch_with_acceptance(parent,'CAMP',camp,'CASH','[]',NULL,proof);
+    RAISE EXCEPTION 'stale file';
+  EXCEPTION WHEN check_violation THEN ASSERT SQLERRM LIKE 'Regulamentul%'; END;
+  UPDATE public.camps SET rules_file_storage_path='v1',rules=NULL;
+  BEGIN
+    PERFORM public.save_enrollment_batch_with_acceptance(parent,'CAMP',camp,'CASH','[]',NULL,proof);
+    RAISE EXCEPTION 'stale text';
+  EXCEPTION WHEN check_violation THEN ASSERT SQLERRM LIKE 'Regulamentul%'; END;
+  PERFORM public.save_enrollment_batch_with_acceptance(parent,'CAMP',camp,'CASH','[]',NULL,
+    proof-'rulesText'-'rulesTextSha256');
+  ASSERT (SELECT count(*)=12 FROM public.enrollments_probe);
+  ASSERT (SELECT count(*)=4 FROM public.checkout_acceptances WHERE entity_id=camp);
+  ASSERT EXISTS(SELECT FROM public.checkout_acceptances WHERE entity_id=camp AND rules_text='Regulă'
+    AND rules_text_sha256=h AND rules_file_name='a.pdf' AND rules_file_path='v1' AND rules_sha256=repeat('c',64));
+END $$;
+RESET ROLE;
 ROLLBACK;
 \echo 'checkout-acceptances: OK'

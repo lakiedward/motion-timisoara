@@ -48,6 +48,8 @@ export function createPushCoordinator(deps: PushDependencies) {
   let restoring: { userId: string; version: number; promise: Promise<void> } | null = null
   const listeners = new Set<() => void>()
   const consumed = new Set<string>()
+  // A failed storage write can leave a valid-looking old binding on disk.
+  const pendingDisables = new Set<string>()
 
   function publish(next: Partial<PushSnapshot>) {
     snapshot = { ...snapshot, ...next }
@@ -174,15 +176,20 @@ export function createPushCoordinator(deps: PushDependencies) {
         const active = await deps.session(nextUserId)
         assertCurrent(expected)
         session = active
-        const stored = await deps.read()
+        if (active.userId !== nextUserId) throw new Error('Push session mismatch')
+        const stored = pendingDisables.has(nextUserId)
+          ? { binding: null, pendingDisableUserId: nextUserId }
+          : await deps.read()
         assertCurrent(expected)
         if (stored.pendingDisableUserId === nextUserId) {
-          await deps.clear()
-          assertCurrent(expected)
+          pendingDisables.add(nextUserId)
+          const cleanup = localAttempt(() => deps.clear())
           await deps.setEnabled(active, false)
+          if (!(await cleanup)) throw new Error('Pending push cleanup')
           assertCurrent(expected)
           await deps.write({ ...EMPTY_PUSH_STATE })
           assertCurrent(expected)
+          pendingDisables.delete(nextUserId)
           publish({ status: 'disabled', busy: false, error: null, pendingDisable: false })
           return
         }
@@ -223,7 +230,10 @@ export function createPushCoordinator(deps: PushDependencies) {
         await configure(active, stored.binding.bindingId, expected)
       } catch {
         const stored = await deps.read().catch(() => EMPTY_PUSH_STATE)
-        await fail(expected, stored.pendingDisableUserId === nextUserId)
+        await fail(
+          expected,
+          pendingDisables.has(nextUserId) || stored.pendingDisableUserId === nextUserId,
+        )
       }
     })
     restoring = { userId: nextUserId, version: expected, promise }
@@ -233,7 +243,31 @@ export function createPushCoordinator(deps: PushDependencies) {
     return promise
   }
 
+  // Unsupported browsers can still have an outstanding account-wide opt-out.
+  async function retryPendingDisable(id: string) {
+    if (userId !== id) {
+      // Reset the visible state before reading storage. Keep other accounts' pending stops.
+      ++version
+      revokeBindings()
+      userId = id
+      session = null
+      binding = null
+      registeredToken = null
+      consumed.clear()
+      publish({ status: 'disabled', busy: false, error: null, pendingDisable: false })
+    }
+    const expected = version
+    if (!pendingDisables.has(id)) {
+      const stored = await deps.read().catch(() => null)
+      if (!current(expected) || stored?.pendingDisableUserId !== id) return
+      pendingDisables.add(id)
+    }
+    if (userId === id && snapshot.busy) return
+    await restore(id)
+  }
+
   function enable(nextUserId: string) {
+    if (pendingDisables.has(nextUserId)) return restore(nextUserId)
     const expected = ++version
     userId = nextUserId
     binding = null
@@ -267,33 +301,43 @@ export function createPushCoordinator(deps: PushDependencies) {
     })
   }
 
+  // Start immediately, including when a platform adapter throws synchronously.
+  async function localAttempt(action: () => Promise<void>) {
+    try {
+      await action()
+      return true
+    } catch {
+      return false
+    }
+  }
+
   function disable(nextUserId: string) {
+    pendingDisables.add(nextUserId)
     const expected = ++version
     userId = nextUserId
     revokeBindings()
     binding = null
     publish({ status: 'disabled', busy: true, error: null, pendingDisable: true })
-    const savingIntent = deps.write({ binding: null, pendingDisableUserId: nextUserId })
-    const clearing = deps.clear()
-    void savingIntent.catch(() => undefined)
-    void clearing.catch(() => undefined)
+    const local = Promise.all([
+      localAttempt(() => deps.write({ binding: null, pendingDisableUserId: nextUserId })),
+      localAttempt(() => deps.clear()),
+    ])
     return serialize(async () => {
       try {
         assertCurrent(expected)
-        await savingIntent
-        assertCurrent(expected)
-        await clearing
-        assertCurrent(expected)
         const active = await deps.session(nextUserId)
         assertCurrent(expected)
+        if (active.userId !== nextUserId) throw new Error('Push session mismatch')
         session = active
         await deps.setEnabled(active, false)
+        if (!(await local).every(Boolean)) throw new Error('Pending push cleanup')
         assertCurrent(expected)
         await deps.write({ ...EMPTY_PUSH_STATE })
         assertCurrent(expected)
+        pendingDisables.delete(nextUserId)
         publish({ status: 'disabled', busy: false, error: null, pendingDisable: false })
       } catch {
-        await fail(expected, true)
+        if (current(expected)) await fail(expected, true)
       }
     })
   }
@@ -408,6 +452,7 @@ export function createPushCoordinator(deps: PushDependencies) {
     clearForSignOut,
     pauseForAuthentication,
     retryRevocations,
+    retryPendingDisable,
     refreshToken,
     consume,
     authorizedPayload,

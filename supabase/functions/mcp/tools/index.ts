@@ -6,6 +6,7 @@ import { campTeamTools } from "./camp-team.ts";
 import { campTools } from "./camps.ts";
 import { clubTeamTools, profileTools } from "./club.ts";
 import { courseTools } from "./courses.ts";
+import { inboxTools } from "./inbox.ts";
 import { locationTools } from "./locations.ts";
 import { mediaTools, paymentTools } from "./payments.ts";
 import { photoTools } from "./photos.ts";
@@ -13,6 +14,7 @@ import { sessionTools } from "./sessions.ts";
 
 export const allTools = [
   ...accountTools,
+  ...inboxTools,
   ...locationTools,
   ...courseTools,
   ...activityTools,
