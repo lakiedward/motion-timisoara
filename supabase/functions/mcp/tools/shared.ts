@@ -92,12 +92,35 @@ export async function hasOpenEnrollments(
   return (count ?? 0) > 0;
 }
 
-export function lockedChanges(
+function lockedChanges(
   current: Record<string, unknown>,
   next: Record<string, unknown>,
   fields: string[],
 ): string[] {
   return fields.filter((field) => field in next && next[field] !== current[field]);
+}
+
+export async function applyOfferTerms(
+  ctx: ToolContext,
+  kind: "COURSE" | "ACTIVITY",
+  offerId: string,
+  current: Record<string, unknown>,
+  next: Record<string, unknown>,
+  fields: string[],
+  rate: number | null | undefined,
+): Promise<void> {
+  const cur = (next.currency ?? current.currency) as "RON" | "EUR";
+  const saved = current.eur_ron_rate_micros as number | null;
+  const setsRate = next.currency !== undefined || rate !== undefined;
+  const changed = lockedChanges(current, next, fields).length > 0 || (cur === "EUR" && rate != null && rate !== saved);
+  const locked = (changed || (setsRate && cur === "EUR")) && await hasOpenEnrollments(ctx, kind, offerId);
+  if (locked && changed) {
+    throw new ToolError(
+      `${kind === "COURSE" ? "Cursul" : "Activitatea"} are înscrieri active: sportul, locația, moneda, prețul și cursul EUR/RON nu se mai pot schimba.`,
+      "LOCKED",
+    );
+  }
+  if (setsRate) next.eur_ron_rate_micros = (locked ? saved : null) ?? await resolveRate(ctx, cur, rate);
 }
 
 const OFFER_LABEL ={ courses: "Cursul", activities: "Activitatea", camps: "Tabăra" } as const;
