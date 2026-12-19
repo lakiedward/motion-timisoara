@@ -17,12 +17,14 @@ const pause = () => new Promise((done) => setTimeout(done, 2))
 
 function twoTabs(entries: ScanEntry[], slow = false) {
   let value = JSON.stringify({ version: 1, entries })
+  const saving = vi.fn()
   const storage = {
     get: async () => {
       if (slow) await pause()
       return value
     },
     set: async (next: string) => {
+      if (next.includes('Prezent confirmat')) saving()
       if (slow) await pause()
       value = next
     },
@@ -33,6 +35,7 @@ function twoTabs(entries: ScanEntry[], slow = false) {
     first: tab(),
     second: tab(),
     send,
+    saving,
     stored: (): ScanEntry[] => JSON.parse(value).entries,
     write: (next: string) => (value = next),
     raw: () => value,
@@ -102,10 +105,26 @@ describe('two tabs on the same saved list', () => {
     await vi.waitFor(() => expect(states(tabs.stored())).toEqual(['confirmed']))
     tabs.send.mockRejectedValueOnce(new AttendanceError('Nu este înscris', false, 'NOT_ENROLLED'))
     tabs.second.activate()
+    await vi.waitFor(() => expect(tabs.send).toHaveBeenCalledTimes(2))
     await vi.waitFor(() => expect(tabs.second.getSnapshot().syncing).toBe(false))
     expect(tabs.stored()).toMatchObject([
       { state: 'confirmed', message: 'Ana · Prezent confirmat' },
     ])
+  })
+
+  test('signing out while a confirmation is being saved still removes the name', async () => {
+    const tabs = twoTabs([], true)
+    await tabs.first.enqueue(occurrenceId, 'Înot', tokenOf('a'))
+    const answer = { success: true, outcome: 'recorded', childName: 'Ana Fictivă' }
+    tabs.send.mockResolvedValueOnce(answer)
+    tabs.saving.mockImplementationOnce(() => {
+      tabs.first.deactivate()
+      void tabs.first.leave()
+    })
+    tabs.first.activate()
+    await vi.waitFor(() => expect(tabs.saving).toHaveBeenCalled())
+    await vi.waitFor(() => expect(tabs.stored()).toEqual([]))
+    expect(tabs.first.getSnapshot().entries).toEqual([])
   })
 
   test('a list that can no longer be read is left untouched', async () => {

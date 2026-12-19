@@ -149,7 +149,7 @@ export class AttendanceQueue {
         const syncedAt = synced ? new Date().toISOString() : stored.syncedAt
         if (synced || JSON.stringify(entries) !== JSON.stringify(stored.entries))
           await this.storage.set(JSON.stringify({ version: 1, entries, syncedAt }))
-        this.owesLeaving = false
+        if (kept === keptAfterLeaving) this.owesLeaving = false
         if (synced || JSON.stringify(entries) !== JSON.stringify(this.snapshot.entries))
           this.publish({ entries, syncedAt: syncedAt ?? null, error: null })
       }),
