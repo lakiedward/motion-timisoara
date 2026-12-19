@@ -26,6 +26,9 @@ test('pagina publică explică pașii, ce se șterge și ce rămâne', () => {
     'Mesajele trimise prin formularul de contact, cu numele și emailul scrise în ele, până ne ceri să le ștergem',
   )
   expect(document.getElementById('ce-pastram')).toHaveTextContent(
+    'Plățile cu cardul începute sau eșuate, fără numele și emailul tău, ca să putem restitui banii dacă se încasează totuși',
+  )
+  expect(document.getElementById('ce-pastram')).toHaveTextContent(
     'Jurnalele de autentificare, care pot conține emailul tău, cel mult 7 zile, pentru securitate',
   )
   expect(document.getElementById('ce-pastram')).toHaveTextContent(
