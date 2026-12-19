@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import PrivacyPage from '../PrivacyPage'
 
@@ -27,6 +27,24 @@ const sectionIds = [
   'cine-poate-vedea-pozitia',
   'cat-timp-raman-datele',
 ]
+
+afterEach(() => {
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  window.history.replaceState(null, '', '/')
+})
+
+it.each([
+  ['#centru-notificari', ['centru-notificari']],
+  ['#opozitie-notificari', ['opozitie-notificari']],
+  ['', []],
+  ['#sectiune-inexistenta', []],
+])('un link cu „%s” deschide pagina la secțiunea lui', (hash, opened) => {
+  window.history.replaceState(null, '', `/confidentialitate${hash}`)
+  const scrolled = vi.fn()
+  Element.prototype.scrollIntoView = scrolled
+  renderPage()
+  expect(scrolled.mock.contexts.map((section) => (section as Element).id)).toEqual(opened)
+})
 
 describe('PrivacyPage', () => {
   it('shows the legal header with version and update date', () => {

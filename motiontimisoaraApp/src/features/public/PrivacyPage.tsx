@@ -5,9 +5,7 @@ import { LOCATION_SECTIONS } from './privacy/location-sections'
 
 export default function PrivacyPage() {
   useEffect(() => {
-    if (window.location.hash === '#opozitie-notificari') {
-      document.getElementById('opozitie-notificari')?.scrollIntoView()
-    }
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView()
   }, [])
   return (
     <LegalPage
