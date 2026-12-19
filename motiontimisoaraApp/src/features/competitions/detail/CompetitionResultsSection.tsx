@@ -1,10 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 
 import {
   getPublishedCompetitionPodium,
   hasPublishedCompetitionPodium,
 } from '@/api/competition/competition-podium'
-import type { CompetitionCategory } from '@/api/competition/competition-offers'
+import type { CompetitionOffers } from '@/api/competition/competition-offers'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -13,12 +13,10 @@ export const COMPETITION_RESULTS_SECTION =
 
 export function CompetitionResultsSection({
   competitionId,
-  categories,
-  categoriesLoading,
+  offers,
 }: {
   competitionId: string
-  categories: CompetitionCategory[]
-  categoriesLoading: boolean
+  offers: UseQueryResult<CompetitionOffers>
 }) {
   const podium = useQuery({
     queryKey: ['competition-podium-public', competitionId],
@@ -28,8 +26,10 @@ export function CompetitionResultsSection({
       return { results, published }
     },
   })
+  const reads = [podium, offers]
+  const failed = reads.filter((read) => read.isError || (read.isPending && read.isPaused))
   const results = podium.data?.results ?? []
-  const withResults = categories.filter((category) =>
+  const withResults = (offers.data?.categories ?? []).filter((category) =>
     results.some((result) => result.category_id === category.id),
   )
 
@@ -42,15 +42,15 @@ export function CompetitionResultsSection({
       <h2 id="competition-results-title" className="font-display mb-3 text-xl font-bold">
         Rezultate
       </h2>
-      {podium.isLoading || categoriesLoading ? (
-        <Skeleton role="status" aria-label="Se încarcă rezultatele" className="h-32 rounded-xl" />
-      ) : podium.isError ? (
+      {failed.length ? (
         <div role="alert" className="space-y-3 rounded-xl border p-5">
           <p>Nu am putut încărca rezultatele.</p>
-          <Button variant="outline" onClick={() => void podium.refetch()}>
+          <Button variant="outline" onClick={() => failed.forEach((read) => void read.refetch())}>
             Reîncearcă
           </Button>
         </div>
+      ) : reads.some((read) => read.isPending) ? (
+        <Skeleton role="status" aria-label="Se încarcă rezultatele" className="h-32 rounded-xl" />
       ) : withResults.length ? (
         <div className="space-y-4">
           {withResults.map((category) => (
