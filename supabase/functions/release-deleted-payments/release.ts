@@ -60,7 +60,9 @@ export async function releaseDeletedPayments(db: SupabaseClient, stripe: Release
         if (closed.error) throw new Error("Payment could not be closed");
       }
       if (outcome === "paid") {
-        if (payments.reduce((sum, payment) => sum + payment.amount, 0) !== amount) {
+        const lines = await db.from("payments").select("amount").eq("gateway_txn_id", gatewayId);
+        if (lines.error || !lines.data?.length) throw new Error("Payment lines could not be read");
+        if (lines.data.reduce((sum, line) => sum + line.amount, 0) !== amount) {
           throw new Error("Paid amount does not match the payments");
         }
         for (const payment of payments) {
