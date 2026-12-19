@@ -70,7 +70,9 @@ export function createInterpreter(
       result = await simulate({
         message,
         tool: draft?.tool,
-        fields: ["name", "day", "frequency"].filter((k) =>
+        fields: ["name", "location", "day", "frequency", "description"].filter((
+          k,
+        ) =>
           Object.hasOwn(args, k) || k === "name" && Object.hasOwn(args, "title")
         ),
       });

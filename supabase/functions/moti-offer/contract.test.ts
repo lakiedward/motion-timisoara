@@ -180,6 +180,13 @@ Deno.test("a correction changes only its own field", async () => {
   const input = String(s.sent[0].input);
   ok(input.includes('"fields":["name","day"]'));
   ok(!input.includes("Delfinii"));
+  const full = setup();
+  await full.ask("Pune joi", {
+    draft: { ...draft, location: "Sala Mare", description: "Text ales" },
+  });
+  const all = String(full.sent[0].input);
+  ok(all.includes('"fields":["name","location","day","description"]'));
+  ok(!/Delfinii|Sala Mare|Text ales/.test(all));
   const unclear = await setup().ask("Nu știu", { draft });
   eq([unclear.body.status, unclear.body.draft], ["clarify", draft]);
 });
