@@ -137,7 +137,6 @@ it.each(['COACH', 'PARENT', 'CLUB', 'ADMIN'])(
         ),
       )
     } else {
-      expect(mocks.get).not.toHaveBeenCalled()
       expect(mocks.send).not.toHaveBeenCalled()
     }
   },

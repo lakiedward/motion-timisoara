@@ -32,11 +32,19 @@ export function queueFor(userId: string) {
   return created
 }
 
-export async function leaveOtherAccounts(currentId: string | null) {
+async function savedAccounts() {
   const { keys } = await Preferences.keys()
   const saved = keys
     .filter((key) => key.startsWith(KEY_PREFIX))
     .map((key) => key.slice(KEY_PREFIX.length))
-  const others = [...new Set([...queues.keys(), ...saved])].filter((id) => id !== currentId)
+  return [...new Set([...queues.keys(), ...saved])]
+}
+
+export async function cleanSavedScans() {
+  await Promise.all((await savedAccounts()).map((id) => queueFor(id).clean()))
+}
+
+export async function leaveOtherAccounts(currentId: string | null) {
+  const others = (await savedAccounts()).filter((id) => id !== currentId)
   await Promise.all(others.map((id) => queueFor(id).leave()))
 }
