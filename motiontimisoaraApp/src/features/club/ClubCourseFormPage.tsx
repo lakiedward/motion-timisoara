@@ -1,4 +1,6 @@
-import { OfferCurrencyFields } from '@/components/OfferCurrencyFields'
+import { OfferLockAlert, OfferLockNote } from '@/components/offer-lock/OfferLockNotes'
+import { OfferPriceSection } from '@/components/offer-lock/OfferPriceSection'
+import { useOfferLock } from '@/components/offer-lock/useOfferLock'
 import CourseProgramFields from '@/components/CourseProgramFields'
 import {
   offerAmountSchema,
@@ -30,6 +32,7 @@ import {
   setClubCourseActive,
   updateClubCourse,
 } from '@/api/club'
+import { cursulAreInscrieri } from '@/api/coach'
 import { incarcaRegulamentCurs, stergeRegulamentCurs } from '@/api/camp-rules-file'
 import { schimbaPozaOferta } from '@/api/offer-hero'
 import { useCourseCreation } from '@/components/course-packages/use-course-creation'
@@ -105,7 +108,9 @@ export default function ClubCourseFormPage({ portal = 'club' }: { portal?: Cours
     queryKey: ['club-course-edit', id],
     queryFn: () => getClubCourseById(id as string),
     enabled: isEdit,
+    gcTime: 0,
   })
+  const lock = useOfferLock('course', id, cursulAreInscrieri)
   const pachete = useQuery({
     queryKey: ['course-packages', id],
     queryFn: () => getCoursePackages(id as string),
@@ -268,9 +273,11 @@ export default function ClubCourseFormPage({ portal = 'club' }: { portal?: Cours
   const noCoaches = coachesReady && !coaches.length
   const noLocations = locationsReady && !locations.length
   const optiuniSeIncarca = !sportsReady || (hasOwner && (!coachesReady || !locationsReady))
-  const camp = (nume: keyof Values) => ({
+  const camp = (nume: keyof Values, nota?: string) => ({
     'aria-invalid': !!errors[nume],
-    'aria-describedby': fieldDescription(nume, undefined, errors[nume]?.message),
+    'aria-describedby':
+      [nota, fieldDescription(nume, undefined, errors[nume]?.message)].filter(Boolean).join(' ') ||
+      undefined,
   })
   const etichetaGoala = (gata: boolean) => (gata ? '—' : 'Se încarcă…')
 
@@ -325,6 +332,7 @@ export default function ClubCourseFormPage({ portal = 'club' }: { portal?: Cours
         {isEdit ? 'Editează cursul' : 'Curs nou'}
       </h1>
       <RequiredFieldsNote />
+      <OfferLockAlert lock={lock} />
 
       {!isAdmin && (noCoaches || noLocations) && !isEdit && (
         <div className="bg-highlight/10 text-foreground/80 mt-4 rounded-xl border p-4 text-sm">
@@ -415,11 +423,13 @@ export default function ClubCourseFormPage({ portal = 'club' }: { portal?: Cours
                 control={control}
                 name="sport_id"
                 id="sport_id"
-                {...camp('sport_id')}
+                {...camp('sport_id', lock.sportNote && 'sport-blocat')}
+                disabled={lock.locked}
                 searchable={sports.length > 8}
                 emptyLabel={etichetaGoala(sportsReady)}
                 options={sports.map((c) => ({ value: c.id, label: c.name }))}
               />
+              <OfferLockNote id="sport-blocat" text={lock.sportNote} />
               <FieldMessage id="sport_id" error={errors.sport_id?.message} />
             </div>
             <div className="min-w-0 space-y-1.5">
@@ -430,11 +440,13 @@ export default function ClubCourseFormPage({ portal = 'club' }: { portal?: Cours
                 control={control}
                 name="location_id"
                 id="location_id"
-                {...camp('location_id')}
+                {...camp('location_id', lock.locationNote && 'locatie-blocata')}
+                disabled={lock.locked}
                 searchable={locations.length > 8}
                 emptyLabel={etichetaGoala(!hasOwner || locationsReady)}
                 options={locations.map((c) => ({ value: c.id, label: c.name }))}
               />
+              <OfferLockNote id="locatie-blocata" text={lock.locationNote} />
               <FieldMessage id="location_id" error={errors.location_id?.message} />
             </div>
           </div>
@@ -526,30 +538,17 @@ export default function ClubCourseFormPage({ portal = 'club' }: { portal?: Cours
           </div>
         </FormSection>
 
-        <FormSection title="Preț" description="Cât plătește părintele pentru o ședință.">
-          <OfferCurrencyFields
-            currency={currency}
-            currencyField={register('currency')}
-            setValue={setValue}
-          />
-          <div className="space-y-1.5 sm:max-w-[calc(50%-0.5rem)]">
-            <Label htmlFor="price_per_session_lei">
-              Preț / ședință ({currency === 'EUR' ? 'EUR' : 'lei'}) <RequiredMark />
-            </Label>
-            <Input
-              id="price_per_session_lei"
-              type="number"
-              step="0.01"
-              required
-              {...register('price_per_session_lei')}
-              {...camp('price_per_session_lei')}
-            />
-            <FieldMessage
-              id="price_per_session_lei"
-              error={errors.price_per_session_lei?.message}
-            />
-          </div>
-        </FormSection>
+        <OfferPriceSection
+          description="Cât plătește părintele pentru o ședință."
+          label="Preț / ședință"
+          currency={currency}
+          currencyField={register('currency')}
+          setValue={setValue}
+          priceField={register('price_per_session_lei')}
+          error={errors.price_per_session_lei?.message}
+          lock={lock}
+          savedRate={existing?.eur_ron_rate_micros}
+        />
         <CoursePackagesFields
           control={control}
           register={register}

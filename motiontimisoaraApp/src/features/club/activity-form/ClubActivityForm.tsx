@@ -1,4 +1,6 @@
-import { OfferCurrencyFields } from '@/components/OfferCurrencyFields'
+import { OfferLockAlert, OfferLockNote } from '@/components/offer-lock/OfferLockNotes'
+import { OfferPriceSection } from '@/components/offer-lock/OfferPriceSection'
+import { useOfferLock } from '@/components/offer-lock/useOfferLock'
 import {
   offerAmountSchema,
   offerCurrencyShape,
@@ -90,9 +92,6 @@ const schema = z
   })
 type Values = z.infer<typeof schema>
 
-const NOTA_SPORT = 'Sportul rămâne cel salvat: activitatea are înscrieri.'
-const NOTA_LOCATIE = 'Locația rămâne cea salvată: activitatea are înscrieri.'
-const NOTA_PRET = 'Prețul rămâne cel salvat: activitatea are înscrieri.'
 const num = (s: string | undefined) => (s && s.trim() ? Number(s) : null)
 
 export function ClubActivityForm() {
@@ -125,20 +124,17 @@ export function ClubActivityForm() {
     queryKey: ['club-activity', id],
     queryFn: () => getClubActivityById(id as string),
     enabled: isEdit,
+    gcTime: 0,
   })
-  const {
-    data: inscrieri,
-    isSuccess: inscrieriReady,
-    isError: inscrieriError,
-    refetch: refetchInscrieri,
-  } = useQuery({
-    queryKey: ['club-activity-enrollments', clubId],
-    queryFn: () => getClubActivityEnrollmentCounts(clubId),
-    enabled: isEdit && !!clubId,
-  })
-  const inscrieriActivitate = id ? inscrieri?.get(id) : undefined
-  const campuriBlocate =
-    isEdit && (inscrieriActivitate?.active ?? 0) + (inscrieriActivitate?.pending ?? 0) > 0
+  const lock = useOfferLock(
+    'activity',
+    id,
+    async (activityId) => {
+      const counts = (await getClubActivityEnrollmentCounts(clubId)).get(activityId)
+      return (counts?.active ?? 0) + (counts?.pending ?? 0) > 0
+    },
+    !!clubId,
+  )
   const {
     data: locations = [],
     isSuccess: locationsReady,
@@ -279,7 +275,7 @@ export function ClubActivityForm() {
 
   const backLink = <BackLink to="/club/activities">Înapoi la activități</BackLink>
 
-  const eroareDependinte = coachesError || locationsError || inscrieriError
+  const eroareDependinte = coachesError || locationsError
   if (isEdit && (aEsuatCitirea || eroareDependinte)) {
     return (
       <div className="mx-auto max-w-2xl">
@@ -292,7 +288,6 @@ export function ClubActivityForm() {
             if (aEsuatCitirea) void refetch()
             if (coachesError) void refetchCoaches()
             if (locationsError) void refetchLocations()
-            if (inscrieriError) void refetchInscrieri()
           }}
           className="mt-4"
         />
@@ -314,10 +309,7 @@ export function ClubActivityForm() {
     )
   }
 
-  if (
-    isEdit &&
-    (seIncarca || !clubFetched || !coachesReady || !locationsReady || !inscrieriReady)
-  ) {
+  if (isEdit && (seIncarca || !clubFetched || !coachesReady || !locationsReady)) {
     return (
       <div className="mx-auto max-w-2xl">
         {backLink}
@@ -339,6 +331,7 @@ export function ClubActivityForm() {
         {isEdit ? 'Editează activitatea' : 'Activitate nouă'}
       </h1>
       <RequiredFieldsNote />
+      <OfferLockAlert lock={lock} />
       <form
         onSubmit={handleSubmit(onSubmit, () =>
           setEroareHero(mesajHeroLipsa(pozaHero, existing?.hero_photo_storage_path ?? null)),
@@ -395,17 +388,13 @@ export function ClubActivityForm() {
                 control={control}
                 name="sport_id"
                 id="sport_id"
-                {...camp('sport_id', campuriBlocate ? 'sport-blocat' : undefined)}
-                disabled={campuriBlocate}
+                {...camp('sport_id', lock.sportNote && 'sport-blocat')}
+                disabled={lock.locked}
                 searchable={sports.length > 8}
                 emptyLabel="—"
                 options={sports.map((c) => ({ value: c.id, label: c.name }))}
               />
-              {campuriBlocate && (
-                <p id="sport-blocat" className="text-muted-foreground text-sm">
-                  {NOTA_SPORT}
-                </p>
-              )}
+              <OfferLockNote id="sport-blocat" text={lock.sportNote} />
               <FieldMessage id="sport_id" error={errors.sport_id?.message} />
             </div>
             <div className="min-w-0 space-y-1.5">
@@ -416,17 +405,13 @@ export function ClubActivityForm() {
                 control={control}
                 name="location_id"
                 id="location_id"
-                {...camp('location_id', campuriBlocate ? 'locatie-blocata' : undefined)}
-                disabled={campuriBlocate}
+                {...camp('location_id', lock.locationNote && 'locatie-blocata')}
+                disabled={lock.locked}
                 searchable={locations.length > 8}
                 emptyLabel="—"
                 options={locations.map((c) => ({ value: c.id, label: c.name }))}
               />
-              {campuriBlocate && (
-                <p id="locatie-blocata" className="text-muted-foreground text-sm">
-                  {NOTA_LOCATIE}
-                </p>
-              )}
+              <OfferLockNote id="locatie-blocata" text={lock.locationNote} />
               <FieldMessage id="location_id" error={errors.location_id?.message} />
             </div>
           </div>
@@ -514,34 +499,17 @@ export function ClubActivityForm() {
             </p>
           </div>
         </FormSection>
-        <FormSection title="Preț" description="Cât plătește părintele pentru activitate.">
-          <OfferCurrencyFields
-            currency={currency}
-            currencyField={register('currency')}
-            setValue={setValue}
-            disabled={campuriBlocate}
-          />
-          <div className="space-y-1.5 sm:max-w-[calc(50%-0.5rem)]">
-            <Label htmlFor="price_lei">
-              Preț ({currency === 'EUR' ? 'EUR' : 'lei'}) <RequiredMark />
-            </Label>
-            <Input
-              id="price_lei"
-              type="number"
-              step="0.01"
-              required
-              {...register('price_lei')}
-              {...camp('price_lei', campuriBlocate ? 'pret-blocat' : undefined)}
-              disabled={campuriBlocate}
-            />
-            {campuriBlocate && (
-              <p id="pret-blocat" className="text-muted-foreground text-sm">
-                {NOTA_PRET}
-              </p>
-            )}
-            <FieldMessage id="price_lei" error={errors.price_lei?.message} />
-          </div>
-        </FormSection>
+        <OfferPriceSection
+          description="Cât plătește părintele pentru activitate."
+          label="Preț"
+          currency={currency}
+          currencyField={register('currency')}
+          setValue={setValue}
+          priceField={register('price_lei')}
+          error={errors.price_lei?.message}
+          lock={lock}
+          savedRate={existing?.eur_ron_rate_micros}
+        />
         <HeroPhotoField
           savedUrl={publicUrl('activity-photos', existing?.hero_photo_storage_path)}
           error={eroareHero}

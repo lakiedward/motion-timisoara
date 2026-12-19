@@ -466,6 +466,9 @@ Deno.test("names of people stay on the server, catalog wording passes", () => {
     "Ana a lipsit azi, cum marchez?",
     "CNP 5010101123456",
     "Sună-mă la 0722 123 456",
+    "Ce scriu pentru tariful Mariei?",
+    "Ce tarif pun pentru andreea?",
+    "Ce monedă aleg pentru andreea?",
   ]) {
     assert(isSensitiveQuestion(text), text);
   }
@@ -480,6 +483,12 @@ Deno.test("names of people stay on the server, catalog wording passes", () => {
     "Cum fac factura pe firma?",
     "Buna, cum adaug un curs?",
     "Se poate plati cu cardul?",
+    "Ce scriu pentru tariful cursului?",
+    "Cum pun reducere pe tariful cursului?",
+    "Ce fac pentru tarif?",
+    "Unde scriu pentru tarife?",
+    "Ce scriu pentru moneda cursului?",
+    "Ce aleg pentru monedă?",
   ]) {
     assert(!isSensitiveQuestion(text), text);
   }
@@ -595,5 +604,31 @@ Deno.test("a CLUB cannot ask as coach and an invalid subject is refused", async 
     const invalid = await state.handler(post({ ...question, as }));
     assertEquals(invalid.status, 400);
     assertEquals(state.calls.length + state.reserves.length, 0);
+  }
+});
+
+Deno.test("The word list keeps short names private and common words open", () => {
+  for (const name of [
+    "Banea", "Banu", "Bunea", "Cândea", "Codea", "Costea", "Costi", "Deju",
+    "Dina", "Dinu", "Fătu", "Golea", "Josu", "Leia", "Lora", "Maia",
+    "Manea", "Manu", "Moța", "Moțu", "Mutu", "Nica", "Nicu", "Nistea",
+    "Oprescu", "Oprița", "Puia", "Puiu", "Tina", "Veștea",
+  ]) {
+    for (const text of [
+      `Cum mut pe ${name} în altă grupă?`,
+      `Cum adaug pe ${name} la curs?`,
+      `cum adaug pe ${name.toLowerCase()} la curs`,
+    ]) {
+      assert(isSensitiveQuestion(text), text);
+    }
+  }
+  for (const text of [
+    "Unde văd banul încasat?",
+    "Unde văd ce bani am primit?",
+    "Cum fac să țină cursul două luni?",
+    "Cum se mută o ședință?",
+    "Mută cursul în altă zi",
+  ]) {
+    assert(!isSensitiveQuestion(text), text);
   }
 });

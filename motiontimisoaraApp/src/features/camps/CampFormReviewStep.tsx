@@ -128,7 +128,7 @@ export default function CampFormReviewStep({
       : 'Perioada lipsește'
   const moneda =
     values.currency === 'EUR'
-      ? `EUR, curs BNR ${formatExchangeRate(parseScaledDecimal(values.eur_ron_rate, 6) ?? 0)} lei`
+      ? `EUR, curs ${formatExchangeRate(parseScaledDecimal(values.eur_ron_rate, 6) ?? 0)} lei`
       : 'RON'
 
   const detalii = (
