@@ -34,15 +34,17 @@ export function OrganizerCancelButton({
           enrollmentId={deposit.enrollmentId}
           title={`Anulezi înscrierea lui ${name}?`}
           reasonRequired
+          recordedMessage="Înscrierea era deja anulată. Este notată și anularea ta."
           onClose={() => setOpen(false)}
         >
           {deposit.collected > 0 ? (
             <p>
-              Trebuie să îi restitui tot ce a plătit:{' '}
-              <strong>{formatMoney(deposit.collected, deposit.currency)}</strong>.
+              Trebuie să îi restitui{' '}
+              <strong>{formatMoney(deposit.collected, deposit.currency)}</strong>, toți banii
+              nerestituiți până acum.
             </p>
           ) : (
-            <p>Nu a plătit nimic, deci nu ai ce să restitui.</p>
+            <p>Nu ai nimic de restituit.</p>
           )}
           <p>
             Locul se eliberează imediat, iar anularea nu se poate retrage. Dacă participantul vrea

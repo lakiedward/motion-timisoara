@@ -13,6 +13,7 @@ export function useDeletionSummary(userId: string, enabled: boolean) {
     queryKey: ['enrollments', userId],
     queryFn: getMyEnrollments,
     enabled,
+    networkMode: 'always',
   })
   const cancelledDeposit = (enrollments.data ?? []).some(
     (row) => row.status === 'CANCELLED' && row.payments?.some((p) => (p.deposit_amount ?? 0) > 0),
@@ -22,6 +23,7 @@ export function useDeletionSummary(userId: string, enabled: boolean) {
     queryFn: getCampCancellations,
     enabled: enabled && cancelledDeposit,
     retry: false,
+    networkMode: 'always',
   })
   const paidActiveDeposit = (enrollments.data ?? []).some((row) => {
     if (!['ACTIVE', 'PENDING'].includes(row.status)) return false
@@ -31,7 +33,7 @@ export function useDeletionSummary(userId: string, enabled: boolean) {
   })
   return {
     paidActiveDeposit,
-    loading: enrollments.isLoading || cancellations.isLoading,
+    loading: enrollments.isPending || (cancelledDeposit && cancellations.isPending),
     checkFailed: enrollments.isError || cancellations.isError,
     retry: () => {
       if (enrollments.isError) void enrollments.refetch()

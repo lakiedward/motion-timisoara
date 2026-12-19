@@ -34,6 +34,7 @@ export function OrganizerCancellations({ campId }: { campId: string }) {
     queryFn: getCampCancellations,
   })
   const confirm = useMutation({
+    networkMode: 'always',
     mutationFn: (refundId: string) => confirmCampRefund(refundId),
     onSuccess: (changed) => {
       setToConfirm(null)

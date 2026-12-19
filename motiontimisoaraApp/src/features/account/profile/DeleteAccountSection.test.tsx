@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
 
@@ -52,6 +52,28 @@ beforeEach(() => {
   deletion.signOutDeletedAccount.mockReset()
   toasts.success.mockReset()
   toasts.error.mockReset()
+})
+
+afterEach(() => onlineManager.setOnline(true))
+
+test('offline, ștergerea așteaptă avertismentul și apoi spune că nu a putut verifica', async () => {
+  let drop: (reason: Error) => void = () => {}
+  api.getMyEnrollments.mockReturnValue(new Promise((_, reject) => (drop = reject)))
+  onlineManager.setOnline(false)
+  const user = userEvent.setup()
+  renderSection()
+  await user.click(screen.getByRole('button', { name: 'Șterge contul' }))
+  await user.click(
+    await screen.findByRole('checkbox', { name: 'Am înțeles că ștergerea este definitivă.' }),
+  )
+  const confirm = screen.getAllByRole('button', { name: 'Șterge contul' }).at(-1)!
+  expect(api.getMyEnrollments).toHaveBeenCalled()
+  expect(confirm).toBeDisabled()
+  drop(new Error('offline'))
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Nu am putut verifica dacă ai înscrieri active sau bani de recuperat.',
+  )
+  expect(deletion.deleteMyAccount).not.toHaveBeenCalled()
 })
 
 test('cardul nu citește înscrierile până nu se deschide dialogul', () => {

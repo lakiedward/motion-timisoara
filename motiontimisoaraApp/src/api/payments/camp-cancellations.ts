@@ -1,4 +1,5 @@
 import type { Json } from '@/lib/database.types'
+import { isOffline, OFFLINE_ERROR } from '@/lib/connection'
 import { supabase } from '@/lib/supabase'
 
 export const CAMP_CANCELLATIONS_QUERY_KEY = ['camp-cancellations'] as const
@@ -154,6 +155,7 @@ export async function cancelCampEnrollment(input: {
   reason?: string
   withdrawnBy?: WithdrawnBy
 }): Promise<CancellationResult> {
+  if (isOffline()) throw new Error(OFFLINE_ERROR)
   const { data, error } = await supabase.rpc('cancel_camp_enrollment', {
     p_enrollment_id: input.enrollmentId,
     p_reason: input.reason,
@@ -168,8 +170,17 @@ export async function cancelCampEnrollment(input: {
   }
 }
 
+async function refundAlreadyConfirmed(refundId: string): Promise<boolean> {
+  const rows = await getCampCancellations().catch(() => [])
+  return rows.some((row) =>
+    row.history.some((item) => item.event === 'refund_confirmed' && item.refundId === refundId),
+  )
+}
+
 export async function confirmCampRefund(refundId: string): Promise<boolean> {
+  if (isOffline()) throw new Error(OFFLINE_ERROR)
   const { data, error } = await supabase.rpc('confirm_camp_refund', { p_refund_id: refundId })
-  if (error) throw failure(error, 'Nu am putut confirma restituirea.')
-  return data === true
+  if (!error) return data === true
+  if (!isOffline() && (await refundAlreadyConfirmed(refundId))) return false
+  throw failure(error, 'Nu am putut confirma restituirea.')
 }

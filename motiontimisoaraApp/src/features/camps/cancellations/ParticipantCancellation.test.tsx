@@ -1,8 +1,13 @@
-import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { EnrollmentRow } from '@/api/account'
 import type { Database } from '@/lib/database.types'
@@ -157,6 +162,42 @@ test('an adult with nothing paid is told there is nothing to recover', async () 
     p_reason: 'abc',
     p_withdrawn_by: undefined,
   })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  onlineManager.setOnline(true)
+})
+
+test('without internet the dialog says nothing was sent and reconnecting starts nothing', async () => {
+  rpc.mockResolvedValue({ data: null, error: null } as never)
+  const dialog = await openDialog(enrollment({}, { deposit_paid_at: null }))
+  const connection = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  onlineManager.setOnline(false)
+  await userEvent.click(confirm(dialog))
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Nu ai internet. Nu am trimis nimic. Conectează-te și încearcă din nou.',
+  )
+  expect(confirm(dialog)).toBeEnabled()
+  connection.mockReturnValue(true)
+  onlineManager.setOnline(true)
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Păstrează înscrierea' }))
+  expect(rpc.mock.calls.filter(([name]) => name === 'cancel_camp_enrollment')).toEqual([])
+})
+
+test('a cancellation pressed offline answers at once and never starts by itself', async () => {
+  rpc.mockResolvedValue({ data: null, error: { code: '', message: 'Failed to fetch' } } as never)
+  const dialog = await openDialog(enrollment({}, { deposit_paid_at: null }))
+  onlineManager.setOnline(false)
+  await userEvent.click(confirm(dialog))
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Nu am putut anula')
+  expect(within(dialog).getByRole('button', { name: 'Păstrează înscrierea' })).toBeEnabled()
+  const sent = () => rpc.mock.calls.filter(([name]) => name === 'cancel_camp_enrollment').length
+  expect(sent()).toBe(1)
+  onlineManager.setOnline(true)
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Păstrează înscrierea' }))
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  expect(sent()).toBe(1)
 })
 
 test('a server refusal is shown in the dialog, with the parent’s rights', async () => {

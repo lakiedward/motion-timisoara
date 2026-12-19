@@ -1,3 +1,4 @@
+import { isOffline, OFFLINE_ERROR } from '@/lib/connection'
 import { supabase } from '@/lib/supabase'
 import { clearPushBeforeSignOut } from './notifications'
 
@@ -18,6 +19,7 @@ async function removeChildPhotos(userId: string) {
 }
 
 export async function deleteMyAccount(userId: string): Promise<AccountDeletionMode> {
+  if (isOffline()) throw new AccountDeletionError(OFFLINE_ERROR)
   await clearPushBeforeSignOut().catch(() => undefined)
   const { data, error } = await supabase.rpc('delete_my_account')
   if (error) {

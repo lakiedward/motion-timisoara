@@ -45,6 +45,7 @@ export function CancelEnrollmentDialog({
   const validReason = written ? written >= MIN_REASON : !reasonRequired
 
   const cancel = useMutation({
+    networkMode: 'always',
     mutationFn: () => cancelCampEnrollment({ enrollmentId, reason: reason.trim() || undefined }),
     onSuccess: (result) => {
       toast.success(result.changed ? 'Înscrierea este anulată.' : recordedMessage)

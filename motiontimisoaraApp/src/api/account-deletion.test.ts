@@ -1,11 +1,13 @@
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import {
   ACCOUNT_DELETION_ERROR,
   ACCOUNT_DELETION_PARENT_ONLY,
+  AccountDeletionError,
   deleteMyAccount,
   signOutDeletedAccount,
 } from './account-deletion'
+import { OFFLINE_ERROR } from '@/lib/connection'
 import { supabase } from '@/lib/supabase'
 import { clearPushBeforeSignOut } from './notifications'
 
@@ -30,6 +32,22 @@ beforeEach(() => {
   storage.remove.mockReset()
   storage.list.mockResolvedValue({ data: [], error: null })
   vi.mocked(clearPushBeforeSignOut).mockResolvedValue(undefined)
+})
+
+afterEach(() => void vi.restoreAllMocks())
+
+test('fără internet nu pleacă nicio cerere, nici după reconectare', async () => {
+  vi.mocked(clearPushBeforeSignOut).mockClear()
+  const connection = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  const attempt = deleteMyAccount('u1')
+  await expect(attempt).rejects.toBeInstanceOf(AccountDeletionError)
+  await expect(attempt).rejects.toThrow(OFFLINE_ERROR)
+  connection.mockReturnValue(true)
+  window.dispatchEvent(new Event('online'))
+  await Promise.resolve()
+  expect(clearPushBeforeSignOut).not.toHaveBeenCalled()
+  expect(rpc).not.toHaveBeenCalled()
+  expect(storage.list).not.toHaveBeenCalled()
 })
 
 test('șterge contul și pozele copiilor fără să deconecteze încă', async () => {

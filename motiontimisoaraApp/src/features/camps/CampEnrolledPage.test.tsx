@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { getInscrisiiTaberei, type CopilInscris } from '@/api/camp-enrolled'
 import {
@@ -13,6 +13,7 @@ import {
 } from '@/api/payments/camp-cancellations'
 import { getTabaraDeEditat } from '@/api/camps-admin'
 import { getCampParticipants, recordCampParticipation } from '@/api/live-location/discovery'
+import { toast } from 'sonner'
 import CampEnrolledPage from './CampEnrolledPage'
 
 const auth = vi.hoisted(() => ({ role: 'CLUB' as string }))
@@ -413,7 +414,9 @@ test.each([
       await screen.findByRole('button', { name: 'Anulează înscrierea pentru Copil Spec 520' }),
     )
     const dialog = await screen.findByRole('alertdialog')
-    expect(dialog).toHaveTextContent('Trebuie să îi restitui tot ce a plătit: 300,00 lei.')
+    expect(dialog).toHaveTextContent(
+      'Trebuie să îi restitui 300,00 lei, toți banii nerestituiți până acum.',
+    )
     const confirm = within(dialog).getByRole('button', { name: 'Anulează înscrierea' })
     expect(confirm).toBeDisabled()
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Motiv' }), {
@@ -428,6 +431,28 @@ test.each([
     )
   },
 )
+
+test('a fully returned deposit leaves nothing to return, and a double cancellation is explained', async () => {
+  withDeposit('club-1')
+  vi.mocked(getCampDeposits).mockResolvedValue([
+    { enrollmentId: 'e-spec', currency: 'RON', collected: 0 },
+  ])
+  vi.mocked(cancelCampEnrollment).mockResolvedValue({ changed: false, owed: 0, undecided: 0 })
+  renderPage()
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Anulează înscrierea pentru Copil Spec 520' }),
+  )
+  const dialog = await screen.findByRole('alertdialog')
+  const told = vi.spyOn(toast, 'success')
+  expect(dialog).toHaveTextContent('Nu ai nimic de restituit.')
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Motiv' }), {
+    target: { value: 'Grup prea mic' },
+  })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Anulează înscrierea' }))
+  await waitFor(() =>
+    expect(told).toHaveBeenCalledWith('Înscrierea era deja anulată. Este notată și anularea ta.'),
+  )
+})
 
 test('a coach allocated to a club camp cannot cancel or see refunds', async () => {
   withDeposit('club-1')
@@ -528,6 +553,24 @@ test('a camp cancelled after the participant withdrew is recorded once, without 
   expect(screen.getByText('Anulată de participant, 1 decembrie 2026')).toBeInTheDocument()
   expect(screen.queryByText('Am anulat tabăra')).not.toBeInTheDocument()
   expect(confirmCampRefund).not.toHaveBeenCalled()
+})
+
+afterEach(() => onlineManager.setOnline(true))
+
+test('a refund confirmed offline answers at once and never starts by itself', async () => {
+  vi.mocked(getCampCancellations).mockResolvedValue([owed])
+  vi.mocked(confirmCampRefund).mockRejectedValue(new Error('Nu am putut confirma restituirea.'))
+  renderPage()
+  fireEvent.click(await screen.findByRole('button', { name: /^Am restituit banii/ }))
+  const dialog = await screen.findByRole('alertdialog')
+  onlineManager.setOnline(false)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm restituirea' }))
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Renunță' })).toBeEnabled())
+  expect(confirmCampRefund).toHaveBeenCalledTimes(1)
+  onlineManager.setOnline(true)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Renunță' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  expect(confirmCampRefund).toHaveBeenCalledTimes(1)
 })
 
 test('money is confirmed as returned only after a second confirmation', async () => {
