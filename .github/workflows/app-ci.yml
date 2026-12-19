@@ -102,6 +102,8 @@ on:
       - 'supabase/tests/*parent-entrance-checkin*'
       - 'supabase/migrations/00102_checkout_acceptances.sql'
       - 'supabase/tests/*checkout-acceptances*'
+      - 'supabase/migrations/00232_competition_acceptance.sql'
+      - 'supabase/tests/competition-acceptance/**'
       - 'supabase/migrations/00147_course_session_renewal.sql'
       - 'supabase/tests/*course-session-renewal*'
       - 'supabase/migrations/00149_course_package_checkout.sql'
@@ -120,6 +122,7 @@ on:
       - 'supabase/functions/course-renewal-contract.test.ts'
       - 'supabase/functions/_shared/checkout-acceptance*.ts'
       - 'supabase/functions/_shared/terms-version.ts'
+      - 'docs/legal/**'
       - 'supabase/migrations/00104_cash_payments_list.sql'
       - 'supabase/tests/*cash-payments-list*'
       - 'supabase/migrations/00119_admin_payments_refunds.sql'
@@ -128,6 +131,8 @@ on:
       - 'supabase/tests/*admin-payments-refunds*'
       - 'supabase/migrations/00106_parent_account_deletion.sql'
       - 'supabase/tests/*parent-account-deletion*'
+      - 'supabase/migrations/00213_competition_account_deletion.sql'
+      - 'supabase/tests/account-deletion-competition/**'
       - 'supabase/migrations/00218_child_delete_history_guard.sql'
       - 'supabase/tests/child-delete-history/**'
       - 'supabase/migrations/00221_profile_protected_fields.sql'
@@ -312,7 +317,7 @@ jobs:
         shell: pwsh
         run: ./supabase/tests/run-podium-minor-names.ps1
       - name: Verify enrollment and payment-intent contracts
-        run: deno test --no-lock supabase/functions/enrollment-contract.test.ts supabase/functions/_shared/payment-recipient.test.ts supabase/functions/_shared/price-snapshot.test.ts supabase/functions/_shared/payment-intent.test.ts supabase/functions/_shared/payment-charge.test.ts supabase/functions/bnr-rate-contract.test.ts supabase/functions/_shared/stripe-return-url.test.ts supabase/functions/_shared/stripe.test.ts supabase/functions/_shared/checkout-session.test.ts supabase/functions/_shared/stripe-fee-settlement.test.ts supabase/functions/_shared/active-role.test.ts supabase/functions/_shared/payment-current.test.ts supabase/functions/course-renewal-contract.test.ts supabase/functions/course-package-contract.test.ts supabase/functions/course-monthly-package-contract.test.ts supabase/functions/course-day-package-contract.test.ts supabase/functions/club-approval-contract.test.ts
+        run: deno test --no-lock --allow-read=docs/legal supabase/functions/enrollment-contract.test.ts supabase/functions/_shared/payment-recipient.test.ts supabase/functions/_shared/price-snapshot.test.ts supabase/functions/_shared/payment-intent.test.ts supabase/functions/_shared/payment-charge.test.ts supabase/functions/bnr-rate-contract.test.ts supabase/functions/_shared/stripe-return-url.test.ts supabase/functions/_shared/stripe.test.ts supabase/functions/_shared/checkout-session.test.ts supabase/functions/_shared/stripe-fee-settlement.test.ts supabase/functions/_shared/active-role.test.ts supabase/functions/_shared/payment-current.test.ts supabase/functions/course-renewal-contract.test.ts supabase/functions/course-package-contract.test.ts supabase/functions/course-monthly-package-contract.test.ts supabase/functions/course-day-package-contract.test.ts supabase/functions/club-approval-contract.test.ts
       - name: Type-check Stripe Connect function
         run: deno check --no-lock supabase/functions/stripe-connect/index.ts supabase/functions/stripe-webhook/index.ts supabase/functions/create-enrollment/index.ts supabase/functions/validate-enrollment/index.ts supabase/functions/create-payment-intent/index.ts supabase/functions/create-checkout-session/index.ts supabase/functions/create-competition-registration/index.ts supabase/functions/validate-competition-registration/index.ts
       - name: Verify subscription price sync contract
@@ -355,6 +360,9 @@ jobs:
       - name: Verify checkout acceptance log
         shell: pwsh
         run: ./supabase/tests/run-checkout-acceptances.ps1
+      - name: Verify competition registration acceptance
+        shell: pwsh
+        run: ./supabase/tests/competition-acceptance/run.ps1
       - name: Verify course session renewal
         shell: pwsh
         run: ./supabase/tests/run-course-session-renewal.ps1
@@ -385,6 +393,9 @@ jobs:
       - name: Verify parent account deletion
         shell: pwsh
         run: ./supabase/tests/run-parent-account-deletion.ps1
+      - name: Verify account deletion with competition registrations
+        shell: pwsh
+        run: ./supabase/tests/account-deletion-competition/run.ps1
       - name: Verify child deletion keeps money and history
         shell: pwsh
         run: ./supabase/tests/child-delete-history/run.ps1

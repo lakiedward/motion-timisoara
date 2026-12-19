@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { enrollmentJson } from "./enrollment-pricing.ts";
-import { TERMS_SHA256, TERMS_VERSION } from "./terms-version.ts";
+import { ACCEPTED_TERMS, TERMS_SHA256, TERMS_VERSION } from "./terms-version.ts";
 
 export { TERMS_SHA256, TERMS_VERSION };
 
@@ -18,13 +18,17 @@ export interface ClientAcceptance {
 export interface CheckoutAcceptance {
   termsVersion: string;
   termsSha256: string;
-  clientTermsVersion: string | null;
+  clientTermsVersion: string;
   rulesSource: "TEXT" | "FILE" | null;
   rulesFilePath: string | null;
   rulesFileName: string | null;
   rulesSha256: string | null;
   rulesText?: string;
   rulesTextSha256?: string;
+}
+
+export function offerUnavailable(): Response {
+  return enrollmentJson({ error: "Oferta nu mai este disponibilă.", code: "OFFER_UNAVAILABLE" }, 409);
 }
 
 export async function sha256Hex(data: string | ArrayBuffer): Promise<string> {
@@ -40,24 +44,32 @@ export async function rulesFingerprint(file: string | null, text: string | null)
   return "none";
 }
 
+export function acceptedTerms(client: ClientAcceptance | undefined, currentTermsOnly = false) {
+  const termsVersion = typeof client?.termsVersion === "string" ? client.termsVersion : "";
+  const termsSha256 = ACCEPTED_TERMS.get(termsVersion);
+  if (!termsSha256 || (currentTermsOnly && termsVersion !== TERMS_VERSION)) {
+    throw enrollmentJson({
+      error: "Termenii s-au actualizat. Reîncarcă pagina, citește-i și confirmă din nou.",
+      code: "TERMS_CHANGED",
+    }, 409);
+  }
+  return { termsVersion, termsSha256, clientTermsVersion: termsVersion };
+}
+
 export async function buildCheckoutAcceptance(
   db: SupabaseClient,
   kind: string,
   entityId: string,
   client: ClientAcceptance | undefined,
+  currentTermsOnly = false,
 ): Promise<CheckoutAcceptance> {
-  const clientTermsVersion = typeof client?.termsVersion === "string" ? client.termsVersion.slice(0, 20) : null;
-  if (clientTermsVersion !== null && clientTermsVersion !== TERMS_VERSION) {
-    throw enrollmentJson({
-      error: "Termenii și condițiile s-au actualizat. Citește-i din nou și confirmă.",
-      code: "TERMS_CHANGED",
-    }, 409);
-  }
+  const terms = acceptedTerms(client, currentTermsOnly);
 
   const source = RULES[kind];
   const columns = source.text ? "rules, rules_file_storage_path, rules_file_name" : "rules_file_storage_path, rules_file_name";
-  const { data, error } = await db.from(source.table).select(columns).eq("id", entityId).single();
-  if (error || !data) throw enrollmentJson({ error: "Nu am putut citi regulamentul ofertei. Reîncearcă." }, 500);
+  const { data, error } = await db.from(source.table).select(columns).eq("id", entityId).maybeSingle();
+  if (error) throw enrollmentJson({ error: "Nu am putut citi regulamentul ofertei. Reîncearcă." }, 500);
+  if (!data) throw offerUnavailable();
   const row = data as unknown as { rules?: string | null; rules_file_storage_path: string | null; rules_file_name: string | null };
   const path = row.rules_file_storage_path || null;
   const text = source.text ? (row.rules ?? "").trim() || null : null;
@@ -81,9 +93,7 @@ export async function buildCheckoutAcceptance(
   }
 
   return {
-    termsVersion: TERMS_VERSION,
-    termsSha256: TERMS_SHA256,
-    clientTermsVersion,
+    ...terms,
     rulesSource: path ? "FILE" : text ? "TEXT" : null,
     rulesFilePath: path,
     rulesFileName: path ? row.rules_file_name : null,

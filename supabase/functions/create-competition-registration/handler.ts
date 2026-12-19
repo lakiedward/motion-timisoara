@@ -2,6 +2,7 @@ import type { EnrollmentServices } from "../_shared/enrollment-pricing.ts";
 import { enrollmentJson } from "../_shared/enrollment-pricing.ts";
 import { quoteCompetitionRegistration } from "../_shared/competition-registration.ts";
 import { competitionPaymentRecipient } from "../_shared/competition-payment-recipient.ts";
+import { acceptedTerms } from "../_shared/checkout-acceptance.ts";
 
 export function createCompetitionRegistrationHandler({
   db,
@@ -56,6 +57,7 @@ export function createCompetitionRegistrationHandler({
         409,
       );
     }
+    const acceptance = acceptedTerms(body.acceptance);
     const paid = quote.results.some((result) => (result.amount ?? 0) > 0);
     if (paid && body.paymentMethod === "CASH" && !quote.allowCash) {
       return enrollmentJson(
@@ -81,7 +83,7 @@ export function createCompetitionRegistrationHandler({
         400,
       );
     }
-    const { data, error } = await db.rpc("save_competition_registration", {
+    const { data, error } = await db.rpc("save_competition_registration_with_acceptance", {
       p_parent_id: user.id,
       p_competition_id: body.competitionId,
       p_method: paid ? body.paymentMethod : "CARD",
@@ -97,6 +99,7 @@ export function createCompetitionRegistrationHandler({
         snapshot: result.pricingSnapshot,
       })),
       p_billing: billing ?? null,
+      p_acceptance: acceptance,
     });
     if (error) {
       const status = error.code === "42501"
