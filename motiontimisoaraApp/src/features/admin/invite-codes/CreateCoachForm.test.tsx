@@ -39,6 +39,7 @@ function renderForm() {
 
 async function clubsLoaded() {
   await waitFor(() => expect(screen.queryByText('Se încarcă cluburile…')).toBeNull())
+  await waitFor(() => expect(screen.getByLabelText('Prenume')).toHaveFocus())
 }
 
 async function chooseClub(name: string) {
