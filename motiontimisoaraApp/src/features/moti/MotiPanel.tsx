@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronDown, SendHorizontal } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Plus, SendHorizontal } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -16,6 +16,7 @@ import { suggestionsFor, type MotiGuide } from '../../../../supabase/functions/_
 import { MOTI_QUESTION_MAX } from '../../../../supabase/functions/_shared/moti/privacy'
 import { useMoti, type MotiState } from './moti-context'
 import { MotiAnswerView } from './MotiAnswerView'
+import { OfferChat } from './offer/OfferChat'
 
 function Suggestions({
   guides,
@@ -68,16 +69,13 @@ function Suggestions({
   )
 }
 
-export function MotiPanel() {
-  const moti = useMoti()
+function GuideChat({ moti }: { moti: MotiState }) {
   const [text, setText] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
-  const exchanges = moti?.exchanges
+  const { exchanges, offer } = moti
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: 'end' })
   }, [exchanges])
-  if (!moti) return null
-  const wide = moti.open && !!window.matchMedia?.('(min-width: 1024px)').matches
   const { screen, role, platform } = moti.context
   const suggestions = suggestionsFor(screen, role, platform)
 
@@ -90,6 +88,64 @@ export function MotiPanel() {
   }
 
   return (
+    <>
+      <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-4 py-3">
+        {offer ? (
+          <Button className="w-full" onClick={() => offer.setActive(true)}>
+            <Plus aria-hidden="true" />
+            Creează o ofertă
+          </Button>
+        ) : null}
+        <Suggestions
+          key={moti.exchanges.length === 0 ? 'open' : 'collapsed'}
+          guides={suggestions}
+          pick={moti.pick}
+          collapsed={moti.exchanges.length > 0}
+        />
+        <div aria-live="polite" className="space-y-4">
+          {moti.exchanges.map((exchange) => (
+            <div key={exchange.id} className="space-y-2">
+              <p className="bg-muted ml-auto w-fit max-w-[85%] rounded-xl px-3 py-2 text-sm wrap-anywhere">
+                <span className="sr-only">Tu: </span>
+                {exchange.question}
+              </p>
+              {exchange.answer ? (
+                <MotiAnswerView answer={exchange.answer} moti={moti} />
+              ) : (
+                <p role="status" className="text-muted-foreground text-sm">
+                  Moti caută…
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+        <div ref={endRef} />
+      </div>
+      <form onSubmit={submit} className="flex gap-2 border-t p-3">
+        <Input
+          aria-label="Întrebarea ta"
+          placeholder="Întreabă ceva…"
+          value={text}
+          maxLength={MOTI_QUESTION_MAX}
+          enterKeyHint="send"
+          onChange={(event) => setText(event.target.value)}
+        />
+        <Button type="submit" size="icon" aria-label="Trimite" disabled={!text.trim()}>
+          <SendHorizontal aria-hidden="true" />
+        </Button>
+      </form>
+    </>
+  )
+}
+
+export function MotiPanel() {
+  const moti = useMoti()
+  if (!moti) return null
+  const wide = moti.open && !!window.matchMedia?.('(min-width: 1024px)').matches
+  const { offer } = moti
+  const creating = offer?.active ?? false
+
+  return (
     <Sheet open={moti.open} onOpenChange={moti.setOpen}>
       <SheetContent
         side={wide ? 'right' : 'bottom'}
@@ -100,52 +156,30 @@ export function MotiPanel() {
         )}
       >
         <SheetHeader className="border-b px-4 py-3 pr-14">
-          <SheetTitle>Moti · Ajutor</SheetTitle>
+          <SheetTitle>{creating ? 'Moti · Ofertă nouă' : 'Moti · Ajutor'}</SheetTitle>
           <SheetDescription>
-            Îți arăt unde găsești lucrurile. Nu completez și nu salvez nimic în locul tău.
+            {offer
+              ? 'Îți arăt unde găsești lucrurile și pot completa o parte din formularul unei oferte. Tu verifici și salvezi.'
+              : 'Îți arăt unde găsești lucrurile. Nu completez și nu salvez nimic în locul tău.'}
           </SheetDescription>
+          {creating ? (
+            <Button
+              variant="ghost"
+              className="-mx-3 w-fit px-3"
+              onClick={() => offer?.setActive(false)}
+            >
+              <ArrowLeft aria-hidden="true" />
+              Înapoi la ajutor
+            </Button>
+          ) : null}
         </SheetHeader>
-        <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-4 py-3">
-          <Suggestions
-            key={moti.exchanges.length === 0 ? 'open' : 'collapsed'}
-            guides={suggestions}
-            pick={moti.pick}
-            collapsed={moti.exchanges.length > 0}
-          />
-          <div aria-live="polite" className="space-y-4">
-            {moti.exchanges.map((exchange) => (
-              <div key={exchange.id} className="space-y-2">
-                <p className="bg-muted ml-auto w-fit max-w-[85%] rounded-xl px-3 py-2 text-sm wrap-anywhere">
-                  <span className="sr-only">Tu: </span>
-                  {exchange.question}
-                </p>
-                {exchange.answer ? (
-                  <MotiAnswerView answer={exchange.answer} moti={moti} />
-                ) : (
-                  <p role="status" className="text-muted-foreground text-sm">
-                    Moti caută…
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
-          <div ref={endRef} />
-        </div>
-        <form onSubmit={submit} className="flex gap-2 border-t p-3">
-          <Input
-            aria-label="Întrebarea ta"
-            placeholder="Întreabă ceva…"
-            value={text}
-            maxLength={MOTI_QUESTION_MAX}
-            enterKeyHint="send"
-            onChange={(event) => setText(event.target.value)}
-          />
-          <Button type="submit" size="icon" aria-label="Trimite" disabled={!text.trim()}>
-            <SendHorizontal aria-hidden="true" />
-          </Button>
-        </form>
+        {offer && creating ? (
+          <OfferChat moti={moti} offer={offer} wide={wide} />
+        ) : (
+          <GuideChat moti={moti} />
+        )}
         <p className="text-muted-foreground px-3 pb-2 text-xs">
-          Moti e un asistent AI. Răspunsurile pot greși. Nu scrie date personale.{' '}
+          Moti e un asistent automat și poate greși. Nu scrie date personale.{' '}
           <Link
             to="/confidentialitate#furnizori-si-control"
             className="text-primary min-h-touch-target inline-flex items-center underline underline-offset-4"
