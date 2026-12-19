@@ -90,9 +90,11 @@ export function OfferCurrencyFields({
           onRetry={() => void cursBnr.refetch()}
         />
       )}
-      <p className="text-muted-foreground text-xs">
-        Schimbarea monedei nu convertește automat valorile introduse.
-      </p>
+      {!disabled && (
+        <p className="text-muted-foreground text-xs">
+          Schimbarea monedei nu convertește automat valorile introduse.
+        </p>
+      )}
     </div>
   )
 }

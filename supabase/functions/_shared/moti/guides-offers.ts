@@ -32,14 +32,13 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
     path: "/courses/new",
     label: "Curs nou",
   })),
-  ...bothPortals((portal) => ({
+  ...bothPortals(() => ({
     key: "course-edit",
     category: "Cursuri",
     screens: ["courses", "course-form"],
     title: "Cum schimb programul sau prețul unui curs?",
-    answer: portal === "coach"
-      ? "În Cursuri → Editează setezi un singur preț pe ședință pentru tot cursul. După înscrieri, prețul, sportul și locația rămân cele salvate."
-      : "În Cursuri → Editează setezi un singur preț pe ședință pentru tot cursul. Poți schimba tariful și după înscrieri.",
+    answer:
+      "În Cursuri → Editează setezi un singur preț pe ședință pentru tot cursul. După înscrieri, prețul, moneda, sportul și locația rămân cele salvate.",
     phrases: [
       "schimb programul cursului",
       "modific pretul cursului",
@@ -52,13 +51,9 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
     steps: [
       "Deschide „Cursuri” din meniu.",
       "Pe rândul cursului apasă „Editează”.",
-      portal === "coach"
-        ? "Schimbă zilele sau orele la „Program” și prețul la „Preț / ședință” dacă e disponibil."
-        : "Schimbă tariful la „Preț / ședință”. Pentru zile și ore, mergi la „Program”.",
+      "Schimbă zilele sau orele la „Program” și prețul la „Preț / ședință” dacă e disponibil.",
       "Apasă „Salvează”. Ședințele viitoare urmează programul nou.",
-      ...(portal === "coach"
-        ? ["Dacă cursul are înscrieri, prețul, sportul și locația nu se mai pot schimba."]
-        : []),
+      "Dacă cursul are înscrieri, prețul, moneda, sportul și locația nu se mai pot schimba.",
     ],
     path: "/courses",
     label: "Deschide Cursuri",
