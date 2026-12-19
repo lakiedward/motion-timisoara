@@ -597,3 +597,29 @@ Deno.test("a CLUB cannot ask as coach and an invalid subject is refused", async 
     assertEquals(state.calls.length + state.reserves.length, 0);
   }
 });
+
+Deno.test("The word list keeps short names private and common words open", () => {
+  for (const name of [
+    "Banea", "Banu", "Bunea", "Cândea", "Codea", "Costea", "Costi", "Deju",
+    "Dina", "Dinu", "Fătu", "Golea", "Josu", "Leia", "Lora", "Maia",
+    "Manea", "Manu", "Moța", "Moțu", "Mutu", "Nica", "Nicu", "Nistea",
+    "Oprescu", "Oprița", "Puia", "Puiu", "Tina", "Veștea",
+  ]) {
+    for (const text of [
+      `Cum mut pe ${name} în altă grupă?`,
+      `Cum adaug pe ${name} la curs?`,
+      `cum adaug pe ${name.toLowerCase()} la curs`,
+    ]) {
+      assert(isSensitiveQuestion(text), text);
+    }
+  }
+  for (const text of [
+    "Unde văd banul încasat?",
+    "Unde văd ce bani am primit?",
+    "Cum fac să țină cursul două luni?",
+    "Cum se mută o ședință?",
+    "Mută cursul în altă zi",
+  ]) {
+    assert(!isSensitiveQuestion(text), text);
+  }
+});
