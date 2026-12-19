@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
@@ -8,15 +9,19 @@ import {
   ChildPaymentBusyError,
   deleteChildProfile,
   getChildDeletionPreview,
+  isMissingChild,
+  removeChildPhoto,
   type ChildDeletionPreview,
 } from '@/api/child-deletion'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 
+const DELETED = 'Profilul copilului a fost șters.'
 const IRREVERSIBLE = 'Acțiunea nu se poate anula.'
 
 export function ChildDeleteDialog({ child, onClose }: { child: Child; onClose: () => void }) {
   const qc = useQueryClient()
+  const attempted = useRef(false)
   const preview = useQuery({
     queryKey: ['child-deletion', child.id],
     queryFn: () => getChildDeletionPreview(child.id),
@@ -27,27 +32,43 @@ export function ChildDeleteDialog({ child, onClose }: { child: Child; onClose: (
   })
   const ready = preview.isSuccess && !preview.isFetching ? preview.data : null
 
+  function finish(message: string) {
+    void qc.invalidateQueries({ queryKey: ['children'] })
+    void qc.invalidateQueries({ queryKey: ['enrollments'] })
+    void qc.invalidateQueries({ queryKey: ['child-health-pending'] })
+    toast.success(message)
+    onClose()
+  }
+
+  async function reread() {
+    const { error, isSuccess } = await preview.refetch()
+    if (attempted.current && isMissingChild(error)) {
+      void removeChildPhoto(child)
+      finish(DELETED)
+    }
+    return isSuccess
+  }
+
   const remove = useMutation({
-    mutationFn: (expectHistory: boolean) => deleteChildProfile(child, expectHistory),
-    onSuccess: (mode) => {
-      void qc.invalidateQueries({ queryKey: ['children'] })
-      void qc.invalidateQueries({ queryKey: ['enrollments'] })
-      void qc.invalidateQueries({ queryKey: ['child-health-pending'] })
-      toast.success(
+    mutationFn: (seen: ChildDeletionPreview) => {
+      attempted.current = true
+      return deleteChildProfile(child, seen)
+    },
+    onSuccess: (mode) =>
+      finish(
         mode === 'anonymized'
           ? 'Profilul a fost șters. Evidențele păstrate nu mai conțin numele copilului.'
-          : 'Profilul copilului a fost șters.',
-      )
-      onClose()
-    },
-    onError: (error) => {
+          : DELETED,
+      ),
+    onError: async (error) => {
       if (error instanceof ChildPaymentBusyError) {
         toast.error(error.message)
         return
       }
-      toast.error(error instanceof ChildDeletionChangedError ? error.message : CHILD_DELETION_ERROR)
+      if (error instanceof ChildDeletionChangedError) toast.error(error.message)
       void qc.invalidateQueries({ queryKey: ['children'] })
-      void preview.refetch()
+      const kept = await reread()
+      if (kept && !(error instanceof ChildDeletionChangedError)) toast.error(CHILD_DELETION_ERROR)
     },
   })
 
@@ -61,17 +82,18 @@ export function ChildDeleteDialog({ child, onClose }: { child: Child; onClose: (
       destructive
       pending={remove.isPending}
       confirmDisabled={!ready}
-      onConfirm={() => ready && remove.mutate(ready.hasHistory)}
+      onConfirm={() => ready && remove.mutate(ready)}
     >
       {ready ? (
         <DeletionConsequences name={child.name} preview={ready} />
       ) : preview.isError && !preview.isFetching ? (
         <div role="alert" className="bg-destructive/10 grid gap-3 rounded-md p-3 text-sm">
           <p className="text-destructive">
-            Nu am putut verifica înscrierile și plățile copilului. Nu am șters nimic. Încearcă din
-            nou.
+            {remove.isError
+              ? 'Nu am putut verifica dacă profilul a fost șters. Încearcă din nou.'
+              : 'Nu am putut verifica înscrierile și plățile copilului. Nu am șters nimic. Încearcă din nou.'}
           </p>
-          <Button type="button" variant="outline" onClick={() => void preview.refetch()}>
+          <Button type="button" variant="outline" onClick={() => void reread()}>
             Reîncearcă
           </Button>
         </div>

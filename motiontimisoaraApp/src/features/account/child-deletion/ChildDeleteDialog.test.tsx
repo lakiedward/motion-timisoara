@@ -23,7 +23,12 @@ vi.mock('@/api/account', () => ({
 const ana = { id: 'c1', name: 'Ana Spec', photo_storage_path: 'parent/c1/a.jpg' } as Child
 const rpc = vi.mocked(supabase.rpc)
 const removePhoto = vi.fn()
-const empty = { has_history: false, card_payment_pending: false, active_enrollments: [] }
+const empty = {
+  has_history: false,
+  card_payment_pending: false,
+  active_enrollments: [],
+  version: 'v1',
+}
 
 function server(previews: unknown[], results: unknown[] = []) {
   const take = (list: unknown[]) => (list.length > 1 ? list.shift() : list[0])
@@ -74,7 +79,7 @@ test('a child without history is deleted completely, after confirmation', async 
   expect(deletions()).toHaveLength(0)
   await userEvent.click(confirm(dialog))
   await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
-  expect(deletions()[0][1]).toEqual({ p_child_id: 'c1', p_expect_history: false })
+  expect(deletions()[0][1]).toEqual({ p_child_id: 'c1', p_expect_history: false, p_version: 'v1' })
   expect(removePhoto).toHaveBeenCalledWith(['parent/c1/a.jpg'])
   expect(toast.success).toHaveBeenCalledWith('Profilul copilului a fost șters.')
   expect(getMyChildren).toHaveBeenCalledTimes(2)
@@ -102,6 +107,7 @@ test('history keeps the records and warns about active enrollments and a card pa
   server(
     [
       {
+        version: 'v1',
         has_history: true,
         card_payment_pending: true,
         active_enrollments: [{ title: 'Tabără', paid: true }],
@@ -124,7 +130,7 @@ test('history keeps the records and warns about active enrollments and a card pa
   )
 })
 
-test.each([{ code: '500' }, null, { has_history: true }])(
+test.each([{ code: '500' }, null, { has_history: true }, { ...empty, version: undefined }])(
   'an unverified history %j keeps deletion off until a successful retry',
   async (failure) => {
     server([failure, empty])
@@ -142,7 +148,7 @@ test.each([{ code: '500' }, null, { has_history: true }])(
 test('history that appears meanwhile shows the correct text and asks again', async () => {
   const message = 'Situația copilului s-a schimbat. Citește din nou înainte să ștergi.'
   server(
-    [empty, { ...empty, has_history: true }],
+    [empty, { ...empty, has_history: true, version: 'v2' }],
     [{ code: '22023', hint: 'child_history_changed', message }, { mode: 'anonymized' }],
   )
   const dialog = await openDialog()
@@ -153,7 +159,7 @@ test('history that appears meanwhile shows the correct text and asks again', asy
   expect(removePhoto).not.toHaveBeenCalled()
   await userEvent.click(confirm(dialog))
   await waitFor(() => expect(deletions()).toHaveLength(2))
-  expect(deletions()[1][1]).toMatchObject({ p_expect_history: true })
+  expect(deletions()[1][1]).toMatchObject({ p_expect_history: true, p_version: 'v2' })
 })
 
 test('a payment being updated keeps the dialog ready for another try', async () => {
@@ -166,7 +172,7 @@ test('a payment being updated keeps the dialog ready for another try', async () 
   await userEvent.click(confirm(dialog))
   await waitFor(() =>
     expect(toast.error).toHaveBeenCalledWith(
-      'O plată a copilului se actualizează chiar acum. Nu am șters nimic. Încearcă din nou în câteva secunde.',
+      'Datele copilului se actualizează chiar acum. Nu am șters nimic. Încearcă din nou în câteva secunde.',
     ),
   )
   expect(screen.getByRole('alertdialog')).toBeInTheDocument()
@@ -184,4 +190,88 @@ test('a refused deletion says so and keeps the child', async () => {
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Nu am putut șterge copilul.'))
   expect(screen.getByRole('alertdialog')).toBeInTheDocument()
   expect(removePhoto).not.toHaveBeenCalled()
+})
+
+test('a card payment confirmed while the dialog is open shows the new situation', async () => {
+  const message = 'Situația copilului s-a schimbat. Citește din nou înainte să ștergi.'
+  const enrolled = (paid: boolean, version: string) => ({
+    has_history: true,
+    card_payment_pending: !paid,
+    active_enrollments: [{ title: 'Tabără', paid }],
+    version,
+  })
+  server(
+    [enrolled(false, 'pending'), enrolled(true, 'paid')],
+    [{ code: '22023', hint: 'child_history_changed', message }, { mode: 'anonymized' }],
+  )
+  const dialog = await openDialog()
+  await within(dialog).findByText(/O plată cu cardul este în curs/)
+  await userEvent.click(confirm(dialog))
+  await waitFor(() => expect(dialog).not.toHaveTextContent('O plată cu cardul este în curs'))
+  expect(toast.error).toHaveBeenCalledWith(message)
+  await waitFor(() => expect(confirm(dialog)).toBeEnabled())
+  await userEvent.click(confirm(dialog))
+  await waitFor(() => expect(deletions()).toHaveLength(2))
+  expect(deletions().map(([, args]) => (args as { p_version: string }).p_version)).toEqual([
+    'pending',
+    'paid',
+  ])
+})
+
+const gone = { code: '42501', message: 'Copilul nu este în contul tău.' }
+
+test('an answer lost after a successful deletion ends as deleted', async () => {
+  server([empty, gone], [{ code: '', message: 'TypeError: Failed to fetch' }])
+  const dialog = await openDialog()
+  await waitFor(() => expect(confirm(dialog)).toBeEnabled())
+  vi.mocked(getMyChildren).mockResolvedValue([])
+  await userEvent.click(confirm(dialog))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  expect(toast.success).toHaveBeenCalledWith('Profilul copilului a fost șters.')
+  expect(toast.error).not.toHaveBeenCalled()
+  expect(removePhoto).toHaveBeenCalledWith(['parent/c1/a.jpg'])
+  expect(deletions()).toHaveLength(1)
+  await waitFor(() => expect(screen.queryByText('Ana Spec')).not.toBeInTheDocument())
+})
+
+test('while the connection is still down it never claims that nothing was deleted', async () => {
+  const lost = { code: '', message: 'TypeError: Failed to fetch' }
+  server([empty, lost, gone], [lost])
+  const dialog = await openDialog()
+  await waitFor(() => expect(confirm(dialog)).toBeEnabled())
+  await userEvent.click(confirm(dialog))
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Nu am putut verifica dacă profilul a fost șters. Încearcă din nou.',
+  )
+  expect(dialog).not.toHaveTextContent('Nu am șters nimic')
+  expect(toast.error).not.toHaveBeenCalled()
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Reîncearcă' }))
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledWith('Profilul copilului a fost șters.'),
+  )
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+})
+
+test('a child missing before any deletion is not announced as deleted', async () => {
+  server([gone])
+  const dialog = await openDialog()
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Nu am șters nimic.')
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Reîncearcă' }))
+  await within(dialog).findByRole('alert')
+  expect(toast.success).not.toHaveBeenCalled()
+})
+
+test('an expired session after a lost answer is not announced as deleted', async () => {
+  server(
+    [
+      empty,
+      { code: '42501', message: 'permission denied for function get_child_deletion_preview' },
+    ],
+    [{ code: '', message: 'TypeError: Failed to fetch' }],
+  )
+  const dialog = await openDialog()
+  await waitFor(() => expect(confirm(dialog)).toBeEnabled())
+  await userEvent.click(confirm(dialog))
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Nu am putut verifica dacă')
+  expect(toast.success).not.toHaveBeenCalled()
 })
