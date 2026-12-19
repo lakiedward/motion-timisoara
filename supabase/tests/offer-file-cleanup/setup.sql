@@ -65,5 +65,9 @@ BEGIN
     RESET ROLE;
     RETURN changed;
 END $$;
+CREATE FUNCTION public.test_files() RETURNS TABLE (bucket_id TEXT, name TEXT) LANGUAGE plpgsql AS $$ BEGIN
+    RETURN QUERY SELECT DISTINCT cleanup.bucket_id, file.name FROM private.file_cleanup cleanup
+        CROSS JOIN LATERAL private.unused_files(cleanup.bucket_id, cleanup.prefix) file;
+END $$;
 DO $$ BEGIN PERFORM public.test_offers(1000); END $$;
 DO $$ BEGIN PERFORM public.test_offers(1100); END $$;

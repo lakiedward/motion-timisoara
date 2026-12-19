@@ -1,29 +1,29 @@
-export type StoredFile = { bucket_id: string; name: string };
+export type FileBatch = { folders: number; files: { bucket_id: string; names: string[] }[] };
 export type DeletedFiles = {
-  next(): Promise<StoredFile[]>;
+  next(): Promise<FileBatch>;
   remove(bucket: string, names: string[]): Promise<void>;
 };
 
 const TIME_LIMIT_MS = 45_000;
+const CHUNK = 100;
 
 export async function cleanDeletedFiles(files: DeletedFiles, now: () => number = Date.now) {
   const started = now();
-  let removed = 0;
-  let left = await files.next();
-  while (left.length > 0 && now() - started < TIME_LIMIT_MS) {
-    for (const [bucket, group] of Map.groupBy(left, (file) => file.bucket_id)) {
-      try {
-        await files.remove(bucket, group.map((file) => file.name));
-      } catch {
-        console.error(`clean-deleted-files: ${bucket} refused ${group.length} files`);
+  const summary = { removed: 0, refused: 0, finished: false };
+  while (now() - started < TIME_LIMIT_MS) {
+    const batch = await files.next();
+    if (batch.folders === 0) return { ...summary, finished: true };
+    for (const { bucket_id: bucket, names } of batch.files) {
+      for (let start = 0; start < names.length; start += CHUNK) {
+        const group = names.slice(start, start + CHUNK);
+        try {
+          await files.remove(bucket, group);
+          summary.removed += group.length;
+        } catch {
+          summary.refused += group.length;
+        }
       }
     }
-    const before = new Set(left.map((file) => `${file.bucket_id}/${file.name}`));
-    const after = await files.next();
-    const stuck = after.filter((file) => before.has(`${file.bucket_id}/${file.name}`)).length;
-    removed += left.length - stuck;
-    left = after;
-    if (stuck > 0) return { removed, finished: false };
   }
-  return { removed, finished: left.length === 0 };
+  return summary;
 }

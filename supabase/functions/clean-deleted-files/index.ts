@@ -11,7 +11,7 @@ serve(async (req: Request) => {
   try {
     const result = await cleanDeletedFiles({
       async next() {
-        const { data, error } = await supabaseAdmin.rpc("next_files_to_clean", { p_limit: 100 });
+        const { data, error } = await supabaseAdmin.rpc("next_files_to_clean", { p_folders: 20 });
         if (error || !data) throw new Error("READ");
         return data;
       },
@@ -20,7 +20,8 @@ serve(async (req: Request) => {
         if (error) throw new Error("REMOVE");
       },
     });
-    return Response.json(result, { status: result.finished ? 200 : 500 });
+    if (result.refused > 0) console.error(`clean-deleted-files: ${result.refused} files were refused`);
+    return Response.json(result, { status: result.refused > 0 ? 500 : 200 });
   } catch {
     console.error("clean-deleted-files failed");
     return Response.json({ error: "Files could not be removed" }, { status: 500 });

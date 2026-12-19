@@ -2,56 +2,98 @@ CREATE TABLE private.file_cleanup (
     bucket_id TEXT NOT NULL,
     prefix TEXT NOT NULL CHECK (prefix ~ '^[0-9a-f-]{36}/'),
     requested_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    next_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    attempts INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (bucket_id, prefix)
 );
+CREATE INDEX file_cleanup_next_idx ON private.file_cleanup (next_at);
 ALTER TABLE private.file_cleanup ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.file_cleanup FROM PUBLIC, anon, authenticated;
 
-CREATE FUNCTION private.file_in_use(p_name TEXT)
-RETURNS BOOLEAN
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-    SELECT EXISTS (SELECT 1 FROM public.courses WHERE p_name IN (hero_photo_storage_path, rules_file_storage_path)
-            OR strpos(description, p_name) > 0)
-        OR EXISTS (SELECT 1 FROM public.activities WHERE p_name IN (hero_photo_storage_path, rules_file_storage_path)
-            OR strpos(description, p_name) > 0)
-        OR EXISTS (SELECT 1 FROM public.camps WHERE p_name IN (hero_photo_storage_path, rules_file_storage_path)
-            OR strpos(concat_ws(' ', description, rules, gallery_json), p_name) > 0)
-        OR EXISTS (SELECT 1 FROM public.competitions WHERE hero_photo_storage_path = p_name
-            OR strpos(description, p_name) > 0)
-        OR EXISTS (SELECT 1 FROM public.camp_templates WHERE strpos(concat_ws(' ', description, rules), p_name) > 0)
-        OR EXISTS (SELECT 1 FROM public.course_photos WHERE storage_path = p_name)
-        OR EXISTS (SELECT 1 FROM public.activity_photos WHERE storage_path = p_name)
-        OR EXISTS (SELECT 1 FROM public.camp_photos WHERE storage_path = p_name)
-        OR EXISTS (SELECT 1 FROM public.competition_routes WHERE gpx_storage_path = p_name)
-        OR EXISTS (SELECT 1 FROM public.competition_route_photos WHERE storage_path = p_name)
-        OR EXISTS (SELECT 1 FROM public.competition_registrations WHERE gpx_storage_path_snapshot = p_name)
-        OR EXISTS (SELECT 1 FROM public.checkout_acceptances WHERE rules_file_path = p_name)
-        OR EXISTS (SELECT 1 FROM public.children WHERE photo_storage_path = p_name)
-$$;
-REVOKE ALL ON FUNCTION private.file_in_use(TEXT) FROM PUBLIC, anon, authenticated;
+CREATE VIEW private.file_references AS
+    SELECT to_jsonb(item)::TEXT AS body FROM public.courses item
+    UNION ALL SELECT to_jsonb(item)::TEXT FROM public.activities item
+    UNION ALL SELECT to_jsonb(item)::TEXT FROM public.camps item
+    UNION ALL SELECT to_jsonb(item)::TEXT FROM public.competitions item
+    UNION ALL SELECT to_jsonb(item)::TEXT FROM public.competition_routes item
+    UNION ALL SELECT to_jsonb(item)::TEXT FROM public.camp_templates item
+    UNION ALL SELECT to_jsonb(item)::TEXT FROM public.checkout_acceptances item
+    UNION ALL SELECT description FROM public.camp_price_items
+    UNION ALL SELECT concat_ws(' ', storage_path, caption) FROM public.course_photos
+    UNION ALL SELECT concat_ws(' ', storage_path, caption) FROM public.activity_photos
+    UNION ALL SELECT concat_ws(' ', storage_path, caption) FROM public.camp_photos
+    UNION ALL SELECT storage_path FROM public.competition_route_photos
+    UNION ALL SELECT gpx_storage_path_snapshot FROM public.competition_registrations
+    UNION ALL SELECT photo_storage_path FROM public.children
+    UNION ALL SELECT content FROM public.course_announcements
+    UNION ALL SELECT content FROM public.club_announcements
+    UNION ALL SELECT concat_ws(' ', url, storage_path) FROM public.announcement_attachments
+    UNION ALL SELECT concat_ws(' ', description, website, logo_storage_path, hero_photo_storage_path) FROM public.clubs
+    UNION ALL SELECT concat_ws(' ', bio, avatar_url, photo_storage_path) FROM public.coach_profiles
+    UNION ALL SELECT avatar_url FROM public.profiles
+    UNION ALL SELECT default_photo_storage_path FROM public.sports
+    UNION ALL SELECT description FROM public.locations;
+REVOKE ALL ON private.file_references FROM PUBLIC, anon, authenticated;
 
-CREATE FUNCTION public.next_files_to_clean(p_limit INTEGER DEFAULT 100)
-RETURNS TABLE (bucket_id TEXT, name TEXT)
+CREATE FUNCTION private.unused_files(p_bucket TEXT, p_prefix TEXT)
+RETURNS TABLE (name TEXT)
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-    SELECT DISTINCT file.bucket_id, file.name
-    FROM private.file_cleanup cleanup
-    JOIN storage.objects file ON file.bucket_id = cleanup.bucket_id AND starts_with(file.name, cleanup.prefix)
-    CROSS JOIN LATERAL (SELECT public.safe_uuid(split_part(cleanup.prefix, '/', 1)) AS id) folder
-    WHERE NOT private.file_in_use(file.name)
-      AND NOT EXISTS (SELECT 1 FROM public.courses WHERE id = folder.id)
-      AND NOT EXISTS (SELECT 1 FROM public.activities WHERE id = folder.id)
-      AND NOT EXISTS (SELECT 1 FROM public.camps WHERE id = folder.id)
-      AND NOT EXISTS (SELECT 1 FROM public.competitions WHERE id = folder.id)
-    ORDER BY file.bucket_id, file.name
-    LIMIT least(greatest(p_limit, 1), 1000)
+    WITH files AS MATERIALIZED (
+        SELECT file.name FROM storage.objects file
+        WHERE file.bucket_id = p_bucket AND starts_with(file.name, p_prefix)
+    ), used AS MATERIALIZED (
+        SELECT replace(replace(lower(body), '%2f', '/'), '\', '') AS body FROM private.file_references
+        WHERE EXISTS (SELECT 1 FROM files) AND strpos(lower(body), split_part(p_prefix, '/', 1)) > 0
+    )
+    SELECT files.name FROM files
+    WHERE NOT EXISTS (SELECT 1 FROM used WHERE strpos(used.body, lower(files.name)) > 0)
+      AND NOT EXISTS (SELECT 1 FROM public.courses WHERE id = public.safe_uuid(split_part(p_prefix, '/', 1)))
+      AND NOT EXISTS (SELECT 1 FROM public.activities WHERE id = public.safe_uuid(split_part(p_prefix, '/', 1)))
+      AND NOT EXISTS (SELECT 1 FROM public.camps WHERE id = public.safe_uuid(split_part(p_prefix, '/', 1)))
+      AND NOT EXISTS (SELECT 1 FROM public.competitions WHERE id = public.safe_uuid(split_part(p_prefix, '/', 1)))
+    ORDER BY files.name
+$$;
+REVOKE ALL ON FUNCTION private.unused_files(TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+
+CREATE FUNCTION public.next_files_to_clean(p_folders INTEGER DEFAULT 20)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_folder private.file_cleanup;
+    v_names TEXT[];
+    v_files JSONB := '[]';
+    v_folders INTEGER := 0;
+BEGIN
+    FOR v_folder IN SELECT * FROM private.file_cleanup WHERE next_at <= now()
+        ORDER BY next_at, bucket_id, prefix LIMIT least(greatest(p_folders, 1), 100) FOR UPDATE SKIP LOCKED
+    LOOP
+        v_folders := v_folders + 1;
+        SELECT array_agg(name) INTO v_names FROM private.unused_files(v_folder.bucket_id, v_folder.prefix);
+        IF v_names IS NULL AND v_folder.requested_at < now() - INTERVAL '7 days' AND NOT EXISTS (
+            SELECT 1 FROM storage.objects file
+            WHERE file.bucket_id = v_folder.bucket_id AND starts_with(file.name, v_folder.prefix)
+        ) THEN
+            DELETE FROM private.file_cleanup WHERE bucket_id = v_folder.bucket_id AND prefix = v_folder.prefix;
+            CONTINUE;
+        END IF;
+        UPDATE private.file_cleanup SET
+                attempts = CASE WHEN v_names IS NULL THEN 0 ELSE v_folder.attempts + 1 END,
+                next_at = now() + CASE WHEN v_names IS NULL THEN INTERVAL '1 day'
+                    ELSE least(INTERVAL '15 minutes' * power(2, least(v_folder.attempts, 10)), INTERVAL '1 day') END
+            WHERE bucket_id = v_folder.bucket_id AND prefix = v_folder.prefix;
+        IF v_names IS NOT NULL THEN
+            v_files := v_files || jsonb_build_object('bucket_id', v_folder.bucket_id, 'names', v_names);
+        END IF;
+    END LOOP;
+    RETURN jsonb_build_object('folders', v_folders, 'files', v_files);
+END;
 $$;
 REVOKE ALL ON FUNCTION public.next_files_to_clean(INTEGER) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.next_files_to_clean(INTEGER) TO service_role;
@@ -65,7 +107,7 @@ AS $$
 DECLARE
     v_key TEXT;
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM public.next_files_to_clean(1)) THEN
+    IF NOT EXISTS (SELECT 1 FROM private.file_cleanup WHERE next_at <= now()) THEN
         RETURN;
     END IF;
     SELECT decrypted_secret INTO v_key FROM vault.decrypted_secrets WHERE name = 'service_role_key' LIMIT 1;
@@ -97,14 +139,13 @@ BEGIN
             RETURN NULL;
         END IF;
         INSERT INTO private.file_cleanup (bucket_id, prefix) VALUES ('child-photos', OLD.photo_storage_path)
-            ON CONFLICT (bucket_id, prefix) DO UPDATE SET requested_at = now();
+            ON CONFLICT (bucket_id, prefix) DO UPDATE SET requested_at = now(), next_at = now(), attempts = 0;
     ELSE
         INSERT INTO private.file_cleanup (bucket_id, prefix)
             SELECT bucket, OLD.id::TEXT || '/' FROM unnest(TG_ARGV) bucket
-            ON CONFLICT (bucket_id, prefix) DO UPDATE SET requested_at = now();
+            ON CONFLICT (bucket_id, prefix) DO UPDATE SET requested_at = now(), next_at = now(), attempts = 0;
     END IF;
-    IF current_setting('motion.file_cleanup', true) IS DISTINCT FROM pg_current_xact_id()::TEXT
-        AND EXISTS (SELECT 1 FROM public.next_files_to_clean(1)) THEN
+    IF current_setting('motion.file_cleanup', true) IS DISTINCT FROM pg_current_xact_id()::TEXT THEN
         PERFORM set_config('motion.file_cleanup', pg_current_xact_id()::TEXT, true);
         PERFORM private.request_file_cleanup();
     END IF;
@@ -135,22 +176,6 @@ CREATE CONSTRAINT TRIGGER profiles_clean_deleted_photos AFTER UPDATE OF deleted_
     FOR EACH ROW WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL)
     EXECUTE FUNCTION private.queue_file_cleanup('child-photos');
 
-CREATE FUNCTION private.run_file_cleanup()
-RETURNS VOID
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-BEGIN
-    DELETE FROM private.file_cleanup cleanup
-        WHERE requested_at < now() - INTERVAL '7 days'
-          AND NOT EXISTS (SELECT 1 FROM storage.objects file
-              WHERE file.bucket_id = cleanup.bucket_id AND starts_with(file.name, cleanup.prefix));
-    PERFORM private.request_file_cleanup();
-END;
-$$;
-REVOKE ALL ON FUNCTION private.run_file_cleanup() FROM PUBLIC, anon, authenticated;
-
 INSERT INTO private.file_cleanup (bucket_id, prefix)
 SELECT DISTINCT file.bucket_id, split_part(file.name, '/', 1) || '/'
 FROM storage.objects file
@@ -179,22 +204,6 @@ ALTER TABLE public.course_photos ADD CONSTRAINT course_photos_folder_ck
 ALTER TABLE public.camp_photos ADD CONSTRAINT camp_photos_folder_ck
     CHECK (storage_path ~ ('^' || camp_id::TEXT || '/gallery/[^/]+$'));
 
-DO $migration$
-DECLARE
-    target REGPROCEDURE;
-    source TEXT;
-BEGIN
-    FOREACH target IN ARRAY ARRAY['public.record_attendance_transaction(uuid,jsonb)',
-        'public.entrance_checkin(text,uuid,uuid,uuid)']::REGPROCEDURE[] LOOP
-        source := pg_get_functiondef(target);
-        IF array_length(string_to_array(source, 'FOR SHARE OF o, c;'), 1) IS DISTINCT FROM 2 THEN
-            RAISE EXCEPTION 'Funcția % diferă de cea verificată; revizuiește migrația 00214', target;
-        END IF;
-        EXECUTE replace(source, 'FOR SHARE OF o, c;', 'FOR SHARE OF c, o;');
-    END LOOP;
-END;
-$migration$;
-
-SELECT cron.schedule('clean-deleted-files', '*/15 * * * *', 'SELECT private.run_file_cleanup()');
+SELECT cron.schedule('clean-deleted-files', '*/15 * * * *', 'SELECT private.request_file_cleanup()');
 
 NOTIFY pgrst, 'reload schema';
