@@ -12,11 +12,11 @@ DECLARE
     v_browsers INTEGER;
     v_assistants INTEGER := 0;
 BEGIN
-    LOCK TABLE private.push_events IN EXCLUSIVE MODE;
     PERFORM 1 FROM public.profiles WHERE id = p_profile AND deleted_at IS NULL FOR UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Contul nu există sau este șters. Nu s-a schimbat nimic.';
     END IF;
+    LOCK TABLE private.push_events IN EXCLUSIVE MODE;
     SELECT * INTO v_request FROM private.data_requests WHERE number = p_request FOR UPDATE;
     IF NOT FOUND OR v_request.outcome IS NOT NULL OR v_request.kind IS DISTINCT FROM
         (CASE p_action WHEN 'OPRESTE' THEN 'NOTIFICATION_OBJECTION' WHEN 'REIA' THEN 'NOTIFICATION_RESUME' END) THEN

@@ -19,34 +19,73 @@ pornește singur. Ștergerea nu se poate anula.
    ```
 
 3. **Previzualizare**: `SELECT private.answer_acceptance_request(NUMAR, 'DOVADA');`
-   - `ERASE`: se poate șterge. `KEEP`: se păstrează, cu motivul și data din `keep_until`.
-   - `WAIT` cu `CARD_OPEN`: plățile din `open_payments` nu sunt închise la Stripe. La un cont șters le închide 00219. La un
-     cont activ se caută în Stripe; dacă sunt anulate sau expirate, se dau ca al cincilea argument:
-     `ARRAY['cs_1', 'paymentId:…']`.
-   - `WAIT` cu `RECORD_MISSING`: lipsește o înscriere din dovadă. Se oprește și se cere o decizie.
-   - `ask_organizer = true`: oferta s-a încheiat fără plată și fără participare notată. Se întreabă organizatorul.
-   - Ce nu știe baza se dă ca al patrulea argument: `'PARTICIPATION'` dacă omul a participat, `'DISPUTE'` dacă există o
-     reclamație, un litigiu sau o contestare la bancă.
-4. **Cardul lui Laki** arată doar numărul cererii, situația și ce se șterge. După aprobare se rulează aceeași comandă, cu
-   decizia aprobată ca al treilea argument:
-   `SELECT private.answer_acceptance_request(NUMAR, 'DOVADA', 'ERASE', NULL);`. Dacă situația s-a schimbat între timp, refuză.
-   Ștergerea și rândul din evidență se scriu împreună.
-5. **Răspunsul** pleacă în cel mult o lună de la primire, cu textul potrivit de la Livia.
+   - `ERASE`: se poate șterge. `KEEP`: se păstrează, cu motivul și data din `keep_until`. `WAIT`: lipsește o informație.
+   - `KEEP CARD_OPEN`: plățile din `open_payments` nu sunt închise la Stripe. Întâi se încearcă închiderea. La un cont șters
+     le închide 00219. La un cont activ se caută în Stripe; cele anulate sau expirate se dau în `p_closed`. Păstrarea se
+     aprobă doar dacă plata nu se închide până la termenul răspunsului.
+   - `ask_organizer = true`: oferta sau cel puțin o ședință s-a ținut, fără plată și fără participare notată. Se întreabă
+     organizatorul, apoi se folosește una din variantele de mai jos.
+   - `WAIT RECORD_MISSING`: o înscriere din dovadă nu mai există, de obicei pentru că părintele a șters profilul copilului.
+     Se caută în Stripe după emailul persoanei și ziua acceptării și se întreabă organizatorul.
+   - `WAIT DATE_MISSING`: a existat participare, dar data nu se știe. Se adaugă `p_known_on`.
 
-**Dovezile păstrate.** `due.sql`, doar citire, arată dovezile al căror motiv s-a schimbat sau al căror termen a trecut și
-toate reclamațiile. Pentru fiecare se reia pasul 3 cu același număr de cerere. La o plată trecută în `PARTICIPATION`
-argumentul se păstrează.
+   Ce am aflat în afara bazei se adaugă la aceeași comandă:
+
+   | Situația | Argumente |
+   |---|---|
+   | Stripe nu arată bani, restituire sau plată deschisă, iar organizatorul confirmă: fără bani, participare sau reclamație | `p_known => 'CHECKED', p_known_on => 'ZIUA VERIFICĂRII'` |
+   | Au existat bani sau participare | `p_known => 'PARTICIPATION', p_known_on => 'ULTIMA DATĂ'` |
+   | Înscrierea lipsește și nu se poate afla | `p_known => 'UNKNOWN'` |
+   | Reclamație, litigiu sau contestare la bancă | `p_dispute => true` |
+   | Plăți anulate sau expirate în Stripe | `p_closed => ARRAY['cs_1', 'paymentId:…']` |
+
+   „Ultima dată” este ultima plată sau participare. La un curs, dacă nu se știe, este anularea înscrierii sau ultima
+   ședință ținută înainte de ea. La curs data se scrie mereu de mână, pentru că baza nu are data anulării.
+   Cu `UNKNOWN`, dovada se păstrează cel mult trei luni de la primirea cererii; după ele, fără niciun semn de bani,
+   participare sau reclamație, decizia devine `ERASE`.
+
+   Previzualizarea blochează rândurile, deci nu merge într-o tranzacție `READ ONLY`. Acolo se folosește
+   `SELECT private.review_acceptance('DOVADA');`.
+4. **Cardul lui Laki** arată doar numărul cererii, situația și ce se șterge. După aprobare se rulează aceeași comandă, cu
+   aceleași argumente și cu valoarea din `approval` în `p_approved`. Dacă decizia, motivul sau data s-au schimbat între
+   timp, refuză:
+
+   ```sql
+   SELECT private.answer_acceptance_request(NUMAR, 'DOVADA', p_approved => 'ERASE',
+       p_known => 'CHECKED', p_known_on => 'AAAA-LL-ZZ');
+   SELECT private.answer_acceptance_request(NUMAR, 'DOVADA', p_approved => 'KEEP PAID_OR_PARTICIPATED AAAA-LL-ZZ',
+       p_known => 'PARTICIPATION', p_known_on => 'AAAA-LL-ZZ');
+   SELECT private.answer_acceptance_request(NUMAR, 'DOVADA', p_approved => 'KEEP CARD_OPEN');
+   ```
+
+   Ștergerea și rândul din evidență se scriu împreună. Verificarea după ștergere, doar citire, trebuie să arate
+   `ERASED`, `true` și 0:
+
+   ```sql
+   SELECT outcome, acceptance_id IS NULL, (SELECT count(*) FROM public.checkout_acceptances WHERE id = 'DOVADA')
+       FROM private.data_requests WHERE number = NUMAR;
+   ```
+
+5. **Răspunsul** pleacă în cel mult o lună de la primire, cu textul potrivit de la Livia. `CARD_OPEN` are textul D, iar
+   `RECORD_MISSING` textul E.
+
+**Dovezile păstrate.** `due.sql`, doar citire, arată dovezile al căror motiv s-a schimbat sau al căror termen a trecut,
+plus toate reclamațiile și plățile deschise. Pentru fiecare se reia pasul 3 cu același număr, fără o cerere nouă.
+Participarea și data ei rămân în evidență și sunt folosite singure la reluare, la orice cerere despre aceeași dovadă.
+
+**Publicarea textelor.** Formularea că dovada se poate șterge la cerere (#620, #647) apare pe site doar după ce 00231 este
+aplicată și verificată pe live. Până atunci baza refuză ștergerea.
 
 **Termenul** de 3 ani este o propunere, încă neaprobată. Stă într-un singur loc, `private.acceptance_retention()`. Se
 schimbă printr-o migrație care înlocuiește funcția; `due.sql` folosește imediat termenul nou, iar `keep_until` deja
 comunicat nu se schimbă singur.
 
 **Evidența** `private.data_requests` nu are nume, email sau text liber. Codul dovezii rămâne doar cât timp dovada e
-păstrată. Rândurile încheiate se șterg la 3 ani de la răspuns (propunere), tot manual:
+păstrată. Rândurile încheiate se șterg la 3 ani de la ultima decizie (propunere), tot manual:
 
 ```sql
 DELETE FROM private.data_requests
-    WHERE acceptance_id IS NULL AND answered_on < CURRENT_DATE - INTERVAL '3 years';
+    WHERE acceptance_id IS NULL AND greatest(answered_on, approved_on) < CURRENT_DATE - INTERVAL '3 years';
 ```
 
 **Contul golit** rămâne după ștergerea ultimei dovezi. Dacă are o plată cu cardul neîncasată, se rulează apoi pașii din

@@ -14,8 +14,10 @@ CREATE TABLE private.data_requests (
     answered_on DATE CHECK (answered_on >= received_on),
     outcome TEXT,
     reason TEXT CHECK (reason IN ('ENROLLMENT_ACTIVE', 'PAID_OR_PARTICIPATED', 'DISPUTE', 'REFUND_OPEN', 'CARD_OPEN',
-        'INVOICED', 'NO_UNIQUE_MATCH', 'LEGAL_CLAIM', 'OVERRIDING_GROUND')),
+        'INVOICED', 'NO_UNIQUE_MATCH', 'LEGAL_CLAIM', 'OVERRIDING_GROUND', 'RECORD_MISSING')),
     keep_until DATE,
+    known TEXT CHECK (known IN ('PARTICIPATION', 'CHECKED', 'UNKNOWN')),
+    known_on DATE,
     approved_by TEXT CHECK (approved_by = 'OWNER'),
     approved_on DATE,
     acceptance_id UUID REFERENCES public.checkout_acceptances(id) ON DELETE SET NULL,
@@ -27,6 +29,8 @@ CREATE TABLE private.data_requests (
         AND (outcome IS NULL OR outcome = 'NOT_IDENTIFIED' OR approved_on IS NOT NULL)),
     CONSTRAINT data_requests_explained_check CHECK (
         (reason IS NOT NULL) = (outcome IS NOT NULL AND outcome NOT IN ('ERASED', 'ADMITTED'))),
+    CONSTRAINT data_requests_known_on_kind_check CHECK ((known IS NULL OR kind = 'ACCEPTANCE_PROOF')
+        AND (known_on IS NULL OR known IS NOT NULL) AND (known IS DISTINCT FROM 'CHECKED' OR known_on IS NOT NULL)),
     CONSTRAINT data_requests_proof_check CHECK (acceptance_id IS NULL OR (kind = 'ACCEPTANCE_PROOF' AND outcome IS NOT NULL))
 );
 CREATE INDEX data_requests_acceptance_idx ON private.data_requests (acceptance_id) WHERE acceptance_id IS NOT NULL;
@@ -40,7 +44,14 @@ IMMUTABLE
 SET search_path = ''
 AS $$ SELECT INTERVAL '3 years' $$;
 
-CREATE FUNCTION private.review_acceptance(p_acceptance UUID, p_known TEXT DEFAULT NULL, p_closed TEXT[] DEFAULT '{}')
+CREATE FUNCTION private.review_acceptance(
+    p_acceptance UUID,
+    p_known TEXT DEFAULT NULL,
+    p_known_on DATE DEFAULT NULL,
+    p_closed TEXT[] DEFAULT '{}',
+    p_dispute BOOLEAN DEFAULT false,
+    p_received DATE DEFAULT NULL
+)
 RETURNS JSONB
 LANGUAGE plpgsql
 STABLE
@@ -49,9 +60,13 @@ AS $$
 DECLARE
     v_today DATE := (now() AT TIME ZONE 'Europe/Bucharest')::DATE;
     v_proof public.checkout_acceptances;
+    v_known TEXT := p_known;
+    v_known_on DATE := p_known_on;
     v_offer TEXT;
     v_end DATE;
     v_found BOOLEAN;
+    v_missing BOOLEAN;
+    v_held BOOLEAN;
     v_active BOOLEAN;
     v_refund_open BOOLEAN;
     v_open TEXT[];
@@ -62,12 +77,19 @@ DECLARE
     v_decision TEXT := 'KEEP';
     v_reason TEXT;
 BEGIN
-    IF p_known IS NOT NULL AND p_known NOT IN ('DISPUTE', 'PARTICIPATION') THEN
-        RAISE EXCEPTION 'Motivul cunoscut este DISPUTE, PARTICIPATION sau NULL.';
+    IF p_known NOT IN ('PARTICIPATION', 'CHECKED', 'UNKNOWN') OR p_known_on > v_today
+        OR (p_known = 'CHECKED' AND p_known_on IS NULL) OR (p_known IS NULL AND p_known_on IS NOT NULL) THEN
+        RAISE EXCEPTION 'Se așteaptă PARTICIPATION, CHECKED sau UNKNOWN, cu o dată de cel mult azi; la CHECKED data este obligatorie.';
     END IF;
     SELECT * INTO v_proof FROM public.checkout_acceptances WHERE id = p_acceptance;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Dovada nu există. Nu s-a schimbat nimic.';
+    END IF;
+
+    IF v_known IS NULL THEN
+        SELECT known, known_on INTO v_known, v_known_on FROM private.data_requests
+            WHERE acceptance_id = p_acceptance AND known IS NOT NULL
+            ORDER BY known = 'PARTICIPATION' DESC, known_on DESC NULLS LAST, number DESC LIMIT 1;
     END IF;
 
     SELECT offer.title, offer.ends INTO v_offer, v_end FROM (
@@ -78,6 +100,11 @@ BEGIN
             FROM public.competitions WHERE v_proof.kind = 'COMPETITION' AND id = v_proof.entity_id
     ) offer;
     v_found := FOUND;
+    v_held := CASE WHEN v_proof.kind = 'COURSE' AND v_found THEN EXISTS (SELECT 1 FROM public.course_occurrences
+            WHERE course_id = v_proof.entity_id AND ends_at BETWEEN v_proof.accepted_at AND now())
+        ELSE v_end < v_today OR NOT v_found END;
+    v_missing := EXISTS (SELECT 1 FROM unnest(v_proof.enrollment_ids) listed
+        WHERE NOT EXISTS (SELECT 1 FROM public.enrollments WHERE id = listed));
 
     SELECT coalesce(bool_or(status <> 'CANCELLED'), false) AND v_found AND (v_end IS NULL OR v_end >= v_today)
         INTO v_active FROM public.enrollments WHERE id = ANY (v_proof.enrollment_ids);
@@ -118,30 +145,37 @@ BEGIN
                 WHERE registration.enrollment_id = enrollment.id
         ) attended
         WHERE enrollment.id = ANY (v_proof.enrollment_ids);
-    v_participated := v_attended IS NOT NULL OR p_known IS NOT DISTINCT FROM 'PARTICIPATION';
+    v_participated := v_attended IS NOT NULL OR v_known IS NOT DISTINCT FROM 'PARTICIPATION';
     IF v_paid IS NOT NULL OR v_participated THEN
         v_until := (greatest(v_end::TIMESTAMP, v_paid AT TIME ZONE 'Europe/Bucharest', v_attended AT TIME ZONE 'Europe/Bucharest',
-            CASE WHEN num_nonnulls(v_end, v_paid, v_attended) = 0 THEN v_proof.accepted_at AT TIME ZONE 'Europe/Bucharest' END)
+            CASE WHEN v_known = 'PARTICIPATION' THEN v_known_on::TIMESTAMP END)
             + private.acceptance_retention())::DATE;
     END IF;
 
-    IF (SELECT count(*) FROM public.enrollments WHERE id = ANY (v_proof.enrollment_ids))
-        <> (SELECT count(DISTINCT id) FROM unnest(v_proof.enrollment_ids) id) THEN
-        v_decision := 'WAIT'; v_reason := 'RECORD_MISSING';
-    ELSIF p_known = 'DISPUTE' THEN v_reason := 'DISPUTE';
+    IF p_dispute THEN v_reason := 'DISPUTE';
     ELSIF v_refund_open THEN v_reason := 'REFUND_OPEN';
     ELSIF v_active THEN v_reason := 'ENROLLMENT_ACTIVE';
-    ELSIF v_open IS NOT NULL THEN v_decision := 'WAIT'; v_reason := 'CARD_OPEN';
+    ELSIF v_known = 'PARTICIPATION' AND num_nonnulls(v_end, v_attended, v_known_on) = 0 THEN
+        v_decision := 'WAIT'; v_reason := 'DATE_MISSING';
     ELSIF v_until > v_today THEN v_reason := 'PAID_OR_PARTICIPATED';
+    ELSIF v_open IS NOT NULL THEN v_reason := 'CARD_OPEN';
+    ELSIF v_missing AND v_known IS NULL OR v_missing AND v_known = 'UNKNOWN' AND p_received IS NULL THEN
+        v_decision := 'WAIT'; v_reason := 'RECORD_MISSING';
+    ELSIF v_missing AND v_known = 'UNKNOWN' AND p_received + INTERVAL '3 months' > v_today THEN
+        v_reason := 'RECORD_MISSING'; v_until := p_received + INTERVAL '3 months';
     ELSE v_decision := 'ERASE';
+    END IF;
+    IF v_decision <> 'KEEP' OR v_reason NOT IN ('PAID_OR_PARTICIPATED', 'RECORD_MISSING') THEN
+        v_until := NULL;
     END IF;
 
     RETURN jsonb_build_object('decision', v_decision, 'reason', v_reason,
-        'keep_until', CASE WHEN v_reason = 'PAID_OR_PARTICIPATED' THEN v_until END,
+        'approval', CASE WHEN v_decision <> 'WAIT' THEN concat_ws(' ', v_decision, v_reason, v_until) END,
+        'keep_until', v_until, 'known', v_known, 'known_on', v_known_on,
         'offer', coalesce(v_offer, 'ofertă ștearsă'), 'accepted_on', (v_proof.accepted_at AT TIME ZONE 'Europe/Bucharest')::DATE,
         'enrollments', cardinality(v_proof.enrollment_ids),
         'open_payments', CASE WHEN v_reason = 'CARD_OPEN' THEN to_jsonb(v_open) END,
-        'ask_organizer', v_decision = 'ERASE' AND NOT v_participated AND v_paid IS NULL AND (v_end < v_today OR NOT v_found));
+        'ask_organizer', v_decision = 'ERASE' AND v_known IS DISTINCT FROM 'CHECKED' AND NOT v_participated AND v_paid IS NULL AND v_held);
 END;
 $$;
 
@@ -150,7 +184,9 @@ CREATE FUNCTION private.answer_acceptance_request(
     p_acceptance UUID,
     p_approved TEXT DEFAULT NULL,
     p_known TEXT DEFAULT NULL,
-    p_closed TEXT[] DEFAULT '{}'
+    p_known_on DATE DEFAULT NULL,
+    p_closed TEXT[] DEFAULT '{}',
+    p_dispute BOOLEAN DEFAULT false
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -167,6 +203,8 @@ BEGIN
         RAISE EXCEPTION 'Dovada nu există. Nu s-a schimbat nimic.';
     END IF;
     PERFORM 1 FROM public.profiles WHERE id = v_proof.user_id FOR SHARE;
+    PERFORM 1 FROM public.children WHERE id IN (SELECT child_id FROM public.enrollments WHERE id = ANY (v_proof.enrollment_ids))
+        ORDER BY id FOR UPDATE;
     PERFORM 1 FROM public.enrollments WHERE id = ANY (v_proof.enrollment_ids) ORDER BY id FOR UPDATE;
     PERFORM 1 FROM public.payments WHERE enrollment_id = ANY (v_proof.enrollment_ids) ORDER BY id FOR UPDATE;
     SELECT * INTO v_request FROM private.data_requests WHERE number = p_request FOR UPDATE;
@@ -175,19 +213,24 @@ BEGIN
         RAISE EXCEPTION 'Cererea % nu este deschisă pentru această dovadă. Nu s-a schimbat nimic.', p_request;
     END IF;
 
-    v_review := private.review_acceptance(p_acceptance, p_known, p_closed) || jsonb_build_object('request', p_request, 'applied', false);
+    v_review := private.review_acceptance(p_acceptance, p_known, p_known_on, p_closed, p_dispute, v_request.received_on)
+        || jsonb_build_object('request', p_request, 'applied', false);
     IF p_approved IS NULL THEN
         RETURN v_review;
     END IF;
-    IF v_review ->> 'decision' = 'WAIT' OR p_approved IS DISTINCT FROM v_review ->> 'decision' THEN
-        RAISE EXCEPTION 'Decizia de acum este % (%), nu %. Nu s-a schimbat nimic.',
-            v_review ->> 'decision', coalesce(v_review ->> 'reason', '-'), p_approved;
+    IF p_approved IS DISTINCT FROM v_review ->> 'approval' THEN
+        RAISE EXCEPTION 'Decizia de acum este %, nu %. Nu s-a schimbat nimic.',
+            coalesce(v_review ->> 'approval', concat_ws(' ', v_review ->> 'decision', v_review ->> 'reason')), p_approved;
     END IF;
 
     UPDATE private.data_requests SET acceptance_id = p_acceptance, answered_on = coalesce(answered_on, v_today),
-            outcome = CASE p_approved WHEN 'ERASE' THEN 'ERASED' ELSE 'KEPT' END, reason = v_review ->> 'reason',
+            outcome = CASE v_review ->> 'decision' WHEN 'ERASE' THEN 'ERASED' ELSE 'KEPT' END, reason = v_review ->> 'reason',
             keep_until = (v_review ->> 'keep_until')::DATE, approved_by = 'OWNER', approved_on = v_today
         WHERE number = p_request;
+    IF p_approved = 'ERASE' OR v_review ->> 'known' = 'PARTICIPATION' OR v_review ->> 'reason' = 'RECORD_MISSING' THEN
+        UPDATE private.data_requests SET known = v_review ->> 'known', known_on = (v_review ->> 'known_on')::DATE
+            WHERE acceptance_id = p_acceptance;
+    END IF;
     IF p_approved = 'ERASE' THEN
         UPDATE private.data_requests SET outcome = 'ERASED', reason = NULL, keep_until = NULL,
                 approved_by = 'OWNER', approved_on = v_today
@@ -197,8 +240,8 @@ BEGIN
     RETURN v_review || jsonb_build_object('applied', true);
 END;
 $$;
-REVOKE ALL ON FUNCTION private.acceptance_retention(), private.review_acceptance(UUID, TEXT, TEXT[]),
-    private.answer_acceptance_request(BIGINT, UUID, TEXT, TEXT, TEXT[]) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION private.acceptance_retention(), private.review_acceptance(UUID, TEXT, DATE, TEXT[], BOOLEAN, DATE),
+    private.answer_acceptance_request(BIGINT, UUID, TEXT, TEXT, DATE, TEXT[], BOOLEAN) FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.checkout_acceptances_append_only()
 RETURNS TRIGGER

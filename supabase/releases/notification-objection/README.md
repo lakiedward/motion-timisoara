@@ -17,9 +17,19 @@ Cere 00194–00199 și 00231 pe live. Se rulează doar de administratorul bazei,
 
 **Reluare:** scoate contul de pe listă. Notificările șterse nu revin, iar cele petrecute înainte de reluare nu se adaugă:
 dacă una așteaptă încă prelucrarea, fișierul refuză și se rulează din nou peste un minut. Un anunț programat pentru mai
-târziu apare la ora lui. Asistenții și browserele rămân opriți până îi permite omul din nou.
+târziu apare la ora lui, la fel ca o notificare amânată, de exemplu cererea de părere ținută până la 10:00. Asistenții
+și browserele rămân opriți până îi permite omul din nou.
 
 Refuzul sau admiterea parțială nu schimbă nimic în cont; se notează doar în evidență, cu motivul `LEGAL_CLAIM` sau
-`OVERRIDING_GROUND`.
+`OVERRIDING_GROUND`:
+
+```sql
+UPDATE private.data_requests SET outcome = 'REFUSED', reason = 'LEGAL_CLAIM', answered_on = 'AAAA-LL-ZZ',
+        approved_by = 'OWNER', approved_on = 'AAAA-LL-ZZ'
+    WHERE number = 0 AND kind = 'NOTIFICATION_OBJECTION' AND outcome IS NULL;
+```
+
+La admiterea parțială, `outcome = 'PARTIAL'`. După oprire sau reluare, rularea cu `true` întoarce situația din cont:
+`excluded` trebuie să fie `true` la oprire și `false` la reluare, iar restul valorilor 0.
 
 Test: `pwsh -File supabase/tests/acceptance-erasure/run.ps1`.
