@@ -121,4 +121,5 @@ RESET ROLE;
 DO $$ BEGIN
     ASSERT (SELECT count(*) = 5 FROM public.get_published_competition_podium(public.test_id(30)));
 END $$;
+CREATE SEQUENCE public.test_person START 200;
 COMMIT;

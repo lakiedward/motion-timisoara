@@ -129,6 +129,7 @@ on:
       - 'supabase/migrations/00106_parent_account_deletion.sql'
       - 'supabase/tests/*parent-account-deletion*'
       - 'supabase/migrations/00213_competition_account_deletion.sql'
+      - 'supabase/migrations/00226_settle_refund_lock_order.sql'
       - 'supabase/tests/account-deletion-competition/**'
       - 'supabase/migrations/00107_subscriptions.sql'
       - 'supabase/tests/*subscriptions*'
