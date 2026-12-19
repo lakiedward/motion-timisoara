@@ -31,6 +31,7 @@ export type AdminAuditEntry = {
   refund?: AdminAuditRefund
   installment?: Pick<AdminAuditRefund, 'amount' | 'currency' | 'method'>
   cancellation?: AdminAuditCancellation
+  retained?: Pick<AdminAuditRefund, 'amount' | 'currency'>
 }
 
 export type AdminAuditSource = 'admin' | 'owner'
@@ -59,6 +60,13 @@ function cancellationFrom(details: Json | undefined): AdminAuditCancellation | u
     undecided,
     currency: typeof currency === 'string' ? currency : 'RON',
   }
+}
+
+function retainedFrom(details: Json | undefined): AdminAuditEntry['retained'] {
+  if (!details || typeof details !== 'object' || Array.isArray(details)) return undefined
+  const { amount, currency } = details
+  if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0) return undefined
+  return { amount, currency: typeof currency === 'string' ? currency : 'RON' }
 }
 
 function refundFrom(details: Json | undefined): AdminAuditRefund | undefined {
@@ -100,5 +108,6 @@ export async function getAdminAuditLog(query: AdminAuditQuery = {}): Promise<Adm
         ? installmentFrom(row.details)
         : undefined,
     cancellation: row.action === 'enrollment.cancel' ? cancellationFrom(row.details) : undefined,
+    retained: row.action === 'enrollment.retain' ? retainedFrom(row.details) : undefined,
   }))
 }

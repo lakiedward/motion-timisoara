@@ -26,9 +26,9 @@ import { formatMoney } from '@/lib/money'
 import { CancelEnrollmentForm } from './CancelEnrollmentForm'
 import { CancellationDetails, CancellationHistory } from './CancellationDetails'
 import { RefundForm } from './RefundForm'
+import { RetainForm } from './RetainForm'
 import {
   CASH_REFUND_NOTE,
-  REFUND_REASON_HINT,
   cardLabel,
   describe,
   paymentTime,
@@ -374,7 +374,6 @@ export function PaymentDetailSheet({
                         payment.source === 'PAYMENT' &&
                         !payment.deposit_amount &&
                         payment.enrollment_status !== 'CANCELLED',
-                      reasonHint: payment.deposit_amount ? REFUND_REASON_HINT : undefined,
                     }}
                     onDone={close}
                   />
@@ -388,6 +387,13 @@ export function PaymentDetailSheet({
                     <RotateCcw aria-hidden="true" className="size-4" /> Rambursează
                   </Button>
                 ))}
+              {cancellation && (
+                <RetainForm
+                  key={`retain:${cancellation.enrollmentId}:${cancellation.undecided}`}
+                  cancellation={cancellation}
+                  onDone={close}
+                />
+              )}
               {canCancelCamp &&
                 (cancelling ? (
                   <CancelEnrollmentForm key={payment.id} payment={payment} onDone={close} />

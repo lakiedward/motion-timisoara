@@ -10,6 +10,7 @@ export type CancellationEventKind =
   | 'organizer_cancelled'
   | 'refund'
   | 'refund_confirmed'
+  | 'retained'
 
 export type CancellationEvent = {
   event: CancellationEventKind
@@ -38,6 +39,8 @@ export type CampCancellation = {
   owedRefundId: string | null
   owed: number
   undecided: number
+  retained: number
+  retainedReason: string | null
   terms: string[]
   history: CancellationEvent[]
 }
@@ -46,7 +49,7 @@ export type CancellationResult = { changed: boolean; owed: number; undecided: nu
 
 type JsonObject = { [key: string]: Json | undefined }
 
-const EVENTS = new Set(['cancelled', 'organizer_cancelled', 'refund', 'refund_confirmed'])
+const EVENTS = new Set(['cancelled', 'organizer_cancelled', 'refund', 'refund_confirmed', 'retained'])
 const ROLES = new Set(['PARTICIPANT', 'ORGANIZER', 'ADMIN', 'STRIPE'])
 
 const isObject = (value: Json | undefined): value is JsonObject =>
@@ -110,6 +113,8 @@ export async function getCampCancellations(): Promise<CampCancellation[]> {
     owedRefundId: row.owed_refund_id || null,
     owed: row.owed_amount,
     undecided: row.undecided_amount,
+    retained: row.retained_amount,
+    retainedReason: row.retained_reason || null,
     terms: termsFrom(row.deposit_terms),
     history: eventsFrom(row.history),
   }))

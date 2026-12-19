@@ -16,6 +16,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { formatMoney } from '@/lib/money'
+import { REASON_HINT } from './payment-history'
 
 const TOUCH = 'h-touch-target min-h-touch-target lg:h-9 lg:min-h-9'
 const OPTIONS: { value: WithdrawnBy; label: string }[] = [
@@ -28,7 +29,7 @@ function consequence(by: WithdrawnBy, held: number, currency: string) {
   const amount = formatMoney(held, currency)
   return by === 'ORGANIZER'
     ? `Toată suma rămasă, ${amount}, trece la „De restituit”.`
-    : `Din ${amount}, stabilești tu cât se restituie, după condițiile acceptate la înscriere.`
+    : `Din ${amount}, stabilești tu cât se restituie și cât se reține, după condițiile acceptate la înscriere.`
 }
 
 export function CancelEnrollmentForm({
@@ -123,7 +124,7 @@ export function CancelEnrollmentForm({
           }
         />
         <p id="cancel-reason-hint" className="text-muted-foreground text-xs">
-          Nu scrie nume sau date medicale.
+          Participantul vede motivul. {REASON_HINT}
         </p>
         {reasonError && (
           <p id="cancel-reason-error" className="text-destructive text-sm">

@@ -12,6 +12,7 @@ import {
   getPaymentEnrollmentId,
   type CampCancellation,
 } from '@/api/payments/camp-cancellations'
+import { retainCampDeposit } from '@/api/payments/camp-retention'
 import { adminPayment } from '@/test/admin-payment-fixture'
 import { returnState } from './camp-returns'
 import { refundableAmount, statusLabel } from './payment-history'
@@ -32,6 +33,7 @@ vi.mock('@/api/payments/camp-cancellations', () => ({
   cancelCampEnrollment: vi.fn(),
   confirmCampRefund: vi.fn(),
 }))
+vi.mock('@/api/payments/camp-retention', () => ({ retainCampDeposit: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 
 const REFUND = {
@@ -78,6 +80,8 @@ const cancellation = (overrides: Partial<CampCancellation> = {}): CampCancellati
   owedRefundId: null,
   owed: 0,
   undecided: 10000,
+  retained: 0,
+  retainedReason: null,
   terms: ['Se reține 20% la retragere.'],
   history: [
     {
@@ -124,13 +128,16 @@ test('stările și suma rambursabilă urmează avansul încasat, nu prețul înt
   const succeeded = { ...REFUND, status: 'succeeded' as const }
   const cases: [AdminPayment, string, number][] = [
     [deposit(), 'Sold de încasat', 0],
-    [deposit(cancelled), 'De decis suma', 10000],
+    [deposit({ ...cancelled, undecided_amount: 10000 }), 'De decis suma', 10000],
+    [deposit({ ...cancelled, undecided_amount: 0 }), 'Sumă reținută', 10000],
+    [deposit(cancelled), 'Înscriere anulată', 10000],
     [deposit({ ...cancelled, refunds: [REFUND] }), 'De restituit', 0],
     [
       deposit({
         ...cancelled,
         amount_refunded: 4000,
         collected_amount: 6000,
+        undecided_amount: 0,
         refunds: [{ ...succeeded, amount: 4000 }],
       }),
       'Rambursată parțial',
@@ -154,20 +161,11 @@ test('stările și suma rambursabilă urmează avansul încasat, nu prețul înt
   }
 })
 
-test('o restituire dinaintea anulării nu ține loc de decizie', () => {
-  const refund = {
-    event: 'refund' as const,
-    role: 'ADMIN' as const,
-    name: 'Admin',
-    reason: 'Ajustare',
-    refundId: 'r0',
-    amount: 2000,
-    status: 'succeeded',
-  }
-  const before = { ...refund, at: '2026-11-04T09:00:00Z' }
-  const after = { ...refund, at: '2026-11-06T09:00:00Z' }
-  expect(returnState(cancellation({ undecided: 8000, history: [before] }))).toBe('decide')
-  expect(returnState(cancellation({ undecided: 8000, history: [after] }))).toBe('settled')
+test('o restituire parțială nu închide decizia; reținerea restului o închide', () => {
+  expect(returnState(cancellation({ returned: 2000, undecided: 8000 }))).toBe('decide')
+  expect(returnState(cancellation({ returned: 2000, undecided: 0, retained: 8000 }))).toBe(
+    'settled',
+  )
   expect(returnState(owed())).toBe('owed')
 })
 
@@ -186,7 +184,9 @@ test.each([
   await user.click(within(sheet).getByRole('button', { name: 'Anulează înscrierea' }))
   expect(within(sheet).getByText('Alege cine s-a retras.')).toBeInTheDocument()
   expect(within(sheet).getByText('Scrie motivul (minim 3 caractere).')).toBeInTheDocument()
-  expect(within(sheet).getByText('Nu scrie nume sau date medicale.')).toBeInTheDocument()
+  expect(
+    within(sheet).getByText('Participantul vede motivul. Nu scrie nume sau date medicale.'),
+  ).toBeInTheDocument()
 
   await user.click(within(sheet).getByRole('button', { name: label }))
   expect(within(sheet).getByText(effect)).toBeInTheDocument()
@@ -288,6 +288,94 @@ test('decizia pornește de la condițiile acceptate și rambursează o parte', a
       expect.anything(),
     ),
   )
+})
+
+test('suma nedecisă se reține cu motiv, după întrebare', async () => {
+  vi.mocked(getCampCancellations).mockResolvedValue([
+    cancellation({ returned: 2000, undecided: 8000 }),
+  ])
+  vi.mocked(retainCampDeposit).mockResolvedValue(true)
+  const user = renderPage()
+  await user.click(await screen.findByRole('button', { name: 'De restituit 1' }))
+  await user.click(screen.getByRole('button', { name: /^Matei/ }))
+  const sheet = await screen.findByRole('dialog')
+  await user.click(within(sheet).getByRole('button', { name: 'Reține 80,00 lei' }))
+  expect(within(sheet).getByText(/Participantul vede suma și motivul/)).toBeInTheDocument()
+  await user.click(within(sheet).getByRole('button', { name: 'Reține 80,00 lei' }))
+  expect(within(sheet).getByText('Scrie motivul (minim 3 caractere).')).toBeInTheDocument()
+  await user.type(within(sheet).getByLabelText('Motivul reținerii'), ' Conform condițiilor ')
+  await user.click(within(sheet).getByRole('button', { name: 'Reține 80,00 lei' }))
+  expect(retainCampDeposit).not.toHaveBeenCalled()
+  await user.click(await screen.findByRole('button', { name: 'Da, reține suma' }))
+  await waitFor(() =>
+    expect(retainCampDeposit).toHaveBeenCalledWith({
+      enrollmentId: 'e1',
+      amount: 8000,
+      reason: 'Conform condițiilor',
+    }),
+  )
+})
+
+test('plata arată suma reținută și nu mai cere o decizie', async () => {
+  vi.mocked(getAdminPayments).mockResolvedValue([
+    deposit({ enrollment_status: 'CANCELLED', balance_amount: 0 }),
+  ])
+  vi.mocked(getCampCancellations).mockResolvedValue([
+    cancellation({
+      undecided: 0,
+      retained: 10000,
+      history: [
+        {
+          event: 'retained',
+          at: '2026-11-07T08:00:00Z',
+          role: 'ADMIN',
+          name: 'Ioana Admin',
+          reason: 'Conform condițiilor',
+          refundId: null,
+          amount: 10000,
+          status: null,
+        },
+      ],
+    }),
+  ])
+  const user = renderPage()
+  expect(await screen.findByRole('button', { name: 'De restituit 0' })).toBeInTheDocument()
+  expect(await screen.findByText('Sumă reținută')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /Detalii plată Andreea Popescu/ }))
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getByText('Sumă reținută: 100,00 lei')).toBeInTheDocument()
+  expect(within(sheet).getByText('„Conform condițiilor”')).toBeInTheDocument()
+  expect(within(sheet).queryByRole('button', { name: /^Reține/ })).toBeNull()
+})
+
+test('anularea organizatorului redeschide decizia, iar istoricul păstrează ambele rețineri', async () => {
+  const retained = (at: string, reason: string) => ({
+    event: 'retained' as const,
+    at,
+    role: 'ADMIN' as const,
+    name: 'Ioana Admin',
+    reason,
+    refundId: null,
+    amount: 10000,
+    status: null,
+  })
+  vi.mocked(getCampCancellations).mockResolvedValue([
+    cancellation({
+      organizerCancelledAt: '2026-11-08T08:00:00Z',
+      history: [
+        retained('2026-11-07T08:00:00Z', 'Prima decizie'),
+        retained('2026-11-09T08:00:00Z', 'A doua decizie'),
+      ],
+    }),
+  ])
+  const user = renderPage()
+  await user.click(await screen.findByRole('button', { name: 'De restituit 1' }))
+  await user.click(screen.getByRole('button', { name: /^Matei/ }))
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getAllByText('Sumă reținută: 100,00 lei')).toHaveLength(2)
+  expect(within(sheet).getByText('„Prima decizie”')).toBeInTheDocument()
+  expect(within(sheet).getByText('„A doua decizie”')).toBeInTheDocument()
+  expect(within(sheet).getByRole('button', { name: 'Reține 100,00 lei' })).toBeInTheDocument()
 })
 
 test('fără condiții salvate, spune că suma reținută trebuie justificată', async () => {

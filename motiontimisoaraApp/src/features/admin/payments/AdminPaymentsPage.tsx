@@ -20,7 +20,7 @@ import { CourseFilterBar, type FilterOption } from '@/features/admin/courses/Cou
 import { formatRon } from '@/lib/money'
 import { plural } from '@/lib/plural'
 import { CampReturns } from './CampReturns'
-import { openReturns } from './camp-returns'
+import { openReturns, withUndecided } from './camp-returns'
 import { PaymentDayList } from './PaymentDayList'
 import { PaymentDetailSheet } from './PaymentDetailSheet'
 import { PaymentPeriod } from './PaymentPeriod'
@@ -89,7 +89,7 @@ export default function AdminPaymentsPage() {
   const range = useMemo(() => (dayError ? null : rangeOf(days)), [days, dayError])
 
   const {
-    data: payments = [],
+    data: loaded,
     isLoading,
     isError,
     isFetching,
@@ -104,6 +104,10 @@ export default function AdminPaymentsPage() {
     queryKey: CAMP_CANCELLATIONS_QUERY_KEY,
     queryFn: getCampCancellations,
   })
+  const payments = useMemo(
+    () => withUndecided(loaded ?? [], cancellations.data ?? []),
+    [loaded, cancellations.data],
+  )
   const returnCount = openReturns(cancellations.data ?? []).length
   const showReturns = view === 'returns'
 

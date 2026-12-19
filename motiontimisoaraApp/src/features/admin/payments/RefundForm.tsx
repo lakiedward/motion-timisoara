@@ -19,7 +19,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
-import { parseRonInput } from './payment-history'
+import { REASON_HINT, parseRonInput } from './payment-history'
 
 const TOUCH = 'h-touch-target min-h-touch-target lg:h-9 lg:min-h-9'
 const PILL = 'h-touch-target min-h-touch-target shrink-0 rounded-full lg:h-9 lg:min-h-9'
@@ -34,7 +34,6 @@ export type RefundTarget = {
   note: string
   byCard: boolean
   canCancel: boolean
-  reasonHint?: string
 }
 
 export function RefundForm({ target, onDone }: { target: RefundTarget; onDone: () => void }) {
@@ -141,9 +140,13 @@ export function RefundForm({ target, onDone }: { target: RefundTarget; onDone: (
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           aria-invalid={!!reasonError}
-          aria-describedby={reasonError ? 'refund-reason-error' : undefined}
+          aria-describedby={
+            reasonError ? 'refund-reason-hint refund-reason-error' : 'refund-reason-hint'
+          }
         />
-        {target.reasonHint && <p className="text-muted-foreground text-xs">{target.reasonHint}</p>}
+        <p id="refund-reason-hint" className="text-muted-foreground text-xs">
+          {REASON_HINT}
+        </p>
         {reasonError && (
           <p id="refund-reason-error" className="text-destructive text-sm">
             {reasonError}

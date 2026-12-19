@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { cancelCampEnrollment, confirmCampRefund, getCampCancellations } from './camp-cancellations'
+import { retainCampDeposit } from './camp-retention'
 
 const rpc = vi.fn()
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: (...args: unknown[]) => rpc(...args) } }))
@@ -23,6 +24,8 @@ const row = {
   owed_refund_id: null,
   owed_amount: 0,
   undecided_amount: 3000,
+  retained_amount: 0,
+  retained_reason: null,
   deposit_terms: null,
   history: [],
 }
@@ -81,6 +84,20 @@ test('sends who withdrew and shows only the readable server errors', async () =>
   await expect(cancelCampEnrollment({ enrollmentId: 'e1' })).rejects.toThrow(
     'Nu am putut anula înscrierea.',
   )
+})
+
+test('records the retained amount and reports a changed amount', async () => {
+  rpc.mockResolvedValueOnce({ data: true, error: null })
+  const input = { enrollmentId: 'e1', amount: 2000, reason: 'Conform condițiilor' }
+  await expect(retainCampDeposit(input)).resolves.toBe(true)
+  expect(rpc).toHaveBeenCalledWith('retain_camp_deposit', {
+    p_enrollment_id: 'e1',
+    p_amount: 2000,
+    p_reason: 'Conform condițiilor',
+  })
+  const message = 'Suma rămasă s-a schimbat. Verifică din nou.'
+  rpc.mockResolvedValueOnce({ data: null, error: { code: '22023', message } })
+  await expect(retainCampDeposit(input)).rejects.toThrow(message)
 })
 
 test('reports whether the confirmation changed anything', async () => {

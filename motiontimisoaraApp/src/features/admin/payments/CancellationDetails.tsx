@@ -65,7 +65,8 @@ export function CancellationDetails({ cancellation }: { cancellation: CampCancel
     ['Încasat', cancellation.collected],
     ['Restituit', cancellation.returned],
     ['De restituit', cancellation.owed],
-    [state === 'decide' ? 'De decis' : 'Rămas la organizator', cancellation.undecided],
+    ['De decis', cancellation.undecided],
+    ['Reținut', cancellation.retained],
   ]
   return (
     <section
@@ -85,8 +86,8 @@ export function CancellationDetails({ cancellation }: { cancellation: CampCancel
       </div>
       {cancellation.cancelledBy === 'PARTICIPANT' && cancellation.organizerCancelledAt && (
         <p className="font-medium">
-          Ulterior a anulat și organizatorul: {whenLabel(cancellation.organizerCancelledAt)}. Ține
-          cont de asta când stabilești suma.
+          Ulterior a anulat și organizatorul: {whenLabel(cancellation.organizerCancelledAt)}.
+          {state === 'decide' && ' Ține cont de asta când stabilești suma.'}
         </p>
       )}
       <dl className="grid grid-cols-2 gap-3">
@@ -117,6 +118,9 @@ export function CancellationDetails({ cancellation }: { cancellation: CampCancel
           )}
         </div>
       )}
+      {state === 'decide' && (
+        <p>Notează întâi ce se restituie, dacă e cazul. Restul se închide ca sumă reținută.</p>
+      )}
       {cancellation.owed > 0 && <ConfirmReturn cancellation={cancellation} />}
     </section>
   )
@@ -126,6 +130,7 @@ function eventTitle(entry: CancellationEvent, currency: string) {
   const amount = formatMoney(entry.amount ?? 0, currency)
   if (entry.event === 'cancelled') return 'Înscriere anulată'
   if (entry.event === 'organizer_cancelled') return 'Anulată și de organizator'
+  if (entry.event === 'retained') return `Sumă reținută: ${amount}`
   if (entry.event === 'refund_confirmed') return `Banii au fost dați: ${amount}`
   if (entry.status === 'succeeded') return `Restituire ${amount}`
   if (entry.status === 'pending') return `De restituit ${amount}`

@@ -24,4 +24,10 @@ test('anularea unei înscrieri spune cine s-a retras și ce bani rămân de rezo
     }),
   ).toBe('S-a retras participantul · de decis 30,00 lei')
   expect(cancellationLine({})).toBeNull()
+  expect(actionLabel({ action: 'enrollment.retain', entityType: 'enrollments' })).toBe(
+    'Sumă reținută la anulare',
+  )
+  expect(cancellationLine({ retained: { amount: 2000, currency: 'RON' } })).toBe(
+    'Reținut: 20,00 lei',
+  )
 })

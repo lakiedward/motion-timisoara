@@ -6,7 +6,7 @@ const TZ = 'Europe/Bucharest'
 
 export const CASH_REFUND_NOTE =
   'Rambursarea cash doar se notează: confirmi că ai dat banii înapoi personal.'
-export const REFUND_REASON_HINT = 'Nu scrie nume sau date medicale.'
+export const REASON_HINT = 'Nu scrie nume sau date medicale.'
 
 export type PeriodPreset = 'today' | '7d' | 'month' | 'last-month' | 'custom'
 export type PaymentStatusFilter = 'all' | 'paid' | 'cash' | 'refunded' | 'failed'
@@ -126,8 +126,17 @@ export const STATUS_LABEL: Record<ReturnType<typeof statusOf>, string> = {
 function campReturnLabel(p: AdminPayment): string | null {
   if (!p.deposit_amount || p.enrollment_status !== 'CANCELLED') return null
   if (p.refunds.some((refund) => refund.status === 'pending')) return 'De restituit'
-  if ((p.collected_amount ?? 0) > 0 && p.amount_refunded === 0) return 'De decis suma'
+  if ((p.undecided_amount ?? 0) > 0) return 'De decis suma'
   return null
+}
+
+function fullyRetained(p: AdminPayment): boolean {
+  return (
+    p.enrollment_status === 'CANCELLED' &&
+    p.undecided_amount === 0 &&
+    (p.collected_amount ?? 0) > 0 &&
+    p.amount_refunded === 0
+  )
 }
 
 function paidAmount(p: AdminPayment): number {
@@ -144,6 +153,7 @@ export function statusLabel(p: AdminPayment): string {
   const status = statusOf(p)
   const campReturn = campReturnLabel(p)
   if (campReturn) return campReturn
+  if (fullyRetained(p)) return 'Sumă reținută'
   if (status === 'refunded' && p.amount_refunded < paidAmount(p)) return 'Rambursată parțial'
   if (status === 'pending' && p.enrollment_status === 'CANCELLED') return 'Înscriere anulată'
   if (status === 'cash' && p.deposit_amount)
@@ -320,6 +330,7 @@ export const whenLabel = (value: string) => `${dayTitle(bucharestDay(value))}, $
 
 export function statusVariant(p: AdminPayment) {
   if (campReturnLabel(p)) return 'highlight' as const
+  if (fullyRetained(p)) return 'outline' as const
   const status = statusOf(p)
   if (status === 'paid') return 'success' as const
   if (status === 'failed') return 'destructive' as const

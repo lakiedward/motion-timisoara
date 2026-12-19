@@ -1,3 +1,4 @@
+import type { AdminPayment } from '@/api/payments/admin-payments'
 import type { CampCancellation, CancellationEvent } from '@/api/payments/camp-cancellations'
 import { fold } from '@/features/admin/courses/course-overview'
 
@@ -9,22 +10,23 @@ export const RETURN_LABEL: Record<ReturnState, string> = {
   settled: 'Rezolvat',
 }
 
-function decided(cancellation: CampCancellation) {
-  const since = cancellation.cancelledAt ? Date.parse(cancellation.cancelledAt) : 0
-  return cancellation.history.some(
-    (entry) =>
-      entry.event === 'refund' && entry.status === 'succeeded' && Date.parse(entry.at) >= since,
-  )
-}
-
 export function returnState(cancellation: CampCancellation): ReturnState {
   if (cancellation.owed > 0) return 'owed'
-  if (cancellation.undecided > 0 && !decided(cancellation)) return 'decide'
+  if (cancellation.undecided > 0) return 'decide'
   return 'settled'
 }
 
 export function openReturns(cancellations: CampCancellation[]) {
   return cancellations.filter((item) => returnState(item) !== 'settled')
+}
+
+export function withUndecided(payments: AdminPayment[], cancellations: CampCancellation[]) {
+  const undecided = new Map(cancellations.map((item) => [item.paymentId, item.undecided]))
+  return payments.map((payment) =>
+    payment.source === 'PAYMENT' && undecided.has(payment.id)
+      ? { ...payment, undecided_amount: undecided.get(payment.id) }
+      : payment,
+  )
 }
 
 export function searchReturns(cancellations: CampCancellation[], query: string) {

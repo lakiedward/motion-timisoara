@@ -15,6 +15,7 @@ import { formatMoney } from '@/lib/money'
 import { plural } from '@/lib/plural'
 import { CancellationDetails, CancellationHistory } from './CancellationDetails'
 import { RefundForm } from './RefundForm'
+import { RetainForm } from './RetainForm'
 import {
   RETURN_LABEL,
   openReturns,
@@ -22,7 +23,7 @@ import {
   searchReturns,
   withdrawnLabel,
 } from './camp-returns'
-import { CASH_REFUND_NOTE, REFUND_REASON_HINT, shortDay } from './payment-history'
+import { CASH_REFUND_NOTE, shortDay } from './payment-history'
 
 function ReturnRow({ item, onOpen }: { item: CampCancellation; onOpen: () => void }) {
   const state = returnState(item)
@@ -123,11 +124,15 @@ export function CampReturns({
                       note: CASH_REFUND_NOTE,
                       byCard: false,
                       canCancel: false,
-                      reasonHint: REFUND_REASON_HINT,
                     }}
                     onDone={close}
                   />
                 )}
+                <RetainForm
+                  key={`retain:${open.enrollmentId}:${open.undecided}`}
+                  cancellation={open}
+                  onDone={close}
+                />
                 <section aria-labelledby="return-history-title" className="space-y-2">
                   <h3 id="return-history-title" className="font-display font-semibold">
                     Istoric

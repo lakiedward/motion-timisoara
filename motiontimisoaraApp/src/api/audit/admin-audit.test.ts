@@ -176,6 +176,8 @@ test('reads who withdrew from a camp and ignores incomplete details', async () =
     data: [
       { ...row, details: { withdrawn_by: 'ORGANIZER', owed: 3000, undecided: 0, currency: 'RON' } },
       { ...row, details: { withdrawn_by: 'ORGANIZER' } },
+      { ...row, action: 'enrollment.retain', details: { amount: 2000, currency: 'RON' } },
+      { ...row, action: 'enrollment.retain', details: {} },
     ],
     error: null,
   })
@@ -187,4 +189,6 @@ test('reads who withdrew from a camp and ignores incomplete details', async () =
     currency: 'RON',
   })
   expect(rows[1].cancellation).toBeUndefined()
+  expect(rows[2].retained).toEqual({ amount: 2000, currency: 'RON' })
+  expect(rows[3].retained).toBeUndefined()
 })

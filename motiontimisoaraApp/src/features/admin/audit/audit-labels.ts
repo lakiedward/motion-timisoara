@@ -31,6 +31,7 @@ const NAMED_ACTIONS: Record<string, string> = {
   'feedback_answer.unhide': 'Părere afișată din nou',
   'feedback_answer.delete': 'Părere ștearsă',
   'enrollment.cancel': 'Înscriere anulată',
+  'enrollment.retain': 'Sumă reținută la anulare',
   'payment.deposit': 'Avans confirmat',
   'payment.balance': 'Sold confirmat',
   'payment.refund': 'Rambursare',
@@ -96,7 +97,10 @@ export function paymentLine(entry: Pick<AdminAuditEntry, 'refund' | 'installment
   return `Sumă: ${formatMoney(payment.amount, payment.currency)} · ${method}`
 }
 
-export function cancellationLine(entry: Pick<AdminAuditEntry, 'cancellation'>) {
+export function cancellationLine(entry: Pick<AdminAuditEntry, 'cancellation' | 'retained'>) {
+  if (entry.retained) {
+    return `Reținut: ${formatMoney(entry.retained.amount, entry.retained.currency)}`
+  }
   const cancellation = entry.cancellation
   if (!cancellation) return null
   const { withdrawnBy, owed, undecided, currency } = cancellation
