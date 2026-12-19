@@ -143,7 +143,7 @@ test('history that appears meanwhile shows the correct text and asks again', asy
   const message = 'Situația copilului s-a schimbat. Citește din nou înainte să ștergi.'
   server(
     [empty, { ...empty, has_history: true }],
-    [{ code: '22023', message }, { mode: 'anonymized' }],
+    [{ code: '22023', hint: 'child_history_changed', message }, { mode: 'anonymized' }],
   )
   const dialog = await openDialog()
   await waitFor(() => expect(confirm(dialog)).toBeEnabled())

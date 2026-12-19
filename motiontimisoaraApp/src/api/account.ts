@@ -106,12 +106,9 @@ export async function getMyEnrollments(): Promise<EnrollmentRow[]> {
   if (userError) throw userError
   if (!userData.user) throw new Error('Autentificarea este necesară pentru înscrieri')
   const userId = userData.user.id
-  const { data: children, error: childrenError } = await supabase
-    .from('children')
-    .select('id')
-    .eq('parent_id', userId)
+  const { data: children, error: childrenError } = await supabase.rpc('my_child_ids')
   if (childrenError) throw childrenError
-  const childIds = (children ?? []).map((child) => child.id)
+  const childIds = children ?? []
   const participantFilter = childIds.length
     ? `adult_profile_id.eq.${userId},child_id.in.(${childIds.join(',')})`
     : `adult_profile_id.eq.${userId}`

@@ -44,7 +44,7 @@ export async function deleteChildProfile(
     p_child_id: child.id,
     p_expect_history: expectHistory,
   })
-  if (error?.code === '22023') throw new ChildDeletionChangedError(error.message)
+  if (error?.hint === 'child_history_changed') throw new ChildDeletionChangedError(error.message)
   if (error) throw error
   const mode = (data as { mode?: string } | null)?.mode
   if (mode !== 'deleted' && mode !== 'anonymized') throw new Error('invalid_child_deletion_result')

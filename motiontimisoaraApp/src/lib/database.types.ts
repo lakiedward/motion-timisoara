@@ -4630,7 +4630,6 @@ enrollment_monthly_packages: {
           status: string
         }[]
       }
-      get_child_deletion_preview: { Args: { p_child_id: string }; Returns: Json }
       get_competition_cash_payments: {
         Args: { p_competition_id: string }
         Returns: {

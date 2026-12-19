@@ -41,6 +41,7 @@ export function ChildDeleteDialog({ child, onClose }: { child: Child; onClose: (
     },
     onError: (error) => {
       toast.error(error instanceof ChildDeletionChangedError ? error.message : CHILD_DELETION_ERROR)
+      void qc.invalidateQueries({ queryKey: ['children'] })
       void preview.refetch()
     },
   })
@@ -59,11 +60,7 @@ export function ChildDeleteDialog({ child, onClose }: { child: Child; onClose: (
     >
       {ready ? (
         <DeletionConsequences name={child.name} preview={ready} />
-      ) : preview.isFetching ? (
-        <p role="status" className="text-muted-foreground text-sm">
-          Verificăm înscrierile și plățile copilului…
-        </p>
-      ) : (
+      ) : preview.isError && !preview.isFetching ? (
         <div role="alert" className="bg-destructive/10 grid gap-3 rounded-md p-3 text-sm">
           <p className="text-destructive">
             Nu am putut verifica înscrierile și plățile copilului. Nu am șters nimic. Încearcă din
@@ -73,6 +70,10 @@ export function ChildDeleteDialog({ child, onClose }: { child: Child; onClose: (
             Reîncearcă
           </Button>
         </div>
+      ) : (
+        <p role="status" className="text-muted-foreground text-sm">
+          Verificăm înscrierile și plățile copilului…
+        </p>
       )}
     </ConfirmDialog>
   )

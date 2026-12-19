@@ -7,7 +7,13 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SportIllustration } from '@/components/sport/SportIllustration'
 import { cn } from '@/lib/utils'
-import { KIND_LABEL, byAttention, needsPayment, participantName } from './enrollment-display'
+import {
+  KIND_LABEL,
+  byAttention,
+  childDeleted,
+  needsPayment,
+  participantName,
+} from './enrollment-display'
 import {
   BuySessionsButton,
   CARD,
@@ -93,7 +99,7 @@ export function EnrollmentPhotoCards({ enrollments, paymentId, setPaymentId }: P
                 <PayButton e={e} onOpen={() => setPaymentId(e.id)} className="mt-2 w-full" />
               )}
               <BuySessionsButton e={e} className="mt-2 w-full" />
-              {childId && e.kind !== 'COMPETITION' && (
+              {childId && !childDeleted(e) && e.kind !== 'COMPETITION' && (
                 <Button asChild variant="outline" className="relative mt-2 w-full">
                   <Link
                     to={`/account/attendance?copil=${encodeURIComponent(childId)}`}
