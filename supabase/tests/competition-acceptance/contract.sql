@@ -27,7 +27,7 @@ BEGIN
     ASSERT to_jsonb(proof.enrollment_ids) = result -> 'enrollmentIds' AND cardinality(proof.enrollment_ids) = 2;
     ASSERT (proof.user_id, proof.kind, proof.entity_id, proof.payment_method, proof.terms_version, proof.terms_sha256, proof.client_terms_version)
         = (public.test_id(1), 'COMPETITION', public.test_id(1000), 'CASH', '1.6', repeat('a', 64), '1.6');
-    ASSERT proof.accepted_at = now() AND num_nonnulls(proof.rules_source, proof.rules_sha256, proof.rules_text) = 0;
+    ASSERT proof.accepted_at = now() AND num_nonnulls(proof.rules_source, proof.rules_sha256, to_jsonb(proof) ->> 'rules_text') = 0;
 
     BEGIN
         PERFORM public.test_register(ARRAY[201], NULL, 'CASH', terms);
