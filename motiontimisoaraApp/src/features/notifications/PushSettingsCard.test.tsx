@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, cleanup } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { PushSnapshot } from '@/api/notifications/types'
+import { queryClient } from '@/lib/query'
 import { PushSettingsCard } from './PushSettingsCard'
 
 const mocks = vi.hoisted(() => ({
@@ -40,10 +41,12 @@ vi.mock('@/api/notifications', () => ({
   },
 }))
 
-function mount(hideWhenEnabled = false) {
-  const client = new QueryClient({
+function mount(
+  hideWhenEnabled = false,
+  client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  })
+  }),
+) {
   return render(
     <QueryClientProvider client={client}>
       <PushSettingsCard hideWhenEnabled={hideWhenEnabled} />
@@ -98,6 +101,18 @@ it('offers global opt-out when this phone is enabled', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dezactivează notificările' }))
   })
   expect(mocks.disable).toHaveBeenCalledExactlyOnceWith('parent')
+})
+
+it('still turns notifications off on this phone without internet', async () => {
+  mocks.state = { ...mocks.state, status: 'enabled' }
+  const connection = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  mount(false, queryClient)
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Dezactivează notificările' }))
+  })
+  expect(mocks.disable).toHaveBeenCalledExactlyOnceWith('parent')
+  connection.mockRestore()
+  queryClient.clear()
 })
 
 it('keeps denied permission distinct and tells the parent where to re-enable it', async () => {

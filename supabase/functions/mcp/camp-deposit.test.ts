@@ -2,21 +2,25 @@ import { assert, assertEquals, assertThrows } from "https://deno.land/std@0.177.
 import type { ToolContext } from "./context.ts";
 import { runTool } from "./lib/define.ts";
 import { ToolError } from "./lib/errors.ts";
-import { campPaymentFields } from "./tools/camps.ts";
+import { CAMP_DEPOSIT_LAUNCHED } from "../_shared/camp-deposit-launch.ts";
+import { campPaymentFields, DEPOSIT_NOT_LAUNCHED } from "./tools/camps.ts";
 import { allTools } from "./tools/index.ts";
 
 const paymentId = "11111111-1111-4111-8111-111111111111";
 const confirm = allTools.find((tool) => tool.name === "confirm_camp_installment")!;
 const save = allTools.find((tool) => tool.name === "save_camp")!;
 
+type Terms = Parameters<typeof campPaymentFields>;
+const launched = (args: Terms[0], rates: Terms[1], current?: Terms[2]) => campPaymentFields(args, rates, current, true);
+
 Deno.test("camp: fixed and percent imply cash, free children exempt, half rounds up", () => {
-  assertEquals(campPaymentFields({}, [0]), { allow_cash: false, deposit_mode: "OFF", deposit_value: 0 });
-  assertEquals(campPaymentFields({ depositMode: "FIXED", depositValue: 200 }, [0, 300, 400]),
+  assertEquals(launched({}, [0]), { allow_cash: false, deposit_mode: "OFF", deposit_value: 0 });
+  assertEquals(launched({ depositMode: "FIXED", depositValue: 200 }, [0, 300, 400]),
     { allow_cash: true, deposit_mode: "FIXED", deposit_value: 200 });
-  assertEquals(campPaymentFields({ depositMode: "PERCENT", depositValue: 25, allowCash: false }, [2, 0, 4]),
+  assertEquals(launched({ depositMode: "PERCENT", depositValue: 25, allowCash: false }, [2, 0, 4]),
     { allow_cash: true, deposit_mode: "PERCENT", deposit_value: 25 });
-  assertEquals(campPaymentFields({}, [300], { allow_cash: true, deposit_mode: "OFF" }), { allow_cash: true });
-  assertEquals(campPaymentFields({ depositMode: "OFF", depositValue: 0 }, [0],
+  assertEquals(launched({}, [300], { allow_cash: true, deposit_mode: "OFF" }), { allow_cash: true });
+  assertEquals(launched({ depositMode: "OFF", depositValue: 0 }, [0],
     { allow_cash: true, deposit_mode: "FIXED", deposit_value: 100 }),
     { allow_cash: true, deposit_mode: "OFF", deposit_value: 0 });
 });
@@ -24,14 +28,26 @@ Deno.test("camp: fixed and percent imply cash, free children exempt, half rounds
 Deno.test("camp: reject incomplete terms, all free, invalid child or adult and rounded extremes", () => {
   const fixed = { depositMode: "FIXED" as const, depositValue: 100 };
   for (const rates of [[0, 0], [100, 300], [300, 99]]) {
-    assertThrows(() => campPaymentFields(fixed, rates), ToolError);
+    assertThrows(() => launched(fixed, rates), ToolError);
   }
   for (const depositValue of [0, 1, 99, 100, 1.5]) {
-    assertThrows(() => campPaymentFields({ depositMode: "PERCENT", depositValue }, [2]), ToolError);
+    assertThrows(() => launched({ depositMode: "PERCENT", depositValue }, [2]), ToolError);
   }
-  assertThrows(() => campPaymentFields({ depositMode: "FIXED" }, [300]), ToolError);
-  assertThrows(() => campPaymentFields({ depositValue: 10 }, [300]), ToolError);
-  assertThrows(() => campPaymentFields({ depositMode: "OFF", depositValue: 1 }, [300]), ToolError);
+  assertThrows(() => launched({ depositMode: "FIXED" }, [300]), ToolError);
+  assertThrows(() => launched({ depositValue: 10 }, [300]), ToolError);
+  assertThrows(() => launched({ depositMode: "OFF", depositValue: 1 }, [300]), ToolError);
+});
+
+Deno.test("before the launch any deposit is refused, OFF and an omitted one still save", () => {
+  for (const current of [undefined, { allow_cash: false }]) {
+    for (const args of [
+      { depositMode: "PERCENT" as const, depositValue: 30 }, { depositMode: "FIXED" as const, depositValue: 100 },
+      { depositMode: "FIXED" as const }, { depositValue: 10 },
+    ]) assertThrows(() => campPaymentFields(args, [10000], current, false), ToolError, DEPOSIT_NOT_LAUNCHED);
+    assertEquals(campPaymentFields({}, [10000], current, false).allow_cash, false);
+    assertEquals(campPaymentFields({ depositMode: "OFF", depositValue: 0 }, [10000], current, false),
+      { allow_cash: false, deposit_mode: "OFF", deposit_value: 0 });
+  }
 });
 
 function fixture(role: "COACH" | "CLUB", denied = false) {
@@ -72,8 +88,13 @@ Deno.test("save_camp: revalidate stored deposit, preserve cash and omit unchange
   const fields = calls[0].args.p_metadata as Record<string, unknown>;
   assertEquals(fields.allow_cash, true);
   assert(!("deposit_mode" in fields || "deposit_value" in fields));
-  assert(!(await runTool(save, { ...args, depositMode: "PERCENT", depositValue: 50 }, ctx)).isError);
-  assertEquals(calls[1].args.p_metadata, { ...fields, deposit_mode: "PERCENT", deposit_value: 50 });
+  const explicit = await runTool(save, { ...args, depositMode: "PERCENT", depositValue: 50 }, ctx);
+  if (CAMP_DEPOSIT_LAUNCHED) {
+    assertEquals(calls[1].args.p_metadata, { ...fields, deposit_mode: "PERCENT", deposit_value: 50 });
+  } else {
+    assertEquals(JSON.parse(explicit.content[0].text), { error: DEPOSIT_NOT_LAUNCHED, code: "NOT_LAUNCHED" });
+    assertEquals(calls.length, 1);
+  }
 });
 
 for (const role of ["COACH", "CLUB"] as const) {

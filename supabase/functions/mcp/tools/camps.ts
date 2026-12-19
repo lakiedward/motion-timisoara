@@ -1,4 +1,5 @@
 import { z } from "npm:zod@4.3.6";
+import { CAMP_DEPOSIT_LAUNCHED } from "../../_shared/camp-deposit-launch.ts";
 import type { ToolContext } from "../context.ts";
 import { defineTool } from "../lib/define.ts";
 import { fromDb, ToolError } from "../lib/errors.ts";
@@ -24,6 +25,9 @@ export const requirements = z.array(z.object({
   })).min(1).max(50),
 })).max(30).describe("Lista „Necesar pentru tabără”.");
 
+export const DEPOSIT_NOT_LAUNCHED = "Avansul la tabere nu este disponibil încă. Salvează tabăra fără avans.";
+const NO_DEPOSIT = "Indisponibil până la lansarea avansului. Nu trimite câmpul și spune-i organizatorului că avansul nu se poate seta încă.";
+
 const campFields = {
   title: z.string().trim().min(3).max(150),
   description: z.string().trim().max(10_000).nullable().optional(),
@@ -36,8 +40,12 @@ const campFields = {
   locationText: z.string().trim().max(300).nullable().optional().describe("Locul, ca text, dacă nu e o locație salvată."),
   capacity: z.number().int().min(1).max(10_000).nullable().optional(),
   allowCash: z.boolean().optional().describe("Părinții pot plăti în numerar. Omite allowCash la editare pentru a păstra setarea. Avansul activează plata în numerar."),
-  depositMode: z.enum(["OFF", "FIXED", "PERCENT"]).optional().describe("Avans per participant, doar în numerar. Trebuie să fie sub fiecare tarif pozitiv, inclusiv cel de adult. Participanții gratuiți nu plătesc avans. La editare omite depositMode și depositValue pentru a păstra avansul."),
-  depositValue: z.number().int().nonnegative().optional().describe("FIXED în bani sau cenți, PERCENT între 1 și 99, OFF cu 0."),
+  depositMode: z.enum(["OFF", "FIXED", "PERCENT"]).optional().describe(CAMP_DEPOSIT_LAUNCHED
+    ? "Avans per participant, doar în numerar. Trebuie să fie sub fiecare tarif pozitiv, inclusiv cel de adult. Participanții gratuiți nu plătesc avans. La editare omite depositMode și depositValue pentru a păstra avansul."
+    : NO_DEPOSIT),
+  depositValue: z.number().int().nonnegative().optional().describe(CAMP_DEPOSIT_LAUNCHED
+    ? "FIXED în bani sau cenți, PERCENT între 1 și 99, OFF cu 0."
+    : NO_DEPOSIT),
   currency,
   eurRonRateMicros: eurRate.nullable().optional(),
   agePrices: z.array(agePrice).min(1).max(20).describe("Categoriile de vârstă cu prețurile lor, fără suprapuneri."),
@@ -83,8 +91,11 @@ async function uniqueSlug(ctx: ToolContext, title: string, campId: string): Prom
 
 type CampArgs = z.infer<z.ZodObject<typeof campFields>>;
 
-export function campPaymentFields(args: Pick<CampArgs, "depositMode" | "depositValue" | "allowCash">, rates: number[], current?: Record<string, unknown>) {
+export function campPaymentFields(args: Pick<CampArgs, "depositMode" | "depositValue" | "allowCash">, rates: number[], current?: Record<string, unknown>, launched = CAMP_DEPOSIT_LAUNCHED) {
   const { depositMode, depositValue } = args;
+  if (!launched && ((depositMode ?? "OFF") !== "OFF" || (depositValue ?? 0) !== 0)) {
+    throw new ToolError(DEPOSIT_NOT_LAUNCHED, "NOT_LAUNCHED");
+  }
   if ((depositMode === undefined) !== (depositValue === undefined)) {
     throw new ToolError("Trimite împreună depositMode și depositValue.", "INVALID");
   }
@@ -257,7 +268,9 @@ export const campTools = [
     title: "Creează sau modifică o tabără",
     description:
       "Fără id creează o tabără nouă (poza principală obligatorie, tabăra devine publică imediat). Cu id înlocuiește detaliile și prețurile taberei existente. " +
-      "Preia detaliile și tarifele din get_camp. Dacă nu schimbi plata în numerar, omite allowCash. Dacă nu schimbi avansul, omite împreună depositMode și depositValue. Omite rules dacă utilizatorul nu cere modificarea regulamentului în format text. " +
+      "Preia detaliile și tarifele din get_camp. Dacă nu schimbi plata în numerar, omite allowCash. " +
+      (CAMP_DEPOSIT_LAUNCHED ? "Dacă nu schimbi avansul, omite împreună depositMode și depositValue. " : "") +
+      "Omite rules dacă utilizatorul nu cere modificarea regulamentului în format text. " +
       "Trimite null sau text gol, inclusiv doar spații, numai la cererea explicită de ștergere a textului. Fișierul și acceptările anterioare rămân neschimbate.",
     input: z.object({
       id: id("taberei, doar la modificare").optional(),
