@@ -8,7 +8,6 @@ import type { AdultValidation, ChildValidation } from '@/api/checkout'
 import { childAge, type Child } from '@/api/account'
 import { Checkbox } from '@/components/ui/checkbox'
 
-
 export function Field({
   label,
   value,
@@ -98,6 +97,7 @@ export function CheckoutAdultRow({
       )}
     >
       <Checkbox
+        data-deposit={(adult.depositAmount ?? 0) > 0 || undefined}
         checked={includeSelf && !blocked}
         disabled={blocked}
         onChange={(e) => onToggle(e.target.checked)}
@@ -106,6 +106,7 @@ export function CheckoutAdultRow({
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-semibold">{adult.name}</span>
           <Badge variant="outline">Adult</Badge>
+          {(adult.depositAmount ?? 0) > 0 && <Badge variant="outline">Cu avans</Badge>}
           {adult.severity === 'error' && <Badge variant="destructive">Nu poate</Badge>}
           {adult.severity === 'warning' && <Badge variant="outline">Atenție</Badge>}
           {adult.eligible && !adult.severity && <Badge variant="success">Poate participa</Badge>}
@@ -143,6 +144,7 @@ export function CheckoutChildRow({
       )}
     >
       <Checkbox
+        data-deposit={(verdict?.depositAmount ?? 0) > 0 || undefined}
         checked={checked}
         disabled={blocked}
         onChange={(e) => onToggle(e.target.checked)}
@@ -157,6 +159,7 @@ export function CheckoutChildRow({
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-semibold">{child.name}</span>
           <span className="text-muted-foreground text-sm">{childAge(child.birth_date)} ani</span>
+          {(verdict?.depositAmount ?? 0) > 0 && <Badge variant="outline">Cu avans</Badge>}
           {verdict?.severity === 'error' && <Badge variant="destructive">Nu poate</Badge>}
           {verdict?.severity === 'warning' && <Badge variant="outline">Atenție</Badge>}
           {verdict && !verdict.severity && <Badge variant="success">Poate participa</Badge>}

@@ -25,7 +25,7 @@ const STATE_LABEL: Record<ClubInvitationState, string> = {
   active: 'Activ',
   used: 'Folosit',
   expired: 'Expirat',
-  revoked: 'Anulat',
+  revoked: 'Retras',
 }
 
 const SCOPE_OPTIONS = [
@@ -131,7 +131,7 @@ export default function ClubInvitationsSection() {
             Coduri de club
           </h2>
           <p className="text-muted-foreground text-sm">
-            Linkurile și codurile prin care cluburile invită antrenori. Anularea oprește codul imediat și
+            Linkurile și codurile prin care cluburile invită antrenori. Retragerea oprește codul imediat și
             rămâne în jurnal.
           </p>
           <div className="flex flex-wrap gap-2">

@@ -806,6 +806,8 @@ export type Database = {
           club_id: string | null
           coach_id: string | null
           currency: string
+          deposit_mode: string
+          deposit_value: number
           description: string | null
           eur_ron_rate_micros: number | null
           gallery_json: string | null
@@ -832,6 +834,8 @@ export type Database = {
           club_id?: string | null
           coach_id?: string | null
           currency?: string
+          deposit_mode?: string
+          deposit_value?: number
           description?: string | null
           eur_ron_rate_micros?: number | null
           gallery_json?: string | null
@@ -858,6 +862,8 @@ export type Database = {
           club_id?: string | null
           coach_id?: string | null
           currency?: string
+          deposit_mode?: string
+          deposit_value?: number
           description?: string | null
           eur_ron_rate_micros?: number | null
           gallery_json?: string | null
@@ -914,6 +920,8 @@ export type Database = {
           rules_file_path: string | null
           rules_sha256: string | null
           rules_source: string | null
+          rules_text: string | null
+          rules_text_sha256: string | null
           terms_sha256: string
           terms_version: string
           user_id: string
@@ -930,6 +938,8 @@ export type Database = {
           rules_file_path?: string | null
           rules_sha256?: string | null
           rules_source?: string | null
+          rules_text?: string | null
+          rules_text_sha256?: string | null
           terms_sha256: string
           terms_version: string
           user_id: string
@@ -946,6 +956,8 @@ export type Database = {
           rules_file_path?: string | null
           rules_sha256?: string | null
           rules_source?: string | null
+          rules_text?: string | null
+          rules_text_sha256?: string | null
           terms_sha256?: string
           terms_version?: string
           user_id?: string
@@ -3406,6 +3418,8 @@ enrollment_monthly_packages: {
           coach_payout_amount: number | null
           created_at: string
           currency: string
+          deposit_amount: number
+          deposit_paid_at: string | null
           enrollment_id: string
           gateway_txn_id: string | null
           id: string
@@ -3436,6 +3450,8 @@ enrollment_monthly_packages: {
           coach_payout_amount?: number | null
           created_at?: string
           currency?: string
+          deposit_amount?: number
+          deposit_paid_at?: string | null
           enrollment_id: string
           gateway_txn_id?: string | null
           id?: string
@@ -3466,6 +3482,8 @@ enrollment_monthly_packages: {
           coach_payout_amount?: number | null
           created_at?: string
           currency?: string
+          deposit_amount?: number
+          deposit_paid_at?: string | null
           enrollment_id?: string
           gateway_txn_id?: string | null
           id?: string
@@ -3588,6 +3606,8 @@ enrollment_monthly_packages: {
       }
       push_devices: {
         Row: {
+          consent_role: string | null
+          consent_version: string | null
           created_at: string
           id: string
           installation_id: string
@@ -3599,6 +3619,8 @@ enrollment_monthly_packages: {
           user_id: string
         }
         Insert: {
+          consent_role?: string | null
+          consent_version?: string | null
           created_at?: string
           id: string
           installation_id: string
@@ -3610,6 +3632,8 @@ enrollment_monthly_packages: {
           user_id: string
         }
         Update: {
+          consent_role?: string | null
+          consent_version?: string | null
           created_at?: string
           id?: string
           installation_id?: string
@@ -3762,6 +3786,7 @@ enrollment_monthly_packages: {
           card_last4: string | null
           created_at: string
           currency: string
+          first_failed_at: string | null
           hosted_invoice_url: string | null
           id: string
           paid_at: string | null
@@ -3786,6 +3811,7 @@ enrollment_monthly_packages: {
           card_last4?: string | null
           created_at?: string
           currency?: string
+          first_failed_at?: string | null
           hosted_invoice_url?: string | null
           id?: string
           paid_at?: string | null
@@ -3810,6 +3836,7 @@ enrollment_monthly_packages: {
           card_last4?: string | null
           created_at?: string
           currency?: string
+          first_failed_at?: string | null
           hosted_invoice_url?: string | null
           id?: string
           paid_at?: string | null
@@ -3904,6 +3931,7 @@ enrollment_monthly_packages: {
       subscriptions: {
         Row: {
           cancel_at_period_end: boolean
+          cancellation_recorded_at: string | null
           checkout_expires_at: string | null
           checkout_plan_code: string | null
           club_id: string | null
@@ -3925,6 +3953,7 @@ enrollment_monthly_packages: {
         }
         Insert: {
           cancel_at_period_end?: boolean
+          cancellation_recorded_at?: string | null
           checkout_expires_at?: string | null
           checkout_plan_code?: string | null
           club_id?: string | null
@@ -3946,6 +3975,7 @@ enrollment_monthly_packages: {
         }
         Update: {
           cancel_at_period_end?: boolean
+          cancellation_recorded_at?: string | null
           checkout_expires_at?: string | null
           checkout_plan_code?: string | null
           club_id?: string | null
@@ -4118,6 +4148,21 @@ enrollment_monthly_packages: {
       [_ in never]: never
     }
     Functions: {
+      list_notifications: {
+        Args: { p_offset?: number; p_limit?: number }
+        Returns: {
+          id: string
+          kind: string
+          path: string
+          created_at: string
+          read_at: string | null
+        }[]
+      }
+      notification_unread_count: { Args: never; Returns: number }
+      mark_notifications_read: {
+        Args: { p_id: string | null; p_all?: boolean }
+        Returns: undefined
+      }
       activity_attendance_roster: {
         Args: { p_activity_id: string }
         Returns: {
@@ -4385,6 +4430,10 @@ enrollment_monthly_packages: {
         Args: { p_components: Json }
         Returns: boolean
       }
+      confirm_camp_installment: {
+        Args: { p_part: string; p_payment_id: string }
+        Returns: undefined
+      }
       course_availability: {
         Args: never
         Returns: {
@@ -4482,10 +4531,14 @@ enrollment_monthly_packages: {
         Returns: {
           amount: number
           amount_refunded: number
+          balance_amount: number
           card_brand: string
           card_last4: string
+          collected_amount: number
           created_at: string
           currency: string
+          deposit_amount: number
+          deposit_paid_at: string
           enrollment_status: string
           gateway_ref: string
           id: string
@@ -4545,8 +4598,12 @@ enrollment_monthly_packages: {
         Args: never
         Returns: {
           amount: number
+          balance_amount: number
+          collected_amount: number
           created_at: string
           currency: string
+          deposit_amount: number
+          deposit_paid_at: string
           enrollment_id: string
           entity_id: string
           is_adult: boolean
@@ -5110,6 +5167,14 @@ enrollment_monthly_packages: {
         Args: { p_club_id: string; p_coach_profile_id: string | null }
         Returns: undefined
       }
+      mcp_inbox_access: {
+        Args: { p_client_id: string; p_granted_at: string }
+        Returns: boolean
+      }
+      set_mcp_inbox_access: {
+        Args: { p_client_id: string; p_granted_at: string; p_enabled: boolean }
+        Returns: boolean
+      }
       set_my_push_enabled: { Args: { p_enabled: boolean }; Returns: Json }
       set_feedback_answer_hidden: {
         Args: { p_answer_id: string; p_hidden: boolean }
@@ -5165,6 +5230,7 @@ enrollment_monthly_packages: {
         Args: { p_birth_date: string; p_la_data: string }
         Returns: number
       }
+      web_push_enabled: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

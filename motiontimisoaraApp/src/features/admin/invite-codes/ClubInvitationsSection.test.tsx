@@ -124,9 +124,9 @@ test('inactive codes show their state without a cancel button', async () => {
     invitation({ id: 'code-2', code: 'USED-1234', status: 'used', currentUses: 1 }),
   ])
   renderSection()
-  expect(await screen.findByText('Anulat')).toBeInTheDocument()
+  expect(await screen.findByText('Retras')).toBeInTheDocument()
   expect(screen.getByText('Folosit')).toBeInTheDocument()
-  expect(screen.getByText(/^Anulat \d/)).toBeInTheDocument()
+  expect(screen.getByText(/^Retras \d/)).toBeInTheDocument()
   expect(screen.getByText(/^Expiră |^A expirat /)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Retrage codul/ })).not.toBeInTheDocument()
 })
@@ -135,7 +135,7 @@ test('the time line is a short date that says expires, expired, revoked or never
   const now = Date.parse('2026-12-20T00:00:00Z')
   expect(invitationTimeLabel(invitation(), now)).toMatch(/^Expiră 29 dec\.? 2026/)
   expect(invitationTimeLabel(invitation({ expiresAt: '2026-12-16T10:00:00Z' }), now)).toMatch(/^A expirat 16 dec/)
-  expect(invitationTimeLabel(invitation({ status: 'revoked', revokedAt: '2026-12-15T12:00:00Z' }), now)).toMatch(/^Anulat 15 dec/)
+  expect(invitationTimeLabel(invitation({ status: 'revoked', revokedAt: '2026-12-15T12:00:00Z' }), now)).toMatch(/^Retras 15 dec/)
   expect(invitationTimeLabel(invitation({ expiresAt: null }), now)).toBe('Fără expirare')
 })
 

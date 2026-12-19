@@ -93,12 +93,16 @@ test('shows the assistant, the account and what it can do, then approves', async
   expect(screen.getByRole('status', { name: 'Se încarcă cererea de acces' })).toBeInTheDocument()
   expect(await screen.findByText('Claude')).toBeInTheDocument()
   expect(getRequest).toHaveBeenCalledWith('auth-1')
-  expect(screen.getByRole('heading', { level: 1, name: 'Conectezi un asistent AI' })).toBeInTheDocument()
+  expect(
+    screen.getByRole('heading', { level: 1, name: 'Conectezi un asistent AI' }),
+  ).toBeInTheDocument()
   expect(screen.getAllByText('claude.ai')).toHaveLength(2)
+  expect(screen.getByText(/Accesul la notificări este oprit implicit/)).toBeVisible()
+  expect(screen.getByText(/Dacă îi permiți accesul/)).toHaveTextContent('ultimele 30 de zile')
   expect(screen.getByText('antrenor@example.com')).toBeInTheDocument()
   expect(
     screen.getByText(
-      'Poate vedea și modifica tot ce ține de contul tău de antrenor: cursuri, tabere, locații, anunțuri, prezență și plăți cash. Vede numele, vârsta sau data nașterii și prezența copiilor înscriși la ofertele tale. Aceste date ajung la furnizorul asistentului ales de tine. Nu vede datele de sănătate și contactele părinților. Poți opri accesul oricând din profilul tău, la „Asistenți conectați”.',
+      'Poate vedea și modifica datele din următoarele secțiuni ale contului tău de antrenor: cursuri, tabere, locații, anunțuri, prezență și plăți cash. Vede numele, vârsta și prezența copiilor înscriși la ofertele tale. Aceste date ajung la furnizorul asistentului ales de tine. Nu vede datele de sănătate și contactele părinților. Poți opri accesul oricând din profilul tău, la „Asistenți conectați”.',
     ),
   ).toBeInTheDocument()
 
@@ -119,12 +123,14 @@ test('names the club account and denies on Refuz', async () => {
   deny.mockResolvedValue('https://claude.ai/api/mcp/auth_callback?error=access_denied')
   renderPage()
 
-  expect(await screen.findByText(/contul tău de club:/)).toBeInTheDocument()
+  expect(await screen.findByText(/contului tău de club:/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Refuz' }))
   expect(deny).toHaveBeenCalledWith('auth-1')
   expect(approve).not.toHaveBeenCalled()
   await waitFor(() =>
-    expect(assign).toHaveBeenCalledWith('https://claude.ai/api/mcp/auth_callback?error=access_denied'),
+    expect(assign).toHaveBeenCalledWith(
+      'https://claude.ai/api/mcp/auth_callback?error=access_denied',
+    ),
   )
 })
 
@@ -136,6 +142,7 @@ test('refuses parents and admins with only a back button that denies', async () 
   expect(await screen.findByRole('alert')).toHaveTextContent(OAUTH_ROLE_REFUSED)
   expect(screen.queryByRole('button', { name: 'Permite accesul' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Refuz' })).not.toBeInTheDocument()
+  expect(screen.queryByText(/Accesul la notificări/)).toBeNull()
   expect(screen.queryByText(/Poate vedea și modifica/)).not.toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('button', { name: 'Înapoi' }))
@@ -168,7 +175,10 @@ test('an invalid request offers the home page and no retry', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent(OAUTH_CONSENT_INVALID)
   expect(screen.queryByRole('button', { name: 'Încearcă din nou' })).not.toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Mergi la pagina principală' })).toHaveAttribute('href', '/')
+  expect(screen.getByRole('link', { name: 'Mergi la pagina principală' })).toHaveAttribute(
+    'href',
+    '/',
+  )
 })
 
 test('a temporary error retries the same request', async () => {

@@ -141,7 +141,7 @@ export default function AdminDashboard() {
           tabIndex={-1}
           className="font-display text-3xl font-extrabold break-words text-foreground outline-none"
         >
-          Administrare
+          Panou
         </h1>
         <p className="text-muted-foreground mt-1 break-words">
           Privire de ansamblu asupra platformei.

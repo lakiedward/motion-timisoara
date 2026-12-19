@@ -18,6 +18,7 @@ const pendingTaps = new Map<string, PushPayload>()
 const pendingReceived = new Map<string, PushPayload>()
 const receivedEvents = new Set<string>()
 const affectedQueries = new Set([
+  'notification-inbox',
   'parent-announcement-feed',
   'parent-announcement-visit',
   'parent-announcement-courses',
@@ -45,8 +46,15 @@ export function PushListener() {
   }, [user, loading])
 
   useEffect(() => {
-    if (!supportsPush() || loading) return
-    if (role === 'PARENT' && userId) void pushNotifications.restore(userId)
+    if (loading) return
+    if (!supportsPush()) {
+      if (!userId) return
+      const retry = () => void pushNotifications.retryPendingDisable(userId)
+      retry()
+      window.addEventListener('online', retry)
+      return () => window.removeEventListener('online', retry)
+    }
+    if ((role === 'PARENT' || supportsWebPush()) && userId) void pushNotifications.restore(userId)
     else {
       pendingTaps.clear()
       pendingReceived.clear()
@@ -73,7 +81,13 @@ export function PushListener() {
         action: {
           label: 'Deschide',
           onClick: () => {
-            if (!active || auth.current.loading || auth.current.user?.role !== 'PARENT') return
+            if (
+              !active ||
+              auth.current.loading ||
+              !auth.current.user ||
+              (auth.current.user.role !== 'PARENT' && !supportsWebPush())
+            )
+              return
             const selected = pushNotifications.consume(payload)
             if (selected) {
               invalidate()
@@ -85,7 +99,7 @@ export function PushListener() {
     }
     const flush = () => {
       if (!active || auth.current.loading) return
-      if (auth.current.user?.role !== 'PARENT') {
+      if (!auth.current.user || (auth.current.user.role !== 'PARENT' && !supportsWebPush())) {
         pendingTaps.clear()
         pendingReceived.clear()
         return
@@ -108,11 +122,13 @@ export function PushListener() {
     }
     const restore = () => {
       const current = auth.current
+      if (!current.user) pushNotifications.retryRevocations()
       if (
         active &&
         !current.loading &&
         !pushNotifications.getSnapshot().busy &&
-        current.user?.role === 'PARENT'
+        current.user &&
+        (current.user.role === 'PARENT' || supportsWebPush())
       )
         void pushNotifications.restore(current.user.id)
     }
@@ -134,6 +150,19 @@ export function PushListener() {
         )
           invalidate()
       }
+      const checkPermission = () => {
+        if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') restore()
+      }
+      let permission: PermissionStatus | undefined
+      void navigator.permissions
+        ?.query({ name: 'notifications' })
+        .then((status) => {
+          if (!active) return
+          permission = status
+          status.addEventListener('change', checkPermission)
+        })
+        .catch(() => undefined)
+      window.addEventListener('focus', checkPermission)
       navigator.serviceWorker.addEventListener('message', onMessage)
       window.addEventListener('online', restore)
       flush()
@@ -141,6 +170,8 @@ export function PushListener() {
         active = false
         unsubscribeAuth()
         unsubscribeState()
+        window.removeEventListener('focus', checkPermission)
+        permission?.removeEventListener('change', checkPermission)
         navigator.serviceWorker.removeEventListener('message', onMessage)
         window.removeEventListener('online', restore)
       }

@@ -1,3 +1,8 @@
+import {
+  separateAccess,
+  inboxScope,
+  inboxFields,
+} from '@/components/connected-assistants/inbox-notice'
 import { Link } from 'react-router-dom'
 import {
   Archive,
@@ -71,7 +76,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
         </li>
         <li>
           <strong>Plăți:</strong> suma, metoda, starea plății și datele de facturare (nume, email,
-          adresă). Datele cardului ajung doar la Stripe, nu la noi.
+          adresă). La plata cu cardul păstrăm marca și ultimele patru cifre ale cardului, ca să
+          recunoaștem plata. Nu păstrăm numărul complet, data expirării sau codul CVC.
         </li>
         <li>
           <strong>Cluburi și antrenori:</strong> profilul public, datele firmei, contul bancar
@@ -80,13 +86,15 @@ export const GDPR_SECTIONS: LegalSection[] = [
         <li>
           <strong>Facturare pentru cluburi și antrenori:</strong> numele sau denumirea, CUI dacă ai
           firmă sau PFA, adresa de facturare, planul ales, perioadele și starea plății, facturile
-          emise și versiunea termenilor acceptată. Datele cardului ajung doar la Stripe.
+          emise și versiunea termenilor acceptată. La plata cu cardul păstrăm marca și ultimele
+          patru cifre ale cardului. Nu păstrăm numărul complet, data expirării sau codul CVC.
         </li>
         <li>
           <strong>Mesaje, recenzii și păreri:</strong> ce trimiți prin formularul de contact,
           anunțurile, notele sau comentariile lăsate antrenorilor și cursurilor, și părerile despre
-          tabere și cursuri (nota de la 1 la 5 și răspunsurile scrise). Părerile le vede doar
-          organizatorul și administratorii, nu sunt publice și nu conțin numele copilului.
+          tabere și cursuri (nota de la 1 la 5, răspunsurile scrise și, la tabere, dacă ai recomanda
+          tabăra). Părerile nu sunt publice. Te rugăm să nu scrii în ele numele copilului sau date
+          despre sănătate.
         </li>
         <li>
           <strong>Asistentul Moti (pentru antrenori și cluburi):</strong> întrebarea scrisă și
@@ -95,8 +103,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
         </li>
         <li>
           <strong>Asistenți AI conectați (pentru antrenori și cluburi):</strong> ce asistent ai
-          conectat, când, și un jurnal cu fiecare modificare făcută de el în contul tău (ce acțiune
-          și asupra cărui element, fără conținut).
+          conectat, când, și un jurnal fără conținutul modificărilor făcute de el în contul tău.
+          Jurnalul arată ce acțiune a făcut și asupra cărui element, dacă este înregistrat. La
+          marcarea notificărilor, jurnalul nu păstrează identificatorul notificării.
         </li>
         <li>
           <strong>Date tehnice:</strong> adresa IP la vizitarea site-ului, identificatorul
@@ -138,8 +147,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
           Refuzul nu afectează înscrierea.
         </li>
         <li>
-          <strong>Notificări în aplicația Android:</strong> doar după ce le permiți din aplicație și
-          din setările telefonului.
+          <strong>Notificări pe telefon:</strong> doar după ce le permiți din aplicație și din
+          setările telefonului.
         </li>
         <li>
           <strong>Securitate și prevenirea abuzurilor:</strong> jurnale tehnice și verificări de
@@ -189,9 +198,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
           </li>
           <li>
             Dacă un antrenor sau club își conectează un asistent AI, acesta poate vedea, pentru
-            copiii înscriși la ofertele lui: numele, vârsta sau data nașterii, prezența, ședințele
-            rămase și, la plățile cash, suma și starea plății. Nu vede datele de sănătate,
-            contactele de urgență, datele părinților sau pozele de profil ale copiilor.
+            copiii înscriși la ofertele lui: numele, vârsta, prezența, ședințele rămase și, la
+            plățile cash, suma și starea plății. Nu vede datele de sănătate, contactele de urgență,
+            datele părinților sau pozele de profil ale copiilor.
           </li>
         </ul>
       </>
@@ -213,7 +222,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Stripe:</strong> plățile cu cardul, inclusiv plata clubului sau a antrenorului
-            către platformă. Datele cardului ajung doar la Stripe.
+            către platformă. Numărul complet al cardului ajunge doar la Stripe. Stripe păstrează
+            datele scrise în pagina lui de plată, de exemplu emailul, după regulile lui.
           </li>
           <li>
             <strong>Programul de facturare al operatorului și ANAF:</strong> primesc datele de pe
@@ -247,16 +257,27 @@ export const GDPR_SECTIONS: LegalSection[] = [
           <li>
             <strong>Asistentul AI ales de tine:</strong> dacă un antrenor sau club își conectează un
             asistent AI (de exemplu ChatGPT sau Claude), acel asistent primește datele contului de
-            care are nevoie pentru ce îi ceri, inclusiv numele, vârsta sau data nașterii și prezența
-            copiilor înscriși la ofertele acelui antrenor sau club. Furnizorul asistentului e ales
-            de antrenor sau club și prelucrează datele după contractul lui cu acesta. Accesul se
-            poate opri oricând din profilul de antrenor sau club, la „Asistenți conectați”.
+            care are nevoie pentru ce îi ceri, inclusiv numele, vârsta și prezența copiilor înscriși
+            la ofertele acelui antrenor sau club. Furnizorul asistentului e ales de antrenor sau
+            club și prelucrează datele după contractul lui cu acesta. Accesul se poate opri oricând
+            din profilul de antrenor sau club, la „Asistenți conectați”.
+            <p>
+              {separateAccess} {inboxScope}
+            </p>
+            <p>{inboxFields}</p>
           </li>
         </ul>
         <p>
           Clubul sau antrenorul la care înscrii copilul primește datele înscrierii și ale copilului
           de care are nevoie la activitate. Administratorii platformei le văd doar pentru suport și
           siguranță. Nu vindem date și nu le folosim pentru reclame.
+        </p>
+        <p>
+          Părerile despre tabere și cursuri le văd, cu numele tău, organizatorul ofertei (clubul
+          sau, la ofertele fără club, antrenorul care le organizează) și administratorii platformei.
+          Antrenorul alocat unui curs de club și antrenorii acceptați în echipa taberei văd nota și
+          răspunsurile, fără numele tău. Din ce scrii, un antrenor își poate da totuși seama cine
+          ești.
         </p>
         <p>
           Unii furnizori pot prelucra date în afara Uniunii Europene, de exemplu în SUA. Printre ei
@@ -285,7 +306,33 @@ export const GDPR_SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Înscrieri și prezență:</strong> cât timp ai cont, ca să vezi istoricul și
-            ședințele rămase.
+            ședințele rămase. După ștergerea contului pot rămâne, fără numele tău sau al copilului,
+            înscrierile, prezența, sosirea și plecarea din tabără și rezultatele la concursuri. Din
+            data nașterii copilului rămâne doar anul. La concursuri rămâne și vârsta de la
+            înscriere, iar data nașterii adultului înscris se șterge. Le folosim ca evidență a
+            activității și ca să putem răspunde la o reclamație despre ședințe sau plăți. Nu au încă
+            un termen automat de ștergere. Poți cere oricând să le ștergem; îți spunem dacă legea
+            sau o reclamație deschisă ne obligă să păstrăm ceva.
+          </li>
+          <li>
+            <strong>Dovada că ai acceptat termenii și regulamentul ofertei:</strong> oferta,
+            înscrierile, metoda de plată, versiunea sau textul acceptat, data și ora. O păstrăm și
+            după ștergerea contului, legată printr-un cod intern, ca să putem dovedi ce s-a acceptat
+            dacă apare o reclamație. Nu are încă un termen automat de ștergere. Poți cere oricând să
+            o ștergem; îți spunem dacă legea sau o reclamație deschisă ne obligă să o păstrăm.
+          </li>
+          <li>
+            <strong>Mesajele din formularul de contact:</strong> numele, emailul, subiectul și
+            mesajul scrise de tine. Nu sunt legate de cont, deci rămân și după ștergerea lui. Nu au
+            încă un termen automat de ștergere; ne poți cere oricând să le ștergem.
+          </li>
+          <li>
+            <strong>Înregistrările tehnice ale marcării prezenței:</strong> 30 de zile, apoi se
+            șterg automat, la curățarea zilnică. Arată contul care a trimis marcarea, când, cu ce
+            rezultat și, dacă ai confirmat tu intrarea, câte ședințe au rămas. Conțin și un cod
+            tehnic, ca aceeași marcare să nu fie procesată de două ori. Nu conțin numele copilului.
+            Prezența în sine rămâne în istoricul înscrierii. Înregistrările tehnice pot rămâne până
+            la acest termen și după ce îți ștergi contul.
           </li>
           <li>
             <strong>Plăți și facturi:</strong> cât cere legislația contabilă și fiscală, chiar dacă
@@ -304,20 +351,35 @@ export const GDPR_SECTIONS: LegalSection[] = [
             sau le ștergi. Antrenorii nu le văd în acest timp.
           </li>
           <li>
-            <strong>Părerile despre tabere și cursuri:</strong> cât timp ai cont. La ștergerea
-            contului se șterg.
+            <strong>Părerile despre tabere și cursuri:</strong> 24 de luni de la trimitere, apoi se
+            șterg automat, la curățarea zilnică. Invitațiile de a răspunde se șterg la 24 de luni
+            după ce s-au închis. Dacă îți ștergi contul mai devreme, se șterg atunci.
+          </li>
+          <li>
+            <strong>Accesul asistenților AI la notificări.</strong> Pentru a verifica permisiunea,
+            păstrăm identificatorii profilului, ai asistentului și ai conectării, rolul tău, data
+            conectării și data autorizării. Ștergem permisiunea când o oprești, când schimbi rolul,
+            când contul este dezactivat sau șters ori când admitem opoziția ta la istoricul
+            notificărilor. Dacă legătura cu asistentul încetează sau este înlocuită, permisiunea
+            veche nu mai funcționează. Ștergem permisiunile rămase fără o conectare valabilă la
+            următoarea curățare, programată din oră în oră.
           </li>
           <li>
             <strong>Jurnalul asistenților AI conectați și jurnalul administratorilor:</strong> cât
             timp există contul, ca dovadă a modificărilor și pentru securitate.
           </li>
           <li>
+            <strong>Jurnalele de autentificare:</strong> cel mult 7 zile, pentru securitate. Pot
+            conține emailul, data și tipul acțiunii, de exemplu conectarea sau schimbarea parolei.
+            Se șterg automat la termen, și dacă ți-ai șters contul între timp.
+          </li>
+          <li>
             <strong>Linkurile de încărcare a pozelor:</strong> expiră după 30 de minute.
           </li>
         </ul>
         <p>
-          Copiile de siguranță ale furnizorilor se rotesc după termenele lor, așa că o ștergere
-          ajunge în ele cu întârziere.
+          Copiile de siguranță și celelalte jurnale tehnice ale furnizorilor au propriile termene de
+          păstrare, așa că datele șterse din cont dispar din ele mai târziu.
         </p>
       </>
     ),
@@ -371,8 +433,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          În cont găsești actualizări de serviciu din ultimele 30 de zile, chiar dacă nu activezi
-          alertele în browser. În funcție de rol, poți primi, de exemplu,
+          În cont găsești actualizări de serviciu din ultimele 30 de zile. În funcție de rol, poți
+          primi, de exemplu,
         </p>
         <ul className={listClass}>
           <li>
@@ -423,12 +485,10 @@ export const GDPR_SECTIONS: LegalSection[] = [
           . Vom înceta prelucrarea, cu excepția cazului în care demonstrăm motive legitime și
           imperioase care prevalează asupra intereselor, drepturilor și libertăților tale sau avem
           nevoie de date pentru constatarea, exercitarea ori apărarea unui drept în instanță.
-          Oprirea alertelor din browser nu șterge istoricul.
         </p>
         <p>
-          Dacă admitem integral opoziția, ștergem istoricul, oprim adăugarea de notificări și
-          revocăm alertele web. Alertele deja transmise pot rămâne vizibile. Ca să respectăm
-          opoziția și după o schimbare de rol, folosim o listă de excludere.
+          Dacă admitem integral opoziția, ștergem istoricul și oprim adăugarea de notificări. Ca să
+          respectăm opoziția și după o schimbare de rol, folosim o listă de excludere.
         </p>
         <p>
           Păstrăm pe această listă doar identificatorul profilului, până la ștergerea contului sau
@@ -436,65 +496,7 @@ export const GDPR_SECTIONS: LegalSection[] = [
           devreme. Păstrăm acest identificator pentru a ne îndeplini obligația legală de a respecta
           opoziția ta (art. 6 alin. 1 lit. c și art. 21 din RGPD). Cererea singură nu reactivează
           istoricul. Dacă reluăm istoricul la cererea ta, vor apărea doar notificări pentru
-          evenimente noi. Pentru alertele web este necesar un acord nou.
-        </p>
-      </>
-    ),
-  },
-  {
-    id: 'alerte-browser',
-    title: 'Alerte opționale în browser',
-    icon: Bell,
-    body: (
-      <>
-        <p>
-          Trimitem alerte numai dacă alegi să le activezi în Motion pentru browserul folosit și
-          browserul le permite. Ne bazăm pe acordul tău (art. 6 alin. 1 lit. a din RGPD). Pentru
-          noile categorii de alerte cerem o activare nouă, chiar dacă ai permis anterior notificări
-          în browser.
-        </p>
-        <p>
-          Păstrăm preferința contului, identificatorii instalării, sesiunii și asocierii browserului
-          cu contul, rolul, versiunea acordului și data activării. Pentru livrare folosim adresa
-          tehnică a abonamentului și cheile de criptare. Înregistrăm încercările de livrare,
-          momentul și rezultatul lor, inclusiv eventuale coduri de eroare.
-        </p>
-        <p>
-          Poți retrage acordul oricând, fără să pierzi accesul la centru. În Motion, deschide
-          „Notificări”, apoi „Setări de notificare”. Apasă „Dezactivează notificările” pentru a opri
-          alertele contului pe toate dispozitivele. În setările browserului poți bloca notificările
-          site-ului doar în acel browser. Retragerea nu afectează prelucrarea anterioară. O alertă
-          deja transmisă poate rămâne vizibilă. Pe un dispozitiv comun, deconectează-te după
-          utilizare și închide alertele afișate.
-        </p>
-        <p>
-          Păstrăm preferința curentă până o schimbi sau ștergi contul. Când revocăm asocierea cu
-          browserul, inclusiv la schimbarea rolului, eliminăm adresa de livrare și cheile din
-          înregistrarea respectivă. O asociere fără actualizări timp de 30 de zile nu mai poate
-          primi alerte. Curățăm periodic înregistrările de asociere după 30 de zile de la ultima
-          actualizare și evidențele separate ale revocărilor după 30 de zile de la creare. La
-          ștergerea contului eliminăm preferința și asocierile sale.
-        </p>
-        <p>
-          Încercăm să livrăm o alertă cel mult o oră de la crearea ei. Ștergem evidența livrării din
-          Motion când eliminăm notificarea aferentă sau asocierea cu browserul, oricare intervine
-          mai întâi.
-        </p>
-      </>
-    ),
-  },
-  {
-    id: 'livrare-alerte',
-    title: 'Cine ajută la livrare',
-    icon: Bell,
-    body: (
-      <>
-        <p>
-          Folosim Supabase pentru istoricul și gestionarea alertelor. În funcție de browser, mesajul
-          criptat trece prin serviciul de notificări al Google, Mozilla, Apple sau Microsoft.
-          Serviciul folosește adresa tehnică de livrare și poate vedea când se transmite alerta.
-          Mesajul afișat este generic și deschide centrul din Motion. Nu includem în alertă nume,
-          sume sau detalii despre copii.
+          evenimente noi.
         </p>
       </>
     ),
@@ -506,13 +508,10 @@ export const GDPR_SECTIONS: LegalSection[] = [
     icon: Cookie,
     body: (
       <p>
-        Nu folosim cookie-uri de reclamă sau de statistică. În browser păstrăm date pentru sesiunea
-        de autentificare și tema aleasă. Dacă activezi alertele, folosim și date tehnice pentru a
-        recunoaște instalarea și a gestiona asocierea cu contul. Când Motion oprește alertele în
-        acest browser, șterge identificatorul local al instalării. Dacă browserul blochează accesul
-        la stocare, identificatorul poate rămâne până ștergi datele site-ului. Identificatorul
-        singur nu permite trimiterea alertelor. Harta încarcă imagini de la CARTO, care primește
-        adresa IP.
+        Nu folosim cookie-uri de reclamă sau de statistică. În browser păstrăm doar ce e necesar ca
+        site-ul să funcționeze: sesiunea de autentificare, tema aleasă (luminoasă sau întunecată) și
+        identificatorul pentru notificări, dacă le-ai permis. De aceea nu îți cerem acordul pentru
+        ele. Harta încarcă imagini de la CARTO, care primește adresa IP.
       </p>
     ),
   },

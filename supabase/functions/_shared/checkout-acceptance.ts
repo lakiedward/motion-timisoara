@@ -23,6 +23,8 @@ export interface CheckoutAcceptance {
   rulesFilePath: string | null;
   rulesFileName: string | null;
   rulesSha256: string | null;
+  rulesText?: string;
+  rulesTextSha256?: string;
 }
 
 export async function sha256Hex(data: string | ArrayBuffer): Promise<string> {
@@ -32,6 +34,7 @@ export async function sha256Hex(data: string | ArrayBuffer): Promise<string> {
 }
 
 export async function rulesFingerprint(file: string | null, text: string | null): Promise<string> {
+  if (file && text?.trim()) return `file:${file}|text:${await sha256Hex(text.trim())}`;
   if (file) return `file:${file}`;
   if (text) return `text:${await sha256Hex(text)}`;
   return "none";
@@ -59,7 +62,7 @@ export async function buildCheckoutAcceptance(
   const path = row.rules_file_storage_path || null;
   const text = source.text ? (row.rules ?? "").trim() || null : null;
 
-  if (typeof client?.rulesFingerprint === "string" && client.rulesFingerprint !== await rulesFingerprint(path, text)) {
+  if ((typeof client?.rulesFingerprint === "string" || (path && text)) && client?.rulesFingerprint !== await rulesFingerprint(path, text)) {
     throw enrollmentJson({
       error: "Regulamentul ofertei s-a schimbat. Citește-l din nou și confirmă.",
       code: "RULES_CHANGED",
@@ -85,5 +88,6 @@ export async function buildCheckoutAcceptance(
     rulesFilePath: path,
     rulesFileName: path ? row.rules_file_name : null,
     rulesSha256,
+    ...(text ? { rulesText: text, rulesTextSha256: await sha256Hex(text) } : {}),
   };
 }

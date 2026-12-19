@@ -142,3 +142,18 @@ test('a server refusal becomes a Romanian error', async () => {
   rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'denied' } })
   await expect(getAdminAuditLog()).rejects.toThrow('Nu am putut încărca jurnalul.')
 })
+
+test.each(['payment.deposit', 'payment.balance'])('keeps %s distinct from refunds', async (action) => {
+  const details = { amount: 12550, currency: 'RON', method: 'CASH' }
+  rpc.mockResolvedValue({
+    data: [details, { ...details, amount: -1 }, null].map((value) => ({
+      action, entity_type: 'payments', details: value,
+    })),
+    error: null,
+  })
+  const [valid, invalid, missing] = await getAdminAuditLog()
+  expect(valid.installment).toEqual(details)
+  expect(valid.refund).toBeUndefined()
+  expect(invalid.installment).toBeUndefined()
+  expect(missing.installment).toBeUndefined()
+})

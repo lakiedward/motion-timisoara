@@ -1,5 +1,16 @@
 # Migrations
 
+00199_mcp_inbox_access.sql (pending, #585). Apply after 00198 and before the inbox UI and MCP rollout.
+Requires Supabase Auth oauth_consents (id, user_id, client_id, granted_at, revoked_at).
+Existing and new assistants have no inbox access by default. After disclosure in Connected assistants,
+a first-party session can opt in one active OAuth grant for its current profile role. Pass the original
+granted_at timestamp without rounding. Revoke with set_mcp_inbox_access(..., false).
+Role changes, account closure and accepted history objections clear approvals. Revoked or replaced
+OAuth grants no longer match. The existing hourly notification-expiry job removes stale records.
+OAuth sessions must belong to the same user and client, be unexpired and start no earlier than
+the active grant (auth.sessions.id, user_id, oauth_client_id, created_at, not_after). Browser alerts and device permissions remain outside MCP.
+Rollback the Edge Function first. Keep the SQL gate in place to protect direct OAuth calls.
+
 Applied in filename order. `00001`–`00014` were authored here first.
 `00015`–`00019` were applied straight to the remote project and backfilled into git
 on 2026-08-20; their SQL is byte-identical to `supabase_migrations.schema_migrations`
@@ -526,6 +537,22 @@ or line breaks (btrim removes only spaces) as pending data; 00192 empties such f
 deletes a row left with no field. Real text is unchanged and a second run changes nothing. Isolated test: the
 `child-health-consent` suite applies 00192 last (`whitespace.sql`).
 
+00193_notification_inbox.sql (pending). Private recipient and current role only. Service history for up to 30 days to cover a monthly course cycle, hourly purge and account cleanup. No push required. Test with supabase/tests/inbox/run.ps1.
+
+00194_notification_events.sql (pending). After 00193. Service events and minute import of due push sources, independent of devices. Test with supabase/tests/inbox/run.ps1.
+
+00195_notification_web.sql (pending). After 00194. Generic web pushes for enabled devices only. Deploy dispatch-push and the common UI with this migration. Test with supabase/tests/inbox/run.ps1.
+
+00196_notification_objection.sql (pending). After 00195. Only the database owner may call private.apply_history_objection(account_id) after acceptance for the entire history. Never use for a pending or partial request. Retain just the profile ID until account deletion or an explicitly approved resumption (separate procedure required before resuming, including a cutoff against old imports and fresh browser consent). No source deletion, global push change or recall of already handed-off messages. Test with supabase/tests/inbox/run.ps1.
+
+00197_web_push_gate.sql (pending). Apply 00194 through 00198 together with dispatch-push paused. 00195 revokes prior browser bindings and scrubs their tokens. 00196 enforces accepted objections. 00197 disables browser activation, queueing, claiming and preparation, removes leftover web deliveries and leaves history and Android preferences alone. No client override. Only isolated rollback fixtures simulate availability. A future release needs approval and fresh browser consent. Already handed-off deliveries cannot be recalled.
+
+00198_service_history_only.sql (pending). Release 00194–00198 as one transaction before enabling the UI, with dispatch-push suspended and running imports drained. The pending 00194 filters even the first batch. For existing installs pause notification-import before upgrade, apply 00198 after 00197 and resume imports only after commit. Keep web off. Only parent course/camp publication notices and their derived web queues are removed. Android and original events are unchanged. Test with supabase/tests/inbox/run.ps1.
+
+00200_subscription_cancellation_time.sql (pending, independent of 00199). Apply before deploying send-subscription-emails. Records entry into cancellation for email eligibility. Records the first local FAILED invoice status independently of invoice creation. Existing cancellations and failures stay undated and excluded. Test with supabase/tests/inbox/run.ps1. Set SUBSCRIPTION_EMAILS_LIVE_FROM to the actual UTC cutover (YYYY-MM-DDTHH:mm:ss.sssZ) before live processing.
+
+00203_camp_deposit.sql (pending, 00201 and 00202 reserved independently). Apply before validate-enrollment, create-enrollment and mark-cash-paid, then release the matching web, admin and MCP clients before enabling any offer. OFF by default. FIXED uses source minor units, PERCENT uses integer percent, rounded per participant before conversion to RON. CASH only. A deposit reserves the seat (PENDING), the balance activates it (SUCCEEDED payment). Existing payments retain their terms. Admin actions payment.deposit and payment.balance record the installment amount. Preserve the existing report date windows. Disable new deposits via OFF, keep existing installment processing until settled. No gateway changes. Isolated verification with pwsh -File supabase/tests/camp-deposit/run.ps1.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
@@ -890,3 +917,7 @@ npx supabase migration list
 - `00153_offer_deletion.sql` — applied as `20261123170738` (`offer_deletion`) on 2026-11-23 from merged commit `4e197cc8` (PR #477) through the Supabase Management API. Course and activity DELETE use the existing staff management predicates. History triggers protect enrollments, attendance and competition registrations and podium history. Course announcements and ratings use `ON DELETE RESTRICT`. A private, RLS-enabled table records deleted camp IDs so stale forms cannot recreate them. Verified the ledger, four policies, five enabled triggers, both foreign keys and the camp table's RLS in production. The isolated offer-deletion and competition-deletion suites passed.
 - `00154_attendance_opening_window.sql` — applied as `20261123170756` (`attendance_opening_window`) on 2026-11-23 from the same commit (PR #478). Manual attendance, staff QR and parent entrance QR open one hour before the scheduled start. Activities interpret the schedule in `Europe/Bucharest`. The migration checks the existing function sources before replacement. All four deployed SQL function source hashes matched the isolated test database. Edge Function `record-attendance` v19 is active with JWT verification enabled. Its downloaded source matched the merged code and an unauthenticated call returned HTTP 401. Public generated database types were identical before and after both migrations.
 - `00156_revx_backup_enable_rls.sql` — applied as `20261124135858` (`revx_backup_enable_rls`) on 2026-11-24 through the Supabase Management API after the owner approved it. `public.revx_sol_state_backup_20261123` is a non-Motion backup table that had RLS disabled; RLS is now enabled with no policies, the row is kept, and anon REST calls return 0 rows on SELECT, 401 on INSERT and delete nothing. The same approval turned on Auth leaked-password protection (`password_hibp_enabled`); neither security advisor finding remains. The table exists only on the remote, so the committed file guards the statement with `to_regclass` and is a no-op on a fresh local database; the remote ran the unguarded statement.
+
+### 00205 - Camp rules acceptance
+
+New camp receipts preserve the accepted text and its SHA-256 alongside the file name, unique path and SHA-256 of the downloaded bytes. Historical receipts are unchanged. Replacing a file uses a new UUID even when the name stays the same. A digest cannot recover a deleted file. No binary archive is created. Evaluate retention with legal before launch. Coordinate the client, create-enrollment and migration rollout. Older clients presenting only the file for a dual offer must refresh and accept both.

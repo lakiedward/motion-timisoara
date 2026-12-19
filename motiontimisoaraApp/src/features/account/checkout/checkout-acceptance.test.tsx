@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react'
+import { act, render, renderHook } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 import TermsPage from '@/features/public/TermsPage'
@@ -9,6 +9,7 @@ import {
 import {
   TERMS_VERSION,
   acceptanceResetCode,
+  useCheckoutAcceptance,
   rulesFingerprint,
   sha256Hex,
   termsTextForHash,
@@ -21,17 +22,23 @@ test('amprenta termenilor corespunde textului afișat pe /termeni', async () => 
     </MemoryRouter>,
   )
   const hash = await sha256Hex(termsTextForHash(container.textContent ?? ''))
-  expect(hash, 'Textul termenilor s-a schimbat: crește TERMS_VERSION și actualizează TERMS_SHA256').toBe(
-    TERMS_SHA256,
-  )
+  expect(
+    hash,
+    'Textul termenilor s-a schimbat: crește TERMS_VERSION și actualizează TERMS_SHA256',
+  ).toBe(TERMS_SHA256)
 })
 
 test('serverul înregistrează aceeași versiune a termenilor ca pagina', () => {
   expect(SERVER_TERMS_VERSION).toBe(TERMS_VERSION)
 })
 
-test('amprenta regulamentului: fișierul are prioritate, textul se compară fără spații la capete', async () => {
-  expect(await rulesFingerprint('club/regulament.pdf', 'text')).toBe('file:club/regulament.pdf')
+test('amprenta regulamentului: fiecare sursă contează, textul se compară fără spații la capete', async () => {
+  const path = 'club/regulament.pdf'
+  const combined = await rulesFingerprint(path, ' text ')
+  expect(combined).toBe(`file:${path}|text:${await sha256Hex('text')}`)
+  expect(await rulesFingerprint(path, 'alt text')).not.toBe(combined)
+  expect(await rulesFingerprint('club/v2.pdf', 'text')).not.toBe(combined)
+  expect(await rulesFingerprint(path, '  ')).toBe('file:club/regulament.pdf')
   expect(await rulesFingerprint(null, '  Regulament  ')).toBe(
     `text:${await sha256Hex('Regulament')}`,
   )
@@ -46,3 +53,23 @@ test('după o schimbare de preț, termeni sau regulament se cere din nou confirm
   expect(acceptanceResetCode('FORBIDDEN')).toBe(false)
   expect(acceptanceResetCode(undefined)).toBe(false)
 })
+
+test.each(['file:v2|text:a', 'file:v1|text:b', 'file:v1', 'text:a', 'none'])(
+  'schimbarea la %s revocă acceptarea',
+  (next) => {
+    const { result, rerender } = renderHook((v: string) => useCheckoutAcceptance(v), {
+      initialProps: 'file:v1|text:a',
+    })
+    act(() => {
+      result.current.setAccepted(true)
+      result.current.setStep(2)
+    })
+    rerender('file:v1|text:a')
+    expect(result.current.accepted).toBe(true)
+    rerender(next)
+    expect(result.current.accepted).toBe(false)
+    expect(result.current.step).toBe(1)
+    rerender('file:v1|text:a')
+    expect(result.current.accepted).toBe(false)
+  },
+)

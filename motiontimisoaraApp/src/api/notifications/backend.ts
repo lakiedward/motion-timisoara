@@ -17,6 +17,17 @@ async function requestPush<T>(work: (signal: AbortSignal) => PromiseLike<T>): Pr
   }
 }
 
+export async function isWebPushEnabled(): Promise<boolean> {
+  try {
+    const { data, error } = await requestPush((signal) =>
+      supabase.rpc('web_push_enabled').abortSignal(signal),
+    )
+    return !error && data === true
+  } catch {
+    return false
+  }
+}
+
 export async function getPushSession(userId: string): Promise<PushSession> {
   const { data, error } = await requestPush(() => supabase.auth.getSession())
   const sessionId = data.session && pushSessionId(data.session.access_token)
@@ -63,7 +74,7 @@ export async function setPushEnabled(session: PushSession, enabled: boolean) {
 export async function registerPushDevice(
   session: PushSession,
   device: { installationId: string; bindingId: string; token: string },
-  platform: 'android' | 'web' = 'android',
+  platform: 'android' | 'web' | 'web-inbox-v1' = 'android',
 ) {
   const { error } = await requestPush((signal) =>
     supabase
@@ -71,7 +82,7 @@ export async function registerPushDevice(
         p_installation_id: device.installationId,
         p_binding_id: device.bindingId,
         p_token: device.token,
-        ...(platform === 'web' ? { p_platform: platform } : {}),
+        ...(platform !== 'android' ? { p_platform: platform } : {}),
       })
       .setHeader('Authorization', `Bearer ${session.accessToken}`)
       .abortSignal(signal),

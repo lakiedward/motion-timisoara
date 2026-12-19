@@ -358,7 +358,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: '/admin/camps/:id/enrolled',
-                handle: pageTitle('Înscriși tabără'),
+                handle: pageTitle('Participanți tabără'),
                 element: <CampEnrolledPage baza="/admin/camps" />,
               },
               {

@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   invalidate: vi.fn(),
   restore: vi.fn(),
+  retryStop: vi.fn(),
   clear: vi.fn(),
   refreshToken: vi.fn(),
   listeners: new Map<string, Set<Handler>>(),
@@ -49,6 +50,8 @@ vi.mock('@/api/notifications', () => ({
   observePushAuth: () => mocks.unsubscribeAuth,
   pushNotifications: {
     restore: mocks.restore,
+    retryPendingDisable: mocks.retryStop,
+    retryRevocations: vi.fn(),
     clearForSignOut: mocks.clear,
     refreshToken: mocks.refreshToken,
     getSnapshot: () => mocks.state,
@@ -169,6 +172,19 @@ it('leaves one listener per event after StrictMode mounts and removes all on unm
   )
 })
 
+it('retries only global stops online for the current unsupported browser account', () => {
+  mocks.supported = false
+  const view = render(<PushListener />)
+  window.dispatchEvent(new Event('online'))
+  mocks.auth = { user: { id: 'club-b', role: 'CLUB' }, loading: false }
+  view.rerender(<PushListener />)
+  window.dispatchEvent(new Event('online'))
+  view.unmount()
+  window.dispatchEvent(new Event('online'))
+  expect(mocks.retryStop.mock.calls).toEqual([['parent-a'], ['parent-a'], ['club-b'], ['club-b']])
+  expect(mocks.restore).not.toHaveBeenCalled()
+})
+
 it('does not attach native listeners or restore push preferences on web', () => {
   mocks.supported = false
   render(<PushListener />)
@@ -229,6 +245,23 @@ function webWorker() {
   }
 }
 
+it('rechecks browser permission on focus only while mounted', async () => {
+  webWorker()
+  vi.stubGlobal('Notification', { permission: 'denied' })
+  try {
+    const view = render(<PushListener />)
+    await ready()
+    mocks.restore.mockClear()
+    window.dispatchEvent(new Event('focus'))
+    expect(mocks.restore).toHaveBeenCalledExactlyOnceWith('parent-a')
+    view.unmount()
+    window.dispatchEvent(new Event('focus'))
+    expect(mocks.restore).toHaveBeenCalledTimes(1)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
 it('opens a browser notification tap through the router once the binding is restored', async () => {
   const post = webWorker()
   render(<PushListener />)
@@ -254,4 +287,21 @@ it('refreshes data for a browser notification without a second in-page toast', a
   await post('motion-push-open')
   expect(mocks.invalidate).toHaveBeenCalledOnce()
   expect(mocks.navigate).not.toHaveBeenCalled()
+})
+
+it.each(['COACH', 'CLUB', 'ADMIN'])('opens only the common inbox for a web %s', async (role) => {
+  const post = webWorker()
+  mocks.auth = { user: { id: 'web-user', role }, loading: false }
+  render(<PushListener />)
+  expect(mocks.restore).toHaveBeenCalledWith('web-user')
+  await ready()
+  const item = { ...payload, kind: 'inbox', path: '/account/notifications' }
+  await post({ type: 'motion-push-received', payload: item })
+  expect(mocks.invalidate.mock.calls[0][0].predicate({ queryKey: ['notification-inbox'] })).toBe(
+    true,
+  )
+  await post({ type: 'motion-push-open', payload: { ...item, path: '/admin' } })
+  expect(mocks.navigate).not.toHaveBeenCalled()
+  await post({ type: 'motion-push-open', payload: item })
+  expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith('/account/notifications')
 })

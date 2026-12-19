@@ -235,6 +235,10 @@ Deno.test("prepared web delivery requires a valid subscription and keeps android
   const base = delivery(token);
   const web = parsePushDelivery({ ...base });
   assert(web?.platform === "web");
+  assert(web.data.path === "/account/notifications");
+  assert(web.data.body === "Ai o notificare nouă în Motion");
+  assert(web.data.kind === "inbox");
+  assert(!parsePushDelivery({ ...web, data: { ...web.data, path: "/admin" } }));
   const legacy = parsePushDelivery({
     token: "android-token-abcdefghijklmnopqrstuvwxyz",
     ttlSeconds: 60,

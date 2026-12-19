@@ -101,7 +101,10 @@ export function sessionsLine(e: SessionsSource, today?: string): string | null {
 }
 
 export function needsPayment(e: EnrollmentRow) {
-  return enrollmentPayable(e)
+  return (
+    !e.payments.some((p) => 'deposit_amount' in p && Number(p.deposit_amount) > 0) &&
+    enrollmentPayable(e)
+  )
 }
 
 export function byAttention(rows: EnrollmentRow[]) {

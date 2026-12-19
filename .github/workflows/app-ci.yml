@@ -147,6 +147,12 @@ on:
       - 'supabase/migrations/00173_camp_course_feedback.sql'
       - 'supabase/tests/camp-course-feedback/**'
       - 'supabase/migrations/00188_child_health_consent.sql'
+      - 'supabase/migrations/00194_notification_events.sql'
+      - 'supabase/migrations/00195_notification_web.sql'
+      - 'supabase/migrations/00196_notification_objection.sql'
+      - 'supabase/migrations/00197_web_push_gate.sql'
+      - 'supabase/tests/inbox/**'
+      - 'supabase/migrations/00193_notification_inbox.sql'
       - 'supabase/tests/child-health-consent/**'
       - 'supabase/migrations/00189_child_health_reminder.sql'
       - 'supabase/migrations/00192_child_health_pending_blank_whitespace.sql'
@@ -216,7 +222,7 @@ jobs:
         shell: pwsh
         run: ./supabase/tests/run-moti-unconfirmed-calls.ps1
       - name: Verify MCP server for coaches and clubs
-        run: deno test --no-lock --node-modules-dir=none supabase/functions/mcp/mcp.test.ts
+        run: deno test --no-lock --node-modules-dir=none supabase/functions/mcp/
       - name: Type-check MCP server function
         run: deno check --no-lock --node-modules-dir=none supabase/functions/mcp/index.ts
       - name: Verify club registration and ANAF CUI contract
@@ -385,6 +391,9 @@ jobs:
       - name: Verify parent feedback for camps and courses SQL
         shell: pwsh
         run: ./supabase/tests/camp-course-feedback/run.ps1
+      - name: Verify notification isolation
+        shell: pwsh
+        run: ./supabase/tests/inbox/run.ps1
       - name: Verify the separate consent for children's health data
         shell: pwsh
         run: ./supabase/tests/child-health-consent/run.ps1
