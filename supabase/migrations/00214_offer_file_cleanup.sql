@@ -192,6 +192,12 @@ WHERE folder.id IS NOT NULL AND file.name LIKE '%/%' AND CASE
     WHEN file.bucket_id = 'child-photos'
         THEN NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = folder.id AND deleted_at IS NULL)
     ELSE false END;
+INSERT INTO private.file_cleanup (bucket_id, prefix)
+SELECT file.bucket_id, file.name
+FROM storage.objects file
+JOIN public.profiles parent ON parent.id = public.safe_uuid(split_part(file.name, '/', 1)) AND parent.deleted_at IS NULL
+WHERE file.bucket_id = 'child-photos' AND file.name ~ '^[0-9a-f-]{36}/.' AND file.created_at < now() - INTERVAL '1 day'
+  AND NOT EXISTS (SELECT 1 FROM public.children WHERE photo_storage_path = file.name);
 
 ALTER TABLE public.courses ADD CONSTRAINT courses_hero_folder_ck
     CHECK (hero_photo_storage_path ~ ('^' || id::TEXT || '/(hero|gallery)/[^/]+$'));
