@@ -70,6 +70,7 @@ describe.each(roles)('a task with a notification around it, %s', (role) => {
       ['Cum șterg concursul și le spun părinților printr-o notificare?', 'competition-delete'],
       ['Cum fac un pachet de ședințe și îl anunț părinților prin notificare?', 'course-packages'],
       ['Am deschis notificarea cu plata cash. Cum o marchez ca încasată?', 'cash-confirm'],
+      ['Am notificări de plată cash, cum le marchez ca încasate?', 'cash-confirm'],
       ['Cum trimit părinților o notificare despre plata cash?', 'announcement-new'],
       ['Cum trimit părinților o notificare despre cum se plătește cash?', 'announcement-new'],
       ['Cum trimit o notificare părinților când schimb ora cursului?', 'announcement-new'],
@@ -83,6 +84,9 @@ describe.each(roles)('a task with a notification around it, %s', (role) => {
   test.each([
     ['Am primit o notificare, unde o găsesc?', 'notifications'],
     ['Am plătit cash, cum văd notificarea?', 'notifications'],
+    ['Am multe notificări necitite, cum le marchez?', 'notifications'],
+    ['Nu primesc alerte la plăți cash, cum le activez?', 'browser-alerts'],
+    ['Nu am alerte la înscrieri, cum le pornesc?', 'browser-alerts'],
     ['Unde văd notificarea că s-a plătit cash?', 'notifications'],
     ['Cum marchez ca citită notificarea de plată cash?', 'notifications'],
     ['Cum activez alertele când părinții plătesc cash?', 'browser-alerts'],

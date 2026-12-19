@@ -79,7 +79,8 @@ export function routeAssistant(question: string): AssistantRoute {
     /\basistent\w* (de antrenor|antrenor|(din|dela|al|pentru) (o |un )?(tab[ae]r|curs|grup)\w*)|\bantrenor\w* asistent\w*/.test(
       q,
     )
-  if (team && !ai && !inbox) return 'local'
+  if (team && !ai && !inbox)
+    return /\b(scot|scoatem|elimin\w*|sterg\w*|retrag\w*|afara)\b/.test(q) ? 'server' : 'local'
   const leaves = /\b(deconect\w*|(elimin\w*|sterg\w*|scot) (un |acest )?asistent\w*)\b/.test(q)
   const revokesAccount =
     /\b(retrag\w*|revoc\w*|opresc)\b/.test(q) &&

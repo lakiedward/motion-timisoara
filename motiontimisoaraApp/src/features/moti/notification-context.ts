@@ -19,7 +19,7 @@ const MESSAGE_TO_PARENTS =
   /^.*\b(trimit\w*|transmit\w*|dau|spun|scriu|zic)\b.*\b(parintilor|familiilor|cursantilor|sportivilor|membrilor|tuturor)\b/
 const ABOUT = /\b(despre|ca|cu|stie|stiu|afla|scrie|spun|spune|privind)$/
 const ABOUT_NOTIFICATION =
-  /\b(o|le) (mai )?(vad|gasesc|citesc|deschid|regasesc|sterg|opresc|dezactivez|ascund)\b|\b(de|la|cu) ele\b|\bca (ne)?citit[ae]\b/
+  /\b(o|le) (mai )?(vad|gasesc|citesc|deschid|regasesc|sterg|opresc|dezactivez|ascund)\b|\ble (mai )?(activez|pornesc|marchez(?! ca (incas|plat|achit)))\b|\b(de|la|cu) ele\b|\bca (ne)?citit[ae]\b/
 const NOTHING_SPECIFIC =
   /^(cum|unde|ce|ce pot|ce sa|pot)( (sa )?(fac|face|procedez|rezolv|verific|repar))?$/
 const MONEY_OR_PRESENCE = /\b(prezent\w*|absent\w*|plat[ai]\w*|incas\w*|cash|numerar|inscri\w*)\b/
