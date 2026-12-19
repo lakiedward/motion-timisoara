@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import AdminPaymentsPage from './AdminPaymentsPage'
 import { getAdminPayments, refundPayment, type AdminRefund } from '@/api/payments/admin-payments'
+import { getCampCancellations } from '@/api/payments/camp-cancellations'
 import { getRefundsDue } from '@/api/payments/refund-due'
 import { adminPayment } from '@/test/admin-payment-fixture'
 import { markRefundsDue, statusLabel } from './payment-history'
@@ -15,6 +16,10 @@ vi.mock('@/api/payments/admin-payments', () => ({
   refundPayment: vi.fn(),
 }))
 vi.mock('@/api/payments/refund-due', () => ({ getRefundsDue: vi.fn() }))
+vi.mock('@/api/payments/camp-cancellations', () => ({
+  CAMP_CANCELLATIONS_QUERY_KEY: ['camp-cancellations'],
+  getCampCancellations: vi.fn(),
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const late = adminPayment({ payer_name: 'Cont șters', enrollment_status: 'CANCELLED' })
@@ -34,6 +39,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   vi.mocked(getAdminPayments).mockResolvedValue([late, adminPayment({ id: 'p2' })])
   vi.mocked(getRefundsDue).mockResolvedValue(DUE)
+  vi.mocked(getCampCancellations).mockResolvedValue([])
 })
 
 test('eticheta urmează banii rămași de dat înapoi', () => {
@@ -85,6 +91,18 @@ test('anunțul arată plățile de rambursat din orice perioadă, iar rambursare
   await user.click(screen.getByRole('button', { name: 'Toate plățile' }))
   expect(screen.getByRole('button', { name: 'Luna asta' })).toBeInTheDocument()
   expect(vi.mocked(refundPayment).mock.calls[0][0]).toMatchObject({ id: 'p1', amount: 48000 })
+})
+
+test('plățile de rambursat încep cu cea mai veche', async () => {
+  vi.mocked(getRefundsDue).mockResolvedValue([
+    { ...DUE[0], id: 'vechi', payer_name: 'Plată Veche', paid_at: '2025-10-01T10:00:00Z' },
+    { ...DUE[0], id: 'nou', payer_name: 'Plată Nouă', paid_at: '2026-11-01T10:00:00Z' },
+  ])
+  const user = renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Arată' }))
+  const rows = await screen.findAllByRole('button', { name: /^Detalii plată/ })
+  expect(rows[0]).toHaveAccessibleName(/Plată Veche/)
+  expect(rows[1]).toHaveAccessibleName(/Plată Nouă/)
 })
 
 test('fără plăți de rambursat nu apare niciun anunț', async () => {

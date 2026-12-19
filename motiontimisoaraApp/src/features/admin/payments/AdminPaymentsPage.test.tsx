@@ -21,6 +21,10 @@ vi.mock('@/api/payments/cash-payments', () => ({
 vi.mock('@/api/payments/refund-due', () => ({
   getRefundsDue: vi.fn(() => Promise.resolve([])),
 }))
+vi.mock('@/api/payments/camp-cancellations', () => ({
+  CAMP_CANCELLATIONS_QUERY_KEY: ['camp-cancellations'],
+  getCampCancellations: vi.fn(() => Promise.resolve([])),
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 function renderPage() {

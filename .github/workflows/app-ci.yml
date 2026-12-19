@@ -127,6 +127,9 @@ on:
       - 'supabase/migrations/00120_admin_payments_receiver.sql'
       - 'supabase/migrations/00191_payment_partial_refund_status.sql'
       - 'supabase/tests/*admin-payments-refunds*'
+      - 'supabase/migrations/00212_camp_deposit_refund.sql'
+      - 'supabase/migrations/00215_camp_deposit_only_refund.sql'
+      - 'supabase/tests/camp-deposit-refund/**'
       - 'supabase/migrations/00106_parent_account_deletion.sql'
       - 'supabase/tests/*parent-account-deletion*'
       - 'supabase/migrations/00213_competition_account_deletion.sql'
@@ -367,6 +370,9 @@ jobs:
       - name: Verify admin payment history and refunds
         shell: pwsh
         run: ./supabase/tests/run-admin-payments-refunds.ps1
+      - name: Verify refunds of two-installment camp payments
+        shell: pwsh
+        run: ./supabase/tests/camp-deposit-refund/run.ps1
       - name: Verify admin subscriptions panel
         shell: pwsh
         run: ./supabase/tests/run-admin-subscriptions.ps1

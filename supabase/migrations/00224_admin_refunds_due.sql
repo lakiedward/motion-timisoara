@@ -1,5 +1,9 @@
 DO $$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'public.payments'::regclass
+        AND attname = 'deposit_paid_at' AND NOT attisdropped) THEN
+        RAISE EXCEPTION 'Aplică întâi 00203: lipsește payments.deposit_paid_at';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'public.payments'::regclass
         AND attname = 'refund_required_at' AND NOT attisdropped) THEN
         RAISE EXCEPTION 'Aplică întâi 00219: lipsește payments.refund_required_at';
     END IF;
@@ -24,14 +28,20 @@ BEGIN
         RAISE EXCEPTION 'Doar administratorii văd plățile de rambursat' USING ERRCODE = '42501';
     END IF;
     RETURN QUERY
-    SELECT history.* FROM public.payments payment
-    CROSS JOIN LATERAL public.get_admin_payments(
-        coalesce(payment.paid_at, payment.created_at),
-        coalesce(payment.paid_at, payment.created_at) + INTERVAL '1 microsecond'
-    ) history
-    WHERE payment.refund_required_at IS NOT NULL AND payment.amount_refunded < payment.amount
-      AND history.source = 'PAYMENT' AND history.id = payment.id
-    ORDER BY payment.refund_required_at, payment.id;
+    WITH due AS MATERIALIZED (
+        SELECT payment.id, payment.refund_required_at, coalesce(payment.paid_at, payment.created_at) AS moment
+        FROM public.payments payment
+        WHERE payment.refund_required_at IS NOT NULL AND payment.amount_refunded < payment.amount
+    ),
+    periods AS (
+        SELECT min(due.moment) AS starts_at, max(due.moment) + INTERVAL '1 microsecond' AS ends_at
+        FROM due GROUP BY date_trunc('quarter', due.moment)
+    )
+    SELECT history.* FROM periods
+    CROSS JOIN LATERAL public.get_admin_payments(periods.starts_at, periods.ends_at) history
+    JOIN due ON due.id = history.id
+    WHERE history.source = 'PAYMENT'
+    ORDER BY due.refund_required_at, due.id;
 END;
 $$;
 REVOKE ALL ON FUNCTION public.get_admin_refunds_due() FROM PUBLIC, anon, service_role;

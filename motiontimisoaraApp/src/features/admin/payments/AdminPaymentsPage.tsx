@@ -8,6 +8,10 @@ import {
   type AdminPayment,
 } from '@/api/payments/admin-payments'
 import { getRefundsDue } from '@/api/payments/refund-due'
+import {
+  CAMP_CANCELLATIONS_QUERY_KEY,
+  getCampCancellations,
+} from '@/api/payments/camp-cancellations'
 import { FilterSearch } from '@/components/catalog-filters/FilterSearch'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -16,6 +20,8 @@ import { StatusView } from '@/components/ui/status-view'
 import { CourseFilterBar, type FilterOption } from '@/features/admin/courses/CourseFilterBar'
 import { formatRon } from '@/lib/money'
 import { plural } from '@/lib/plural'
+import { CampReturns } from './CampReturns'
+import { openReturns, withUndecided } from './camp-returns'
 import { PaymentDayList } from './PaymentDayList'
 import { PaymentDetailSheet } from './PaymentDetailSheet'
 import { PaymentPeriod } from './PaymentPeriod'
@@ -41,6 +47,8 @@ import {
 } from './payment-history'
 
 const TOUCH = 'h-touch-target min-h-touch-target lg:h-9 lg:min-h-9'
+
+const PILL = 'h-touch-target min-h-touch-target shrink-0 rounded-full lg:h-9 lg:min-h-9'
 
 const STATUS_OPTIONS: FilterOption<PaymentStatusFilter>[] = [
   { value: 'all', label: 'Toate' },
@@ -78,8 +86,8 @@ export default function AdminPaymentsPage() {
   const [preset, setPreset] = useState<PeriodPreset>('month')
   const [days, setDays] = useState<DayRange>(() => presetDays('month'))
   const [filters, setFilters] = useState<PaymentFilters>(NO_PAYMENT_FILTERS)
-  const [showingDue, setShowingDue] = useState(false)
   const [openKey, setOpenKey] = useState<string | null>(null)
+  const [view, setView] = useState<'payments' | 'returns' | 'due'>('payments')
   const dayError = validDays(days)
   const range = useMemo(() => (dayError ? null : rangeOf(days)), [days, dayError])
 
@@ -99,10 +107,18 @@ export default function AdminPaymentsPage() {
     queryKey: [...ADMIN_PAYMENTS_QUERY_KEY, 'refund-due'],
     queryFn: getRefundsDue,
   })
+  const cancellations = useQuery({
+    queryKey: CAMP_CANCELLATIONS_QUERY_KEY,
+    queryFn: getCampCancellations,
+  })
   const payments = useMemo(
-    () => markRefundsDue(loaded ?? [], refundsDue.data ?? []),
-    [loaded, refundsDue.data],
+    () =>
+      withUndecided(markRefundsDue(loaded ?? [], refundsDue.data ?? []), cancellations.data ?? []),
+    [loaded, refundsDue.data, cancellations.data],
   )
+  const returnCount = openReturns(cancellations.data ?? []).length
+  const showReturns = view === 'returns'
+  const showingDue = view === 'due'
 
   const visible = useMemo(
     () =>
@@ -111,7 +127,10 @@ export default function AdminPaymentsPage() {
         : filterPayments(payments, filters),
     [showingDue, refundsDue.data, payments, filters],
   )
-  const groups = useMemo(() => groupByDay(visible), [visible])
+  const groups = useMemo(() => {
+    const byDay = groupByDay(visible)
+    return showingDue ? byDay.reverse() : byDay
+  }, [visible, showingDue])
   const counts = useMemo(() => statusCounts(payments), [payments])
   const totals = useMemo(() => paymentTotals(payments), [payments])
   const open =
@@ -140,7 +159,7 @@ export default function AdminPaymentsPage() {
           type="button"
           variant="outline"
           className={TOUCH}
-          disabled={visible.length === 0}
+          disabled={showReturns || visible.length === 0}
           onClick={() =>
             download(visible, showingDue ? 'de-rambursat' : `${days.start}-${days.end}`)
           }
@@ -160,17 +179,33 @@ export default function AdminPaymentsPage() {
         retrying={refundsDue.isFetching}
         onRetry={() => void refundsDue.refetch()}
         showing={showingDue}
-        onToggle={() => setShowingDue((showing) => !showing)}
+        onToggle={() => setView(showingDue ? 'payments' : 'due')}
       />
 
-      {showingDue ? null : (
-        <PaymentPeriod
-          preset={preset}
-          days={days}
-          error={dayError}
-          onPreset={choosePreset}
-          onDays={setDays}
-        />
+      {!showingDue && (
+        <div role="group" aria-label="Ce vezi" className="mb-4 flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant={showReturns ? 'outline' : 'default'}
+            aria-pressed={!showReturns}
+            className={PILL}
+            onClick={() => setView('payments')}
+          >
+            Toate plățile
+          </Button>
+          <Button
+            type="button"
+            variant={showReturns ? 'default' : 'outline'}
+            aria-pressed={showReturns}
+            className={PILL}
+            onClick={() => setView('returns')}
+          >
+            De restituit{' '}
+            {cancellations.isSuccess && (
+              <span className="tabular-nums opacity-75">{returnCount}</span>
+            )}
+          </Button>
+        </div>
       )}
 
       {showingDue ? (
@@ -184,118 +219,162 @@ export default function AdminPaymentsPage() {
             }
           />
         )
-      ) : dayError ? null : isLoading ? (
-        <StatusView state="loading" title="Se încarcă plățile" rowHeight={72} />
-      ) : isError ? (
-        <StatusView
-          state="error"
-          title="Nu am putut încărca plățile."
-          text="Verifică conexiunea și încearcă din nou."
-          onRetry={() => void refetch()}
-          retrying={isFetching}
-        />
+      ) : showReturns ? (
+        cancellations.isLoading ? (
+          <StatusView state="loading" title="Se încarcă înscrierile anulate" rowHeight={72} />
+        ) : cancellations.isLoadingError ? (
+          <StatusView
+            state="error"
+            title="Nu am putut încărca banii de restituit."
+            text="Verifică conexiunea și încearcă din nou."
+            onRetry={() => void cancellations.refetch()}
+            retrying={cancellations.isFetching}
+          />
+        ) : (
+          <>
+            {cancellations.isRefetchError && (
+              <p role="alert" className="text-destructive mb-3 text-sm">
+                Lista nu s-a putut actualiza. Reîncarcă pagina înainte să decizi.
+              </p>
+            )}
+            <CampReturns cancellations={cancellations.data ?? []} query={filters.query} />
+          </>
+        )
       ) : (
         <>
-          <dl className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Figure
-              label="Încasat"
-              value={formatRon(totals.collected)}
-              note={plural(totals.collectedCount, 'plată', 'plăți')}
-            />
-            <Figure
-              label="Rambursat"
-              value={formatRon(totals.refunded)}
-              note={plural(totals.refundCount, 'rambursare', 'rambursări')}
-            />
-            <Figure label="Net" value={formatRon(totals.net)} />
-            <Figure
-              label="Cash de confirmat"
-              value={formatRon(totals.cashPending)}
-              note={plural(totals.cashPendingCount, 'plată', 'plăți')}
-            />
-          </dl>
-          {payments.length === 0 ? (
+          <PaymentPeriod
+            preset={preset}
+            days={days}
+            error={dayError}
+            onPreset={choosePreset}
+            onDays={setDays}
+          />
+
+          {dayError ? null : isLoading ? (
+            <StatusView state="loading" title="Se încarcă plățile" rowHeight={72} />
+          ) : isError ? (
             <StatusView
-              state="empty"
-              title="Nicio plată în perioada aleasă."
-              text="Alege altă perioadă sau un interval mai mare."
+              state="error"
+              title="Nu am putut încărca plățile."
+              text="Verifică conexiunea și încearcă din nou."
+              onRetry={() => void refetch()}
+              retrying={isFetching}
             />
           ) : (
             <>
-              <CourseFilterBar
-                status={filters.status}
-                sport=""
-                statusCounts={counts}
-                sports={[]}
-                statusOptions={STATUS_OPTIONS}
-                onStatus={(status) => set({ status })}
-                onSport={() => undefined}
-                statusLabel="Stare plată"
-              />
-              <div className="mb-3 grid grid-cols-2 gap-3 sm:flex sm:items-center">
-                <div className="grid gap-1.5 sm:flex sm:items-center sm:gap-2">
-                  <Label htmlFor="payments-type" className="sm:shrink-0">
-                    Tip
-                  </Label>
-                  <SelectMenu
-                    id="payments-type"
-                    className="sm:w-44"
-                    value={filters.type}
-                    onValueChange={(type) => set({ type: type as PaymentTypeFilter })}
-                    emptyLabel="Toate tipurile"
-                    options={[
-                      { value: 'enrollments', label: 'Înscrieri' },
-                      { value: 'subscriptions', label: 'Abonamente' },
-                    ]}
-                  />
-                </div>
-                <div className="grid gap-1.5 sm:flex sm:items-center sm:gap-2">
-                  <Label htmlFor="payments-method" className="sm:shrink-0">
-                    Metodă
-                  </Label>
-                  <SelectMenu
-                    id="payments-method"
-                    className="sm:w-40"
-                    value={filters.method}
-                    onValueChange={(method) => set({ method: method as PaymentMethodFilter })}
-                    emptyLabel="Orice metodă"
-                    options={[
-                      { value: 'CARD', label: 'Card' },
-                      { value: 'CASH', label: 'Cash' },
-                    ]}
-                  />
-                </div>
-              </div>
-              <p role="status" className="text-muted-foreground mb-3 text-sm">
-                {visible.length > 0 &&
-                  `${plural(visible.length, 'plată', 'plăți')} în ${plural(groups.length, 'zi', 'zile')}`}
-              </p>
-              {visible.length === 0 ? (
+              <dl className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <Figure
+                  label="Încasat"
+                  value={formatRon(totals.collected)}
+                  note={plural(totals.collectedCount, 'plată', 'plăți')}
+                />
+                <Figure
+                  label="Rambursat"
+                  value={formatRon(totals.refunded)}
+                  note={plural(totals.refundCount, 'rambursare', 'rambursări')}
+                />
+                <Figure label="Net" value={formatRon(totals.net)} />
+                <Figure
+                  label="Cash de confirmat"
+                  value={formatRon(totals.cashPending)}
+                  note={plural(totals.cashPendingCount, 'plată', 'plăți')}
+                />
+              </dl>
+              {payments.length === 0 ? (
                 <StatusView
                   state="empty"
-                  title="Nicio plată pentru filtrele alese."
-                  text="Schimbă căutarea, starea, tipul sau metoda."
-                  action={
-                    hasPaymentFilters(filters) ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className={`${TOUCH} mt-3`}
-                        onClick={() => setFilters(NO_PAYMENT_FILTERS)}
-                      >
-                        Șterge filtrele
-                      </Button>
-                    ) : null
-                  }
+                  title="Nicio plată în perioada aleasă."
+                  text="Alege altă perioadă sau un interval mai mare."
                 />
               ) : (
-                <PaymentDayList days={groups} onOpen={(p) => setOpenKey(`${p.source}:${p.id}`)} />
+                <>
+                  <CourseFilterBar
+                    status={filters.status}
+                    sport=""
+                    statusCounts={counts}
+                    sports={[]}
+                    statusOptions={STATUS_OPTIONS}
+                    onStatus={(status) => set({ status })}
+                    onSport={() => undefined}
+                    statusLabel="Stare plată"
+                  />
+                  <div className="mb-3 grid grid-cols-2 gap-3 sm:flex sm:items-center">
+                    <div className="grid gap-1.5 sm:flex sm:items-center sm:gap-2">
+                      <Label htmlFor="payments-type" className="sm:shrink-0">
+                        Tip
+                      </Label>
+                      <SelectMenu
+                        id="payments-type"
+                        className="sm:w-44"
+                        value={filters.type}
+                        onValueChange={(type) => set({ type: type as PaymentTypeFilter })}
+                        emptyLabel="Toate tipurile"
+                        options={[
+                          { value: 'enrollments', label: 'Înscrieri' },
+                          { value: 'subscriptions', label: 'Abonamente' },
+                        ]}
+                      />
+                    </div>
+                    <div className="grid gap-1.5 sm:flex sm:items-center sm:gap-2">
+                      <Label htmlFor="payments-method" className="sm:shrink-0">
+                        Metodă
+                      </Label>
+                      <SelectMenu
+                        id="payments-method"
+                        className="sm:w-40"
+                        value={filters.method}
+                        onValueChange={(method) => set({ method: method as PaymentMethodFilter })}
+                        emptyLabel="Orice metodă"
+                        options={[
+                          { value: 'CARD', label: 'Card' },
+                          { value: 'CASH', label: 'Cash' },
+                        ]}
+                      />
+                    </div>
+                  </div>
+                  <p role="status" className="text-muted-foreground mb-3 text-sm">
+                    {visible.length > 0 &&
+                      `${plural(visible.length, 'plată', 'plăți')} în ${plural(groups.length, 'zi', 'zile')}`}
+                  </p>
+                  {visible.length === 0 ? (
+                    <StatusView
+                      state="empty"
+                      title="Nicio plată pentru filtrele alese."
+                      text="Schimbă căutarea, starea, tipul sau metoda."
+                      action={
+                        hasPaymentFilters(filters) ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className={`${TOUCH} mt-3`}
+                            onClick={() => setFilters(NO_PAYMENT_FILTERS)}
+                          >
+                            Șterge filtrele
+                          </Button>
+                        ) : null
+                      }
+                    />
+                  ) : (
+                    <PaymentDayList
+                      days={groups}
+                      onOpen={(p) => setOpenKey(`${p.source}:${p.id}`)}
+                    />
+                  )}
+                </>
               )}
             </>
           )}
         </>
       )}
-      <PaymentDetailSheet payment={open} onClose={() => setOpenKey(null)} />
+      <PaymentDetailSheet
+        payment={open}
+        cancellation={
+          open?.source === 'PAYMENT'
+            ? cancellations.data?.find((item) => item.paymentId === open.id)
+            : undefined
+        }
+        onClose={() => setOpenKey(null)}
+      />
     </div>
   )
 }
