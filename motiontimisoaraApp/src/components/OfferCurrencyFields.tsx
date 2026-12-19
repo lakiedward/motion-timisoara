@@ -43,12 +43,14 @@ export function OfferCurrencyFields({
   currencyField,
   setValue,
   disabled = false,
+  describedBy,
   savedRate,
 }: {
   currency: string
   currencyField: UseFormRegisterReturn
   setValue: (name: 'eur_ron_rate', value: string, options?: { shouldValidate?: boolean }) => void
   disabled?: boolean
+  describedBy?: string
   savedRate?: number | null
 }) {
   const cursBnr = useCursBnrRate(currency, setValue, savedRate !== undefined)
@@ -64,6 +66,7 @@ export function OfferCurrencyFields({
                 value={value}
                 {...currencyField}
                 disabled={disabled}
+                aria-describedby={describedBy}
                 className="size-4 accent-primary"
               />
               {value === 'RON' ? 'Lei (RON)' : 'Euro (EUR)'}

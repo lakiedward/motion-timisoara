@@ -1,6 +1,7 @@
 import './camp-form-page-mocks'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { QueryClient, onlineManager } from '@tanstack/react-query'
 import { vi } from 'vitest'
 
 import { getCursBnr } from '@/api/bnr-rate'
@@ -55,7 +56,10 @@ test('cu înscriși, moneda și cursul rămân, iar prețul se poate schimba', a
   const user = await openCosts()
   expect(await screen.findByText('Moneda rămâne cea salvată: tabăra are înscrieri.')).toBeVisible()
   expect(screen.getByText('Curs salvat pe ofertă: 5 lei/EUR')).toBeVisible()
-  for (const radio of currencies()) expect(radio).toBeDisabled()
+  for (const radio of currencies()) {
+    expect(radio).toBeDisabled()
+    expect(radio).toHaveAccessibleDescription('Moneda rămâne cea salvată: tabăra are înscrieri.')
+  }
   const amount = screen.getAllByLabelText(/Sumă \(/)[0]
   expect(amount).toBeEnabled()
   fireEvent.change(amount, { target: { value: '12' } })
@@ -77,6 +81,7 @@ test('cât verifică, salvarea păstrează cursul', async () => {
   vi.mocked(tabaraAreInscrieri).mockReturnValue(new Promise(() => {}))
   const user = await openCosts()
   for (const radio of currencies()) expect(radio).toBeDisabled()
+  expect(screen.getByText('Verificăm dacă tabăra are înscrieri…')).toBeVisible()
   expect((await save(user)).offer).toEqual({ currency: 'EUR', eur_ron_rate_micros: 5_000_000 })
 })
 
@@ -106,6 +111,49 @@ test('tabăra în lei cu înscriși rămâne în lei', async () => {
   const user = await openCosts(TABARA)
   expect(screen.queryByText(/Curs salvat/)).not.toBeInTheDocument()
   expect((await save(user)).offer).toEqual({ currency: 'RON', eur_ron_rate_micros: null })
+})
+
+const appClient = () =>
+  new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })
+
+test('redeschisă imediat, tabăra se încarcă și arată cursul proaspăt', async () => {
+  vi.mocked(tabaraAreInscrieri).mockResolvedValue(true)
+  vi.mocked(getTabaraDeEditat).mockResolvedValue(euroCamp as never)
+  const client = appClient()
+  const first = renderForm('/club/camps/tabara-1/edit', client)
+  await screen.findByDisplayValue('Tabără de înot')
+  first.unmount()
+  vi.mocked(getTabaraDeEditat).mockResolvedValue({
+    ...euroCamp,
+    eur_ron_rate_micros: 5_300_000,
+  } as never)
+  const user = userEvent.setup()
+  renderForm('/club/camps/tabara-1/edit', client)
+  await screen.findByDisplayValue('Tabără de înot')
+  await user.click(screen.getByRole('button', { name: 'Continuă' }))
+  expect(await screen.findByText('Curs salvat pe ofertă: 5,3 lei/EUR')).toBeVisible()
+  expect((await save(user)).offer).toEqual({ currency: 'EUR', eur_ron_rate_micros: 5_300_000 })
+})
+
+test('după pagina de participanți, tabăra tot se deschide', async () => {
+  vi.mocked(getTabaraDeEditat).mockResolvedValue(euroCamp as never)
+  const client = appClient()
+  client.setQueryData(['tabara-de-editat', 'tabara-1'], euroCamp)
+  renderForm('/club/camps/tabara-1/edit', client)
+  expect(await screen.findByDisplayValue('Tabără de înot')).toBeVisible()
+  expect(getTabaraDeEditat).toHaveBeenCalledOnce()
+})
+
+test('fără internet spune că nu s-a încărcat, apoi se deschide singură', async () => {
+  vi.mocked(getTabaraDeEditat).mockResolvedValue(euroCamp as never)
+  onlineManager.setOnline(false)
+  try {
+    renderForm('/club/camps/tabara-1/edit', appClient())
+    expect(await screen.findByText('Nu am putut încărca tabăra.')).toBeVisible()
+  } finally {
+    onlineManager.setOnline(true)
+  }
+  expect(await screen.findByDisplayValue('Tabără de înot')).toBeVisible()
 })
 
 test('o tabără nouă nu verifică înscrierile', async () => {
