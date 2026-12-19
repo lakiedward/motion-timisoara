@@ -14,8 +14,9 @@ doar din SHA-ul aprobat, iar amprentele se compară cu cele din cererea de publi
 Ordinea:
 
 1. `00193`: oricând, dar înaintea site-ului care are centrul de notificări. Fără ea, centrul arată o eroare.
-2. Site-ul cu centrul de notificări și secțiunile din politica de confidențialitate devine public.
-3. În aceeași fereastră: `pause.sql`. Dacă `in_flight` nu este 0, se așteaptă și se verifică din nou.
+2. Site-ul cu centrul de notificări și secțiunile din politica de confidențialitate (#581 cu #583) devine public. De aici
+   până la pasul 5 totul se face în aceeași fereastră.
+3. Imediat: `pause.sql`. Dacă `in_flight` nu este 0, se așteaptă și se verifică din nou.
 4. `package.sql`: 00194–00198 și 00223 într-o singură tranzacție. Se oprește singur dacă una dintre cele cinci funcții
    push diferă, dacă jobul este pornit, dacă se trimite ceva sau dacă o parte există deja.
 5. Imediat, înainte de orice alt pas: `00199`. Până atunci, un asistent conectat poate citi tipul, pagina și ora
@@ -37,7 +38,9 @@ SELECT count(*) FROM supabase_migrations.schema_migrations WHERE name IN ('notif
 - **6**: pachetul este aplicat. Se continuă cu pasul 5.
 - **Alt număr**: se oprește totul și se cere o decizie.
 
-Dacă 00199 nu se poate aplica, se rulează `rollback-00194-00198.sql`, apoi `resume.sql`.
+Dacă 00199 dă eroare, se citește istoricul. Dacă lipsește, se mai încearcă o dată. Dacă pică din nou, jobul rămâne oprit și
+se cere o decizie pe loc. Anularea 00194–00198 nu se rulează automat: ar lăsa funcțiile din 00193 deschise pentru
+asistenții conectați.
 
 Verificare după publicare, doar citire: șase rânduri din interogarea de mai sus, jobul `notification-import` fără erori
 în `cron.job_run_details`, `public.web_push_enabled()` întoarce `false`.

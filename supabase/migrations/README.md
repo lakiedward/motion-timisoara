@@ -1,6 +1,6 @@
 # Migrations
 
-00199_mcp_inbox_access.sql (pending, #585). Apply after 00198 and before the inbox UI and MCP rollout.
+00199_mcp_inbox_access.sql (pending, #585). Apply right after 00194 to 00198 with 00223, in the same window as the inbox UI and before the `mcp` function. Full order under 00193.
 Requires Supabase Auth oauth_consents (id, user_id, client_id, granted_at, revoked_at).
 Existing and new assistants have no inbox access by default. After disclosure in Connected assistants,
 a first-party session can opt in one active OAuth grant for its current profile role. Pass the original
@@ -537,7 +537,7 @@ or line breaks (btrim removes only spaces) as pending data; 00192 empties such f
 deletes a row left with no field. Real text is unchanged and a second run changes nothing. Isolated test: the
 `child-health-consent` suite applies 00192 last (`whitespace.sql`).
 
-00193_notification_inbox.sql (pending). Private recipient and current role only. Service history for up to 30 days to cover a monthly course cycle, hourly purge and account cleanup. No push required. Test with supabase/tests/inbox/run.ps1.
+00193_notification_inbox.sql (pending). Order of the notification history release: 00193 at any time before the site; then the site with the inbox and the privacy policy (#581 with #583); right after it 00194 to 00198 with 00223 in one transaction; then 00199 at once. Everything after 00193 runs in the same window. Steps in `supabase/releases/notification-history/README.md`. Private recipient and current role only. Service history for up to 30 days to cover a monthly course cycle, hourly purge and account cleanup. No push required. Test with supabase/tests/inbox/run.ps1.
 
 00194_notification_events.sql (pending). After 00193. Service events and minute import of due push sources, independent of devices. Test with supabase/tests/inbox/run.ps1.
 
@@ -547,7 +547,7 @@ deletes a row left with no field. Real text is unchanged and a second run change
 
 00197_web_push_gate.sql (pending). Apply 00194 through 00198 together with dispatch-push paused. 00195 revokes prior browser bindings and scrubs their tokens. 00196 enforces accepted objections. 00197 disables browser activation, queueing, claiming and preparation, removes leftover web deliveries and leaves history and Android preferences alone. No client override. Only isolated rollback fixtures simulate availability. A future release needs approval and fresh browser consent. Already handed-off deliveries cannot be recalled.
 
-00198_service_history_only.sql (pending). Release 00194–00198 and 00223 as one transaction before enabling the UI, with dispatch-push suspended and running imports drained. The pending 00194 filters even the first batch. For existing installs pause notification-import before upgrade, apply 00198 after 00197 and resume imports only after commit. Keep web off. Only parent course/camp publication notices and their derived web queues are removed. Android and original events are unchanged. Test with supabase/tests/inbox/run.ps1.
+00198_service_history_only.sql (pending). Release 00194–00198 and 00223 as one transaction right after the site with the inbox is public, with dispatch-push suspended and running imports drained; then 00199 at once. The pending 00194 filters even the first batch. For existing installs pause notification-import before upgrade, apply 00198 after 00197 and resume imports only after commit. Keep web off. Only parent course/camp publication notices and their derived web queues are removed. Android and original events are unchanged. Test with supabase/tests/inbox/run.ps1.
 
 00200_subscription_cancellation_time.sql (pending, independent of 00199). Apply before deploying send-subscription-emails. Records entry into cancellation for email eligibility. Records the first local FAILED invoice status independently of invoice creation. Existing cancellations and failures stay undated and excluded. Test with supabase/tests/inbox/run.ps1. Set SUBSCRIPTION_EMAILS_LIVE_FROM to the actual UTC cutover (YYYY-MM-DDTHH:mm:ss.sssZ) before live processing.
 
