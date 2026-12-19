@@ -109,6 +109,8 @@ export default function OfferFeedbackPage({ baza }: { baza: string }) {
   const data = query.data
   const hiddenCount = data?.answers.filter((answer) => answer.hiddenAt).length ?? 0
   const answers = (data?.answers ?? []).filter((answer) => showHidden || !answer.hiddenAt)
+  const namesHidden =
+    data?.canModerate === false && answers.length > 0 && answers.every((item) => !item.parentName)
   const shown = showAll ? answers : answers.slice(0, FIRST_PAGE)
 
   return (
@@ -172,6 +174,7 @@ export default function OfferFeedbackPage({ baza }: { baza: string }) {
           <p className="text-muted-foreground mt-3 text-xs">
             Părerile sunt private. Nu le cita public fără acordul părintelui.
             {query.data.canModerate ? ' O părere ascunsă nu mai intră în medie.' : ''}
+            {namesHidden ? ' Numele părinților nu sunt afișate.' : ''}
           </p>
         </>
       )}
