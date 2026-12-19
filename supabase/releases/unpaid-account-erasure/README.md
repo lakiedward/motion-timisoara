@@ -21,7 +21,8 @@ rulează cu `execute_sql` sau SQL Editor.
 4. Cu aprobarea lui Laki, se înlocuiește `false` cu `true`, iar `'REFERINTE_VERIFICATE'` cu toate valorile verificate,
    de exemplu `ARRAY['cs_1', 'cs_2']`, și se rulează din nou. Dacă lista s-a schimbat între timp, fișierul refuză și se
    reia de la pasul 2.
-5. Se notează data cererii și a răspunsului, rezultatul și cine a aprobat, fără date personale. Locul îl stabilește Livia.
+5. Cererea se notează în `private.data_requests` (00231), cu `kind = 'UNPAID_PAYMENT'`: data cererii și a răspunsului,
+   rezultatul, motivul și aprobarea, fără date personale. Numărul rândului intră în răspuns.
 
 Rezultatul:
 
