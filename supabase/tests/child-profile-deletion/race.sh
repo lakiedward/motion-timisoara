@@ -87,4 +87,41 @@ sql -c "begin; $parent; select public.delete_child_profile('$child', true); comm
 test "$(sql -c "select payment.status || ':' || enrollment.status || ':' || refund.description_snapshot
   from public.payments payment join public.enrollments enrollment on enrollment.id = payment.enrollment_id
   join public.payment_refunds refund on refund.payment_id = payment.id where payment.id='$payment'")" = REFUNDED:CANCELLED:ACTIVITY
+
+case_ids() {
+  child="$(sql -c "select public.test_id(100+i) from public.test_cases where kind='$1' and label='$2'")"
+  payment="$(sql -c "select public.test_id(300+i) from public.test_cases where kind='$1' and label='$2'")"
+}
+case_ids ACTIVITY 'card paid'
+refund="$(sql -c "select (public.begin_payment_refund('PAYMENT', '$payment', amount, 'Motiv test', '$admin', true)).id from public.payments where id='$payment'")"
+sql -c "begin; select 1 from public.payment_refunds where id='$refund' for update; select pg_sleep(2);
+  select public.settle_payment_refund('$refund', 're_test1', 'succeeded', null); commit" >/dev/null &
+first=$!
+wait_for_hold
+busy "select public.delete_child_profile('$child', true)" 'se actualizează chiar acum'
+wait "$first"
+test "$(sql -c "select status || ':' || (amount_refunded = amount) from public.payments where id='$payment'")" = REFUNDED:true
+
+case_ids ACTIVITY 'card pending'
+sql -c "begin; select 1 from public.enrollments where child_id='$child' for update; select pg_sleep(2);
+  update public.enrollments set status='ACTIVE' where child_id='$child';
+  update public.payments set status='SUCCEEDED', paid_at=now() where id='$payment'; commit" >/dev/null &
+first=$!
+wait_for_hold
+busy "delete from public.children where id='$child'" 'nu se poate șterge direct'
+wait "$first"
+test "$(sql -c "select status from public.payments where id='$payment'")" = SUCCEEDED
+
+sql -c "begin; select 1 from public.children where id='$child' for share; select pg_sleep(2); commit" >/dev/null &
+first=$!
+wait_for_hold
+busy "select public.delete_child_profile('$child', true)" 'Datele copilului se actualizează'
+wait "$first"
+
+for missing in '00203:alter table public.payments drop column deposit_paid_at cascade' \
+  '00218:drop function private.child_has_history(uuid) cascade' \
+  '00219:drop function private.request_payment_release() cascade'; do
+  if sql -1 -c "${missing#*:}" -f /tmp/migrations/00220_child_profile_deletion.sql >/dev/null 2>/tmp/refusal; then exit 1; fi
+  grep -q "se aplică după ${missing%%:*}" /tmp/refusal
+done
 echo 'Child profile deletion clears personal data and keeps the history'

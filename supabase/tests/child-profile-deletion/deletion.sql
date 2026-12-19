@@ -21,8 +21,18 @@ CREATE FUNCTION public.test_state(child UUID) RETURNS TEXT LANGUAGE sql AS $$
 $$;
 DO $$
 DECLARE scenario RECORD; child UUID; enrollment UUID; payment public.payments; before public.payments; preview JSONB;
-    result JSONB; state TEXT; was_active BOOLEAN; refund public.payment_refunds; notices INT;
+    result JSONB; state TEXT; was_active BOOLEAN; refund public.payment_refunds; notices INT; viewer INT;
 BEGIN
+    FOR scenario IN SELECT * FROM (VALUES
+        ('Renunțare Ana', 'Ana-Maria Pop', true), ('Renunțare MARIA', 'Ana-Maria Pop', true),
+        ('Plata lui Ștefan', 'Stefan Pop', true), ('plata lui stefan', 'Ștefan Pop', true),
+        (normalize('Pentru Ștefăniță', NFD), 'ștefăniță', true), ('Cost (pop).', 'Ana (Pop)', true),
+        ('Prietena Anamaria', 'Ana-Maria Pop', false), ('Popas anulat', 'Ana-Maria Pop', false),
+        ('Bo a renunțat', 'Bo Pop', false), ('Bo Pop a renunțat', 'Bo Pop', true),
+        ('Ploaie', 'Ana', false), ('Ploaie', '', false), (NULL, 'Ana', false)) AS rule(reason, name, hit) LOOP
+        ASSERT private.reason_without_child(scenario.reason, scenario.name) IS NOT DISTINCT FROM
+            CASE WHEN scenario.hit THEN 'Motiv șters odată cu profilul copilului.' ELSE scenario.reason END, to_jsonb(scenario)::TEXT;
+    END LOOP;
     FOR scenario IN SELECT * FROM public.test_cases ORDER BY i LOOP
         child := public.test_id(100 + scenario.i);
         enrollment := public.test_id(200 + scenario.i);
@@ -31,7 +41,7 @@ BEGIN
         was_active := EXISTS (SELECT 1 FROM public.enrollments WHERE id = enrollment AND status = 'ACTIVE');
 
         preview := public.test_call(1, format('SELECT public.get_child_deletion_preview(%L)', child));
-        ASSERT preview = jsonb_build_object('has_history', scenario.kept,
+        ASSERT preview ->> 'version' ~ '^[0-9a-f]{32}$' AND preview - 'version' = jsonb_build_object('has_history', scenario.kept,
             'card_payment_pending', coalesce(scenario.label IN ('card pending', 'card failed'), false),
             'active_enrollments', CASE WHEN scenario.kind IS NULL THEN '[]'::JSONB ELSE jsonb_build_array(jsonb_build_object(
                 'title', CASE scenario.kind WHEN 'COURSE' THEN 'Curs' WHEN 'ACTIVITY' THEN 'Activitate'
@@ -49,7 +59,19 @@ BEGIN
         ASSERT public.test_state(child) = state, 'A refused deletion changed data';
 
         SELECT count(*) INTO notices FROM private.notification_inbox WHERE recipient = public.test_id(4) AND kind = 'withdrawal';
-        result := public.test_delete(1, child, scenario.kept::TEXT);
+        IF scenario.kept THEN
+            INSERT INTO public.invoices(payment_id, invoice_type, issuer_type)
+                SELECT id, 'CAMP', 'PLATFORM' FROM public.payments WHERE enrollment_id = enrollment;
+            INSERT INTO public.monthly_payments(enrollment_id, month_year, method, status) VALUES (enrollment, '2026-12', 'CASH', 'PENDING');
+            preview := public.test_call(1, format('SELECT public.get_child_deletion_preview(%L)', child));
+        END IF;
+        IF scenario.label = 'card pending' THEN
+            UPDATE public.payments SET status = 'SUCCEEDED' WHERE id = before.id;
+            ASSERT public.test_delete(1, child, format('true, %L', preview ->> 'version')) ->> 'message' LIKE '%s-a schimbat%',
+                'A payment confirmed after the preview was not noticed';
+            UPDATE public.payments SET status = before.status WHERE id = before.id;
+        END IF;
+        result := public.test_delete(1, child, format('%L, %L', scenario.kept, preview ->> 'version'));
         ASSERT result = jsonb_build_object('mode', CASE WHEN scenario.kept THEN 'anonymized' ELSE 'deleted' END),
             format('%s %s: %s', scenario.kind, scenario.label, result);
         ASSERT public.test_delete(1, child, scenario.kept::TEXT) ->> 'code' = '42501';
@@ -76,8 +98,8 @@ BEGIN
             AND (payment.client_secret IS NULL OR payment.status = 'SUCCEEDED'),
             format('%s %s payment %s', scenario.kind, scenario.label, to_jsonb(payment));
         SELECT * INTO refund FROM public.payment_refunds WHERE payment_id = payment.id;
-        ASSERT refund.id IS NULL OR (refund.description_snapshot = 'CAMP' AND refund.payer_snapshot = 'Nume 1'
-            AND refund.reason = 'Renunțare copil, prietena Anamaria'), to_jsonb(refund)::TEXT;
+        ASSERT refund.id IS NULL OR (refund.description_snapshot = 'CAMP' AND coalesce(refund.payer_snapshot, 'Nume 1') = 'Nume 1'
+            AND refund.reason = 'Motiv șters odată cu profilul copilului.'), to_jsonb(refund)::TEXT;
 
         ASSERT public.test_call(1, format('SELECT to_jsonb(count(*)) FROM public.children WHERE id = %L', child)) = '0';
         ASSERT public.test_call(3, format('SELECT to_jsonb(count(*)) FROM public.children WHERE id = %L', child)) = '1';
@@ -85,6 +107,10 @@ BEGIN
         ASSERT public.test_call(2, format('SELECT to_jsonb(count(*)) FROM public.payments WHERE enrollment_id = %L', enrollment)) = '0';
         ASSERT public.test_call(1, format('SELECT to_jsonb(count(*)) FROM public.payments WHERE enrollment_id = %L', enrollment)) = '1';
         ASSERT public.test_call(1, format('SELECT to_jsonb(count(*)) FROM public.enrollments WHERE id = %L', enrollment)) = '1';
+        FOREACH viewer IN ARRAY ARRAY[1, 2] LOOP
+            ASSERT public.test_call(viewer, format('SELECT to_jsonb(count(*)) FROM public.invoices WHERE payment_id = %L', payment.id)) = to_jsonb(2 - viewer);
+            ASSERT public.test_call(viewer, format('SELECT to_jsonb(count(*)) FROM public.monthly_payments WHERE enrollment_id = %L', enrollment)) = to_jsonb(2 - viewer);
+        END LOOP;
         ASSERT public.test_call(1, 'SELECT to_jsonb(count(*)) FROM public.get_my_children_camp_attendance() WHERE child_id = ' || quote_literal(child)) = '0';
         BEGIN
             UPDATE public.enrollments SET status = 'ACTIVE' WHERE id = enrollment;
@@ -98,7 +124,7 @@ BEGIN
     ASSERT public.test_call(2, format('UPDATE public.children SET deleted_at = now() WHERE id = %L RETURNING to_jsonb(true)', public.test_id(501))) ->> 'code' = '42501';
     ASSERT public.test_call(2, format('INSERT INTO public.children(parent_id, name, birth_date, deleted_at) VALUES (%L, %L, %L, now()) RETURNING to_jsonb(true)',
         public.test_id(2), 'Copil șters', '2016-01-01')) ->> 'code' = '42501';
-    ASSERT NOT has_function_privilege('anon', 'public.delete_child_profile(uuid,boolean)', 'EXECUTE')
+    ASSERT NOT has_function_privilege('anon', 'public.delete_child_profile(uuid,boolean,text)', 'EXECUTE')
         AND NOT has_function_privilege('anon', 'public.get_child_deletion_preview(uuid)', 'EXECUTE')
         AND NOT has_function_privilege('authenticated', 'private.require_child_parent(uuid)', 'EXECUTE');
 
