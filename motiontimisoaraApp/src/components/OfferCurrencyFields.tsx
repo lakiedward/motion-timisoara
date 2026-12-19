@@ -10,16 +10,18 @@ import { formatExchangeRate, millionthsToDecimal } from '@/lib/pricing/offer-cur
 function useCursBnrRate(
   currency: string,
   setValue: (name: 'eur_ron_rate', value: string, options?: { shouldValidate?: boolean }) => void,
+  keepRate: boolean,
 ) {
   const cursBnr = useQuery({
     queryKey: ['curs-bnr'],
     queryFn: getCursBnr,
-    enabled: currency === 'EUR',
+    enabled: currency === 'EUR' && !keepRate,
     retry: false,
     staleTime: 60_000,
   })
 
   useEffect(() => {
+    if (keepRate) return
     if (currency !== 'EUR') {
       setValue('eur_ron_rate', '')
       return
@@ -31,7 +33,7 @@ function useCursBnrRate(
       return
     }
     if (!cursBnr.isFetching) setValue('eur_ron_rate', '')
-  }, [currency, cursBnr.data, cursBnr.isFetching, setValue])
+  }, [currency, cursBnr.data, cursBnr.isFetching, keepRate, setValue])
 
   return cursBnr
 }
@@ -41,13 +43,15 @@ export function OfferCurrencyFields({
   currencyField,
   setValue,
   disabled = false,
+  savedRate,
 }: {
   currency: string
   currencyField: UseFormRegisterReturn
   setValue: (name: 'eur_ron_rate', value: string, options?: { shouldValidate?: boolean }) => void
   disabled?: boolean
+  savedRate?: number | null
 }) {
-  const cursBnr = useCursBnrRate(currency, setValue)
+  const cursBnr = useCursBnrRate(currency, setValue, savedRate !== undefined)
   return (
     <div className="space-y-3 sm:col-span-2">
       <fieldset>
@@ -67,7 +71,17 @@ export function OfferCurrencyFields({
           ))}
         </div>
       </fieldset>
-      {currency === 'EUR' && (
+      {currency === 'EUR' && savedRate != null && (
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium">
+            Curs salvat pe ofertă: {formatExchangeRate(savedRate)} lei/EUR
+          </p>
+          <p className="text-muted-foreground text-sm">
+            Părintele confirmă și plătește suma finală în lei.
+          </p>
+        </div>
+      )}
+      {currency === 'EUR' && savedRate === undefined && (
         <CursBnrAutomat
           date={cursBnr.data?.date}
           millionths={cursBnr.data?.eur_ron_millionths}
