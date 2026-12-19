@@ -163,8 +163,24 @@ describe('PrivacyPage v1.4', () => {
       'Dreptul tău la opoziție',
     )
     expect(document.getElementById('opozitie-notificari')).toHaveTextContent(
-      'Cererea singură nu reactivează istoricul. Dacă reluăm istoricul la cererea ta, vor apărea doar notificări pentru evenimente noi.',
+      'Dacă te răzgândești, scrie-ne la aceeași adresă. După reluare, notificările șterse nu mai apar.',
     )
+    expect(document.getElementById('opozitie-notificari')).toHaveTextContent(
+      'Dacă admitem integral opoziția, ștergem istoricul și oprim adăugarea de notificări în centru. Notificările din aplicația Android se opresc separat, din Profilul meu. Ca să respectăm opoziția și după o schimbare de rol, folosim o listă de excludere.',
+    )
+    expect(document.getElementById('centru-notificari')).toHaveTextContent(
+      'ca antrenor, actualizări despre înscrieri, retrageri și păreri, iar dacă deții un club, și despre schimbările din echipa lui',
+    )
+    expect(document.getElementById('centru-notificari')).toHaveTextContent(
+      'Dacă ești antrenor sau club și ai conectat un asistent AI, el vede lista doar dacă îi permiți separat accesul.',
+    )
+    expect(document.body).toHaveTextContent(
+      'Notificări în aplicația Android: doar după ce le permiți din aplicație și din setările telefonului.',
+    )
+    expect(document.body).toHaveTextContent(
+      'Google: conectarea cu contul Google, dacă o alegi, și notificările din aplicația Android.',
+    )
+    expect(document.body).not.toHaveTextContent('iPhone')
     expect(document.getElementById('opozitie-notificari')).toHaveTextContent(
       'Păstrăm acest identificator pentru a ne îndeplini obligația legală de a respecta opoziția ta (art. 6 alin. 1 lit. c și art. 21 din GDPR).',
     )
@@ -191,8 +207,9 @@ describe('PrivacyPage v1.4', () => {
     )
     expect(providers).toHaveTextContent('lista notificărilor din ultimele 30 de zile')
     expect(providers).toHaveTextContent(
-      'alertele pentru ele care încă nu au fost trimise pot fi oprite',
+      'Dacă ești antrenor și deții un club, lista include și notificările despre înscrierile și retragerile de la ofertele clubului și despre schimbările din echipa lui.',
     )
+    expect(providers).not.toHaveTextContent(/alertele pentru ele|alertelor din browser/)
     expect(providers).toHaveTextContent('fără textul notificărilor sau datele dispozitivului')
     expect(document.body).toHaveTextContent('jurnalul nu păstrează identificatorul notificării')
     expect(document.getElementById('cookie-uri')).toHaveTextContent(

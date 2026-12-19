@@ -147,8 +147,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
           Refuzul nu afectează înscrierea.
         </li>
         <li>
-          <strong>Notificări pe telefon:</strong> doar după ce le permiți din aplicație și din
-          setările telefonului.
+          <strong>Notificări în aplicația Android:</strong> doar după ce le permiți din aplicație și
+          din setările telefonului.
         </li>
         <li>
           <strong>Securitate și prevenirea abuzurilor:</strong> jurnale tehnice și verificări de
@@ -230,8 +230,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
             factură, iar ANAF le primește prin sistemul e-Factura, când legea cere.
           </li>
           <li>
-            <strong>Google:</strong> conectarea cu contul Google, dacă o alegi, și notificările pe
-            telefon (pe iPhone, livrate prin Apple).
+            <strong>Google:</strong> conectarea cu contul Google, dacă o alegi, și notificările din
+            aplicația Android.
           </li>
           <li>
             <strong>Netlify:</strong> găzduirea site-ului, care primește adresa IP la fiecare
@@ -441,7 +441,10 @@ export const GDPR_SECTIONS: LegalSection[] = [
             ca părinte, actualizări despre înscrieri, anulări, program, anunțuri, prezență, ședințe
             rămase, plăți și rambursări sau invitații de a lăsa o părere
           </li>
-          <li>ca antrenor, actualizări despre înscrieri, retrageri și păreri</li>
+          <li>
+            ca antrenor, actualizări despre înscrieri, retrageri și păreri, iar dacă deții un club,
+            și despre schimbările din echipa lui
+          </li>
           <li>
             ca reprezentant al clubului, actualizări despre înscrieri, retrageri și schimbări în
             echipa de antrenori
@@ -465,7 +468,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
           citești. Ștergem înregistrările expirate la următoarea curățare, programată în fiecare
           oră. La schimbarea rolului sau la ștergerea contului, ștergem imediat istoricul aferent
           acelui cont. Datele de bază, cum sunt evidențele plăților, au propriile termene de
-          păstrare.
+          păstrare. Dacă ești antrenor sau club și ai conectat un asistent AI, el vede lista doar
+          dacă îi permiți separat accesul.
         </p>
       </>
     ),
@@ -487,16 +491,16 @@ export const GDPR_SECTIONS: LegalSection[] = [
           nevoie de date pentru constatarea, exercitarea ori apărarea unui drept în instanță.
         </p>
         <p>
-          Dacă admitem integral opoziția, ștergem istoricul și oprim adăugarea de notificări. Ca să
+          Dacă admitem integral opoziția, ștergem istoricul și oprim adăugarea de notificări în
+          centru. Notificările din aplicația Android se opresc separat, din Profilul meu. Ca să
           respectăm opoziția și după o schimbare de rol, folosim o listă de excludere.
         </p>
         <p>
           Păstrăm pe această listă doar identificatorul profilului, până la ștergerea contului sau
           până când punem în aplicare o cerere expresă de reluare, dacă aceasta intervine mai
           devreme. Păstrăm acest identificator pentru a ne îndeplini obligația legală de a respecta
-          opoziția ta (art. 6 alin. 1 lit. c și art. 21 din GDPR). Cererea singură nu reactivează
-          istoricul. Dacă reluăm istoricul la cererea ta, vor apărea doar notificări pentru
-          evenimente noi.
+          opoziția ta (art. 6 alin. 1 lit. c și art. 21 din GDPR). Dacă te răzgândești, scrie-ne la
+          aceeași adresă. După reluare, notificările șterse nu mai apar.
         </p>
       </>
     ),
