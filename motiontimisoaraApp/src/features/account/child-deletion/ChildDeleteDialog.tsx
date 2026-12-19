@@ -29,6 +29,7 @@ export function ChildDeleteDialog({ child, onClose }: { child: Child; onClose: (
     staleTime: 0,
     refetchOnWindowFocus: false,
     retry: false,
+    networkMode: 'always',
   })
   const ready = preview.isSuccess && !preview.isFetching ? preview.data : null
 
@@ -50,6 +51,7 @@ export function ChildDeleteDialog({ child, onClose }: { child: Child; onClose: (
   }
 
   const remove = useMutation({
+    networkMode: 'always',
     mutationFn: (seen: ChildDeletionPreview) => {
       attempted.current = true
       return deleteChildProfile(child, seen)
@@ -89,7 +91,7 @@ export function ChildDeleteDialog({ child, onClose }: { child: Child; onClose: (
       ) : preview.isError && !preview.isFetching ? (
         <div role="alert" className="bg-destructive/10 grid gap-3 rounded-md p-3 text-sm">
           <p className="text-destructive">
-            {remove.isError
+            {remove.isError && !(remove.error instanceof ChildDeletionChangedError)
               ? 'Nu am putut verifica dacă profilul a fost șters. Încearcă din nou.'
               : 'Nu am putut verifica înscrierile și plățile copilului. Nu am șters nimic. Încearcă din nou.'}
           </p>

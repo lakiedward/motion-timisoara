@@ -1,9 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { getMyChildren, getMyEnrollments, type Child } from '@/api/account'
 import { supabase } from '@/lib/supabase'
@@ -68,6 +68,8 @@ beforeEach(() => {
   removePhoto.mockResolvedValue({ data: [], error: null })
   vi.mocked(supabase.storage.from).mockReturnValue({ remove: removePhoto } as never)
 })
+
+afterEach(() => onlineManager.setOnline(true))
 
 test('a child without history is deleted completely, after confirmation', async () => {
   server([empty], [{ mode: 'deleted' }])
@@ -250,6 +252,67 @@ test('while the connection is still down it never claims that nothing was delete
     expect(toast.success).toHaveBeenCalledWith('Profilul copilului a fost șters.'),
   )
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+})
+
+const lost = { code: '', message: 'TypeError: Failed to fetch' }
+
+test('a deletion pressed offline fails at once and never starts by itself later', async () => {
+  server([empty, lost, empty], [lost, { mode: 'deleted' }])
+  const dialog = await openDialog()
+  await waitFor(() => expect(confirm(dialog)).toBeEnabled())
+  onlineManager.setOnline(false)
+  await userEvent.click(confirm(dialog))
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Nu am putut verifica dacă profilul a fost șters. Încearcă din nou.',
+  )
+  expect(within(dialog).getByRole('button', { name: 'Renunță' })).toBeEnabled()
+  expect(deletions()).toHaveLength(1)
+  onlineManager.setOnline(true)
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Reîncearcă' }))
+  await waitFor(() => expect(confirm(dialog)).toBeEnabled())
+  expect(deletions()).toHaveLength(1)
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Renunță' }))
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+})
+
+test('a child deleted just before the connection dropped is confirmed after a retry', async () => {
+  server([empty, lost, gone], [lost])
+  const dialog = await openDialog()
+  await waitFor(() => expect(confirm(dialog)).toBeEnabled())
+  rpc.mockImplementationOnce((() => {
+    onlineManager.setOnline(false)
+    return Promise.resolve({ data: null, error: lost })
+  }) as never)
+  await userEvent.click(confirm(dialog))
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Nu am putut verifica dacă profilul a fost șters.',
+  )
+  onlineManager.setOnline(true)
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Reîncearcă' }))
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledWith('Profilul copilului a fost șters.'),
+  )
+  expect(deletions()).toHaveLength(1)
+})
+
+test('a dialog opened offline says that nothing was read', async () => {
+  server([empty, lost])
+  onlineManager.setOnline(true)
+  await userEvent.click(within(await openDialog()).getByRole('button', { name: 'Renunță' }))
+  onlineManager.setOnline(false)
+  await userEvent.click(screen.getByRole('button', { name: 'Șterge' }))
+  const dialog = await screen.findByRole('alertdialog')
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Nu am șters nimic.')
+})
+
+test('a changed child that cannot be read again is never described as maybe deleted', async () => {
+  server([empty, lost], [{ code: '22023', hint: 'child_history_changed', message: 'schimbat' }])
+  const dialog = await openDialog()
+  await waitFor(() => expect(confirm(dialog)).toBeEnabled())
+  await userEvent.click(confirm(dialog))
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Nu am putut verifica înscrierile și plățile copilului. Nu am șters nimic. Încearcă din nou.',
+  )
 })
 
 test('a child missing before any deletion is not announced as deleted', async () => {
