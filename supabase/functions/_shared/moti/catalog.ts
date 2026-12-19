@@ -6,6 +6,7 @@ import {
   type MotiScreen,
 } from "./types.ts";
 import { OFFER_GUIDES } from "./guides-offers.ts";
+import { NOTIFICATION_GUIDES } from "./guides-notifications.ts";
 import { ORGANIZE_GUIDES } from "./guides-organize.ts";
 
 export * from "./types.ts";
@@ -13,6 +14,7 @@ export * from "./types.ts";
 export const MOTI_GUIDES: readonly MotiGuide[] = [
   ...OFFER_GUIDES,
   ...ORGANIZE_GUIDES,
+  ...NOTIFICATION_GUIDES,
 ];
 
 export function isMotiScreen(key: unknown): key is MotiScreen {
