@@ -158,6 +158,9 @@ verify_jwt = true
 # si cheia anon. Nu dezactiva `verify_jwt` aici: rolul ar putea fi falsificat.
 verify_jwt = true
 
+[functions.release-deleted-payments]
+verify_jwt = true
+
 [functions.create-subscription-checkout]
 verify_jwt = true
 
