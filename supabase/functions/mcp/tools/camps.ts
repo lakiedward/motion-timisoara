@@ -3,7 +3,7 @@ import type { ToolContext } from "../context.ts";
 import { defineTool } from "../lib/define.ts";
 import { fromDb, ToolError } from "../lib/errors.ts";
 import { setHeroFromUrl } from "../lib/hero.ts";
-import { ageOn, currency, deleteOffer, eurRate, heroUrl, id, link, panel, requireClubIfClub, resolveRate } from "./shared.ts";
+import { ageOn, currency, deleteOffer, eurRate, heroUrl, id, link, panel, requireClubIfClub, resolveRate, TOTAL_SPOTS } from "./shared.ts";
 
 const component = z.object({
   name: z.string().trim().min(1).max(120).describe("Ce acoperă suma (ex. Cazare, Masă, Transport)."),
@@ -34,7 +34,9 @@ const campFields = {
   periodEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Ultima zi, AAAA-LL-ZZ."),
   locationId: id("locației").nullable().optional(),
   locationText: z.string().trim().max(300).nullable().optional().describe("Locul, ca text, dacă nu e o locație salvată."),
-  capacity: z.number().int().min(1).max(10_000).nullable().optional(),
+  capacity: z.number().int().min(1).max(10_000).nullable().optional().describe(
+    `${TOTAL_SPOTS} La editare trimite valoarea din get_camp, altfel limita se șterge.`,
+  ),
   allowCash: z.boolean().optional().describe("Părinții pot plăti în numerar. Omite allowCash la editare pentru a păstra setarea. Avansul activează plata în numerar."),
   depositMode: z.enum(["OFF", "FIXED", "PERCENT"]).optional().describe("Avans per participant, doar în numerar. Trebuie să fie sub fiecare tarif pozitiv, inclusiv cel de adult. Participanții gratuiți nu plătesc avans. La editare omite depositMode și depositValue pentru a păstra avansul."),
   depositValue: z.number().int().nonnegative().optional().describe("FIXED în bani sau cenți, PERCENT între 1 și 99, OFF cu 0."),

@@ -19,6 +19,7 @@ import {
   panel,
   requireClubIfClub,
   resolveRate,
+  TOTAL_SPOTS,
 } from "./shared.ts";
 
 const fields = {
@@ -31,7 +32,7 @@ const fields = {
   startTime: z.string().regex(/^\d{2}:\d{2}$/).describe("Ora de început, HH:MM."),
   endTime: z.string().regex(/^\d{2}:\d{2}$/).describe("Ora de sfârșit, HH:MM."),
   price: minorUnits("Prețul"),
-  capacity: z.number().int().min(1).max(10_000).nullable().optional(),
+  capacity: z.number().int().min(1).max(10_000).nullable().optional().describe(TOTAL_SPOTS),
   ageFrom: z.number().int().min(0).max(99).nullable().optional(),
   ageTo: z.number().int().min(0).max(99).nullable().optional(),
   currency,

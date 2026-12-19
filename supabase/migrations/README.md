@@ -921,3 +921,7 @@ npx supabase migration list
 ### 00205 - Camp rules acceptance
 
 New camp receipts preserve the accepted text and its SHA-256 alongside the file name, unique path and SHA-256 of the downloaded bytes. Historical receipts are unchanged. Replacing a file uses a new UUID even when the name stays the same. A digest cannot recover a deleted file. No binary archive is created. Evaluate retention with legal before launch. Coordinate the client, create-enrollment and migration rollout. Older clients presenting only the file for a dual offer must refresh and accept both.
+
+### 00222 - Offer capacity
+
+Pending, local only. Courses, activities and camps refuse a changed total below the PENDING and ACTIVE enrollments, with the count in the Romanian message (23514, hint `capacity_below_enrolled`, details `{"enrolled": N}`). Unchanged totals pass, so offers already over the limit stay editable. `set_offer_free_spots` locks the offer row, the same lock `save_enrollment_batch` takes, and stores enrolled plus free. `check_offer_capacity` runs the same rule before a confirmation. Competitions have no capacity column. The site forms show only their generic save error until they read the database message.
