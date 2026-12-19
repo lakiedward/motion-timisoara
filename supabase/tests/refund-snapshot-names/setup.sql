@@ -11,7 +11,9 @@ INSERT INTO public.test_cases VALUES
     (7, 'CAMP', false, 'CASH', 'SUCCEEDED', NULL, 'already deleted'),
     (8, 'CAMP', false, 'CASH', 'SUCCEEDED', NULL, 'other account'),
     (9, 'CAMP', false, 'CASH', 'SUCCEEDED', NULL, 'refund first'),
-    (10, 'CAMP', false, 'CASH', 'SUCCEEDED', NULL, 'deletion first');
+    (10, 'CAMP', false, 'CASH', 'SUCCEEDED', NULL, 'deletion first'),
+    (11, 'CAMP', false, 'CARD', 'SUCCEEDED', NULL, 'Stripe confirms during deletion'),
+    (12, 'CAMP', false, 'CARD', 'SUCCEEDED', NULL, 'deletion during Stripe confirmation');
 SET session_replication_role = replica;
 INSERT INTO auth.users(id, email) SELECT public.test_id(i), 'p' || i || '@local.test' FROM generate_series(1, 20) i;
 INSERT INTO public.profiles(id, email, name, role, enabled)
@@ -32,6 +34,10 @@ SET session_replication_role = origin;
 CREATE FUNCTION public.test_refund(i INT) RETURNS VOID LANGUAGE sql AS $$
     SELECT public.begin_payment_refund('PAYMENT', public.test_id(400 + i), 1000, 'Renunțare', public.test_id(20), false)
 $$;
+CREATE FUNCTION public.test_settle(i INT) RETURNS VOID LANGUAGE sql AS $$
+    SELECT public.record_stripe_refund('re_test' || i, NULL, NULL, id, amount, 'RON', 'succeeded', NULL)
+    FROM public.payment_refunds WHERE payment_id = public.test_id(400 + i)
+$$;
 CREATE FUNCTION public.test_delete(i INT) RETURNS TEXT LANGUAGE plpgsql AS $$
 BEGIN
     PERFORM set_config('request.jwt.claim.sub', public.test_id(i)::TEXT, true);
@@ -44,5 +50,7 @@ CREATE FUNCTION public.test_names(i INT) RETURNS TEXT LANGUAGE sql SECURITY DEFI
 $$;
 DO $$ BEGIN PERFORM public.test_refund(i) FROM public.test_cases WHERE status = 'SUCCEEDED' AND i < 9; END $$;
 DO $$ BEGIN PERFORM public.begin_payment_refund('SUBSCRIPTION_INVOICE', public.test_id(500), 1000, 'Renunțare', public.test_id(20), false); END $$;
+DO $$ BEGIN PERFORM public.begin_payment_refund('PAYMENT', public.test_id(400 + i), 5000, 'Renunțare', public.test_id(20), true)
+    FROM generate_series(11, 12) i; END $$;
 INSERT INTO public.payment_refunds(id, payment_id, method, amount, reason, status, origin, payer_snapshot, description_snapshot)
 VALUES (public.test_id(606), public.test_id(406), 'CASH', 1000, 'Avans', 'succeeded', 'ADMIN', 'Plătitor Factură', 'COURSE · Copil 6');
