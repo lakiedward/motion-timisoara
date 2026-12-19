@@ -50,4 +50,41 @@ if sql -c "begin; $parent; select public.delete_child_profile('$child', true); c
 fi
 wait "$first"
 grep -q 'nu este în contul tău' /tmp/refusal
+
+busy() {
+  if sql -c "begin; $parent; $1; commit" >/dev/null 2>/tmp/refusal; then
+    echo "Accepted while a payment was changing: $1"
+    exit 1
+  fi
+  grep -q "$2" /tmp/refusal
+}
+for kind in ACTIVITY CAMP; do
+  child="$(sql -c "select public.test_id(100+i) from public.test_cases where kind='$kind' and label='cash unpaid'")"
+  payment="$(sql -c "select public.test_id(300+i) from public.test_cases where kind='$kind' and label='cash unpaid'")"
+  sql -c "begin; update public.payments set status='SUCCEEDED', paid_at=now() where id='$payment'; select pg_sleep(2); commit" >/dev/null &
+  first=$!
+  wait_for_hold
+  if [ "$kind" = ACTIVITY ]; then
+    busy "delete from public.children where id='$child'" 'nu se poate șterge direct'
+  else
+    busy "select public.delete_child_profile('$child', false)" 'se actualizează chiar acum'
+  fi
+  wait "$first"
+  test "$(sql -c "select status from public.payments where id='$payment'")" = SUCCEEDED
+done
+
+child="$(sql -c "select public.test_id(100+i) from public.test_cases where kind='ACTIVITY' and label='cash paid'")"
+payment="$(sql -c "select public.test_id(300+i) from public.test_cases where kind='ACTIVITY' and label='cash paid'")"
+admin="$(sql -c "select id from public.profiles where role='ADMIN' limit 1")"
+sql -c "begin; select 1 from public.payments where id='$payment' for update; select pg_sleep(2);
+  select public.begin_payment_refund('PAYMENT', '$payment', amount, 'Motiv test', '$admin', true)
+  from public.payments where id='$payment'; commit" >/dev/null &
+first=$!
+wait_for_hold
+busy "select public.delete_child_profile('$child', true)" 'se actualizează chiar acum'
+wait "$first"
+sql -c "begin; $parent; select public.delete_child_profile('$child', true); commit" >/dev/null
+test "$(sql -c "select payment.status || ':' || enrollment.status || ':' || refund.description_snapshot
+  from public.payments payment join public.enrollments enrollment on enrollment.id = payment.enrollment_id
+  join public.payment_refunds refund on refund.payment_id = payment.id where payment.id='$payment'")" = REFUNDED:CANCELLED:ACTIVITY
 echo 'Child profile deletion clears personal data and keeps the history'
