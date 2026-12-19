@@ -555,6 +555,8 @@ deletes a row left with no field. Real text is unchanged and a second run change
 
 00223_notification_lock_order.sql (pending). After 00196, in the same transaction as 00194 to 00198 (`supabase/releases/notification-history/package.sql`). A payment holds its enrollment and waited for the payer profile, while account deletion takes them in the opposite order, so the database stopped one of them. `private.allow_history_insert()` now skips only the notification when the profile is locked. Verify with `pwsh -File supabase/tests/notification-history-release/run.ps1`.
 
+00229_account_deletion_attendance.sql (pending). Needs only 00188, and 00223 wherever 00194 is installed; apply it in the same window as 00228 or before it. Its order with the other pending migrations does not matter. `delete_my_account()` locks the children before their enrollments, the same order as marking attendance. Before this, marking attendance or an entrance check-in during the account deletion could deadlock. Attendance that starts first is kept without the name; attendance that starts second is refused. Verify with `pwsh -File supabase/tests/account-deletion-attendance/run.ps1`.
+
 **Next migration number = highest existing + 1.** Check with
 `git ls-files supabase/migrations | tail -1` before creating one — do not trust a
 number written down elsewhere.
