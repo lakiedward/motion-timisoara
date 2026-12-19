@@ -22,7 +22,6 @@ import { PaymentPeriod } from './PaymentPeriod'
 import { RefundDueNotice } from './RefundDueNotice'
 import {
   NO_PAYMENT_FILTERS,
-  dueRange,
   filterPayments,
   groupByDay,
   hasPaymentFilters,
@@ -47,7 +46,6 @@ const STATUS_OPTIONS: FilterOption<PaymentStatusFilter>[] = [
   { value: 'all', label: 'Toate' },
   { value: 'paid', label: 'Plătite' },
   { value: 'cash', label: 'De confirmat' },
-  { value: 'due', label: 'De rambursat' },
   { value: 'refunded', label: 'Rambursate' },
   { value: 'failed', label: 'Eșuate' },
 ]
@@ -64,12 +62,12 @@ function Figure({ label, value, note }: { label: string; value: string; note?: s
   )
 }
 
-function download(payments: AdminPayment[], days: DayRange) {
+function download(payments: AdminPayment[], name: string) {
   const blob = new Blob([paymentsCsv(payments)], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `plati-${days.start}-${days.end}.csv`
+  link.download = `plati-${name}.csv`
   document.body.appendChild(link)
   link.click()
   link.remove()
@@ -80,6 +78,7 @@ export default function AdminPaymentsPage() {
   const [preset, setPreset] = useState<PeriodPreset>('month')
   const [days, setDays] = useState<DayRange>(() => presetDays('month'))
   const [filters, setFilters] = useState<PaymentFilters>(NO_PAYMENT_FILTERS)
+  const [showingDue, setShowingDue] = useState(false)
   const [openKey, setOpenKey] = useState<string | null>(null)
   const dayError = validDays(days)
   const range = useMemo(() => (dayError ? null : rangeOf(days)), [days, dayError])
@@ -105,22 +104,25 @@ export default function AdminPaymentsPage() {
     [loaded, refundsDue.data],
   )
 
-  const visible = useMemo(() => filterPayments(payments, filters), [payments, filters])
+  const visible = useMemo(
+    () =>
+      showingDue
+        ? filterPayments(refundsDue.data ?? [], { ...NO_PAYMENT_FILTERS, query: filters.query })
+        : filterPayments(payments, filters),
+    [showingDue, refundsDue.data, payments, filters],
+  )
   const groups = useMemo(() => groupByDay(visible), [visible])
   const counts = useMemo(() => statusCounts(payments), [payments])
   const totals = useMemo(() => paymentTotals(payments), [payments])
-  const open = payments.find((p) => `${p.source}:${p.id}` === openKey) ?? null
+  const open =
+    (showingDue ? (refundsDue.data ?? []) : payments).find(
+      (p) => `${p.source}:${p.id}` === openKey,
+    ) ?? null
   const set = (patch: Partial<PaymentFilters>) => setFilters((f) => ({ ...f, ...patch }))
 
   const choosePreset = (next: PeriodPreset) => {
     setPreset(next)
     if (next !== 'custom') setDays(presetDays(next))
-  }
-
-  const showRefundsDue = () => {
-    setPreset('custom')
-    setDays(dueRange(refundsDue.data ?? []))
-    setFilters({ ...NO_PAYMENT_FILTERS, status: 'due' })
   }
 
   return (
@@ -139,7 +141,9 @@ export default function AdminPaymentsPage() {
           variant="outline"
           className={TOUCH}
           disabled={visible.length === 0}
-          onClick={() => download(visible, days)}
+          onClick={() =>
+            download(visible, showingDue ? 'de-rambursat' : `${days.start}-${days.end}`)
+          }
         >
           <Download aria-hidden="true" className="size-4" /> Export CSV
         </Button>
@@ -155,18 +159,32 @@ export default function AdminPaymentsPage() {
         failed={refundsDue.isError}
         retrying={refundsDue.isFetching}
         onRetry={() => void refundsDue.refetch()}
-        onShow={showRefundsDue}
+        showing={showingDue}
+        onToggle={() => setShowingDue((showing) => !showing)}
       />
 
-      <PaymentPeriod
-        preset={preset}
-        days={days}
-        error={dayError}
-        onPreset={choosePreset}
-        onDays={setDays}
-      />
+      {showingDue ? null : (
+        <PaymentPeriod
+          preset={preset}
+          days={days}
+          error={dayError}
+          onPreset={choosePreset}
+          onDays={setDays}
+        />
+      )}
 
-      {dayError ? null : isLoading ? (
+      {showingDue ? (
+        visible.length > 0 ? (
+          <PaymentDayList days={groups} onOpen={(p) => setOpenKey(`${p.source}:${p.id}`)} />
+        ) : refundsDue.isError ? null : (
+          <StatusView
+            state="empty"
+            title={
+              filters.query.trim() ? 'Nimic pentru căutarea ta.' : 'Nu mai sunt plăți de rambursat.'
+            }
+          />
+        )
+      ) : dayError ? null : isLoading ? (
         <StatusView state="loading" title="Se încarcă plățile" rowHeight={72} />
       ) : isError ? (
         <StatusView

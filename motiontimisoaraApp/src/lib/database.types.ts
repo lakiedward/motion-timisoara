@@ -4568,6 +4568,41 @@ enrollment_monthly_packages: {
           transferred: boolean
         }[]
       }
+      get_admin_refunds_due: {
+        Args: never
+        Returns: {
+          amount: number
+          amount_refunded: number
+          balance_amount: number
+          card_brand: string
+          card_last4: string
+          collected_amount: number
+          created_at: string
+          currency: string
+          deposit_amount: number
+          deposit_paid_at: string
+          enrollment_status: string
+          gateway_ref: string
+          id: string
+          is_adult: boolean
+          kind: string
+          method: string
+          offer_title: string
+          organizer_payout_amount: number
+          paid_at: string
+          participant_name: string
+          payer_email: string
+          payer_name: string
+          platform_fee_amount: number
+          receiver_kind: string
+          receiver_name: string
+          refunds: Json
+          source: string
+          status: string
+          stripe_fee_amount: number
+          transferred: boolean
+        }[]
+      }
       get_admin_subscriptions: {
         Args: never
         Returns: {

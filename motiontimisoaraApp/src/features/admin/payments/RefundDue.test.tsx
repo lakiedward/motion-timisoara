@@ -7,7 +7,7 @@ import AdminPaymentsPage from './AdminPaymentsPage'
 import { getAdminPayments, refundPayment, type AdminRefund } from '@/api/payments/admin-payments'
 import { getRefundsDue } from '@/api/payments/refund-due'
 import { adminPayment } from '@/test/admin-payment-fixture'
-import { dueRange, markRefundsDue, statusLabel, validDays } from './payment-history'
+import { markRefundsDue, statusLabel } from './payment-history'
 
 vi.mock('@/api/payments/admin-payments', () => ({
   ADMIN_PAYMENTS_QUERY_KEY: ['admin-payments'],
@@ -18,7 +18,7 @@ vi.mock('@/api/payments/refund-due', () => ({ getRefundsDue: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const late = adminPayment({ payer_name: 'Cont șters', enrollment_status: 'CANCELLED' })
-const DUE = [{ id: 'p1', paidAt: '2026-11-04T08:42:00Z' }]
+const DUE = [{ ...late, refund_due: true }]
 
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -57,28 +57,19 @@ test('eticheta urmează banii rămași de dat înapoi', () => {
   ).toBe('De rambursat')
   expect(label({ refunds: [refund('pending')] })).toBe('Rambursare în curs')
   expect(label({ status: 'REFUNDED', amount_refunded: 48000 })).toBe('Rambursată')
+  expect(label({ status: 'SUCCEEDED', amount_refunded: 48000 })).toBe('Rambursată')
   expect(label({ source: 'SUBSCRIPTION_INVOICE' })).toBe('Plătită')
-})
-
-test('intervalul pornește de la cea mai veche plată și rămâne valid', () => {
-  const now = new Date('2026-12-19T10:00:00Z')
-  expect(dueRange(DUE, now)).toEqual({ start: '2026-11-04', end: '2026-12-19' })
-  const old = dueRange([...DUE, { id: 'p0', paidAt: '2025-01-10T10:00:00Z' }], now)
-  expect(old.start).toBe('2025-01-10')
-  expect(validDays(old)).toBeNull()
 })
 
 test('anunțul arată plățile de rambursat din orice perioadă, iar rambursarea se face din detaliu', async () => {
   vi.mocked(refundPayment).mockResolvedValue({ refundId: 'r1', status: 'succeeded' })
+  vi.mocked(getRefundsDue).mockResolvedValueOnce(DUE).mockResolvedValue([])
+  vi.mocked(getAdminPayments).mockResolvedValue([adminPayment({ id: 'p2' })])
   const user = renderPage()
   const notice = await screen.findByRole('region', { name: 'Plăți de rambursat' })
   expect(notice).toHaveTextContent('1 plată așteaptă rambursarea')
   await user.click(within(notice).getByRole('button', { name: 'Arată' }))
-  await waitFor(() =>
-    expect(getAdminPayments).toHaveBeenLastCalledWith(
-      expect.objectContaining({ from: '2026-11-03T22:00:00.000Z' }),
-    ),
-  )
+  expect(screen.queryByRole('button', { name: 'Luna asta' })).toBeNull()
   await user.click(await screen.findByRole('button', { name: /Detalii plată Cont șters/ }))
   expect(screen.queryByRole('button', { name: /Detalii plată Andreea/ })).toBeNull()
   const sheet = await screen.findByRole('dialog')
@@ -90,6 +81,9 @@ test('anunțul arată plățile de rambursat din orice perioadă, iar rambursare
   await user.click(within(sheet).getByRole('button', { name: 'Rambursează 480,00 lei' }))
   await user.click(await screen.findByRole('button', { name: 'Da, rambursează' }))
   await waitFor(() => expect(getRefundsDue).toHaveBeenCalledTimes(2))
+  expect(await screen.findByText('Nu mai sunt plăți de rambursat.')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Toate plățile' }))
+  expect(screen.getByRole('button', { name: 'Luna asta' })).toBeInTheDocument()
   expect(vi.mocked(refundPayment).mock.calls[0][0]).toMatchObject({ id: 'p1', amount: 48000 })
 })
 

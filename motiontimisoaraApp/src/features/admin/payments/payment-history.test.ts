@@ -81,14 +81,7 @@ test('starea, cardul și filtrele descriu plata', () => {
   expect(cardLabel(payments[0])).toBe('Visa •••• 4242')
   expect(cardLabel(payments[1])).toBe('Cash')
   expect(cardLabel(payments[4])).toBe('Card')
-  expect(statusCounts(payments)).toEqual({
-    all: 5,
-    paid: 2,
-    cash: 1,
-    due: 0,
-    refunded: 1,
-    failed: 1,
-  })
+  expect(statusCounts(payments)).toEqual({ all: 5, paid: 2, cash: 1, refunded: 1, failed: 1 })
   const ids = (filters: Partial<typeof NO_PAYMENT_FILTERS>) =>
     filterPayments(payments, { ...NO_PAYMENT_FILTERS, ...filters }).map((p) => p.id)
   expect(ids({ status: 'refunded' })).toEqual(['p3'])
