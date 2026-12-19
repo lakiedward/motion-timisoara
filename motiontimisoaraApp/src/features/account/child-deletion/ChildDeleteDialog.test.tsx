@@ -134,7 +134,7 @@ test.each([
   expect(await within(again).findByRole('alert')).toHaveTextContent('Nu am șters nimic.')
 })
 
-test('a deletion pressed without internet says that nothing was sent', async () => {
+test('a deletion pressed without internet says that the request did not leave', async () => {
   server([empty], [{ mode: 'deleted' }])
   const dialog = await openDialog()
   await waitFor(() => expect(confirm(dialog)).toBeEnabled())
@@ -142,7 +142,7 @@ test('a deletion pressed without internet says that nothing was sent', async () 
   await userEvent.click(confirm(dialog))
   await waitFor(() =>
     expect(toast.error).toHaveBeenCalledWith(
-      'Nu ai internet. Nu am trimis nimic. Conectează-te și încearcă din nou.',
+      'Nu ai internet, deci cererea nu a plecat acum. Conectează-te și încearcă din nou.',
     ),
   )
   expect(confirm(dialog)).toBeEnabled()
