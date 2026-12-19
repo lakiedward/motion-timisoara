@@ -301,17 +301,19 @@ export const GDPR_SECTIONS: LegalSection[] = [
             <Link className={linkClass} to="/stergere-cont">
               pagina de ștergere a contului
             </Link>
-            .
+            . Dacă un copil are plăți, prezență, sosire la tabără sau rezultate la concursuri, la
+            ștergerea profilului îi ștergem datele personale, iar evidențele rămân fără numele lui,
+            ca la ștergerea contului.
           </li>
           <li>
             <strong>Înscrieri și prezență:</strong> cât timp ai cont, ca să vezi istoricul și
-            ședințele rămase. După ștergerea contului pot rămâne, fără numele tău sau al copilului,
-            înscrierile, prezența, sosirea și plecarea din tabără și rezultatele la concursuri. Din
-            data nașterii copilului rămâne doar anul. La concursuri rămâne și vârsta de la
-            înscriere, iar data nașterii adultului înscris se șterge. Le folosim ca evidență a
-            activității și ca să putem răspunde la o reclamație despre ședințe sau plăți. Nu au încă
-            un termen automat de ștergere. Poți cere oricând să le ștergem; îți spunem dacă legea
-            sau o reclamație deschisă ne obligă să păstrăm ceva.
+            ședințele rămase. După ștergerea contului sau a profilului copilului pot rămâne, fără
+            numele tău sau al copilului, înscrierile, prezența, sosirea și plecarea din tabără și
+            rezultatele la concursuri. Din data nașterii copilului rămâne doar anul. La concursuri
+            rămâne și vârsta de la înscriere, iar data nașterii adultului înscris se șterge. Le
+            folosim ca evidență a activității și ca să putem răspunde la o reclamație despre ședințe
+            sau plăți. Nu au încă un termen automat de ștergere. Poți cere oricând să le ștergem;
+            îți spunem dacă legea sau o reclamație deschisă ne obligă să păstrăm ceva.
           </li>
           <li>
             <strong>Dovada că ai acceptat termenii și regulamentul ofertei:</strong> oferta,
