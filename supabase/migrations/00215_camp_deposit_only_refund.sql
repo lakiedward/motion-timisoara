@@ -226,8 +226,14 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
-    UPDATE public.camp_cancellations SET reason = NULL
-        WHERE actor_user_id = NEW.id AND actor_role = 'PARTICIPANT';
+    UPDATE public.camp_cancellations cancellation SET
+        reason = CASE WHEN cancellation.cancelled_by = 'PARTICIPANT' OR cancellation.actor_role = 'PARTICIPANT'
+            THEN NULL ELSE cancellation.reason END,
+        reopened_reason = NULL
+        FROM public.enrollments enrollment
+        LEFT JOIN public.children child ON child.id = enrollment.child_id
+        WHERE enrollment.id = cancellation.enrollment_id
+          AND NEW.id IN (enrollment.adult_profile_id, child.parent_id);
     RETURN NULL;
 END;
 $$;
@@ -237,6 +243,25 @@ CREATE TRIGGER deleted_cancellation_reason
     FOR EACH ROW
     WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL)
     EXECUTE FUNCTION private.clear_deleted_cancellation_reason();
+
+CREATE FUNCTION private.participant_is_deleted(p_enrollment public.enrollments)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.profiles account
+        WHERE account.id = p_enrollment.adult_profile_id AND account.deleted_at IS NOT NULL
+    ) OR EXISTS (
+        SELECT 1 FROM public.children child
+        JOIN public.profiles account ON account.id = child.parent_id
+        WHERE child.id = p_enrollment.child_id
+          AND (account.deleted_at IS NOT NULL OR to_jsonb(child) ->> 'deleted_at' IS NOT NULL)
+    )
+$$;
+REVOKE ALL ON FUNCTION private.participant_is_deleted(public.enrollments) FROM PUBLIC, anon, authenticated;
 
 CREATE FUNCTION public.cancel_camp_enrollment(
     p_enrollment_id UUID,
@@ -303,7 +328,8 @@ BEGIN
     IF v_late THEN
         UPDATE public.camp_cancellations SET organizer_cancelled_at = now(), organizer_actor_id = auth.uid(),
             organizer_actor_role = v_actor_role, organizer_reason = v_reason,
-            reopened_amount = retained_amount, reopened_reason = retained_reason,
+            reopened_amount = retained_amount,
+            reopened_reason = CASE WHEN NOT private.participant_is_deleted(v_enrollment) THEN retained_reason END,
             reopened_by = retained_by, reopened_at = retained_at,
             retained_amount = NULL, retained_reason = NULL, retained_by = NULL, retained_at = NULL
             WHERE enrollment_id = v_enrollment.id;
