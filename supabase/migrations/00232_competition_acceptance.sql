@@ -1,3 +1,11 @@
+DO $guard$
+BEGIN
+    IF to_regprocedure('private.require_deleted_competition_account()') IS NULL THEN
+        RAISE EXCEPTION 'Migrația 00232 se aplică după 00213';
+    END IF;
+END;
+$guard$;
+
 ALTER TABLE public.checkout_acceptances
     DROP CONSTRAINT checkout_acceptances_kind_check,
     ADD CONSTRAINT checkout_acceptances_kind_check

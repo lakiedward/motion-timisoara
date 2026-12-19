@@ -131,6 +131,8 @@ on:
       - 'supabase/tests/*admin-payments-refunds*'
       - 'supabase/migrations/00106_parent_account_deletion.sql'
       - 'supabase/tests/*parent-account-deletion*'
+      - 'supabase/migrations/00213_competition_account_deletion.sql'
+      - 'supabase/tests/account-deletion-competition/**'
       - 'supabase/migrations/00218_child_delete_history_guard.sql'
       - 'supabase/tests/child-delete-history/**'
       - 'supabase/migrations/00221_profile_protected_fields.sql'
@@ -380,6 +382,9 @@ jobs:
       - name: Verify parent account deletion
         shell: pwsh
         run: ./supabase/tests/run-parent-account-deletion.ps1
+      - name: Verify account deletion with competition registrations
+        shell: pwsh
+        run: ./supabase/tests/account-deletion-competition/run.ps1
       - name: Verify child deletion keeps money and history
         shell: pwsh
         run: ./supabase/tests/child-delete-history/run.ps1

@@ -408,7 +408,10 @@ test('adultul poate alege numerar înainte de facturare pentru înscrierea cu ta
   )
 })
 
-test('termenii schimbați cer o nouă confirmare la Detalii', async () => {
+test.each([
+  ['TERMS_CHANGED', 'Termenii s-au actualizat.'],
+  ['PRICE_CHANGED', 'Categoria sau prețul s-a schimbat.'],
+])('%s cere o nouă confirmare la Detalii', async (code, message) => {
   const user = userEvent.setup()
   vi.mocked(validateCompetitionRegistration).mockResolvedValue({
     results: [
@@ -427,7 +430,7 @@ test('termenii schimbați cer o nouă confirmare la Detalii', async () => {
     allowCash: true,
   })
   vi.mocked(createCompetitionRegistration).mockRejectedValue(
-    new EnrollmentRequestError('Termenii s-au actualizat.', 'TERMS_CHANGED'),
+    new EnrollmentRequestError(message, code),
   )
   renderRegistration()
   await pickCategory(user, await screen.findByLabelText('Copil Audit'), category)
@@ -437,7 +440,7 @@ test('termenii schimbați cer o nouă confirmare la Detalii', async () => {
   await goNext(user)
   await user.click(screen.getByRole('button', { name: 'Finalizează' }))
   expect(await screen.findByRole('checkbox', { name: /Confirm categoriile/ })).not.toBeChecked()
-  expect(toast.error).toHaveBeenCalledWith('Termenii s-au actualizat.')
+  expect(toast.error).toHaveBeenCalledWith(message)
   expect(screen.queryByText(/Prețurile s-au schimbat/)).not.toBeInTheDocument()
 })
 

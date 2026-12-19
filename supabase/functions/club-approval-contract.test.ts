@@ -218,7 +218,7 @@ Deno.test("competition registration is gated by club approval before the subscri
       equal(response.status, 409, `${entityId} ${label} status`);
       equal((await response.json()).code, gated ? "CLUB_NOT_APPROVED" : "SUBSCRIPTION_INACTIVE", `${entityId} ${label} code`);
     }
-    equal(db.rpcCalls.filter((call) => call.name === "save_competition_registration"), [], `${entityId} nothing saved`);
+    equal(db.rpcCalls.filter((call) => call.name === "save_competition_registration_with_acceptance"), [], `${entityId} nothing saved`);
   }
 });
 

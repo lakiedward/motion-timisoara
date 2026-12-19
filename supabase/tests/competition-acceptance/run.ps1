@@ -26,10 +26,10 @@ try {
     }
     Invoke-TestDocker @('exec', $containerName, 'sh', '-c', 'sed -i "s/\r$//" /tmp/migrations/*.sql /tmp/replay.sh')
     Invoke-TestDocker @('exec', $containerName, 'sh', '/tmp/replay.sh', $database, $stop)
-    foreach ($file in @('setup.sql', 'contract.sql')) {
+    foreach ($file in @('setup.sql', 'contract.sql', 'account.sql')) {
         Invoke-TestDocker @('cp', (Join-Path $PSScriptRoot $file), "${containerName}:/tmp/$(Split-Path $file -Leaf)")
     }
-    foreach ($file in @('setup.sql', 'contract.sql')) {
+    foreach ($file in @('setup.sql', 'contract.sql', 'account.sql')) {
         Invoke-TestDocker @('exec', $containerName, 'psql', '-X', '-q', '-U', 'supabase_admin', '-d', $database, '-v', 'ON_ERROR_STOP=1', '-f', "/tmp/$file")
     }
     Write-Output 'Competition registrations keep the proof of the accepted terms'
