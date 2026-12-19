@@ -84,12 +84,14 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
   const {
     data: tabara,
     isFetchedAfterMount: tabaraCitita,
+    isPaused: faraInternet,
     isError: eroareTabara,
     refetch: reincarcaTabara,
   } = useQuery({
     queryKey: ['tabara-de-editat', id],
     queryFn: () => getTabaraDeEditat(id as string),
     enabled: eEditare,
+    refetchOnMount: 'always',
   })
   const lock = useOfferLock('camp', id, tabaraAreInscrieri)
   const { data: categorii, isSuccess: categoriiGata } = useQuery({
@@ -343,7 +345,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
 
   const backLink = <BackLink to={baza}>Înapoi la tabere</BackLink>
 
-  if (eEditare && eroareTabara) {
+  if (eEditare && (eroareTabara || (faraInternet && !tabaraCitita))) {
     return (
       <div className="mx-auto max-w-2xl">
         {backLink}

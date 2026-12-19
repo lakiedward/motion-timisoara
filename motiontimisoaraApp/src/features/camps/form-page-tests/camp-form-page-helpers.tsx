@@ -52,8 +52,10 @@ export const BAZIN = 'b6d97609-d740-44aa-b930-fb222ffadb13'
 export const CABANA = '1f0f4d5e-7c3a-4b1e-9a2f-0c6e8d7b5a41'
 export const PORTALE: CampPortalBaza[] = ['/club/camps', '/coach/camps', '/admin/camps']
 
-export function renderForm(ruta = '/club/camps/new') {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+export function renderForm(
+  ruta = '/club/camps/new',
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[ruta]}>

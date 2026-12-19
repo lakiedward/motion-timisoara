@@ -89,6 +89,10 @@ export default function CampAgePricesSection({
     }
   }
 
+  const currencyNote = lock.failed
+    ? undefined
+    : (lock.currencyNote ?? (lock.locked ? 'Verificăm dacă tabăra are înscrieri…' : undefined))
+
   return (
     <section className="space-y-5" aria-labelledby="pas-costuri">
       <h2 id="pas-costuri" className="font-display text-lg font-bold">
@@ -101,9 +105,10 @@ export default function CampAgePricesSection({
           currencyField={register('currency')}
           setValue={setValue}
           disabled={lock.locked}
+          describedBy={currencyNote && 'moneda-blocata'}
           savedRate={lock.locked ? (savedRate ?? null) : undefined}
         />
-        <OfferLockNote id="moneda-blocata" text={lock.failed ? undefined : lock.currencyNote} />
+        <OfferLockNote id="moneda-blocata" text={currencyNote} />
         <OfferLockAlert lock={lock} effect="Moneda rămâne blocată." />
       </FormSection>
 
