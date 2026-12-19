@@ -466,6 +466,9 @@ Deno.test("names of people stay on the server, catalog wording passes", () => {
     "Ana a lipsit azi, cum marchez?",
     "CNP 5010101123456",
     "Sună-mă la 0722 123 456",
+    "Ce scriu pentru tariful Mariei?",
+    "Ce tarif pun pentru andreea?",
+    "Ce monedă aleg pentru andreea?",
   ]) {
     assert(isSensitiveQuestion(text), text);
   }
@@ -480,6 +483,12 @@ Deno.test("names of people stay on the server, catalog wording passes", () => {
     "Cum fac factura pe firma?",
     "Buna, cum adaug un curs?",
     "Se poate plati cu cardul?",
+    "Ce scriu pentru tariful cursului?",
+    "Cum pun reducere pe tariful cursului?",
+    "Ce fac pentru tarif?",
+    "Unde scriu pentru tarife?",
+    "Ce scriu pentru moneda cursului?",
+    "Ce aleg pentru monedă?",
   ]) {
     assert(!isSensitiveQuestion(text), text);
   }

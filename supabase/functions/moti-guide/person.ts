@@ -28,7 +28,7 @@ lista link cod poza fotografie imagine document fisier factura bani lei ron euro
 card cash numerar abonament copil copii parinte parinti elev elevi sportiv sportivi
 antrenor antrenori club cluburi curs cursuri grupa grupe tabara tabere concurs concursuri
 activitate activitati locatie locatii sala bazin piscina teren prezenta absenta anunt mesaj
-program orar sedinta sedinte inscris inscrisi participant problema eroare greseala
+program orar sedinta sedinte inscris inscrisi participant moneda monede problema eroare greseala
 firma companie societate srl pfa cui nume persoana fizica juridica
 `.split(/\s+/).filter(Boolean);
 
@@ -116,7 +116,7 @@ export function mentionsPerson(text: string, vocab: Vocabulary): boolean {
     if (
       (PERSON_MARKERS.has(word) || (aboutPrice && RELATIVES.has(word))) &&
       next && next.length >= 3 &&
-      !known(next, vocab)
+      !known(next, vocab) && !PRICE_WORDS.has(next)
     ) {
       return true;
     }
