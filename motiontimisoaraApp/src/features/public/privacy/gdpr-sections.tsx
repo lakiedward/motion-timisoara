@@ -75,7 +75,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
         </li>
         <li>
           <strong>Plăți:</strong> suma, metoda, starea plății și datele de facturare (nume, email,
-          adresă). Datele cardului ajung doar la Stripe, nu la noi.
+          adresă). La plata cu cardul păstrăm marca și ultimele patru cifre ale cardului, ca să
+          recunoaștem plata. Nu păstrăm numărul complet, data expirării sau codul CVC.
         </li>
         <li>
           <strong>Cluburi și antrenori:</strong> profilul public, datele firmei, contul bancar
@@ -84,13 +85,15 @@ export const GDPR_SECTIONS: LegalSection[] = [
         <li>
           <strong>Facturare pentru cluburi și antrenori:</strong> numele sau denumirea, CUI dacă ai
           firmă sau PFA, adresa de facturare, planul ales, perioadele și starea plății, facturile
-          emise și versiunea termenilor acceptată. Datele cardului ajung doar la Stripe.
+          emise și versiunea termenilor acceptată. La plata cu cardul păstrăm marca și ultimele
+          patru cifre ale cardului. Nu păstrăm numărul complet, data expirării sau codul CVC.
         </li>
         <li>
           <strong>Mesaje, recenzii și păreri:</strong> ce trimiți prin formularul de contact,
           anunțurile, notele sau comentariile lăsate antrenorilor și cursurilor, și părerile despre
-          tabere și cursuri (nota de la 1 la 5 și răspunsurile scrise). Părerile le vede doar
-          organizatorul și administratorii, nu sunt publice și nu conțin numele copilului.
+          tabere și cursuri (nota de la 1 la 5, răspunsurile scrise și, la tabere, dacă ai recomanda
+          tabăra). Părerile nu sunt publice. Te rugăm să nu scrii în ele numele copilului sau date
+          despre sănătate.
         </li>
         <li>
           <strong>Asistentul Moti (pentru antrenori și cluburi):</strong> întrebarea scrisă și
@@ -218,7 +221,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Stripe:</strong> plățile cu cardul, inclusiv plata clubului sau a antrenorului
-            către platformă. Datele cardului ajung doar la Stripe.
+            către platformă. Numărul complet al cardului ajunge doar la Stripe. Stripe păstrează
+            datele scrise în pagina lui de plată, de exemplu emailul, după regulile lui.
           </li>
           <li>
             <strong>Programul de facturare al operatorului și ANAF:</strong> primesc datele de pe
@@ -268,6 +272,13 @@ export const GDPR_SECTIONS: LegalSection[] = [
           siguranță. Nu vindem date și nu le folosim pentru reclame.
         </p>
         <p>
+          Părerile despre tabere și cursuri le văd, cu numele tău, organizatorul ofertei (clubul
+          sau, la ofertele fără club, antrenorul care le organizează) și administratorii platformei.
+          Antrenorul alocat unui curs de club și antrenorii acceptați în echipa taberei văd nota și
+          răspunsurile, fără numele tău. Din ce scrii, un antrenor își poate da totuși seama cine
+          ești.
+        </p>
+        <p>
           Unii furnizori pot prelucra date în afara Uniunii Europene, de exemplu în SUA. Printre ei
           sunt OpenAI, Resend și, dacă îi conectezi, furnizorul asistentului AI ales. Atunci
           transferul se face cu garanțiile cerute de GDPR: decizia de adecvare pentru cadrul UE–SUA
@@ -294,7 +305,33 @@ export const GDPR_SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Înscrieri și prezență:</strong> cât timp ai cont, ca să vezi istoricul și
-            ședințele rămase.
+            ședințele rămase. După ștergerea contului pot rămâne, fără numele tău sau al copilului,
+            înscrierile, prezența, sosirea și plecarea din tabără și rezultatele la concursuri. Din
+            data nașterii copilului rămâne doar anul. La concursuri rămâne și vârsta de la
+            înscriere, iar data nașterii adultului înscris se șterge. Le folosim ca evidență a
+            activității și ca să putem răspunde la o reclamație despre ședințe sau plăți. Nu au încă
+            un termen automat de ștergere. Poți cere oricând să le ștergem; îți spunem dacă legea
+            sau o reclamație deschisă ne obligă să păstrăm ceva.
+          </li>
+          <li>
+            <strong>Dovada că ai acceptat termenii și regulamentul ofertei:</strong> oferta,
+            înscrierile, metoda de plată, versiunea sau textul acceptat, data și ora. O păstrăm și
+            după ștergerea contului, legată printr-un cod intern, ca să putem dovedi ce s-a acceptat
+            dacă apare o reclamație. Nu are încă un termen automat de ștergere. Poți cere oricând să
+            o ștergem; îți spunem dacă legea sau o reclamație deschisă ne obligă să o păstrăm.
+          </li>
+          <li>
+            <strong>Mesajele din formularul de contact:</strong> numele, emailul, subiectul și
+            mesajul scrise de tine. Nu sunt legate de cont, deci rămân și după ștergerea lui. Nu au
+            încă un termen automat de ștergere; ne poți cere oricând să le ștergem.
+          </li>
+          <li>
+            <strong>Înregistrările tehnice ale marcării prezenței:</strong> 30 de zile, apoi se
+            șterg automat, la curățarea zilnică. Arată contul care a trimis marcarea, când, cu ce
+            rezultat și, dacă ai confirmat tu intrarea, câte ședințe au rămas. Conțin și un cod
+            tehnic, ca aceeași marcare să nu fie procesată de două ori. Nu conțin numele copilului.
+            Prezența în sine rămâne în istoricul înscrierii. Înregistrările tehnice pot rămâne până
+            la acest termen și după ce îți ștergi contul.
           </li>
           <li>
             <strong>Plăți și facturi:</strong> cât cere legislația contabilă și fiscală, chiar dacă
@@ -313,8 +350,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
             sau le ștergi. Antrenorii nu le văd în acest timp.
           </li>
           <li>
-            <strong>Părerile despre tabere și cursuri:</strong> cât timp ai cont. La ștergerea
-            contului se șterg.
+            <strong>Părerile despre tabere și cursuri:</strong> 24 de luni de la trimitere, apoi se
+            șterg automat, la curățarea zilnică. Invitațiile de a răspunde se șterg la 24 de luni
+            după ce s-au închis. Dacă îți ștergi contul mai devreme, se șterg atunci.
           </li>
           <li>
             <strong>Accesul asistenților AI la notificări.</strong> Pentru a verifica permisiunea,
@@ -330,12 +368,17 @@ export const GDPR_SECTIONS: LegalSection[] = [
             timp există contul, ca dovadă a modificărilor și pentru securitate.
           </li>
           <li>
+            <strong>Jurnalele de autentificare:</strong> cel mult 7 zile, pentru securitate. Pot
+            conține emailul, data și tipul acțiunii, de exemplu conectarea sau schimbarea parolei.
+            Se șterg automat la termen, și dacă ți-ai șters contul între timp.
+          </li>
+          <li>
             <strong>Linkurile de încărcare a pozelor:</strong> expiră după 30 de minute.
           </li>
         </ul>
         <p>
-          Copiile de siguranță ale furnizorilor se rotesc după termenele lor, așa că o ștergere
-          ajunge în ele cu întârziere.
+          Copiile de siguranță și celelalte jurnale tehnice ale furnizorilor au propriile termene de
+          păstrare, așa că datele șterse din cont dispar din ele mai târziu.
         </p>
       </>
     ),
