@@ -64,12 +64,12 @@ const SECTIONS: LegalSection[] = [
         <p>
           Contul șters nu mai poate fi folosit pentru a intra în aplicație. Evidențele păstrate
           rămân legate între ele printr-un cod intern, fără numele, emailul și telefonul din cont.
-          Facturile păstrează datele de facturare. Înscrierile, prezența, rezultatele și dovada
-          acceptării nu au încă un termen automat de ștergere: le păstrăm ca evidență și ca să putem
-          răspunde la o reclamație. Poți cere oricând ștergerea lor din pagina de contact; îți
-          spunem dacă legea sau o reclamație deschisă ne obligă să păstrăm ceva. Copiile de
-          siguranță ale furnizorilor se rotesc după termenele lor, așa că ștergerea ajunge în ele cu
-          întârziere.
+          Facturile păstrează datele de facturare. Înscrierile, prezența, rezultatele, dovada
+          acceptării și plățile cu cardul începute sau eșuate nu au încă un termen automat de
+          ștergere: le păstrăm ca evidență, ca să putem răspunde la o reclamație sau să restituim
+          banii. Poți cere oricând ștergerea lor din pagina de contact; îți spunem dacă legea, o
+          reclamație sau o restituire deschisă ne obligă să păstrăm ceva. Copiile de siguranță ale
+          furnizorilor se rotesc după termenele lor, așa că ștergerea ajunge în ele cu întârziere.
         </p>
       </>
     ),
