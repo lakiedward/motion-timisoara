@@ -5,6 +5,7 @@ import type { Child } from '@/api/account'
 import {
   CHILD_DELETION_ERROR,
   ChildDeletionChangedError,
+  ChildPaymentBusyError,
   deleteChildProfile,
   getChildDeletionPreview,
   type ChildDeletionPreview,
@@ -40,6 +41,10 @@ export function ChildDeleteDialog({ child, onClose }: { child: Child; onClose: (
       onClose()
     },
     onError: (error) => {
+      if (error instanceof ChildPaymentBusyError) {
+        toast.error(error.message)
+        return
+      }
       toast.error(error instanceof ChildDeletionChangedError ? error.message : CHILD_DELETION_ERROR)
       void qc.invalidateQueries({ queryKey: ['children'] })
       void preview.refetch()

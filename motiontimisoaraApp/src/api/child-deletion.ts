@@ -12,6 +12,14 @@ export const CHILD_DELETION_ERROR = 'Nu am putut șterge copilul.'
 
 export class ChildDeletionChangedError extends Error {}
 
+export class ChildPaymentBusyError extends Error {
+  constructor() {
+    super(
+      'O plată a copilului se actualizează chiar acum. Nu am șters nimic. Încearcă din nou în câteva secunde.',
+    )
+  }
+}
+
 function isPreview(value: unknown): value is {
   has_history: boolean
   card_payment_pending: boolean
@@ -45,6 +53,7 @@ export async function deleteChildProfile(
     p_expect_history: expectHistory,
   })
   if (error?.hint === 'child_history_changed') throw new ChildDeletionChangedError(error.message)
+  if (error?.hint === 'child_payment_busy') throw new ChildPaymentBusyError()
   if (error) throw error
   const mode = (data as { mode?: string } | null)?.mode
   if (mode !== 'deleted' && mode !== 'anonymized') throw new Error('invalid_child_deletion_result')

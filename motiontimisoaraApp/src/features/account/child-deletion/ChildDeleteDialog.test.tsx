@@ -156,6 +156,26 @@ test('history that appears meanwhile shows the correct text and asks again', asy
   expect(deletions()[1][1]).toMatchObject({ p_expect_history: true })
 })
 
+test('a payment being updated keeps the dialog ready for another try', async () => {
+  server(
+    [empty],
+    [{ code: '22023', hint: 'child_payment_busy', message: 'ocupat' }, { mode: 'deleted' }],
+  )
+  const dialog = await openDialog()
+  await waitFor(() => expect(confirm(dialog)).toBeEnabled())
+  await userEvent.click(confirm(dialog))
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(
+      'O plată a copilului se actualizează chiar acum. Nu am șters nimic. Încearcă din nou în câteva secunde.',
+    ),
+  )
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+  await waitFor(() => expect(confirm(dialog)).toBeEnabled())
+  await userEvent.click(confirm(dialog))
+  await waitFor(() => expect(deletions()).toHaveLength(2))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+})
+
 test('a refused deletion says so and keeps the child', async () => {
   server([empty], [{ code: '42501', message: 'denied' }])
   const dialog = await openDialog()
