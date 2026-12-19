@@ -286,7 +286,13 @@ export const GDPR_SECTIONS: LegalSection[] = [
         <ul className={listClass}>
           <li>
             <strong>Contul și profilurile copiilor:</strong> cât timp ai cont. Un profil de copil îl
-            poți șterge oricând din cont, iar contul întreg din Profilul meu, cu pașii de pe{' '}
+            poți șterge din cont dacă nu are plăți, plăți cu cardul începute, restituiri, prezență,
+            sosire la tabără sau rezultate la concursuri. Dacă are, scrie-ne din{' '}
+            <Link className={linkClass} to="/contact">
+              pagina de contact
+            </Link>{' '}
+            ca să îi ștergem datele personale; îți răspundem în cel mult o lună. Contul întreg îl
+            ștergi din Profilul meu, cu pașii de pe{' '}
             <Link className={linkClass} to="/stergere-cont">
               pagina de ștergere a contului
             </Link>
@@ -304,8 +310,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
             <strong>Fișierele temporare din anunțuri:</strong> se șterg automat la expirarea lor.
           </li>
           <li>
-            <strong>Datele de sănătate ale copilului:</strong> cât timp e valabil acordul tău. Le
-            ștergem imediat când îl retragi sau ștergi profilul copilului ori contul.
+            <strong>Datele de sănătate ale copilului:</strong> cât timp e valabil acordul tău. Îl
+            poți retrage oricând din profilul copilului, iar atunci le ștergem imediat. Le ștergem
+            și când se șterge profilul copilului sau contul.
           </li>
           <li>
             <strong>Datele de sănătate salvate înainte de 16 decembrie 2026:</strong> dacă nu ți-ai
