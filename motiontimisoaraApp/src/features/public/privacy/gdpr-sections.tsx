@@ -198,8 +198,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
           <li>
             Dacă un antrenor sau club își conectează un asistent AI, acesta poate vedea, pentru
             copiii înscriși la ofertele lui: numele, vârsta, prezența, ședințele rămase și, la
-            plățile cash, suma și starea plății. Nu vede datele de sănătate, contactele de urgență,
-            datele părinților sau pozele de profil ale copiilor.
+            plățile cash, suma și starea plății. La taberele cu avans, vede și datele despre anulare
+            și restituire descrise la „Cui transmitem datele”. Nu vede datele de sănătate,
+            contactele de urgență, datele părinților sau pozele de profil ale copiilor.
           </li>
         </ul>
       </>
@@ -257,9 +258,13 @@ export const GDPR_SECTIONS: LegalSection[] = [
             <strong>Asistentul AI ales de tine:</strong> dacă un antrenor sau club își conectează un
             asistent AI (de exemplu ChatGPT sau Claude), acel asistent primește datele contului de
             care are nevoie pentru ce îi ceri, inclusiv numele, vârsta și prezența copiilor înscriși
-            la ofertele acelui antrenor sau club. Furnizorul asistentului e ales de antrenor sau
-            club și prelucrează datele după contractul lui cu acesta. Accesul se poate opri oricând
-            din profilul de antrenor sau club, la „Asistenți conectați”.
+            la ofertele acelui antrenor sau club. La taberele cu avans, vede, pentru copiii și
+            adulții cu înscrierea anulată, dacă a anulat participantul sau organizatorul și când,
+            sumele plătite, restituite, de restituit, reținute sau în curs de stabilire și motivul
+            scris de organizator sau de administrator. Nu vede motivul scris de participant.
+            Furnizorul asistentului e ales de antrenor sau club și prelucrează datele după
+            contractul lui cu acesta. Accesul se poate opri oricând din profilul de antrenor sau
+            club, la „Asistenți conectați”.
             <p>
               {separateAccess} {inboxScope}
             </p>
