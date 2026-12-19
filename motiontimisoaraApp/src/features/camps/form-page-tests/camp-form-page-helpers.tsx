@@ -18,7 +18,7 @@ import {
 import { incarcaRegulamentFisier, stergeRegulamentFisier } from '@/api/camp-rules-file'
 import { getCursBnr } from '@/api/bnr-rate'
 import { getClubSelectableLocations } from '@/api/club'
-import { getSelectableLocations } from '@/api/coach'
+import { getSelectableLocations, tabaraAreInscrieri } from '@/api/coach'
 import { setPickerValue } from '@/test/pickers'
 import { imageFile } from '@/test/image-files'
 
@@ -142,6 +142,7 @@ export function configureCampFormMocks() {
     { id: CABANA, name: 'Cabana Muntele Mic', city: null },
   ])
   vi.mocked(getSelectableLocations).mockResolvedValue([])
+  vi.mocked(tabaraAreInscrieri).mockResolvedValue(false)
   vi.mocked(getCursBnr).mockResolvedValue({ date: '2026-09-19', eur_ron_millionths: 5073100 })
   vi.mocked(incarcaRegulamentFisier).mockResolvedValue({
     storagePath: 'id/uuid.pdf',
