@@ -262,3 +262,41 @@ BEGIN
     ASSERT public.test_seen(1, 4) = 'PARTICIPANT:3000:0:0:f' AND public.test_seen(1, 1) IS NULL, public.test_seen(1, 4);
 END $$;
 ROLLBACK;
+
+BEGIN;
+SET LOCAL session_replication_role = replica;
+UPDATE public.enrollments SET child_id = NULL, adult_profile_id = public.test_id(1)
+    WHERE id IN (public.test_id(205), public.test_id(206));
+SET LOCAL session_replication_role = origin;
+DO $$
+DECLARE i INT;
+BEGIN
+    SET LOCAL ROLE authenticated;
+    FOREACH i IN ARRAY ARRAY[1, 2, 5, 6] LOOP
+        PERFORM public.test_collect(i, 'DEPOSIT');
+        PERFORM public.test_cancel(i, 4, 'A renunțat Ana', 'PARTICIPANT');
+        ASSERT public.test_retain(i, 4, 3000, 'Cost pentru Ana');
+    END LOOP;
+    PERFORM public.test_cancel(1, 2, 'Vreme rea');
+    PERFORM public.test_cancel(5, 2, 'Vreme rea');
+    PERFORM public.test_collect(7, 'DEPOSIT');
+    PERFORM public.test_cancel(7, 4, 'Cazare închisă', 'ORGANIZER');
+    ASSERT public.test_history(1, 4) LIKE 'cancelled:ADMIN:A renunțat Ana:%retained:ADMIN:Cost pentru Ana:3000:%', public.test_history(1, 4);
+
+    PERFORM set_config('request.jwt.claim.sub', public.test_id(1)::TEXT, true);
+    ASSERT public.delete_my_account()->>'mode' = 'anonymized';
+    FOREACH i IN ARRAY ARRAY[1, 5] LOOP
+        ASSERT public.test_history(i, 4) LIKE 'cancelled:ADMIN:-:%' AND public.test_history(i, 4) LIKE '%retained:ADMIN:-:3000:%'
+            AND public.test_history(i, 4) LIKE '%Vreme rea%' AND public.test_history(i, 4) NOT LIKE '%Ana%', public.test_history(i, 4);
+        ASSERT public.test_kept(i, 4) = '0:3000:0', public.test_kept(i, 4);
+    END LOOP;
+    FOREACH i IN ARRAY ARRAY[2, 6] LOOP
+        ASSERT public.test_history(i, 4) LIKE 'cancelled:ADMIN:-:%', public.test_history(i, 4);
+        ASSERT public.test_kept(i, 4) = '0:0:3000:Cost pentru Ana', public.test_kept(i, 4);
+        PERFORM public.test_cancel(i, 3, 'Vreme rea');
+        ASSERT public.test_history(i, 4) LIKE '%retained:ADMIN:-:3000:%' AND public.test_history(i, 4) NOT LIKE '%Ana%', public.test_history(i, 4);
+        ASSERT public.test_kept(i, 4) = '0:3000:0', public.test_kept(i, 4);
+    END LOOP;
+    ASSERT public.test_history(7, 4) LIKE 'cancelled:ADMIN:Cazare închisă:%', public.test_history(7, 4);
+END $$;
+ROLLBACK;
