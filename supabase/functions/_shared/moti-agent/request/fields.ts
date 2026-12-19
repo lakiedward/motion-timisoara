@@ -21,7 +21,7 @@ const boundary = new RegExp(
 const units =
   /^\s+\d+(?:[.,:]\d+)?\s*(?:[-–—]\s*\d+\s*)?(?:de\s+)?(?:lei|ron|euro|loc|zile|nopti|ore|min|ani|copii|persoane|sedinte|saptamani)/;
 const nameBoundary = new RegExp(
-  `${boundary.source}|(?<!\\b(?:de|din|la|in|pe|si))\\s+(?=${venue}\\s+[a-z])`,
+  `${boundary.source}|(?<!\\b(?:de|din|la|in|pe|si|${venue}))\\s+(?=${venue}\\s+[a-z])`,
 );
 const bareBoundary = new RegExp(`${nameBoundary.source}|\\s+de\\s+${day}\\b`);
 const generic = new RegExp(
@@ -50,6 +50,9 @@ const seasons =
 const open =
   /^(?:de|o|il|ii|nu|inca|vedem|stabil\w*|aleg\w*|urmeaza|la|al|alta|alt|eu|voi|vreau|mai|n-am|tbd|acelasi|aceeasi)\b/;
 const owned = /\b(?:nostru|noastra|meu|mea|tau|ta|acela|aceea|asta|acesta)\b/;
+const outdoors = new RegExp(
+  `^(?:in|pe)\\s+(?:(?:padurea|valea|muntii|muntele|parc(?:ul|u)?|lacul|plaja|piata|strada|casa|poiana)\\b|(?!${venue}\\b))`,
+);
 const isVenue = new RegExp(`^(?:noua\\s+)?${venue}\\s+\\S`);
 
 export function readFields(message: string): Fields {
@@ -104,11 +107,51 @@ export function readFields(message: string): Fields {
   const vague = (span: Span) =>
     open.test(fold(shown(span))) || !small && !capital(span);
   function placeInside({ start, end }: Span) {
+    let guess: { at: number; sure: boolean } | undefined;
     for (const match of plain.slice(start, end).matchAll(link)) {
       const at = start + match.index;
       const found = place(at + match[0].length, false);
-      if (found && at > start) return { at, found };
+      if (!found || at <= start) continue;
+      const value = fold(shown(found));
+      const sure = (isVenue.test(value) || isTown(value)) &&
+        !outdoors.test(plain.slice(at));
+      if (sure) return { at, sure };
+      guess ??= { at, sure };
     }
+    return guess;
+  }
+  const direct = new RegExp(
+    `(?<![a-z¤§])(?<!\\b(?:din|de|de la|la|cu|pentru|lui|spre|a|al)\\s)${venue}\\s`,
+    "g",
+  );
+  function placesNow() {
+    const places: Span[] = [];
+    const add = (span?: Span) => {
+      if (
+        span && !places.some((p) => p.start < span.end && span.start < p.end)
+      ) places.push(span);
+    };
+    for (const match of plain.matchAll(link)) {
+      add(place(match.index + match[0].length, false));
+    }
+    for (const match of plain.matchAll(direct)) {
+      const span = place(match.index, false);
+      if (span && isVenue.test(fold(shown(span)))) add(span);
+    }
+    return places;
+  }
+  const statedAt = () =>
+    /(?<!\b(?:are|au|in|un|pe|nu)\s)\bloc(?:ul|atia|atie)?\s*(?::\s*|\s(?:e|este|sa\s+fie|va\s+fi|in)\s+|\s+)(?:(?:la|in|pe)\s+)?/
+      .exec(plain);
+  function elsewhere(span: Span) {
+    const before = plain, partial = unclear;
+    hide(span, "§");
+    const stated = statedAt();
+    const found = placesNow().length > 0 ||
+      !!stated && !!place(stated.index + stated[0].length, true);
+    plain = before;
+    unclear = partial;
+    return found;
   }
 
   let name: Span | undefined;
@@ -126,7 +169,12 @@ export function readFields(message: string): Fields {
   const label = labelled.exec(plain);
   if (!name && !doubtful && label) {
     name = until(label.index + label[0].length, /[.,;!?\n¤]/);
-    if (name && (placeInside(name) || vague(name))) {
+    const inside = name && placeInside(name);
+    if (
+      name &&
+      (inside && (inside.sure || outdoors.test(plain.slice(inside.at))) ||
+        vague(name))
+    ) {
       name = undefined;
       doubtful = true;
     }
@@ -140,7 +188,15 @@ export function readFields(message: string): Fields {
       const start = other.index + other[0].length;
       let span = until(start, cue ? nameBoundary : bareBoundary);
       const inside = span && placeInside(span);
-      if (span && inside) span = tidy(span.start, inside.at);
+      const second = span && inside && elsewhere(span);
+      const seasonal = span && inside &&
+        /^(?:iarna|vara|toamna|primavara|vacanta|weekend|craciun|paste)\s*$/
+          .test(fold(message.slice(span.start, inside.at)));
+      const torn = !!inside &&
+        (seasonal ? !second : inside.sure ? !!second : !second);
+      if (span && inside?.sure && !torn && !seasonal) {
+        span = tidy(span.start, inside.at);
+      }
       if (span) {
         const value = fold(shown(span));
         const next = plain.slice(span.end);
@@ -152,7 +208,7 @@ export function readFields(message: string): Fields {
           /^\s*(?:nu|fara|nici|sau|ori)\b/.test(next);
         const lead = crowd ? value.slice(0, crowd.index) : value;
         if (
-          cut || value.search(rejected) >= 0 || either.test(value) ||
+          torn || cut || value.search(rejected) >= 0 || either.test(value) ||
           new RegExp(`^${day}\\b`).test(value) ||
           generic.test(value) && (loose || value.startsWith("de ")) ||
           vague(span) ||
@@ -192,7 +248,7 @@ export function readFields(message: string): Fields {
           ) name = undefined;
           doubtful ||= !name;
         }
-        if (name || !fold(shown(span)).split(/\s/).some(isTown)) {
+        if (torn || name || !fold(shown(span)).split(/\s/).some(isTown)) {
           hide(span, "§");
         }
       }
@@ -203,30 +259,16 @@ export function readFields(message: string): Fields {
   if (either.test(plain)) return name && !doubtful ? { name } : {};
   plain = plain.replace(rejected, (clause) => "¤".repeat(clause.length));
 
-  const places: Span[] = [];
-  const add = (span?: Span) => {
-    if (span && !places.some((p) => p.start < span.end && span.start < p.end)) {
-      places.push(span);
-    }
-  };
-  const stated =
-    /(?<!\b(?:are|au|in|un|pe|nu)\s)\bloc(?:ul|atia|atie)?\s*(?::\s*|\s(?:e|este|sa\s+fie|va\s+fi|in)\s+|\s+)(?:(?:la|in|pe)\s+)?/
-      .exec(plain);
+  const opening = new RegExp(
+    `^([a-z]+(?:\\s+[a-z]+)*?\\s+(?:la|in|pe)\\s[^,.;:!?¤§]*),\\s*(?:un\\s+|o\\s+)?${offer}\\b`,
+  ).exec(plain);
+  if (opening && !name) hide({ start: 0, end: opening[1].length }, "§");
+  const stated = statedAt();
   const sure = stated &&
     !/^\w*\s*\d/.test(plain.slice(stated.index + stated[0].length)) &&
     place(stated.index + stated[0].length, true);
   if (sure) return { ...(name ? { name } : {}), location: sure };
-  for (const match of plain.matchAll(link)) {
-    add(place(match.index + match[0].length, false));
-  }
-  const direct = new RegExp(
-    `(?<![a-z¤§])(?<!\\b(?:din|de|de la|la|cu|pentru|lui|spre|a|al)\\s)${venue}\\s`,
-    "g",
-  );
-  for (const match of plain.matchAll(direct)) {
-    const span = place(match.index, false);
-    if (span && isVenue.test(fold(shown(span)))) add(span);
-  }
+  const places = placesNow();
   if (!places.length && !unclear) {
     for (const match of plain.matchAll(/[a-z]+(?:\s[a-z]+)?/g)) {
       for (const value of [match[0], ...match[0].split(" ")]) {
@@ -234,7 +276,7 @@ export function readFields(message: string): Fields {
         if (
           isTown(value) &&
           !/\b(?:de|din|de la|spre|dinspre)\s+$/.test(plain.slice(0, start))
-        ) add({ start, end: start + value.length });
+        ) places.push({ start, end: start + value.length });
       }
     }
   }

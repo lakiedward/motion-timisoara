@@ -117,6 +117,38 @@ Deno.test("a title is whole or stays empty", async () => {
   ) eq((await read(String(message)))?.name, name, message);
 });
 
+Deno.test("a title keeps its own la, in or pe", async () => {
+  for (
+    const title of [
+      "Fotbal pe Iarbă",
+      "Dansăm la Soare",
+      "Pești în Larg",
+      "Aventuri pe Roți",
+    ]
+  ) {
+    eq(await read(`Curs numit ${title}, marți la 17`), {
+      kind: "course",
+      weekday: 2,
+    });
+    eq(await read(`Curs numit ${title}, marți la 17, la Sala Olimpia`), {
+      kind: "course",
+      name: title,
+      location: "Sala Olimpia",
+      weekday: 2,
+    });
+  }
+  eq(await read("Curs numit Delfinii la Sala Olimpia, marți"), {
+    kind: "course",
+    name: "Delfinii",
+    location: "Sala Olimpia",
+    weekday: 2,
+  });
+  eq(
+    (await read("Curs numit Schi pe Valea Albă, marți"))?.name,
+    undefined,
+  );
+});
+
 Deno.test("labelled details after a description stay separate", async () => {
   eq(
     await read(
