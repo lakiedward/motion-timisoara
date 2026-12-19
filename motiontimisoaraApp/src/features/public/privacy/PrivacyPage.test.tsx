@@ -214,7 +214,7 @@ it('spune cine vede părerile, cât le păstrăm și ce rămâne din marcarea pr
     'Mesajele din formularul de contact: numele, emailul, subiectul și mesajul scrise de tine. Nu sunt legate de cont, deci rămân și după ștergerea lui.',
   )
   expect(kept).toHaveTextContent(
-    'Plăți cu cardul începute sau eșuate, din care nu s-a încasat nimic: dacă ștergi contul, oprim plata la Stripe și păstrăm înregistrarea ei și un cont golit, fără numele și emailul tău, ca să putem recunoaște și restitui banii dacă se încasează totuși. Nu au încă un termen automat de ștergere. Poți cere oricând să le ștergem; îți spunem dacă legea sau o restituire deschisă ne obligă să păstrăm ceva.',
+    'Plăți cu cardul începute sau eșuate, din care nu s-a încasat nimic: dacă ștergi contul, cerem oprirea plății la Stripe și păstrăm înregistrarea ei și un cont golit, fără numele și emailul tău, ca să putem recunoaște și restitui banii dacă se încasează totuși. Nu au încă un termen automat de ștergere. Poți cere oricând să le ștergem; îți spunem dacă legea sau o restituire deschisă ne obligă să păstrăm ceva.',
   )
   expect(kept).toHaveTextContent(
     'Jurnalele de autentificare: cel mult 7 zile, pentru securitate. Pot conține emailul, data și tipul acțiunii, de exemplu conectarea sau schimbarea parolei. Se șterg automat la termen, și dacă ți-ai șters contul între timp.',

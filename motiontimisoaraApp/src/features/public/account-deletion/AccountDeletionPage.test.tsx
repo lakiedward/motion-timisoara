@@ -34,7 +34,7 @@ test('pagina publică explică pașii, ce se șterge și ce rămâne', () => {
     'Jurnalele de autentificare, care pot conține emailul tău, cel mult 7 zile, pentru securitate',
   )
   expect(document.getElementById('ce-pastram')).toHaveTextContent(
-    'Înscrierile, prezența, rezultatele și dovada acceptării nu au încă un termen automat de ștergere',
+    'Înscrierile, prezența, rezultatele, dovada acceptării și plățile cu cardul începute sau eșuate nu au încă un termen automat de ștergere: le păstrăm ca evidență, ca să putem răspunde la o reclamație sau să restituim banii. Poți cere oricând ștergerea lor din pagina de contact; îți spunem dacă legea, o reclamație sau o restituire deschisă ne obligă să păstrăm ceva.',
   )
   expect(document.getElementById('ce-pastram')).toHaveTextContent(
     'până la 30 de zile de la marcare, apoi se șterg automat',

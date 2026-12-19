@@ -339,10 +339,10 @@ export const GDPR_SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Plăți cu cardul începute sau eșuate, din care nu s-a încasat nimic:</strong>{' '}
-            dacă ștergi contul, oprim plata la Stripe și păstrăm înregistrarea ei și un cont golit,
-            fără numele și emailul tău, ca să putem recunoaște și restitui banii dacă se încasează
-            totuși. Nu au încă un termen automat de ștergere. Poți cere oricând să le ștergem; îți
-            spunem dacă legea sau o restituire deschisă ne obligă să păstrăm ceva.
+            dacă ștergi contul, cerem oprirea plății la Stripe și păstrăm înregistrarea ei și un
+            cont golit, fără numele și emailul tău, ca să putem recunoaște și restitui banii dacă se
+            încasează totuși. Nu au încă un termen automat de ștergere. Poți cere oricând să le
+            ștergem; îți spunem dacă legea sau o restituire deschisă ne obligă să păstrăm ceva.
           </li>
           <li>
             <strong>Fișierele temporare din anunțuri:</strong> se șterg automat la expirarea lor.
