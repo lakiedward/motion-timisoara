@@ -26,7 +26,7 @@ try {
     }
     Invoke-TestDocker @('exec', $containerName, 'sh', '-c', 'sed -i "s/\r$//" /tmp/migrations/*.sql /tmp/replay.sh')
     Invoke-TestDocker @('exec', $containerName, 'sh', '/tmp/replay.sh', $database, $stop)
-    foreach ($file in @('../account-deletion-card/setup.sql', '../../releases/unpaid-account-erasure/erase.sql', 'erasure.sh')) {
+    foreach ($file in @('../account-deletion-card/setup.sql', '../../releases/unpaid-account-erasure/erase.sql', '../../releases/unpaid-account-erasure/search.sql', 'erasure.sh')) {
         Invoke-TestDocker @('cp', (Join-Path $PSScriptRoot $file), "${containerName}:/tmp/$(Split-Path $file -Leaf)")
     }
     Invoke-TestDocker @('exec', $containerName, 'sed', '-i', 's/\r$//', '/tmp/erasure.sh')
