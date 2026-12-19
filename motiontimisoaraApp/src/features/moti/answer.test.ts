@@ -297,11 +297,10 @@ describe.each([coach, club])('Notification words in other questions for $role', 
       'Cum opresc notificările primite de părinți?',
       'Cum alertez antrenorii?',
       'Cum fac o notificare?',
-      'Cum elimin asistentul din echipa clubului?',
-      'Cum scot asistentul de antrenor de la curs?',
       'Cum trimit o notificare unui asistent?',
       'Cum las asistentul să trimită notificări părinților?',
       'Cum conectez un asistent AI?',
+      'Cum șterg o notificare trimisă părinților?',
     ])('%s goes to the server and suggests no guide without it', async (question) => {
       const ask = off()
       const answer = await answerWith(question, on(platform), ask)

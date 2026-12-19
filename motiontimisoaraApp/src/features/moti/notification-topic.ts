@@ -1,4 +1,5 @@
 import type { MotiGuide } from '../../../../supabase/functions/_shared/moti/catalog'
+import { normalize } from './match'
 
 type Route =
   | { open: 'announcement-new' | 'notifications' | 'browser-alerts' }
@@ -28,14 +29,6 @@ const READING =
 const RECEIVING = /\b(primesc|primit|primi|primeasca|vin|ajung)\b/
 const AS_READ = /\bca (si )?(ne)?citit[ae]\b/
 const HEALTH_ALERT = /\balert\w* (medical\w*|de (alergi|sanatat|boal)\w*)\b/
-const ANOTHER_TASK = /\b(prezent\w*|absent\w*|plat[ai]\w*|incas\w*|cash|numerar|inscri\w*)\b/
-const SOURCE = /\b(direct )?din(tr o)? notificar(e|ea|i)\b/g
-
-export function withoutNotificationSource(q: string): string {
-  const rest = q.replace(SOURCE, ' ').replace(/\s+/g, ' ').trim()
-  return rest !== q && ANOTHER_TASK.test(rest) ? rest : q
-}
-
 export function routeNotification(question: string): Route {
   const q = question.replace(/\bde la\b/g, 'dela')
   const noun = NOUN.test(q)
@@ -43,6 +36,13 @@ export function routeNotification(question: string): Route {
   const notify = /\b(alert|notific)\w*\b/.test(q) && NOTIFY.test(q.replace(/\bun anunt\b/g, ' '))
   if ((!noun && !notify) || /\b(sms|whatsapp|telegram|messenger|email)\b/.test(q)) return 'local'
 
+  if (
+    /\btrimis[ae]?\b|\b(sterg|anulez|retrag|modific|corectez|editez) (o )?(notificare|notificarea|alerta)\b/.test(
+      q,
+    ) &&
+    TO_PEOPLE.test(q)
+  )
+    return 'server'
   const sends = SEND.test(q)
   const about = SETTINGS.test(q) || READING.test(q) || RECEIVING.test(q)
   if (!STAFF.test(q) && !/\bautomat\w*\b/.test(q)) {
@@ -79,12 +79,12 @@ export function routeAssistant(question: string): AssistantRoute {
     /\basistent\w* (de antrenor|antrenor|(din|dela|al|pentru) (o |un )?(tab[ae]r|curs|grup)\w*)|\bantrenor\w* asistent\w*/.test(
       q,
     )
-  if (team && !ai && !inbox) return 'server'
+  if (team && !ai && !inbox) return 'local'
   const leaves = /\b(deconect\w*|(elimin\w*|sterg\w*|scot) (un |acest )?asistent\w*)\b/.test(q)
   const revokesAccount =
     /\b(retrag\w*|revoc\w*|opresc)\b/.test(q) &&
     /\bacces(ul)?\b/.test(q) &&
-    /\bla cont(ul)?\b/.test(q)
+    /\b(la|din) cont(ul)?\b/.test(q)
   if ((leaves || revokesAccount) && !/\b(fara|nu|notificar\w*|alert[ae]\w*)\b/.test(q))
     return 'assistant-disconnect'
   if (/\b(prezent\w*|absent\w*|sms|whatsapp)\b/.test(q)) return 'local'
@@ -104,12 +104,10 @@ export function routeAssistant(question: string): AssistantRoute {
   return inbox || /\b(conectez|conectam|conecta|conectarea)\b/.test(q) ? 'server' : 'local'
 }
 
-export function guidesOnSubject(q: string, guides: readonly MotiGuide[]): MotiGuide[] {
-  const notification = NOUN.test(q)
-  const assistant = /\b(asistent\w*|mcp)\b/.test(q)
-  return guides.filter(({ id }) => {
-    if (/\.(notifications|browser-alerts)$/.test(id)) return notification
-    if (/\.assistant-/.test(id)) return assistant
-    return true
-  })
+export function guidesOnSubject(text: string, guides: readonly MotiGuide[]): MotiGuide[] {
+  const notification = NOUN.test(normalize(text))
+  return guides.filter(
+    ({ id }) =>
+      !/\.assistant-/.test(id) && (notification || !/\.(notifications|browser-alerts)$/.test(id)),
+  )
 }

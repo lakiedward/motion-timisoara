@@ -1,11 +1,7 @@
 import type { MotiGuide } from '../../../../supabase/functions/_shared/moti/catalog'
 import type { MotiAnswer } from './answer'
 import { normalize } from './match'
-import {
-  routeAssistant,
-  routeNotification,
-  withoutNotificationSource,
-} from './notification-topic'
+import { routeAssistant, routeNotification } from './notification-topic'
 
 function notice(text: string): MotiAnswer {
   return { kind: 'notice', text }
@@ -46,9 +42,9 @@ export function coachInviteShare(
 export function resolveTopic(
   text: string,
   guides: readonly MotiGuide[],
+  notifications = true,
 ): MotiAnswer | 'server' | undefined {
-  const asked = normalize(text)
-  const q = withoutNotificationSource(asked)
+  const q = normalize(text)
   const find = (key: string) => guides.find((g) => g.id.endsWith('.' + key))
   function open(key: string): MotiAnswer {
     const guide = find(key)
@@ -77,16 +73,17 @@ export function resolveTopic(
   ) {
     return notice('Motion nu oferă apeluri video în aplicație.')
   }
-  if (q !== asked && /\bprezent\w*\b/.test(q)) return open('attendance-mark')
-  const assistant = routeAssistant(q)
-  if (assistant === 'server') return 'server'
-  if (assistant !== 'local') return find(assistant) ? open(assistant) : 'server'
-  const notification = routeNotification(q)
-  if (notification === 'server') return 'server'
-  if (notification === 'payment-read' && find('notifications'))
-    return clarify('cash-confirm', 'notifications')
-  if (typeof notification === 'object')
-    return find(notification.open) ? open(notification.open) : 'server'
+  if (notifications) {
+    const assistant = routeAssistant(q)
+    if (assistant === 'server') return 'server'
+    if (assistant !== 'local') return find(assistant) ? open(assistant) : 'server'
+    const notification = routeNotification(q)
+    if (notification === 'server') return 'server'
+    if (notification === 'payment-read' && find('notifications'))
+      return clarify('cash-confirm', 'notifications')
+    if (typeof notification === 'object')
+      return find(notification.open) ? open(notification.open) : 'server'
+  }
   if (/\b(factur\w*|document\w* fiscal\w*)\b/.test(q)) {
     const family =
       /\b(famil\w*|parint\w*|copi[il]\w*|curs\w*|grup\w*|sedint\w*|lecti\w*|client\w*|participant\w*|tabar\w*)\b/.test(
