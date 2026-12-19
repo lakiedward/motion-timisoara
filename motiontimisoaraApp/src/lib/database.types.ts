@@ -4489,7 +4489,11 @@ enrollment_monthly_packages: {
       }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
       delete_child_profile: {
-        Args: { p_child_id: string; p_expect_history: boolean }
+        Args: {
+          p_child_id: string
+          p_expect_history: boolean
+          p_version?: string
+        }
         Returns: Json
       }
       delete_my_account: { Args: never; Returns: Json }
