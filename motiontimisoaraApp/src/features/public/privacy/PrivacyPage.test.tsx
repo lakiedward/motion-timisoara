@@ -166,7 +166,7 @@ describe('PrivacyPage v1.4', () => {
       'Cererea singură nu reactivează istoricul. Dacă reluăm istoricul la cererea ta, vor apărea doar notificări pentru evenimente noi.',
     )
     expect(document.getElementById('opozitie-notificari')).toHaveTextContent(
-      'Păstrăm acest identificator pentru a ne îndeplini obligația legală de a respecta opoziția ta (art. 6 alin. 1 lit. c și art. 21 din RGPD).',
+      'Păstrăm acest identificator pentru a ne îndeplini obligația legală de a respecta opoziția ta (art. 6 alin. 1 lit. c și art. 21 din GDPR).',
     )
     expect(document.getElementById('centru-notificari')).toHaveTextContent(
       '30 de zile de la creare',

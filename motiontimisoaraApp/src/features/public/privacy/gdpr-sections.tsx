@@ -109,8 +109,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
         </li>
         <li>
           <strong>Date tehnice:</strong> adresa IP la vizitarea site-ului, identificatorul
-          telefonului pentru notificări, datele de notificare și livrare descrise mai jos, jurnalele
-          de securitate și jurnalul acțiunilor administratorilor (cine a schimbat ce și când, fără
+          telefonului pentru notificări, datele de notificare descrise mai jos, jurnalele de
+          securitate și jurnalul acțiunilor administratorilor (cine a schimbat ce și când, fără
           valorile schimbate; la rambursări, și suma și tipul rambursării, fără motivul ei).
         </li>
       </ul>
@@ -458,7 +458,7 @@ export const GDPR_SECTIONS: LegalSection[] = [
         <p>
           Avem un interes legitim să te ajutăm să regăsești schimbările relevante pe durata unui
           ciclu lunar de activitate și să deosebești actualizările noi de cele deja citite (art. 6
-          alin. 1 lit. f din RGPD). Folosim centrul pentru informații de serviciu, fără publicitate.
+          alin. 1 lit. f din GDPR). Folosim centrul pentru informații de serviciu, fără publicitate.
         </p>
         <p>
           Fiecare notificare dispare din centru la 30 de zile de la creare, indiferent când o
@@ -494,7 +494,7 @@ export const GDPR_SECTIONS: LegalSection[] = [
           Păstrăm pe această listă doar identificatorul profilului, până la ștergerea contului sau
           până când punem în aplicare o cerere expresă de reluare, dacă aceasta intervine mai
           devreme. Păstrăm acest identificator pentru a ne îndeplini obligația legală de a respecta
-          opoziția ta (art. 6 alin. 1 lit. c și art. 21 din RGPD). Cererea singură nu reactivează
+          opoziția ta (art. 6 alin. 1 lit. c și art. 21 din GDPR). Cererea singură nu reactivează
           istoricul. Dacă reluăm istoricul la cererea ta, vor apărea doar notificări pentru
           evenimente noi.
         </p>
