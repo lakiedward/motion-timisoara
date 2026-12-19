@@ -135,6 +135,8 @@ on:
       - 'supabase/tests/account-deletion-card/**'
       - 'supabase/releases/unpaid-account-erasure/**'
       - 'supabase/tests/unpaid-account-erasure/**'
+      - 'supabase/releases/reason-correction/**'
+      - 'supabase/tests/reason-correction/**'
       - 'supabase/migrations/00107_subscriptions.sql'
       - 'supabase/tests/*subscriptions*'
       - 'supabase/migrations/00116_subscription_access_rules.sql'
@@ -386,6 +388,9 @@ jobs:
       - name: Verify erasing unpaid payments on request
         shell: pwsh
         run: ./supabase/tests/unpaid-account-erasure/run.ps1
+      - name: Verify names found and corrected in refund reasons
+        shell: pwsh
+        run: ./supabase/tests/reason-correction/run.ps1
       - name: Verify Stripe closing for deleted accounts
         run: deno test --no-lock --node-modules-dir=none supabase/functions/release-deleted-payments/
       - name: Type-check Stripe closing function
