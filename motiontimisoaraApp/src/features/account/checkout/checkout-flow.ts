@@ -44,11 +44,19 @@ export function quoteIsPriced(
   )
 }
 
-export function advanceHint(step: string, participantCount: number, accepted: boolean) {
+export function advanceHint(
+  step: string,
+  participantCount: number,
+  accepted: boolean,
+  termsAccepted = true,
+) {
   if (step === 'Copii' || step === 'Participanți') {
     return participantCount === 0 ? 'Alege cel puțin un participant ca să continui.' : null
   }
-  if (step === 'Detalii') return accepted ? null : 'Bifează confirmarea sumei ca să continui.'
+  if (step === 'Detalii') {
+    if (!accepted) return 'Bifează confirmarea sumei ca să continui.'
+    return termsAccepted ? null : 'Bifează condițiile avansului ca să continui.'
+  }
   if (step === 'Facturare') return 'Completează toate datele de facturare ca să continui.'
   return null
 }
@@ -119,4 +127,13 @@ export function campPaymentPlan(
     )
   })
   return { installments, mixed, validDeposits }
+}
+
+export function stepCopy(step: string, installments: boolean) {
+  return installments && step === 'Plată'
+    ? {
+        title: 'Plată cash în două tranșe',
+        text: 'Finalizează înscrierea fără debitarea cardului.',
+      }
+    : STEP_COPY[step]
 }

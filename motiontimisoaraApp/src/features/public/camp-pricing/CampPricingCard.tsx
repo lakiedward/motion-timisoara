@@ -1,3 +1,5 @@
+import { readTerms } from '@/features/camps/terms/deposit-terms'
+import { DepositTermsPanel } from '@/features/camps/terms/DepositTermsPanel'
 import { fromCamp, depositLabel } from '@/features/camps/deposit'
 import { OfferExchangeNote } from '@/components/OfferExchangeNote'
 import { useQuery } from '@tanstack/react-query'
@@ -59,10 +61,13 @@ export default function CampPricingCard({
   return (
     <div className={cn('bg-card rounded-xl border p-6', className)}>
       {fromCamp(tabara).depositMode !== 'OFF' && (
-        <p className="mb-2 text-sm font-medium">
-          Avans {depositLabel(fromCamp(tabara), tabara.currency)} per participant plătitor. Doar
-          cash, în două tranșe.
-        </p>
+        <div className="mb-2">
+          <p className="mb-2 text-sm font-medium">
+            Avans {depositLabel(fromCamp(tabara), tabara.currency)} per participant plătitor. Doar
+            cash, în două tranșe.
+          </p>
+          <DepositTermsPanel compact terms={readTerms(tabara).depositTerms} />
+        </div>
       )}
       {byAge && (
         <div>
@@ -229,6 +234,10 @@ export default function CampPricingCard({
       <div
         className={cn(
           'flex flex-col gap-4',
+          canEnroll &&
+            parentAccount &&
+            fromCamp(tabara).depositMode !== 'OFF' &&
+            'max-sm:sticky max-sm:bottom-0 max-sm:bg-card max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]',
           (byAge || categorii.length > 0 || adultPrice) && 'border-border mt-4 border-t pt-4',
         )}
       >

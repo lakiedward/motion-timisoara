@@ -938,9 +938,32 @@ Deno.test("camp deposits bind the quote, exclude free seats and reject card crea
     [false, 12814, 0, 12814]);
   const { versions } = await quote(context);
   equal((await context.create(undefined, versions)).status, 409);
+  camp.deposit_terms_version = "v2";
+  const terms = await (await context.validate()).json();
+  equal([terms.results[0].depositTermsVersion, terms.adult.depositTermsVersion], ["v2", "v2"]);
+  equal((await context.create(undefined, versions, { paymentMethod: "CASH" })).status, 409);
   camp.deposit_value = 30;
   equal((await context.create(undefined, versions, { paymentMethod: "CASH" })).status, 409);
   equal(context.db.attempts.length, 0);
   const updated = await quote(context);
-  equal((await context.create(undefined, updated.versions, { paymentMethod: "CASH" })).status, 200);
+  const submit = (acceptance?: Row) => context.create(undefined, updated.versions, { paymentMethod: "CASH", acceptance });
+  for (const acceptance of [undefined, { depositTermsVersion: "v2" }, { depositTermsAccepted: true },
+    { depositTermsAccepted: true, depositTermsVersion: "v1" }]) {
+    const response = await submit(acceptance);
+    equal([response.status, (await response.json()).code], [409, "DEPOSIT_TERMS_CHANGED"]);
+  }
+  equal(context.db.attempts.length, 0);
+  equal((await submit({ depositTermsAccepted: true, depositTermsVersion: "v2" })).status, 200);
+  equal((context.db.batchCalls[0].p_acceptance as Row).depositTermsVersion, "v2");
+});
+
+Deno.test("a camp without deposit conditions or without anything to pay needs no separate acceptance", async () => {
+  for (const [amount, version] of [[10002, null], [0, "v2"]] as const) {
+    const context = fixture();
+    Object.assign(context.db.tables.camps[0], { deposit_mode: "FIXED", deposit_value: 100, deposit_terms_version: version });
+    context.db.prices = { "child-a": amount, "child-b": amount };
+    const quoted = await quote(context, undefined);
+    equal((await context.create(undefined, quoted.versions, { paymentMethod: "CASH" })).status, 200);
+    equal("depositTermsVersion" in (context.db.batchCalls[0].p_acceptance as Row), false);
+  }
 });

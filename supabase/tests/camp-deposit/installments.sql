@@ -53,6 +53,82 @@ CREATE FUNCTION pg_temp.quote(adult boolean) RETURNS jsonb LANGUAGE sql AS $$
     'sourceUnitAmount',n,'sourceCurrency','RON','quantity',1,'eurRonRateMicros',null,
     'amount',n,'currency','RON','priceVersion',repeat('a',64))) FROM q
 $$;
+CREATE FUNCTION pg_temp.edit_terms(extra jsonb) RETURNS void LANGUAGE sql AS $$
+ SELECT pg_temp.save_offer(extra||jsonb_build_object('expected_deposit_terms_revision',
+  (SELECT deposit_terms_revision FROM camps WHERE id=pg_temp.u(21))))
+$$;
+SAVEPOINT conditions;
+SET LOCAL ROLE authenticated;
+DO $$ DECLARE empty_revision uuid; off_revision uuid; before_edit public.camps; draft jsonb; BEGIN
+ SELECT deposit_terms_revision INTO STRICT empty_revision FROM camps WHERE id=pg_temp.u(21);
+ PERFORM pg_temp.edit_terms('{"deposit_terms":{"refund":"Kept"}}');
+ PERFORM pg_temp.save_offer('{"deposit_mode":"OFF","deposit_value":0}');
+ SELECT * INTO STRICT before_edit FROM camps WHERE id=pg_temp.u(21);
+ off_revision:=before_edit.deposit_terms_revision;
+ ASSERT off_revision<>empty_revision AND before_edit.deposit_terms_version IS NULL AND before_edit.deposit_terms->>'refund'='Kept';
+ FOREACH draft IN ARRAY ARRAY[
+   '{}'::jsonb, '{"expected_deposit_terms_revision":null}'::jsonb,
+   jsonb_build_object('expected_deposit_terms_revision',empty_revision)
+ ] LOOP
+   BEGIN
+     PERFORM pg_temp.save_offer(draft||'{"deposit_terms":{},"title":"Lost","deposit_mode":"FIXED","deposit_value":500}'::jsonb,11000);
+     RAISE EXCEPTION 'missing or stale token accepted';
+   EXCEPTION WHEN SQLSTATE 'PT409' THEN ASSERT SQLERRM='CAMP_DEPOSIT_TERMS_CONFLICT'; END;
+ END LOOP;
+ ASSERT (SELECT c IS NOT DISTINCT FROM before_edit FROM camps c WHERE id=pg_temp.u(21));
+ BEGIN
+   UPDATE camps SET deposit_terms='{}' WHERE id=pg_temp.u(21);
+   RAISE EXCEPTION 'direct edit bypass';
+ EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+ PERFORM pg_temp.edit_terms('{"deposit_terms":{"refund":"New"}}');
+ BEGIN
+   PERFORM pg_temp.save_offer(jsonb_build_object('expected_deposit_terms_revision',off_revision,'deposit_terms','{"refund":"Lost"}'::jsonb));
+   RAISE EXCEPTION 'stale OFF edit';
+ EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
+ PERFORM pg_temp.save_offer('{"deposit_mode":"FIXED","deposit_value":3000}');
+ ASSERT EXISTS(SELECT FROM camps WHERE id=pg_temp.u(21) AND deposit_terms->>'refund'='New' AND deposit_terms_version IS NOT NULL);
+ PERFORM pg_temp.edit_terms('{"deposit_terms":{}}');
+ ASSERT EXISTS(SELECT FROM camps WHERE id=pg_temp.u(21) AND deposit_terms='{}' AND deposit_terms_revision<>empty_revision);
+ PERFORM public.save_camp_offer(pg_temp.u(22),jsonb_build_object('title','New','slug','new-camp','period_start',current_date+5,
+  'period_end',current_date+7,'allow_cash',true,'deposit_mode','FIXED','deposit_value',3000,
+  'deposit_terms',jsonb_build_object('refund','Created')),pg_temp.u(11),null,12000,'RON',null,'[]','single','[]','{"amount":15000}');
+ ASSERT EXISTS(SELECT FROM camps WHERE id=pg_temp.u(22) AND deposit_terms->>'refund'='Created');
+END $$;
+\echo 'Create, omitted, OFF, stale, empty and direct updates passed'
+
+SELECT pg_temp.edit_terms('{"deposit_terms":{"depositDue":"Prima zi","balanceDue":"La sosire","nonpayment":"Contact","refund":"Cerere","cancellation":"Cerere"}}');
+SELECT pg_temp.save_offer('{}');
+DO $$ BEGIN
+  ASSERT (SELECT length(deposit_terms_version)=64 AND deposit_terms->>'refund'='Cerere' FROM camps WHERE id=pg_temp.u(21));
+  BEGIN
+    PERFORM pg_temp.edit_terms('{"deposit_terms":{"unknown":true}}');
+    RAISE EXCEPTION 'invalid key';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+RESET ROLE;
+SET LOCAL ROLE service_role;
+DO $$ DECLARE version text; BEGIN
+ SELECT deposit_terms_version INTO version FROM camps WHERE id=pg_temp.u(21);
+ BEGIN
+  PERFORM public.save_enrollment_batch(pg_temp.u(1),'CAMP',pg_temp.u(21),'CASH',jsonb_build_array(pg_temp.quote(false)));
+  RAISE EXCEPTION 'accepted stale conditions';
+ EXCEPTION WHEN check_violation THEN ASSERT SQLERRM LIKE 'Avansul%'; END;
+ PERFORM public.save_enrollment_batch(pg_temp.u(1),'CAMP',pg_temp.u(21),'CASH',
+   jsonb_build_array(pg_temp.quote(false)||jsonb_build_object('depositTermsVersion',version)));
+END $$;
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.edit_terms('{"deposit_terms":{}}');
+RESET ROLE;
+DO $$ BEGIN
+ ASSERT EXISTS(SELECT FROM camps WHERE id=pg_temp.u(21) AND deposit_terms_version IS NULL);
+ ASSERT EXISTS(SELECT FROM payments WHERE deposit_terms->>'refund'='Cerere' AND length(deposit_terms_version)=64);
+ BEGIN
+  UPDATE payments SET deposit_terms='{}';
+  RAISE EXCEPTION 'snapshot mutable';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+ROLLBACK TO conditions;
 SET LOCAL ROLE service_role;
 DO $$ BEGIN
   BEGIN

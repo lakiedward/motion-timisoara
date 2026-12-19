@@ -39,6 +39,7 @@ export interface EnrollmentChildPrice {
 }
 
 export interface EnrollmentOffer {
+  deposit_terms_version?: string | null;
   deposit_mode?: string;
   deposit_value?: number;
   currency: string;

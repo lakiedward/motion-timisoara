@@ -1,3 +1,5 @@
+import { readTerms } from './terms/deposit-terms'
+import { useDepositTermsEdit } from './terms/useDepositTermsEdit'
 import {
   schema,
   GOL,
@@ -20,6 +22,7 @@ import { toast } from 'sonner'
 
 import {
   CampDeletedError,
+  CampDepositTermsConflictError,
   getCategoriile,
   getPretulAdult,
   getPreturilePeVarsta,
@@ -49,7 +52,7 @@ import { StatusView } from '@/components/ui/status-view'
 import { cn } from '@/lib/utils'
 import { useProprietarTabere } from './useProprietarTabere'
 import type { CampPortalBaza } from './camp-portal'
-import { depositFields, fromCamp } from './deposit'
+import { CAMP_DEPOSIT_LAUNCHED, depositFields, fromCamp } from './deposit'
 import CampAgePricesSection from './CampAgePricesSection'
 import CampFormDetailsStep from './CampFormDetailsStep'
 import CampFormReviewStep from './CampFormReviewStep'
@@ -91,6 +94,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
     queryFn: () => getTabaraDeEditat(id as string),
     enabled: eEditare,
   })
+  const depositTerms = useDepositTermsEdit(tabara)
   const { data: categorii, isSuccess: categoriiGata } = useQuery({
     queryKey: ['categoriile-taberei', id],
     queryFn: () => getCategoriile(id as string),
@@ -153,7 +157,8 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
         location_text: tabara.location_text ?? '',
         capacity: tabara.capacity?.toString() ?? '',
         allow_cash: tabara.allow_cash,
-        ...fromCamp(tabara),
+        ...fromCamp(CAMP_DEPOSIT_LAUNCHED ? tabara : {}),
+        depositTerms: readTerms(CAMP_DEPOSIT_LAUNCHED ? tabara : {}).depositTerms,
         description: tabara.description ?? '',
         rules: tabara.rules ?? '',
         necesar: readCampRequirements(tabara.camp_requirements).map((categorie) => ({
@@ -275,6 +280,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
           capacity: num(v.capacity),
           allow_cash: depositFields(v).deposit_mode !== 'OFF' || v.allow_cash,
           ...depositFields(v),
+          ...depositTerms.metadata(v),
           camp_requirements: campRequirementsForSave(v.necesar),
         },
         proprietar,
@@ -325,6 +331,10 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
         setNewCampId(crypto.randomUUID())
         toast.error('Salvarea anterioară a fost anulată. Apasă din nou pe „Salvează”.')
         return
+      }
+      if (e instanceof CampDepositTermsConflictError) {
+        await depositTerms.readConflict(id ?? newCampId)
+        setStep(1)
       }
       const mesaj = e instanceof Error ? e.message : ''
       toast.error(mesaj || 'Nu am putut salva tabăra.')
@@ -494,6 +504,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
             proprietar={proprietar}
             campId={id}
             gata={gata}
+            termsConflict={depositTerms.conflict}
           />
         )}
         {step === 2 && (
@@ -538,15 +549,18 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
             className="h-touch-target min-h-touch-target px-6"
             disabled={isSubmitting || faraCurs}
           >
-            {isSubmitting
-              ? 'Se salvează…'
-              : step < 2
-                ? 'Continuă'
-                : 'Salvează'}
+            {isSubmitting ? 'Se salvează…' : step < 2 ? 'Continuă' : 'Salvează'}
           </Button>
-          {id && tabara && <OfferDeleteAction table="camps" id={id} listPath={baza} disabled={isSubmitting} />}
+          {id && tabara && (
+            <OfferDeleteAction table="camps" id={id} listPath={baza} disabled={isSubmitting} />
+          )}
           {step === 2 && (
-            <Button type="button" variant="outline" disabled={isSubmitting} onClick={() => navigate(baza)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSubmitting}
+              onClick={() => navigate(baza)}
+            >
               Anulează
             </Button>
           )}

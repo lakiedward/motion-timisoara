@@ -807,6 +807,9 @@ export type Database = {
           coach_id: string | null
           currency: string
           deposit_mode: string
+          deposit_terms: Json
+          deposit_terms_revision: string
+          deposit_terms_version: string | null
           deposit_value: number
           description: string | null
           eur_ron_rate_micros: number | null
@@ -835,6 +838,9 @@ export type Database = {
           coach_id?: string | null
           currency?: string
           deposit_mode?: string
+          deposit_terms?: Json
+          deposit_terms_revision?: string
+          deposit_terms_version?: string | null
           deposit_value?: number
           description?: string | null
           eur_ron_rate_micros?: number | null
@@ -863,6 +869,9 @@ export type Database = {
           coach_id?: string | null
           currency?: string
           deposit_mode?: string
+          deposit_terms?: Json
+          deposit_terms_revision?: string
+          deposit_terms_version?: string | null
           deposit_value?: number
           description?: string | null
           eur_ron_rate_micros?: number | null
@@ -911,6 +920,7 @@ export type Database = {
         Row: {
           accepted_at: string
           client_terms_version: string | null
+          deposit_terms_version: string | null
           enrollment_ids: string[]
           entity_id: string
           id: string
@@ -929,6 +939,7 @@ export type Database = {
         Insert: {
           accepted_at?: string
           client_terms_version?: string | null
+          deposit_terms_version?: string | null
           enrollment_ids: string[]
           entity_id: string
           id?: string
@@ -947,6 +958,7 @@ export type Database = {
         Update: {
           accepted_at?: string
           client_terms_version?: string | null
+          deposit_terms_version?: string | null
           enrollment_ids?: string[]
           entity_id?: string
           id?: string
@@ -3420,6 +3432,8 @@ enrollment_monthly_packages: {
           currency: string
           deposit_amount: number
           deposit_paid_at: string | null
+          deposit_terms: Json | null
+          deposit_terms_version: string | null
           enrollment_id: string
           gateway_txn_id: string | null
           id: string
@@ -3452,6 +3466,8 @@ enrollment_monthly_packages: {
           currency?: string
           deposit_amount?: number
           deposit_paid_at?: string | null
+          deposit_terms?: Json | null
+          deposit_terms_version?: string | null
           enrollment_id: string
           gateway_txn_id?: string | null
           id?: string
@@ -3484,6 +3500,8 @@ enrollment_monthly_packages: {
           currency?: string
           deposit_amount?: number
           deposit_paid_at?: string | null
+          deposit_terms?: Json | null
+          deposit_terms_version?: string | null
           enrollment_id?: string
           gateway_txn_id?: string | null
           id?: string

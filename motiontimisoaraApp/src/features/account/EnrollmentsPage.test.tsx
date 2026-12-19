@@ -441,3 +441,43 @@ test('an active course offers more sessions, a cash request can be changed and a
     '/account/checkout?kind=COURSE&id=course-9&renew=enr-cash',
   )
 })
+
+test('înscrierea arată condițiile acceptate atunci, nu pe cele de acum', async () => {
+  const deposit = (id: string, status: 'ACTIVE' | 'CANCELLED') =>
+    row({
+      id,
+      kind: 'CAMP',
+      status,
+      child: { id: 'c1', name: 'Ana' },
+      offerTitle: 'Tabără ' + id,
+      payments: [
+        {
+          id: 'p-' + id,
+          created_at: '2026-11-01T10:00:00Z',
+          amount: 120000,
+          currency: 'RON',
+          status: 'PENDING',
+          method: 'CASH',
+          paid_at: null,
+          pricing_snapshot: null,
+          deposit_amount: 30000,
+          deposit_paid_at: null,
+          deposit_terms: { cancellation: 'Se rețin 20 lei.', refund: 'În 5 zile.' },
+          deposit_terms_version: 'v1',
+        },
+      ],
+    })
+  load.mockResolvedValue([deposit('unu', 'ACTIVE'), deposit('doi', 'CANCELLED')])
+  renderPage()
+
+  const card = await screen.findByRole('article', { name: 'Tabără unu' })
+  expect(within(card).getByText('Se rețin 20 lei.')).not.toBeVisible()
+  await userEvent.click(within(card).getByText('Condițiile acceptate la înscriere'))
+  expect(within(card).getByText('Se rețin 20 lei.')).toBeVisible()
+  expect(within(card).getByText('În 5 zile.')).toBeVisible()
+  expect(within(card).getByText(/Dacă organizatorul anulează tabăra/)).toBeVisible()
+  const cancelled = screen.getByRole('article', { name: 'Tabără doi' })
+  expect(
+    within(cancelled).queryByText(/Dacă organizatorul anulează tabăra/),
+  ).not.toBeInTheDocument()
+})

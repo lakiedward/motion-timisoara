@@ -50,6 +50,7 @@ test('după o schimbare de preț, termeni sau regulament se cere din nou confirm
   expect(acceptanceResetCode('PRICE_CHANGED')).toBe(true)
   expect(acceptanceResetCode('RULES_CHANGED')).toBe(true)
   expect(acceptanceResetCode('TERMS_CHANGED')).toBe(true)
+  expect(acceptanceResetCode('DEPOSIT_TERMS_CHANGED')).toBe(true)
   expect(acceptanceResetCode('FORBIDDEN')).toBe(false)
   expect(acceptanceResetCode(undefined)).toBe(false)
 })

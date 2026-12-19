@@ -77,15 +77,30 @@ test('camp deposit uses accepted amounts per participant and never starts a card
     cardAvailable: true,
     capacity: { available: 10 },
     results: [
-      { ...quote, childId: 'a', amount: 15000, depositAmount: 3750 },
+      { ...quote, depositTermsVersion: 'v1', childId: 'a', amount: 15000, depositAmount: 3750 },
       { ...quote, childId: 'b', amount: 0, depositAmount: 0 },
     ],
-    adult: { ...quote, adultProfileId: 'p', name: 'Maria', amount: 20000, depositAmount: 5000 },
+    adult: {
+      ...quote,
+      adultProfileId: 'p',
+      name: 'Maria',
+      amount: 20000,
+      depositTermsVersion: 'v1',
+      depositAmount: 5000,
+    },
   })
-  renderWizard({ depositRequired: true })
+  renderWizard({
+    depositRequired: true,
+    depositTermsVersion: 'v1',
+    depositTerms: { depositDue: 'Prima zi a taberei' },
+  })
   for (const name of [/Ana/, /Bebe/, /Maria/])
     await user.click(await screen.findByRole('checkbox', { name }))
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
+  await user.click(screen.getByText('Termene și neplată'))
+  expect(screen.getByText(/primești înapoi tot ce ai plătit, inclusiv avansul/)).toBeVisible()
+  expect(screen.getByText(/varianta mai favorabilă pentru tine/)).toBeVisible()
+  expect(screen.getByText('Prima zi a taberei')).toBeVisible()
   expect(screen.getByText('Avans 87,50 lei')).toBeVisible()
   const next = screen.getByRole('button', { name: 'Continuă' })
   expect(next.closest('.max-sm\\:sticky')).toHaveClass('max-sm:bottom-0')
@@ -95,7 +110,11 @@ test('camp deposit uses accepted amounts per participant and never starts a card
   )
   expect(screen.getByText('Bebe · Gratuit')).toBeVisible()
   expect(screen.queryByText(/Card bancar/)).toBeNull()
+  const terms = screen.getByRole('checkbox', { name: /accept condițiile avansului/ })
+  expect(terms).not.toBeChecked()
   await user.click(screen.getByRole('checkbox', { name: /Confirm suma finală/ }))
+  expect(next).toBeDisabled()
+  await user.click(terms)
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
   expect(screen.getByText('Rest după avans 262,50 lei')).toBeVisible()
   expect(screen.getByText(/Locul se rezervă la înscriere/)).toHaveTextContent(
@@ -107,7 +126,14 @@ test('camp deposit uses accepted amounts per participant and never starts a card
   await user.click(screen.getByRole('button', { name: 'Înscriere cu obligație de plată' }))
   await waitFor(() =>
     expect(mocks.create).toHaveBeenCalledWith(
-      expect.objectContaining({ paymentMethod: 'CASH', includeSelf: true }),
+      expect.objectContaining({
+        paymentMethod: 'CASH',
+        includeSelf: true,
+        acceptance: expect.objectContaining({
+          depositTermsAccepted: true,
+          depositTermsVersion: 'v1',
+        }),
+      }),
     ),
   )
   await waitFor(() =>

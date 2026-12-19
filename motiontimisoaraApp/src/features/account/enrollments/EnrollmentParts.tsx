@@ -3,6 +3,8 @@ import { CalendarDays } from 'lucide-react'
 
 import type { EnrollmentRow } from '@/api/account'
 import { installment } from '@/features/payments/installment'
+import { acceptedTerms } from '@/features/camps/terms/deposit-terms'
+import { DepositTermsPanel } from '@/features/camps/terms/DepositTermsPanel'
 import { Installments } from '@/features/payments/Installments'
 import { expiredMonthlyPayment } from '@/api/payments/enrollments'
 import { AcceptedPriceDetails } from '@/components/AcceptedPriceDetails'
@@ -94,6 +96,12 @@ export function PaymentSummary({ e, className }: { e: EnrollmentRow; className?:
       <div className="space-y-1 text-sm">
         <p>{paymentLabel(payment.status)}</p>
         <Installments payment={payment} />
+        <DepositTermsPanel
+          compact
+          title="Condițiile acceptate la înscriere"
+          terms={acceptedTerms(payment.deposit_terms)}
+          organizerRule={e.status !== 'CANCELLED' && payment.status !== 'REFUNDED'}
+        />
         <AcceptedPriceDetails snapshot={payment.pricing_snapshot} />
       </div>
     )

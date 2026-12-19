@@ -30,7 +30,8 @@ export function acceptanceResetCode(code: string | undefined): boolean {
     code === PACKAGE_CHANGED ||
     code === MONTH_CHANGED ||
     code === 'RULES_CHANGED' ||
-    code === 'TERMS_CHANGED'
+    code === 'TERMS_CHANGED' ||
+    code === 'DEPOSIT_TERMS_CHANGED'
   )
 }
 

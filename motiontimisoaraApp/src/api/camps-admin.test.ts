@@ -1,8 +1,10 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import {
+  CampDepositTermsConflictError,
   getTaberelemele,
   intervaleSuprapuse,
+  saveCampOffer,
   slugDinTitlu,
   sumaCategoriilor,
 } from './camps-admin'
@@ -27,7 +29,10 @@ function tabela(nume: string) {
 }
 
 vi.mock('@/lib/supabase', () => ({
-  supabase: { from: (nume: string) => tabela(nume) },
+  supabase: {
+    from: (nume: string) => tabela(nume),
+    rpc: async (nume: string) => raspuns[nume],
+  },
 }))
 
 // Capetele intervalelor sunt incluse, ca în baza de date (00037): un copil de 8
@@ -143,4 +148,25 @@ test('fără prețuri pe vârstă, by_age rămâne cu zero categorii', async () 
   const [tabara] = await getTaberelemele({ clubId: 'club-1', coachUserId: null })
   expect(tabara.categorii).toBe(0)
   expect(tabara.preturiPeVarsta).toEqual([])
+})
+
+test('un conflict la condițiile avansului are eroarea lui, restul rămân cum vin', async () => {
+  const save = () =>
+    saveCampOffer(
+      'c1',
+      0,
+      [],
+      { currency: 'RON', eur_ron_rate_micros: null },
+      'by_age',
+      [],
+      {} as Parameters<typeof saveCampOffer>[6],
+      { clubId: 'k1', coachUserId: null },
+      {} as Parameters<typeof saveCampOffer>[8],
+    )
+  const conflict = { code: 'PT409', message: 'CAMP_DEPOSIT_TERMS_CONFLICT' }
+  raspuns.save_camp_offer = { data: null, error: conflict }
+  await expect(save()).rejects.toBeInstanceOf(CampDepositTermsConflictError)
+  const other = { code: '42501', message: 'denied' }
+  raspuns.save_camp_offer = { data: null, error: other }
+  await expect(save()).rejects.toBe(other)
 })
