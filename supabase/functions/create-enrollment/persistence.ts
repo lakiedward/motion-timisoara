@@ -47,7 +47,7 @@ interface SaveBatchInput {
   entityId: string;
   paymentMethod: "CARD" | "CASH";
   quotes: EnrollmentChildPrice[];
-  offer: { deposit_mode?: string; deposit_value?: number };
+  offer: { deposit_terms_version?: string | null; deposit_mode?: string; deposit_value?: number };
   billingDetails?: Record<string, string>;
   acceptance: CheckoutAcceptance;
 }
@@ -69,6 +69,7 @@ export async function saveEnrollmentBatch(db: SupabaseClient, input: SaveBatchIn
       amount: quote.amount,
       currency: quote.currency,
       priceVersion: quote.priceVersion,
+      depositTermsVersion: input.offer.deposit_terms_version,
       depositMode: input.offer.deposit_mode, depositValue: input.offer.deposit_value,
       snapshot: quote.snapshot ?? null,
     })),
@@ -80,6 +81,7 @@ export async function saveEnrollmentBatch(db: SupabaseClient, input: SaveBatchIn
     throw enrollmentJson({
       error: status === 500 ? "Nu am putut salva înscrierile. Reîncearcă." : error.message,
       ...(error.details === "RULES_CHANGED" ? { code: "RULES_CHANGED" } : {}),
+      ...(error.details === "DEPOSIT_TERMS_CHANGED" ? { code: "DEPOSIT_TERMS_CHANGED" } : {}),
       ...(error.details === "PRICE_CHANGED" ? { code: "PRICE_CHANGED" } : {}),
       ...(error.details === "SUBSCRIPTION_INACTIVE" ? { code: "SUBSCRIPTION_INACTIVE" } : {}),
       ...(error.details === "CLUB_NOT_APPROVED" ? { code: "CLUB_NOT_APPROVED" } : {}),
