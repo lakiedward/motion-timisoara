@@ -24,6 +24,9 @@ export const requirements = z.array(z.object({
   })).min(1).max(50),
 })).max(30).describe("Lista „Necesar pentru tabără”.");
 
+export const DEPOSIT_NOT_LAUNCHED = "Avansul la tabere nu este disponibil încă. Salvează tabăra fără avans.";
+const NO_DEPOSIT = "Indisponibil până la lansarea avansului. Nu trimite câmpul și spune-i organizatorului că avansul nu se poate seta încă.";
+
 const campFields = {
   title: z.string().trim().min(3).max(150),
   description: z.string().trim().max(10_000).nullable().optional(),
@@ -34,6 +37,8 @@ const campFields = {
   locationText: z.string().trim().max(300).nullable().optional().describe("Locul, ca text, dacă nu e o locație salvată."),
   capacity: z.number().int().min(1).max(10_000).nullable().optional(),
   allowCash: z.boolean().optional().describe("Părinții pot plăti cash."),
+  depositMode: z.enum(["OFF", "FIXED", "PERCENT"]).optional().describe(NO_DEPOSIT),
+  depositValue: z.number().int().nonnegative().optional().describe(NO_DEPOSIT),
   currency,
   eurRonRateMicros: eurRate.nullable().optional(),
   agePrices: z.array(agePrice).min(1).max(20).describe("Categoriile de vârstă cu prețurile lor, fără suprapuneri."),
@@ -79,24 +84,38 @@ async function uniqueSlug(ctx: ToolContext, title: string, campId: string): Prom
 
 type CampArgs = z.infer<z.ZodObject<typeof campFields>>;
 
-async function saveCamp(ctx: ToolContext, campId: string, slug: string, args: CampArgs, rate: number | null) {
+function campDetails(args: CampArgs, current?: Record<string, unknown>) {
+  const { locationId, locationText } = args;
+  const keep = (given: unknown, column: string, empty: unknown = null) =>
+    given === undefined ? current?.[column] ?? empty : given || empty;
+  const moved = (locationId !== undefined && locationId !== (current?.location_id ?? null)) ||
+    (locationText !== undefined && (locationText || null) !== (current?.location_text ?? null));
+  return {
+    description: keep(args.description, "description"),
+    ...(args.rules === undefined && current ? {} : { rules: args.rules || null }),
+    location_id: moved ? locationId ?? null : keep(locationId, "location_id"),
+    location_text: moved ? locationText || null : keep(locationText, "location_text"),
+    capacity: keep(args.capacity, "capacity"),
+    allow_cash: keep(args.allowCash, "allow_cash", false),
+  };
+}
+
+async function saveCamp(ctx: ToolContext, campId: string, slug: string, args: CampArgs, current?: Record<string, unknown>) {
+  if ((args.depositMode ?? "OFF") !== "OFF" || args.depositValue) throw new ToolError(DEPOSIT_NOT_LAUNCHED, "NOT_LAUNCHED");
   if (args.periodEnd < args.periodStart) throw new ToolError("Ultima zi a taberei este înainte de prima.", "INVALID");
   for (const p of args.agePrices) {
     if (p.ageFrom > p.ageTo) throw new ToolError("La o categorie, vârsta minimă e mai mare decât cea maximă.", "INVALID");
   }
   if (overlappingAges(args.agePrices)) throw new ToolError("Categoriile de vârstă se suprapun.", "INVALID");
   const { clubId, coachId } = owner(ctx);
+  const sameRate = args.eurRonRateMicros === undefined && args.currency === current?.currency && current.eur_ron_rate_micros;
+  const rate = sameRate || await resolveRate(ctx, args.currency, args.eurRonRateMicros);
   const metadata: Record<string, unknown> = {
     title: args.title,
     slug,
-    description: args.description?.trim() ? args.description : null,
-    rules: args.rules?.trim() ? args.rules : null,
     period_start: args.periodStart,
     period_end: args.periodEnd,
-    location_id: args.locationId ?? null,
-    location_text: args.locationText?.trim() ? args.locationText : null,
-    capacity: args.capacity ?? null,
-    allow_cash: args.allowCash ?? false,
+    ...campDetails(args, current),
   };
   if (args.campRequirements) metadata.camp_requirements = args.campRequirements;
   const { error } = await ctx.db.rpc("save_camp_offer", {
@@ -223,26 +242,28 @@ export const campTools = [
     name: "save_camp",
     title: "Creează sau modifică o tabără",
     description:
-      "Fără id creează o tabără nouă (poza principală obligatorie; tabăra devine publică imediat). Cu id înlocuiește detaliile și prețurile taberei existente: trimite toate câmpurile, luate din get_camp și schimbate unde trebuie.",
+      "Fără id creează o tabără nouă (poza principală obligatorie; tabăra devine publică imediat). Cu id modifică tabăra existentă: preia titlul, perioada și toate prețurile din get_camp. Celelalte câmpuri omise rămân neschimbate, iar null sau text gol le șterge. locationId și locationText merg împreună: dacă schimbi locul doar printr-unul, celălalt se golește.",
     input: z.object({
       id: id("taberei, doar la modificare").optional(),
       ...campFields,
-      currency: currency.default("RON"),
+      currency: currency.optional().describe("Moneda prețurilor. La creare implicit RON, la modificare rămâne cea a taberei."),
       heroImageUrl: heroUrl.optional().describe("Obligatorie la creare; la modificare schimbă poza."),
     }),
     kind: "write",
     roles: ["COACH", "CLUB"],
     run: async (args, ctx) => {
-      const rate = await resolveRate(ctx, args.currency, args.eurRonRateMicros);
       if (args.id) {
         const current = await readCamp(ctx, args.id);
-        await saveCamp(ctx, args.id, current.slug as string, args, rate);
+        await saveCamp(ctx, args.id, current.slug as string, {
+          ...args,
+          currency: args.currency ?? current.currency as "RON" | "EUR",
+        }, current);
         const hero = args.heroImageUrl ? await setHeroFromUrl(ctx, "camps", args.id, args.heroImageUrl) : null;
         return { id: args.id, created: false, ...(hero?.warning ? { warning: hero.warning } : {}) };
       }
       if (!args.heroImageUrl) throw new ToolError("Tabăra nouă are nevoie de poza principală (heroImageUrl).", "NO_HERO");
       const campId = crypto.randomUUID();
-      await saveCamp(ctx, campId, await uniqueSlug(ctx, args.title, campId), args, rate);
+      await saveCamp(ctx, campId, await uniqueSlug(ctx, args.title, campId), { ...args, currency: args.currency ?? "RON" });
       try {
         await setHeroFromUrl(ctx, "camps", campId, args.heroImageUrl);
       } catch (cause) {
