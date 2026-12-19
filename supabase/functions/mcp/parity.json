@@ -875,6 +875,9 @@
     "competition/competition-podium.ts#getPublishedCompetitionPodium": {
       "excluded": "Public competition page."
     },
+    "competition/competition-podium.ts#hasPublishedCompetitionPodium": {
+      "excluded": "Public competition page."
+    },
     "competition/competition-podium.ts#saveCompetitionPodiumPlace": {
       "excluded": "Competitions are planned for MCP v2."
     },
