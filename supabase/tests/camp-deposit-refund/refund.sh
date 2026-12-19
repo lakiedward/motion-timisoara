@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+
+database="$1"
+sql() { psql -XAtq -v ON_ERROR_STOP=1 -U supabase_admin -d "$database" "$@"; }
+sql -f /tmp/setup.sql
+sql -f /tmp/refund.sql
+echo 'Partial, full, repeated and direct changes passed for club and coach camps'
+
+service='set local role service_role;'
+race() {
+  sql -c "begin; set local role authenticated; select public.test_collect($1,'DEPOSIT'); select public.test_collect($1,'BALANCE'); commit" >/dev/null
+  sql -c "begin; $service select public.test_refund($1,$2,true); select pg_sleep(2); commit" >/dev/null &
+  first=$!
+  attempt=0
+  until [ "$(sql -c "select count(*) from pg_stat_activity where wait_event='PgSleep'")" = 1 ]; do
+    attempt=$((attempt + 1))
+    test "$attempt" -lt 100
+    sleep 0.05
+  done
+  sql -c "begin; $service select public.test_refund($1,$3,true); commit" >/dev/null 2>/tmp/refusal &
+  second=$!
+  wait "$first"
+  if wait "$second"; then won=2; else won=1; grep -q 'depășește' /tmp/refusal; fi
+  test "$won:$(sql -c "select p.status||':'||p.amount_refunded||':'||e.status||':'||(select sum(r.amount) from payment_refunds r where r.payment_id=p.id)
+    from payments p join enrollments e on e.id=p.enrollment_id where p.id=public.test_id(300+$1)")" = "$4"
+}
+for payment in 5 6; do race "$payment" 12000 12000 '1:REFUNDED:12000:CANCELLED:12000'; done
+for payment in 7 8; do race "$payment" 7000 6000 '1:PARTIAL:7000:ACTIVE:7000'; done
+for payment in 9 10; do race "$payment" 5000 7000 '2:REFUNDED:12000:CANCELLED:12000'; done
+echo 'Concurrent refunds passed'
