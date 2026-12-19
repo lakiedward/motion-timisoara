@@ -1,8 +1,24 @@
 import { z } from "npm:zod@4.3.6";
+import type { ToolContext } from "../context.ts";
 import { defineTool } from "../lib/define.ts";
 import { fromDb, ToolError } from "../lib/errors.ts";
 import { setHeroFromUrl } from "../lib/hero.ts";
-import { heroUrl, id } from "./shared.ts";
+import { heroUrl, id, requireClubIfClub } from "./shared.ts";
+
+type Cancellation = Record<string, unknown> & { camp_id: string; cancelled_by: string | null };
+
+async function organizedCampIds(ctx: ToolContext, campId?: string): Promise<Set<string>> {
+  const clubId = requireClubIfClub(ctx);
+  const camps = ctx.db.from("camps").select("id");
+  const own = clubId ? camps.eq("club_id", clubId) : camps.eq("coach_id", ctx.userId).is("club_id", null);
+  const { data, error } = await (campId ? own.eq("id", campId) : own);
+  if (error) throw fromDb(error, "Nu am putut verifica taberele tale.");
+  return new Set(((data ?? []) as { id: string }[]).map((camp) => camp.id));
+}
+
+function organizerView({ history: _history, deposit_terms: _terms, reason, ...row }: Cancellation) {
+  return row.cancelled_by === "ORGANIZER" ? { ...row, reason } : row;
+}
 
 export const paymentTools = [
   defineTool({
@@ -53,15 +69,16 @@ export const paymentTools = [
   defineTool({
     name: "list_camp_cancellations",
     title: "Înscrieri anulate și bani de restituit",
-    description: "Înscrierile anulate la taberele tale pentru care s-au încasat bani cu avans, în subunități. owed_amount pozitiv înseamnă de restituit de organizator, returned_amount sumă deja restituită, retained_amount sumă rămasă la organizator cu retained_reason motivul, undecided_amount sumă asupra căreia decide administratorul platformei.",
+    description: "Înscrierile anulate la taberele tale pentru care s-au încasat bani cu avans, în subunități. owed_amount pozitiv înseamnă de restituit de organizator, returned_amount sumă deja restituită, retained_amount sumă rămasă la organizator cu retained_reason motivul, undecided_amount sumă asupra căreia decide administratorul platformei. Motivul scris de participant, istoricul și condițiile acceptate rămân doar pe site.",
     input: z.object({ campId: id("taberei").optional() }),
     kind: "read",
     roles: ["COACH", "CLUB"],
     run: async ({ campId }, ctx) => {
+      const own = await organizedCampIds(ctx, campId);
       const { data, error } = await ctx.db.rpc("get_camp_cancellations");
       if (error) throw fromDb(error, "Nu am putut încărca restituirile.");
-      const rows = (data ?? []) as { camp_id: string }[];
-      return { cancellations: campId ? rows.filter((row) => row.camp_id === campId) : rows };
+      const rows = (data ?? []) as Cancellation[];
+      return { cancellations: rows.filter((row) => own.has(row.camp_id)).map(organizerView) };
     },
   }),
   defineTool({
@@ -76,6 +93,13 @@ export const paymentTools = [
     openWorld: true,
     roles: ["COACH", "CLUB"],
     run: async ({ enrollmentId, reason }, ctx) => {
+      const enrollment = await ctx.db.from("enrollments").select("entity_id")
+        .eq("id", enrollmentId).eq("kind", "CAMP").maybeSingle();
+      if (enrollment.error) throw fromDb(enrollment.error, "Nu am putut verifica înscrierea.");
+      const campId = (enrollment.data as { entity_id: string } | null)?.entity_id;
+      if (!campId || !(await organizedCampIds(ctx, campId)).has(campId)) {
+        throw new ToolError("Poți anula de aici doar înscrieri la taberele pe care le organizezi.", "FORBIDDEN");
+      }
       const { data, error } = await ctx.db.rpc("cancel_camp_enrollment", {
         p_enrollment_id: enrollmentId,
         p_reason: reason,

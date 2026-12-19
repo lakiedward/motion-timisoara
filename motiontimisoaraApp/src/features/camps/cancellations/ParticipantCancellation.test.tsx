@@ -115,6 +115,15 @@ test('without refund conditions nothing is presented as withheld', async () => {
   ).toBeInTheDocument()
 })
 
+test('a withdrawal condition alone is never contradicted', async () => {
+  const dialog = await openDialog(
+    enrollment({}, { deposit_terms: { cancellation: 'Avansul nu se mai restituie.' } }),
+  )
+  expect(dialog).toHaveTextContent('se stabilește după condițiile acceptate la înscriere')
+  expect(dialog).toHaveTextContent('Avansul nu se mai restituie.')
+  expect(dialog).not.toHaveTextContent('nu a fost stabilită o sumă')
+})
+
 test('cancelling stays off when the accepted conditions cannot be read', async () => {
   const dialog = await openDialog(enrollment({}, { deposit_terms: { refund: 20 } }))
   expect(within(dialog).getByRole('alert')).toHaveTextContent(

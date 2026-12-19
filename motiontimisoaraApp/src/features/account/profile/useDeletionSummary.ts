@@ -23,6 +23,11 @@ export function useDeletionSummary(userId: string, enabled: boolean) {
   })
   return {
     loading: enrollments.isLoading || cancellations.isLoading,
+    checkFailed: enrollments.isError || cancellations.isError,
+    retry: () => {
+      if (enrollments.isError) void enrollments.refetch()
+      if (cancellations.isError) void cancellations.refetch()
+    },
     moneyToRecover: (cancellations.data ?? []).some((row) => row.owed > 0 || row.undecided > 0),
     activeCount: (enrollments.data ?? []).filter((row) => row.status === 'ACTIVE').length,
   }

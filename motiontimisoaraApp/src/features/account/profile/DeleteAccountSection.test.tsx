@@ -110,17 +110,38 @@ test.each([
   [{ owed: 30000, undecided: 0, returned: 0 }, true],
   [{ owed: 0, undecided: 30000, returned: 0 }, true],
   [{ owed: 0, undecided: 0, returned: 30000 }, false],
-])('banii de recuperat de la o tabără sunt anunțați înainte de ștergere: %j', async (row, warns) => {
+])(
+  'banii de recuperat de la o tabără sunt anunțați înainte de ștergere: %j',
+  async (row, warns) => {
+    api.getMyEnrollments.mockResolvedValue([
+      { id: 'e1', status: 'CANCELLED', payments: [{ deposit_amount: 30000 }] },
+    ])
+    refunds.getCampCancellations.mockResolvedValue([row])
+    renderSection()
+    await userEvent.click(screen.getByRole('button', { name: 'Șterge contul' }))
+    await waitFor(() => expect(refunds.getCampCancellations).toHaveBeenCalled())
+    if (warns) expect(await screen.findByRole('alert')).toHaveTextContent('Ai de recuperat bani')
+    else expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox'))
+    expect(screen.getAllByRole('button', { name: 'Șterge contul' }).at(-1)).toBeEnabled()
+  },
+)
+
+test('o verificare eșuată a banilor se vede și se poate relua, iar ștergerea rămâne posibilă', async () => {
   api.getMyEnrollments.mockResolvedValue([
     { id: 'e1', status: 'CANCELLED', payments: [{ deposit_amount: 30000 }] },
   ])
-  refunds.getCampCancellations.mockResolvedValue([row])
+  refunds.getCampCancellations
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue([{ owed: 30000, undecided: 0, returned: 0 }])
   renderSection()
   await userEvent.click(screen.getByRole('button', { name: 'Șterge contul' }))
-  await waitFor(() => expect(refunds.getCampCancellations).toHaveBeenCalled())
-  if (warns)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Ai de recuperat bani')
-  else expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Nu am putut verifica dacă ai bani de recuperat.',
+  )
   await userEvent.click(screen.getByRole('checkbox'))
   expect(screen.getAllByRole('button', { name: 'Șterge contul' }).at(-1)).toBeEnabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Reîncearcă' }))
+  expect(await screen.findByText(/Ai de recuperat bani/)).toBeInTheDocument()
+  expect(screen.queryByText(/Nu am putut verifica/)).not.toBeInTheDocument()
 })

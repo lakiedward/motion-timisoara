@@ -84,6 +84,20 @@ export function DeleteAccountSection({ userId }: { userId: string }) {
             organizatorul înainte să ștergi contul.
           </p>
         ) : null}
+        {summary.checkFailed ? (
+          <div role="alert" className="bg-destructive/10 grid gap-2 rounded-md p-3 text-sm">
+            <p className="text-destructive">Nu am putut verifica dacă ai bani de recuperat.</p>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-touch-target"
+              disabled={pending}
+              onClick={summary.retry}
+            >
+              Reîncearcă
+            </Button>
+          </div>
+        ) : null}
         <label className="flex min-h-touch-target cursor-pointer items-center gap-3 text-sm">
           <Checkbox
             checked={understood}

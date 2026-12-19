@@ -89,7 +89,7 @@ function ParticipantCancelDialog({
             Ai plătit <strong>{formatMoney(collected, payment.currency)}</strong>. Banii nu se
             restituie automat.{' '}
             {terms
-              ? terms.refund
+              ? written.length
                 ? 'Suma pe care o primești înapoi se stabilește după condițiile acceptate la înscriere.'
                 : 'La înscriere nu a fost stabilită o sumă care se reține la retragere. Dacă organizatorul vrea să rețină o parte, trebuie să îți explice cât și de ce.'
               : ''}{' '}
