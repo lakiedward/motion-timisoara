@@ -137,7 +137,7 @@ test('o verificare eșuată a banilor se vede și se poate relua, iar ștergerea
   renderSection()
   await userEvent.click(screen.getByRole('button', { name: 'Șterge contul' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Nu am putut verifica dacă ai bani de recuperat.',
+    'Nu am putut verifica dacă ai înscrieri active sau bani de recuperat. Încearcă din nou înainte să ștergi contul: după ștergere nu mai avem numele, emailul și telefonul din cont ca să te contactăm.',
   )
   await userEvent.click(screen.getByRole('checkbox'))
   expect(screen.getAllByRole('button', { name: 'Șterge contul' }).at(-1)).toBeEnabled()

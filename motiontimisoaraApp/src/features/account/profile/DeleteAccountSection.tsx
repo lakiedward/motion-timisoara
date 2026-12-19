@@ -68,7 +68,14 @@ export function DeleteAccountSection({ userId }: { userId: string }) {
         confirmDisabled={!understood || summary.loading}
         onConfirm={() => void onDelete()}
       >
-        <DeletionLists />
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Ce se șterge și ce păstrăm"
+          className="focus-visible:outline-ring max-h-[40dvh] overflow-y-auto rounded-md focus-visible:outline-2"
+        >
+          <DeletionLists />
+        </div>
         {summary.activeCount ? (
           <p role="alert" className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
             {summary.activeCount === 1
@@ -86,7 +93,11 @@ export function DeleteAccountSection({ userId }: { userId: string }) {
         ) : null}
         {summary.checkFailed ? (
           <div role="alert" className="bg-destructive/10 grid gap-2 rounded-md p-3 text-sm">
-            <p className="text-destructive">Nu am putut verifica dacă ai bani de recuperat.</p>
+            <p className="text-destructive">
+              Nu am putut verifica dacă ai înscrieri active sau bani de recuperat. Încearcă din nou
+              înainte să ștergi contul: după ștergere nu mai avem numele, emailul și telefonul din
+              cont ca să te contactăm.
+            </p>
             <Button
               type="button"
               variant="outline"
