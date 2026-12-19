@@ -304,9 +304,10 @@ export const GDPR_SECTIONS: LegalSection[] = [
             .
           </li>
           <li>
-            <strong>Poza din profilul copilului:</strong> cât timp o păstrezi în profil. Când o
-            schimbi, o scoți sau când se șterge profilul copilului ori contul, o ștergem automat, de
-            obicei în câteva minute. Dacă ștergerea nu reușește din prima, o reluăm automat.
+            <strong>Poza din profilul copilului, dacă există una:</strong> cât timp rămâne în
+            profil. Când este schimbată sau scoasă ori când se șterge profilul copilului sau contul,
+            o ștergem automat, de obicei în câteva minute. Dacă ștergerea nu reușește din prima, o
+            reluăm automat.
           </li>
           <li>
             <strong>Înscrieri și prezență:</strong> cât timp ai cont, ca să vezi istoricul și
