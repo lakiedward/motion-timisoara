@@ -101,9 +101,9 @@ Legend: R read, W write, D destructive or irreversible (`destructiveHint: true`,
 ### Seats
 | Tool | What it does | Path | Kind | Roles |
 |---|---|---|---|---|
-| `set_offer_free_spots` | Sets how many seats stay free; the server adds the enrolled (PENDING and ACTIVE) under the offer lock | RPC `set_offer_free_spots` (00218) | W | C K |
+| `set_offer_free_spots` | Sets how many seats stay free; the server adds the enrolled (PENDING and ACTIVE) under the offer lock | RPC `set_offer_free_spots` (00222) | W | C K |
 
-Since 00218 the database refuses any changed total below the enrolled count on courses, activities and camps, for the site, MCP and Moti alike. Competitions have no seat limit.
+Since 00222 the database refuses any changed total below the enrolled count on courses, activities and camps, for the site, MCP and Moti alike. Competitions have no seat limit.
 
 ### Hero photos
 | `set_offer_hero_photo` | Replace the hero of a course, activity or camp from an HTTPS image URL | `schimbaPozaOferta`, `schimbaPozaHero` (same buckets, paths, columns) | W | C K |

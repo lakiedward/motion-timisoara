@@ -140,7 +140,7 @@ export async function runTool(def: ToolDef, rawArgs: unknown, caller: ToolContex
     if (writes && code !== "RATE_LIMITED" && code !== "RATE_CHECK") {
       await recordAction(ctx, def.name, targetIdOf(args, null), false, code);
     }
-    return { content: [{ type: "text", text: JSON.stringify({ error: message, code }) }], isError: true };
+    return { content: [{ type: "text", text: JSON.stringify({ error: message, code, ...(known ? error.data : {}) }) }], isError: true };
   }
 }
 

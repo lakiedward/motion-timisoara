@@ -6,7 +6,7 @@ import { allTools } from "./tools/index.ts";
 const offerId = "11111111-1111-4111-8111-111111111111";
 const tool = (name: string) => allTools.find((each) => each.name === name)!;
 const refusal = "Sunt deja 12 înscriși, cu tot cu plățile în așteptare. Numărul total de locuri nu poate fi mai mic de 12.";
-const tooLow = { code: "23514", message: refusal, hint: "capacity_below_enrolled" };
+const tooLow = { code: "23514", message: refusal, details: '{"enrolled": 12}', hint: "capacity_below_enrolled" };
 
 function fixture(role: "COACH" | "CLUB", error: unknown = null) {
   const calls: { name: string; args: unknown }[] = [];
@@ -65,7 +65,7 @@ Deno.test("total below the enrolled: the count from the database reaches the cal
       const { ctx, calls } = fixture(role, tooLow);
       const result = await runTool(tool(name), tool(name).input.parse(args), ctx);
       assert(result.isError);
-      assertEquals(JSON.parse(result.content[0].text), { error: refusal, code: "CAPACITY_BELOW_ENROLLED" });
+      assertEquals(JSON.parse(result.content[0].text), { error: refusal, code: "CAPACITY_BELOW_ENROLLED", enrolled: 12 });
       assertEquals(calls.length, 1);
     }
   }

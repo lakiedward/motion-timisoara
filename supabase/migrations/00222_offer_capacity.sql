@@ -17,7 +17,8 @@ BEGIN
             ELSE format('Sunt deja %s de înscriși', v_enrolled)
         END;
         RAISE EXCEPTION '%, cu tot cu plățile în așteptare. Numărul total de locuri nu poate fi mai mic de %.', v_people, v_enrolled
-            USING ERRCODE = '23514', HINT = 'capacity_below_enrolled';
+            USING ERRCODE = '23514', HINT = 'capacity_below_enrolled',
+                DETAIL = jsonb_build_object('enrolled', v_enrolled)::TEXT;
     END IF;
     RETURN v_enrolled;
 END;

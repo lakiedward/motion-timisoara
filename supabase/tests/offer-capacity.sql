@@ -9,7 +9,7 @@ CREATE TABLE public.enrollments (kind TEXT, entity_id UUID, status TEXT);
 CREATE FUNCTION public.pot_administra_curs(UUID) RETURNS BOOLEAN LANGUAGE sql AS $$ SELECT current_setting('test.owner', true) IS DISTINCT FROM 'no' $$;
 CREATE FUNCTION public.pot_administra_activitate(UUID) RETURNS BOOLEAN LANGUAGE sql AS $$ SELECT current_setting('test.owner', true) IS DISTINCT FROM 'no' $$;
 CREATE FUNCTION public.pot_administra_tabara(UUID) RETURNS BOOLEAN LANGUAGE sql AS $$ SELECT current_setting('test.owner', true) IS DISTINCT FROM 'no' $$;
-\i /tmp/migrations/00218_offer_capacity.sql
+\i /tmp/migrations/00222_offer_capacity.sql
 
 CREATE FUNCTION public.refusal(p_sql TEXT) RETURNS TEXT LANGUAGE plpgsql AS $$
 BEGIN
@@ -17,6 +17,17 @@ BEGIN
     RETURN NULL;
 EXCEPTION WHEN check_violation OR invalid_parameter_value OR insufficient_privilege THEN
     RETURN SQLERRM;
+END;
+$$;
+CREATE FUNCTION public.refusal_data(p_sql TEXT) RETURNS TEXT LANGUAGE plpgsql AS $$
+DECLARE
+    v_detail TEXT; v_hint TEXT;
+BEGIN
+    EXECUTE p_sql;
+    RETURN NULL;
+EXCEPTION WHEN check_violation THEN
+    GET STACKED DIAGNOSTICS v_detail = PG_EXCEPTION_DETAIL, v_hint = PG_EXCEPTION_HINT;
+    RETURN v_hint || ' ' || v_detail;
 END;
 $$;
 CREATE FUNCTION public.enroll(p_kind TEXT, p_id UUID, p_count INTEGER, p_status TEXT) RETURNS VOID LANGUAGE sql AS $$
@@ -38,6 +49,8 @@ BEGIN
         PERFORM public.enroll(v_kind, v_id, 3, 'PENDING');
         v_text := public.refusal(format('UPDATE public.%I SET capacity = 3 WHERE id = %L', v_table, v_id));
         ASSERT v_text = 'Sunt deja 4 înscriși, cu tot cu plățile în așteptare. Numărul total de locuri nu poate fi mai mic de 4.', v_text;
+        v_text := public.refusal_data(format('UPDATE public.%I SET capacity = 3 WHERE id = %L', v_table, v_id));
+        ASSERT v_text = 'capacity_below_enrolled {"enrolled": 4}', v_text;
         ASSERT public.refusal(format('UPDATE public.%I SET capacity = 4 WHERE id = %L', v_table, v_id)) IS NULL, 'exact';
         ASSERT public.refusal(format('UPDATE public.%I SET capacity = NULL WHERE id = %L', v_table, v_id)) IS NULL, 'unlimited';
         ASSERT public.refusal(format('SELECT public.check_offer_capacity(%L, %L, 3)', v_kind, v_id)) LIKE 'Sunt deja 4 %', 'preview';
