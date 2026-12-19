@@ -1,0 +1,58 @@
+import { supabase } from '@/lib/supabase'
+
+export interface ChildDeletionPreview {
+  hasHistory: boolean
+  cardPaymentPending: boolean
+  activeEnrollments: { title: string; paid: boolean }[]
+}
+
+export type ChildDeletionMode = 'deleted' | 'anonymized'
+
+export const CHILD_DELETION_ERROR = 'Nu am putut șterge copilul.'
+
+export class ChildDeletionChangedError extends Error {}
+
+function isPreview(value: unknown): value is {
+  has_history: boolean
+  card_payment_pending: boolean
+  active_enrollments: { title: string; paid: boolean }[]
+} {
+  const row = value as Record<string, unknown> | null
+  return (
+    typeof row?.has_history === 'boolean' &&
+    typeof row.card_payment_pending === 'boolean' &&
+    Array.isArray(row.active_enrollments)
+  )
+}
+
+export async function getChildDeletionPreview(childId: string): Promise<ChildDeletionPreview> {
+  const { data, error } = await supabase.rpc('get_child_deletion_preview', { p_child_id: childId })
+  if (error) throw error
+  if (!isPreview(data)) throw new Error('invalid_child_deletion_preview')
+  return {
+    hasHistory: data.has_history,
+    cardPaymentPending: data.card_payment_pending,
+    activeEnrollments: data.active_enrollments,
+  }
+}
+
+export async function deleteChildProfile(
+  child: { id: string; photo_storage_path?: string | null },
+  expectHistory: boolean,
+): Promise<ChildDeletionMode> {
+  const { data, error } = await supabase.rpc('delete_child_profile', {
+    p_child_id: child.id,
+    p_expect_history: expectHistory,
+  })
+  if (error?.code === '22023') throw new ChildDeletionChangedError(error.message)
+  if (error) throw error
+  const mode = (data as { mode?: string } | null)?.mode
+  if (mode !== 'deleted' && mode !== 'anonymized') throw new Error('invalid_child_deletion_result')
+  if (child.photo_storage_path) {
+    await supabase.storage
+      .from('child-photos')
+      .remove([child.photo_storage_path])
+      .catch(() => undefined)
+  }
+  return mode
+}

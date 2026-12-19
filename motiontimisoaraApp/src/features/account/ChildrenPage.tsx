@@ -1,12 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Pencil, Plus, QrCode, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
 
 import {
   childAge,
-  deleteChild,
   getMyChildHealthPending,
   getMyChildren,
   getMyEnrollments,
@@ -16,13 +14,12 @@ import { useAuth } from '@/lib/auth-context'
 import { formatLevel } from '@/lib/level'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { StatusView } from '@/components/ui/status-view'
+import { ChildDeleteDialog } from './child-deletion/ChildDeleteDialog'
 import { activeOffersByChild } from './child-offers'
 import { HealthConsentPending } from './HealthConsent'
 
 export default function ChildrenPage() {
-  const qc = useQueryClient()
   const { user } = useAuth()
   const [pendingDelete, setPendingDelete] = useState<Child | null>(null)
   const {
@@ -43,19 +40,6 @@ export default function ChildrenPage() {
     enabled: children.length > 0,
   })
   const pendingIds = new Set((healthPending.data ?? []).map((p) => p.child_id))
-
-  const del = useMutation({
-    mutationFn: (id: string) => deleteChild(id),
-    onSuccess: () => {
-      setPendingDelete(null)
-      qc.invalidateQueries({ queryKey: ['children'] })
-      qc.invalidateQueries({ queryKey: ['enrollments'] })
-      toast.success('Copilul a fost șters.')
-    },
-    onError: () => toast.error('Nu am putut șterge copilul.'),
-  })
-
-  const pendingOffers = pendingDelete ? (offers.get(pendingDelete.id) ?? []) : []
 
   return (
     <div>
@@ -80,7 +64,6 @@ export default function ChildrenPage() {
               child={c}
               offers={offers.get(c.id) ?? []}
               healthPending={pendingIds.has(c.id)}
-              deleting={del.isPending}
               onDelete={() => setPendingDelete(c)}
             />
           ))}
@@ -100,27 +83,13 @@ export default function ChildrenPage() {
         />
       )}
 
-      <ConfirmDialog
-        open={pendingDelete !== null}
-        onOpenChange={(open) => !open && setPendingDelete(null)}
-        title={pendingDelete ? `Ștergi copilul ${pendingDelete.name}?` : ''}
-        description="Acțiunea este ireversibilă."
-        confirmLabel="Șterge"
-        destructive
-        pending={del.isPending}
-        onConfirm={() => pendingDelete && del.mutate(pendingDelete.id)}
-      >
-        {pendingOffers.length ? (
-          <p role="alert" className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
-            {pendingDelete?.name} are înscrieri active: {pendingOffers.join(', ')}. Dacă îl ștergi,
-            se șterg și înscrierile și prezența lui.
-          </p>
-        ) : enrollments.isError ? (
-          <p role="alert" className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
-            Nu am putut verifica înscrierile copilului. Dacă are înscrieri, se șterg și ele.
-          </p>
-        ) : null}
-      </ConfirmDialog>
+      {pendingDelete ? (
+        <ChildDeleteDialog
+          key={pendingDelete.id}
+          child={pendingDelete}
+          onClose={() => setPendingDelete(null)}
+        />
+      ) : null}
     </div>
   )
 }
@@ -129,13 +98,11 @@ function ChildCard({
   child: c,
   offers,
   healthPending,
-  deleting,
   onDelete,
 }: {
   child: Child
   offers: string[]
   healthPending: boolean
-  deleting: boolean
   onDelete: () => void
 }) {
   return (
@@ -178,7 +145,7 @@ function ChildCard({
             <Pencil className="hidden lg:inline" /> Editează
           </Link>
         </Button>
-        <Button variant="ghost" className="text-destructive" disabled={deleting} onClick={onDelete}>
+        <Button variant="ghost" className="text-destructive" onClick={onDelete}>
           <Trash2 className="hidden lg:inline" /> Șterge
         </Button>
       </div>

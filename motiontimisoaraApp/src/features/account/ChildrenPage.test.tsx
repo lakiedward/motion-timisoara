@@ -1,16 +1,10 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, test, vi } from 'vitest'
 
-import {
-  deleteChild,
-  getMyChildren,
-  getMyEnrollments,
-  type Child,
-  type EnrollmentRow,
-} from '@/api/account'
+import { getMyChildren, getMyEnrollments, type Child } from '@/api/account'
 import ChildrenPage from './ChildrenPage'
 
 vi.mock('@/lib/auth-context', () => ({
@@ -19,7 +13,6 @@ vi.mock('@/lib/auth-context', () => ({
 
 vi.mock('@/api/account', () => ({
   childAge: () => 10,
-  deleteChild: vi.fn(),
   getMyChildren: vi.fn(),
   getMyEnrollments: vi.fn(),
   getMyChildHealthPending: vi.fn().mockResolvedValue([]),
@@ -75,23 +68,4 @@ test('the empty state explains why and links to the new child form', async () =>
     '/account/child/new',
   )
   expect(screen.getByRole('link', { name: 'Adaugă copil' })).toBeInTheDocument()
-})
-
-test('deleting asks in an app dialog that warns about active enrollments', async () => {
-  const confirmSpy = vi.spyOn(window, 'confirm')
-  vi.mocked(getMyChildren).mockResolvedValue([ana])
-  vi.mocked(getMyEnrollments).mockResolvedValue([
-    { child_id: 'c1', status: 'ACTIVE', offerTitle: 'Înot' } as EnrollmentRow,
-  ])
-  vi.mocked(deleteChild).mockResolvedValue(undefined)
-  renderPage()
-  expect(await screen.findByText('Înscris la: Înot')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Șterge' }))
-  const dialog = await screen.findByRole('alertdialog')
-  expect(within(dialog).getByText(/are înscrieri active: Înot/)).toBeInTheDocument()
-  expect(within(dialog).getByRole('button', { name: 'Anulează' })).toHaveFocus()
-  expect(deleteChild).not.toHaveBeenCalled()
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Șterge' }))
-  expect(vi.mocked(deleteChild).mock.calls[0][0]).toBe('c1')
-  expect(confirmSpy).not.toHaveBeenCalled()
 })

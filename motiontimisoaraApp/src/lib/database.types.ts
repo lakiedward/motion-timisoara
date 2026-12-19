@@ -4479,6 +4479,10 @@ enrollment_monthly_packages: {
         Returns: Json
       }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
+      delete_child_profile: {
+        Args: { p_child_id: string; p_expect_history: boolean }
+        Returns: Json
+      }
       delete_my_account: { Args: never; Returns: Json }
       delete_unused_location: { Args: { p_location_id: string }; Returns: string }
       dismiss_feedback_round: {
@@ -4616,6 +4620,7 @@ enrollment_monthly_packages: {
           status: string
         }[]
       }
+      get_child_deletion_preview: { Args: { p_child_id: string }; Returns: Json }
       get_competition_cash_payments: {
         Args: { p_competition_id: string }
         Returns: {
