@@ -11,6 +11,9 @@ BEGIN
         ASSERT public.test_delete(i) = 'anonymized';
         RESET ROLE;
         ASSERT public.test_state(i) = 'CANCELLED:PENDING:closing:0', public.test_state(i);
+        ASSERT i < 6 OR public.test_competition_kept(i);
+        SET CONSTRAINTS ALL IMMEDIATE;
+        SET CONSTRAINTS ALL DEFERRED;
         ASSERT (SELECT count(*) = calls + 1 FROM net.http_request_queue);
         ASSERT (SELECT billing_name IS NULL AND billing_email IS NULL AND client_secret IS NULL
             FROM public.payments WHERE id = public.test_id(400 + i));
@@ -62,15 +65,24 @@ BEGIN
     SET LOCAL ROLE authenticated;
     ASSERT public.test_delete(10) = 'deleted' AND public.test_delete(11) = 'deleted' AND public.test_delete(19) = 'deleted';
     ASSERT public.test_delete(12) = 'anonymized' AND public.test_delete(13) = 'anonymized';
+    ASSERT public.test_delete(14) = 'anonymized' AND public.test_delete(15) = 'anonymized';
     ASSERT NOT has_function_privilege('public.finish_payment_release(text)', 'EXECUTE');
     RESET ROLE;
     ASSERT public.test_state(10) IS NULL AND public.test_state(11) IS NULL;
     ASSERT public.test_state(12) = 'CANCELLED:FAILED:closing:0', public.test_state(12);
+    FOR i IN 14..15 LOOP
+        ASSERT public.test_state(i) = 'CANCELLED:FAILED:closing:0', public.test_state(i);
+        ASSERT public.test_competition_kept(i);
+    END LOOP;
+    SET CONSTRAINTS ALL IMMEDIATE;
+    ASSERT (SELECT count(*) = 0 FROM public.payments WHERE release_confirmed_at IS NOT NULL);
     SET LOCAL ROLE service_role;
     ASSERT public.finish_payment_release('cs_test_12') = 1 AND public.finish_payment_release('cs_test_12') = 0;
     ASSERT public.finish_payment_release('cs_test_13') = 1;
     ASSERT public.test_state(13) = 'CANCELLED:FAILED:0', public.test_state(13);
+    ASSERT (SELECT release_confirmed_at = now() FROM public.payments WHERE id = public.test_id(413));
     PERFORM public.test_stripe(13);
     ASSERT public.test_state(13) = 'CANCELLED:SUCCEEDED:paid:refund:0', public.test_state(13);
+    ASSERT (SELECT release_confirmed_at IS NULL FROM public.payments WHERE id = public.test_id(413));
 END $$;
 ROLLBACK;

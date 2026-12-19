@@ -2,7 +2,7 @@ BEGIN;
 DO $$
 DECLARE i INT;
 BEGIN
-    FOR i IN 1..7 LOOP
+    FOREACH i IN ARRAY ARRAY[1, 2, 3, 4, 5, 6, 7, 14, 15] LOOP
         SET LOCAL ROLE authenticated;
         PERFORM public.test_delete(i);
         SET LOCAL ROLE service_role;

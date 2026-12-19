@@ -1,5 +1,14 @@
+DO $guard$
+BEGIN
+    IF to_regprocedure('private.require_deleted_competition_account()') IS NULL THEN
+        RAISE EXCEPTION 'Migrația 00219 se aplică după 00213';
+    END IF;
+END;
+$guard$;
+
 ALTER TABLE public.payments
     ADD COLUMN release_requested_at TIMESTAMPTZ,
+    ADD COLUMN release_confirmed_at TIMESTAMPTZ,
     ADD COLUMN refund_required_at TIMESTAMPTZ;
 CREATE INDEX payments_release_requested_idx ON public.payments (release_requested_at)
     WHERE release_requested_at IS NOT NULL;
@@ -45,7 +54,8 @@ AS $$
 DECLARE
     v_count INTEGER;
 BEGIN
-    UPDATE public.payments SET status = 'FAILED', release_requested_at = NULL, updated_at = now()
+    UPDATE public.payments SET status = 'FAILED', release_requested_at = NULL,
+            release_confirmed_at = now(), updated_at = now()
         WHERE gateway_txn_id = p_gateway_id AND method = 'CARD'
           AND release_requested_at IS NOT NULL AND status IN ('PENDING', 'FAILED');
     GET DIAGNOSTICS v_count = ROW_COUNT;
@@ -63,6 +73,9 @@ BEGIN
     FOR patch IN SELECT * FROM (VALUES
         ('public.delete_my_account()', ARRAY[
             ARRAY['    GET DIAGNOSTICS v_cancelled = ROW_COUNT;', '    GET DIAGNOSTICS v_cancelled = ROW_COUNT;
+    PERFORM 1 FROM public.payments
+        WHERE enrollment_id = ANY (v_enrollments) AND status IN (''PENDING'', ''FAILED'')
+        ORDER BY id FOR UPDATE;
     UPDATE public.payments SET release_requested_at = now()
         WHERE enrollment_id = ANY (v_enrollments) AND method = ''CARD'' AND gateway_txn_id IS NOT NULL
           AND status = ''PENDING'';'],
@@ -90,7 +103,8 @@ BEGIN
         UPDATE public.payments SET status = p_result, updated_at = now(),
             paid_at = CASE WHEN p_result = ''SUCCEEDED'' THEN now() ELSE paid_at END,
             refund_required_at = CASE WHEN p_result = ''SUCCEEDED'' THEN now() END,
-            release_requested_at = CASE WHEN p_result = ''SUCCEEDED'' THEN NULL ELSE release_requested_at END
+            release_requested_at = CASE WHEN p_result = ''SUCCEEDED'' THEN NULL ELSE release_requested_at END,
+            release_confirmed_at = CASE WHEN p_result = ''SUCCEEDED'' THEN NULL ELSE release_confirmed_at END
             WHERE id = p_payment_id;
         RETURN jsonb_build_object(''changed'', false, ''status'', p_result,
             ''enrollmentId'', v_enrollment.id, ''sessionsAdded'', 0);

@@ -129,6 +129,8 @@ on:
       - 'supabase/tests/*admin-payments-refunds*'
       - 'supabase/migrations/00106_parent_account_deletion.sql'
       - 'supabase/tests/*parent-account-deletion*'
+      - 'supabase/migrations/00213_competition_account_deletion.sql'
+      - 'supabase/tests/account-deletion-competition/**'
       - 'supabase/migrations/00219_deleted_account_card_payments.sql'
       - 'supabase/tests/account-deletion-card/**'
       - 'supabase/migrations/00218_child_delete_history_guard.sql'
@@ -377,6 +379,9 @@ jobs:
       - name: Verify parent account deletion
         shell: pwsh
         run: ./supabase/tests/run-parent-account-deletion.ps1
+      - name: Verify account deletion with competition registrations
+        shell: pwsh
+        run: ./supabase/tests/account-deletion-competition/run.ps1
       - name: Verify account deletion keeps started card payments
         shell: pwsh
         run: ./supabase/tests/account-deletion-card/run.ps1

@@ -10,10 +10,15 @@ function equal(actual: unknown, expected: unknown) {
 const payment = (id: string, gateway: string, amount = 5000) =>
   ({ id, amount, currency: "RON", gateway_txn_id: gateway });
 
-function database(rows: unknown, error: unknown = null) {
+function database(rows: unknown, error: unknown = null, settled: { gateway_txn_id: string; amount: number }[] = []) {
   const calls: [string, unknown][] = [];
   const query = {
     select: () => query,
+    eq: (_column: string, gateway: string) =>
+      Promise.resolve({
+        data: [...rows as typeof settled, ...settled].filter((row) => row.gateway_txn_id === gateway),
+        error: null,
+      }),
     not: () => query,
     in: () => query,
     order: () => query,
@@ -85,6 +90,13 @@ Deno.test("a collected payment is recorded for every line", async () => {
   equal(await releaseDeletedPayments(db, api), { closed: 0, paid: 3, waiting: 0, failed: 0 });
   equal(actions, []);
   equal(calls.map(([, value]) => value), ["a:SUCCEEDED:3000", "b:SUCCEEDED:2000", "c:SUCCEEDED:5000"]);
+});
+
+Deno.test("lines already recorded count toward the collected total", async () => {
+  const { db, calls } = database([payment("b", "cs_paid", 2000)], null, [payment("a", "cs_paid", 3000)]);
+  const { api } = stripe({ cs_paid: { status: "complete", payment_status: "paid", amount_total: 5000 } });
+  equal(await releaseDeletedPayments(db, api), { closed: 0, paid: 1, waiting: 0, failed: 0 });
+  equal(calls.map(([, value]) => value), ["b:SUCCEEDED:2000"]);
 });
 
 Deno.test("processing payments wait and one Stripe failure does not stop the rest", async () => {
