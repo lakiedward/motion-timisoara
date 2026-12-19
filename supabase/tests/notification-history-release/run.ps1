@@ -27,10 +27,10 @@ try {
     & node (Join-Path $PSScriptRoot '../../releases/notification-history/build.mjs') $package
     if ($LASTEXITCODE -ne 0) { throw 'The package could not be built.' }
     Invoke-TestDocker @('cp', $package, "${containerName}:/tmp/package")
-    foreach ($file in @('history.sql', 'release.sh')) {
+    foreach ($file in @('history.sql', 'lease.sql', 'locks.sql', 'locks.sh', 'release.sh')) {
         Invoke-TestDocker @('cp', (Join-Path $PSScriptRoot $file), "${containerName}:/tmp/$file")
     }
-    Invoke-TestDocker @('exec', $containerName, 'sh', '-c', 'sed -i "s/\r$//" /tmp/migrations/*.sql /tmp/replay.sh /tmp/release.sh')
+    Invoke-TestDocker @('exec', $containerName, 'sh', '-c', 'sed -i "s/\r$//" /tmp/migrations/*.sql /tmp/replay.sh /tmp/release.sh /tmp/locks.sh')
     Invoke-TestDocker @('exec', $containerName, 'sh', '/tmp/replay.sh', $database, '00193')
     Invoke-TestDocker @('exec', $containerName, 'sh', '/tmp/release.sh', $database)
 } finally {

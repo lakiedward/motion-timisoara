@@ -12,7 +12,7 @@ BEGIN
     IF to_regprocedure('private.import_notifications()') IS NOT NULL
         OR to_regclass('private.notification_objections') IS NOT NULL
         OR to_regprocedure('public.web_push_enabled()') IS NOT NULL THEN
-        RAISE EXCEPTION 'O parte din 00194–00198 există deja. Oprește publicarea.';
+        RAISE EXCEPTION 'O parte din pachet există deja. Oprește publicarea.';
     END IF;
     FOR expected IN SELECT * FROM (VALUES
         ('private.require_push_parent()', '5a3bc33ed388c0cc4afe060cfb934e91'),

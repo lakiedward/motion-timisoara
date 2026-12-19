@@ -9,6 +9,9 @@ BEGIN
     IF (SELECT active FROM cron.job WHERE jobname = 'dispatch-parent-push') THEN
         RAISE EXCEPTION 'Oprește întâi jobul dispatch-parent-push (pause.sql).';
     END IF;
+    IF EXISTS (SELECT 1 FROM private.push_deliveries WHERE lease_until > now()) THEN
+        RAISE EXCEPTION 'O notificare este încă în curs de trimitere. Așteaptă expirarea și reia.';
+    END IF;
     IF EXISTS (SELECT 1 FROM private.notification_objections) THEN
         RAISE EXCEPTION 'Există opoziții salvate. Cere o decizie înainte de anulare.';
     END IF;
@@ -203,6 +206,6 @@ ALTER TABLE private.push_events DROP COLUMN inbox_checked_at,
         ('course_announcement', 'club_announcement', 'attendance', 'course', 'camp', 'feedback_round'));
 ALTER TABLE public.push_devices DROP COLUMN consent_version, DROP COLUMN consent_role;
 DELETE FROM supabase_migrations.schema_migrations WHERE name IN ('notification_events', 'notification_web',
-    'notification_objection', 'web_push_gate', 'service_history_only');
+    'notification_objection', 'web_push_gate', 'service_history_only', 'notification_lock_order');
 NOTIFY pgrst, 'reload schema';
 COMMIT;
