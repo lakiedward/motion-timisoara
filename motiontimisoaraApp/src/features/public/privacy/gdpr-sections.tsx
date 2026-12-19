@@ -259,9 +259,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
             asistent AI (de exemplu ChatGPT sau Claude), acel asistent primește datele contului de
             care are nevoie pentru ce îi ceri, inclusiv numele, vârsta și prezența copiilor înscriși
             la ofertele acelui antrenor sau club. La taberele cu avans, vede, pentru copiii și
-            adulții cu înscrierea anulată, dacă a anulat participantul sau organizatorul și când,
-            sumele plătite, restituite, de restituit, reținute sau în curs de stabilire și motivul
-            scris de organizator sau de administrator. Nu vede motivul scris de participant.
+            adulții cu înscrierea anulată, numele, dacă a anulat participantul sau organizatorul și
+            când, sumele plătite, restituite, de restituit, reținute sau în curs de stabilire și
+            motivul scris de organizator sau de administrator. Nu vede motivul scris de participant.
             Furnizorul asistentului e ales de antrenor sau club și prelucrează datele după
             contractul lui cu acesta. Accesul se poate opri oricând din profilul de antrenor sau
             club, la „Asistenți conectați”.

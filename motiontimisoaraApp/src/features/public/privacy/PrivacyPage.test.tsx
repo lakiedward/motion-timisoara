@@ -165,7 +165,7 @@ describe('PrivacyPage v1.4', () => {
     expect(providers).toHaveTextContent('OpenAI:')
     expect(providers).toHaveTextContent('Asistentul AI ales de tine:')
     expect(providers).toHaveTextContent(
-      'La taberele cu avans, vede, pentru copiii și adulții cu înscrierea anulată, dacă a anulat participantul sau organizatorul și când, sumele plătite, restituite, de restituit, reținute sau în curs de stabilire și motivul scris de organizator sau de administrator. Nu vede motivul scris de participant.',
+      'La taberele cu avans, vede, pentru copiii și adulții cu înscrierea anulată, numele, dacă a anulat participantul sau organizatorul și când, sumele plătite, restituite, de restituit, reținute sau în curs de stabilire și motivul scris de organizator sau de administrator. Nu vede motivul scris de participant.',
     )
     expect(document.body).toHaveTextContent(
       'suma și starea plății. La taberele cu avans, vede și datele despre anulare și restituire descrise la „Cui transmitem datele”. Nu vede datele de sănătate',
