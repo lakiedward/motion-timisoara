@@ -4390,6 +4390,10 @@ enrollment_monthly_packages: {
         Returns: Json
       }
       confirm_camp_refund: { Args: { p_refund_id: string }; Returns: boolean }
+      retain_camp_deposit: {
+        Args: { p_amount: number; p_enrollment_id: string; p_reason: string }
+        Returns: boolean
+      }
       get_camp_cancellations: {
         Args: never
         Returns: {
@@ -4408,6 +4412,8 @@ enrollment_monthly_packages: {
           participant_name: string
           payment_id: string
           reason: string
+          retained_amount: number
+          retained_reason: string
           returned_amount: number
           undecided_amount: number
         }[]
