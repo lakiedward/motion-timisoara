@@ -7,6 +7,7 @@ import {
   getAdminPayments,
   type AdminPayment,
 } from '@/api/payments/admin-payments'
+import { getRefundsDue } from '@/api/payments/refund-due'
 import { FilterSearch } from '@/components/catalog-filters/FilterSearch'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -18,11 +19,14 @@ import { plural } from '@/lib/plural'
 import { PaymentDayList } from './PaymentDayList'
 import { PaymentDetailSheet } from './PaymentDetailSheet'
 import { PaymentPeriod } from './PaymentPeriod'
+import { RefundDueNotice } from './RefundDueNotice'
 import {
   NO_PAYMENT_FILTERS,
+  dueRange,
   filterPayments,
   groupByDay,
   hasPaymentFilters,
+  markRefundsDue,
   paymentTotals,
   paymentsCsv,
   presetDays,
@@ -43,6 +47,7 @@ const STATUS_OPTIONS: FilterOption<PaymentStatusFilter>[] = [
   { value: 'all', label: 'Toate' },
   { value: 'paid', label: 'Plătite' },
   { value: 'cash', label: 'De confirmat' },
+  { value: 'due', label: 'De rambursat' },
   { value: 'refunded', label: 'Rambursate' },
   { value: 'failed', label: 'Eșuate' },
 ]
@@ -80,7 +85,7 @@ export default function AdminPaymentsPage() {
   const range = useMemo(() => (dayError ? null : rangeOf(days)), [days, dayError])
 
   const {
-    data: payments = [],
+    data: loaded,
     isLoading,
     isError,
     isFetching,
@@ -90,6 +95,15 @@ export default function AdminPaymentsPage() {
     queryFn: () => getAdminPayments(range!),
     enabled: !!range,
   })
+
+  const refundsDue = useQuery({
+    queryKey: [...ADMIN_PAYMENTS_QUERY_KEY, 'refund-due'],
+    queryFn: getRefundsDue,
+  })
+  const payments = useMemo(
+    () => markRefundsDue(loaded ?? [], refundsDue.data ?? []),
+    [loaded, refundsDue.data],
+  )
 
   const visible = useMemo(() => filterPayments(payments, filters), [payments, filters])
   const groups = useMemo(() => groupByDay(visible), [visible])
@@ -101,6 +115,12 @@ export default function AdminPaymentsPage() {
   const choosePreset = (next: PeriodPreset) => {
     setPreset(next)
     if (next !== 'custom') setDays(presetDays(next))
+  }
+
+  const showRefundsDue = () => {
+    setPreset('custom')
+    setDays(dueRange(refundsDue.data ?? []))
+    setFilters({ ...NO_PAYMENT_FILTERS, status: 'due' })
   }
 
   return (
@@ -129,6 +149,14 @@ export default function AdminPaymentsPage() {
         antrenorilor și cluburilor. Apasă pe o plată ca să vezi cine a plătit, cum și când, sau ca
         s-o rambursezi.
       </p>
+
+      <RefundDueNotice
+        due={refundsDue.data ?? []}
+        failed={refundsDue.isError}
+        retrying={refundsDue.isFetching}
+        onRetry={() => void refundsDue.refetch()}
+        onShow={showRefundsDue}
+      />
 
       <PaymentPeriod
         preset={preset}

@@ -459,6 +459,12 @@ export function PaymentDetailSheet({
                 <p className="font-display text-3xl font-extrabold tabular-nums">
                   {formatMoney(payment.amount, payment.currency)}
                 </p>
+                {payment.refund_due && left > 0 && (
+                  <p className="mt-1 text-sm font-medium">
+                    Banii au ajuns după ce înscrierea a fost anulată. Rambursează{' '}
+                    {formatMoney(left, payment.currency)}.
+                  </p>
+                )}
                 {payment.amount_refunded > 0 && (
                   <p className="text-muted-foreground text-sm">
                     Rambursat {formatMoney(payment.amount_refunded, payment.currency)} · rămas{' '}

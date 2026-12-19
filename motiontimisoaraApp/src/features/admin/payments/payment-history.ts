@@ -1,11 +1,12 @@
 import type { AdminPayment, PaymentKind, PaymentRange } from '@/api/payments/admin-payments'
+import type { RefundDue } from '@/api/payments/refund-due'
 import { fold } from '@/features/admin/courses/course-overview'
 import { baniToRon } from '@/lib/money'
 
 const TZ = 'Europe/Bucharest'
 
 export type PeriodPreset = 'today' | '7d' | 'month' | 'last-month' | 'custom'
-export type PaymentStatusFilter = 'all' | 'paid' | 'cash' | 'refunded' | 'failed'
+export type PaymentStatusFilter = 'all' | 'paid' | 'cash' | 'due' | 'refunded' | 'failed'
 export type PaymentTypeFilter = '' | 'enrollments' | 'subscriptions'
 export type PaymentMethodFilter = '' | 'CARD' | 'CASH'
 
@@ -119,8 +120,25 @@ export const STATUS_LABEL: Record<ReturnType<typeof statusOf>, string> = {
   failed: 'Eșuată',
 }
 
+export function markRefundsDue(payments: AdminPayment[], due: RefundDue[]): AdminPayment[] {
+  const ids = new Set(due.map((item) => item.id))
+  return payments.map((p) =>
+    p.source === 'PAYMENT' && p.status !== 'REFUNDED' && ids.has(p.id)
+      ? { ...p, refund_due: true }
+      : p,
+  )
+}
+
+export function dueRange(due: RefundDue[], now = new Date()): DayRange {
+  const today = bucharestDay(now)
+  const start = due.map((item) => bucharestDay(item.paidAt)).sort()[0] ?? today
+  const limit = addDays(start, 366)
+  return { start, end: limit < today ? limit : today }
+}
+
 export function statusLabel(p: AdminPayment): string {
   const status = statusOf(p)
+  if (p.refund_due) return refundableAmount(p) > 0 ? 'De rambursat' : 'Rambursare în curs'
   if (status === 'refunded' && p.amount_refunded < p.amount) return 'Rambursată parțial'
   if (status === 'pending' && p.enrollment_status === 'CANCELLED') return 'Înscriere anulată'
   if (status === 'cash' && p.deposit_amount)
@@ -141,7 +159,9 @@ export function describe(p: AdminPayment): string {
 
 function matches(p: AdminPayment, filters: PaymentFilters) {
   const status = statusOf(p)
-  if (filters.status !== 'all' && filters.status !== status) return false
+  if (filters.status === 'due') {
+    if (!p.refund_due) return false
+  } else if (filters.status !== 'all' && filters.status !== status) return false
   if (filters.type === 'enrollments' && p.source !== 'PAYMENT') return false
   if (filters.type === 'subscriptions' && p.source !== 'SUBSCRIPTION_INVOICE') return false
   if (filters.method && p.method !== filters.method) return false
@@ -167,12 +187,14 @@ export function statusCounts(payments: AdminPayment[]): Record<PaymentStatusFilt
     all: payments.length,
     paid: 0,
     cash: 0,
+    due: 0,
     refunded: 0,
     failed: 0,
   }
   for (const p of payments) {
     const status = statusOf(p)
     if (status !== 'pending') counts[status] += 1
+    if (p.refund_due) counts.due += 1
   }
   return counts
 }
@@ -279,6 +301,7 @@ export function dayTitle(day: string) {
 export const timeOf = (value: string) => timeFormat.format(new Date(value))
 
 export function statusVariant(p: AdminPayment) {
+  if (p.refund_due) return 'highlight' as const
   const status = statusOf(p)
   if (status === 'paid') return 'success' as const
   if (status === 'failed') return 'destructive' as const

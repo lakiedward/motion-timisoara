@@ -46,6 +46,7 @@ export type AdminPayment = {
   created_at: string
   paid_at: string | null
   enrollment_status: string | null
+  refund_due?: boolean
   refunds: AdminRefund[]
   transferred: boolean
   receiver_kind?: AdminPaymentReceiverKind

@@ -18,6 +18,9 @@ vi.mock('@/api/payments/cash-payments', () => ({
   CASH_PAYMENTS_QUERY_KEY: ['cash-payments'],
   confirmCashPayment: vi.fn(),
 }))
+vi.mock('@/api/payments/refund-due', () => ({
+  getRefundsDue: vi.fn(() => Promise.resolve([])),
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 function renderPage() {
