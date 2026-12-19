@@ -1,6 +1,7 @@
 import { enrollmentAgeReason } from "./_shared/enrollment-age.ts";
 import { bucharestToday } from "./_shared/course-package.ts";
-import { TERMS_SHA256, TERMS_VERSION, rulesFingerprint, sha256Hex } from "./_shared/checkout-acceptance.ts";
+import { buildCheckoutAcceptance, TERMS_SHA256, TERMS_VERSION, rulesFingerprint, sha256Hex } from "./_shared/checkout-acceptance.ts";
+import { ACCEPTED_TERMS } from "./_shared/terms-version.ts";
 import { createValidationHandler } from "./validate-enrollment/handler.ts";
 import { createEnrollmentHandler } from "./create-enrollment/handler.ts";
 import { withCors } from "./_shared/cors.ts";
@@ -230,7 +231,8 @@ function fixture(role = "PARENT", kind = "CAMP", sessionPackageSize = 1) {
     db,
     validate: (childIds = ["child-a", "child-b"], extra: Row = {}) => validateHandler(request({ kind, entityId: kind.toLowerCase(), childIds, sessionPackageSize, ...extra })),
     create: (childIds = ["child-a", "child-b"], priceVersions: Record<string, string> = {}, extra: Row = {}) =>
-      enrollHandler(request({ kind, entityId: kind.toLowerCase(), childIds, sessionPackageSize, paymentMethod: "CARD", priceVersions, ...extra })),
+      enrollHandler(request({ kind, entityId: kind.toLowerCase(), childIds, sessionPackageSize, paymentMethod: "CARD", priceVersions,
+        acceptance: { termsVersion: TERMS_VERSION }, ...extra })),
   };
 }
 
@@ -733,13 +735,73 @@ Deno.test("an enrollment without rules records the terms version, its hash and t
   });
 });
 
-Deno.test("an older client without acceptance data still gets a server-side acceptance record", async () => {
+Deno.test("a request without a known terms version is refused before any write", async () => {
+  const context = fixture();
+  const quoted = await quote(context);
+  for (const acceptance of [undefined, {}, { termsVersion: null }, { termsVersion: 1.5 }, { termsVersion: "1.3" }, { termsVersion: "1.5 " }]) {
+    const response = await context.create(undefined, quoted.versions, { acceptance });
+    equal(response.status, 409);
+    const body = await response.json();
+    equal(body.code, "TERMS_CHANGED");
+    equal(body.error, "Termenii s-au actualizat. Reîncarcă pagina, citește-i și confirmă din nou.");
+  }
+  equal(context.db.batchCalls, []);
+});
+
+Deno.test("each accepted terms version is saved with the hash of its archived text", async () => {
+  for (const [termsVersion, termsSha256] of ACCEPTED_TERMS) {
+    const context = fixture();
+    const quoted = await quote(context);
+    equal((await context.create(undefined, quoted.versions, { acceptance: { termsVersion, termsSha256: "0".repeat(64), rulesFingerprint: "none" } })).status, 200);
+    const saved = context.db.batchCalls[0].p_acceptance as Row;
+    equal([saved.termsVersion, saved.termsSha256, saved.clientTermsVersion], [termsVersion, termsSha256, termsVersion]);
+    const text = await Deno.readTextFile(new URL(`../../docs/legal/termeni-${termsVersion}.txt`, import.meta.url));
+    equal(await sha256Hex(text.replace(/\s+/g, " ").trim()), termsSha256);
+  }
+  equal([...ACCEPTED_TERMS.keys()], ["1.5", "1.4"]);
+});
+
+Deno.test("a camp with a deposit requires the current terms", async () => {
+  const context = fixture();
+  Object.assign(context.db.tables.camps[0], { deposit_mode: "PERCENT", deposit_value: 30 });
+  const quoted = await quote(context);
+  const submit = (termsVersion: string) => context.create(undefined, quoted.versions, { paymentMethod: "CASH", acceptance: { termsVersion } });
+  const old = await submit("1.4");
+  equal(old.status, 409);
+  equal((await old.json()).code, "TERMS_CHANGED");
+  equal(context.db.batchCalls, []);
+  equal((await submit(TERMS_VERSION)).status, 200);
+});
+
+Deno.test("an offer deleted during enrollment is reported as unavailable, a failed read is not", async () => {
+  for (const [kind, table] of [["CAMP", "camps"], ["COURSE", "courses"], ["ACTIVITY", "activities"]] as const) {
+    const context = fixture("PARENT", kind);
+    const quoted = await quote(context);
+    context.db.batchError = { code: "P0002", message: "Oferta nu a fost găsită." };
+    const late = await context.create(undefined, quoted.versions);
+    equal([late.status, await late.json()], [409, { error: "Oferta nu mai este disponibilă.", code: "OFFER_UNAVAILABLE" }]);
+    const row = context.db.tables[table].pop()!;
+    const gone = await context.create(undefined, quoted.versions);
+    equal([gone.status, await gone.json()], [409, { error: "Oferta nu mai este disponibilă.", code: "OFFER_UNAVAILABLE" }]);
+    context.db.tables[table].push(row, structuredClone(row));
+    const failed = await context.create(undefined, quoted.versions);
+    equal([failed.status, await failed.json()], [500, { error: "Nu am putut citi oferta. Reîncearcă." }]);
+    const empty = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: null }) }) }) }) };
+    const broken = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: { message: "x" } }) }) }) }) };
+    for (const [db, status, error] of [[empty, 409, "Oferta nu mai este disponibilă."], [broken, 500, "Nu am putut citi regulamentul ofertei. Reîncearcă."]] as const) {
+      const response = await buildCheckoutAcceptance(db as never, kind, "x", { termsVersion: TERMS_VERSION }).catch((value) => value) as Response;
+      equal([response.status, (await response.json()).error], [status, error]);
+    }
+  }
+});
+
+Deno.test("a camp with rules only as text records them", async () => {
   const context = fixture();
   context.db.tables.camps[0].rules = "  Regulament tabără  ";
   const quoted = await quote(context);
-  equal((await context.create(undefined, quoted.versions)).status, 200);
+  equal((await context.create(undefined, quoted.versions, { acceptance: { termsVersion: "1.4", rulesFingerprint: await rulesFingerprint(null, "Regulament tabără") } })).status, 200);
   const acceptance = context.db.batchCalls[0].p_acceptance as Row;
-  equal(acceptance.clientTermsVersion, null);
+  equal([acceptance.rulesText, acceptance.rulesTextSha256], ["Regulament tabără", acceptance.rulesSha256]);
   equal(acceptance.rulesSource, "TEXT");
   equal(acceptance.rulesSha256, await sha256Hex("Regulament tabără"));
 });
