@@ -1,23 +1,20 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Info, RotateCcw } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
 
 import {
   ADMIN_PAYMENTS_QUERY_KEY,
-  refundPayment,
   type AdminPayment,
   type AdminRefund,
 } from '@/api/payments/admin-payments'
+import type { CampCancellation } from '@/api/payments/camp-cancellations'
 import { CASH_PAYMENTS_QUERY_KEY, confirmCashPayment } from '@/api/payments/cash-payments'
 import { ADMIN_AUDIT_QUERY_KEY } from '@/api/audit/admin-audit'
 import { confirmCampInstallment } from '@/api/camp-deposit'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   Sheet,
   SheetContent,
@@ -25,26 +22,26 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { Textarea } from '@/components/ui/textarea'
 import { formatMoney } from '@/lib/money'
-import { cn } from '@/lib/utils'
+import { CancelEnrollmentForm } from './CancelEnrollmentForm'
+import { CancellationDetails, CancellationHistory } from './CancellationDetails'
+import { RefundForm } from './RefundForm'
+import { RetainForm } from './RetainForm'
 import {
-  bucharestDay,
+  CASH_REFUND_NOTE,
   cardLabel,
-  dayTitle,
   describe,
-  parseRonInput,
+  listAmount,
   paymentTime,
   receiverLabel,
   refundableAmount,
   statusLabel,
   statusOf,
   statusVariant,
-  timeOf,
+  whenLabel,
 } from './payment-history'
 
 const TOUCH = 'h-touch-target min-h-touch-target lg:h-9 lg:min-h-9'
-const PILL = 'h-touch-target min-h-touch-target shrink-0 rounded-full lg:h-9 lg:min-h-9'
 
 const REFUND_STATUS: Record<AdminRefund['status'], string> = {
   pending: 'În curs',
@@ -54,11 +51,9 @@ const REFUND_STATUS: Record<AdminRefund['status'], string> = {
   requires_action: 'Așteaptă acțiune',
 }
 
-const when = (value: string) => `${dayTitle(bucharestDay(value))}, ${timeOf(value)}`
-
 function feeNote(payment: AdminPayment) {
   if (payment.method === 'CASH') {
-    return 'Rambursarea cash doar se notează: confirmi că ai dat banii înapoi personal.'
+    return CASH_REFUND_NOTE
   }
   if (payment.source === 'SUBSCRIPTION_INVOICE') {
     return 'Banii se întorc pe card în 5–10 zile lucrătoare. Costul Stripe al abonamentului rămâne al platformei.'
@@ -102,7 +97,20 @@ function withheld(
   return payment.stripe_fee_amount == null ? `${bound} ${value}` : value
 }
 
-function History({ payment }: { payment: AdminPayment }) {
+function refundAuthor(refund: AdminRefund) {
+  if (refund.origin === 'STRIPE') return 'din Stripe'
+  if (refund.origin === 'ORGANIZER')
+    return refund.admin_name ? `${refund.admin_name} (organizator)` : 'Organizator'
+  return refund.admin_name ?? 'Administrator'
+}
+
+function History({
+  payment,
+  cancellation,
+}: {
+  payment: AdminPayment
+  cancellation?: CampCancellation
+}) {
   return (
     <section aria-labelledby="payment-history-title" className="space-y-2">
       <h3 id="payment-history-title" className="font-display font-semibold">
@@ -119,9 +127,10 @@ function History({ payment }: { payment: AdminPayment }) {
                   : 'Înscriere, plata nu e încă încasată'
                 : 'Plată încasată'}
           </span>
-          <span className="text-muted-foreground block">{when(paymentTime(payment))}</span>
+          <span className="text-muted-foreground block">{whenLabel(paymentTime(payment))}</span>
         </li>
-        {payment.refunds.map((refund) => (
+        {cancellation && <CancellationHistory cancellation={cancellation} />}
+        {(cancellation ? [] : payment.refunds).map((refund) => (
           <li key={refund.id}>
             <span className="flex flex-wrap items-center gap-2 font-medium">
               Rambursare {formatMoney(refund.amount, payment.currency)}
@@ -134,12 +143,13 @@ function History({ payment }: { payment: AdminPayment }) {
                       : 'outline'
                 }
               >
-                {REFUND_STATUS[refund.status]}
+                {payment.method === 'CASH' && refund.status === 'pending'
+                  ? 'De restituit'
+                  : REFUND_STATUS[refund.status]}
               </Badge>
             </span>
             <span className="text-muted-foreground block">
-              {when(refund.created_at)} ·{' '}
-              {refund.origin === 'STRIPE' ? 'din Stripe' : (refund.admin_name ?? 'Administrator')}
+              {whenLabel(refund.created_at)} · {refundAuthor(refund)}
             </span>
             <span className="block wrap-anywhere">„{refund.reason}”</span>
             {refund.failure_reason && (
@@ -153,167 +163,6 @@ function History({ payment }: { payment: AdminPayment }) {
           </li>
         ))}
       </ol>
-    </section>
-  )
-}
-
-function RefundForm({ payment, onDone }: { payment: AdminPayment; onDone: () => void }) {
-  const queryClient = useQueryClient()
-  const left = refundableAmount(payment)
-  const [mode, setMode] = useState<'full' | 'partial'>('full')
-  const [amountText, setAmountText] = useState('')
-  const [reason, setReason] = useState('')
-  const [cancelEnrollment, setCancelEnrollment] = useState(false)
-  const [confirming, setConfirming] = useState(false)
-  const [touched, setTouched] = useState(false)
-
-  const amount = mode === 'full' ? left : parseRonInput(amountText)
-  const amountError =
-    mode === 'partial' && touched
-      ? amount === null
-        ? 'Scrie o sumă în lei, de exemplu 120 sau 120,50.'
-        : amount > left
-          ? `Poți rambursa cel mult ${formatMoney(left, payment.currency)}.`
-          : null
-      : null
-  const reasonError =
-    touched && reason.trim().length < 3 ? 'Scrie motivul (minim 3 caractere).' : null
-  const valid = amount !== null && amount > 0 && amount <= left && reason.trim().length >= 3
-  const canCancel =
-    payment.source === 'PAYMENT' && amount === left && payment.enrollment_status !== 'CANCELLED'
-
-  const refund = useMutation({
-    mutationFn: refundPayment,
-    onSuccess: (result) => {
-      setConfirming(false)
-      toast.success(
-        result.status === 'succeeded'
-          ? 'Rambursarea s-a făcut.'
-          : 'Rambursarea a pornit. Starea se actualizează când răspunde Stripe.',
-      )
-      onDone()
-    },
-    onError: (error: Error) => {
-      setConfirming(false)
-      toast.error(error.message || 'Nu am putut face rambursarea.')
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: ADMIN_PAYMENTS_QUERY_KEY })
-      void queryClient.invalidateQueries({ queryKey: CASH_PAYMENTS_QUERY_KEY })
-    },
-  })
-
-  const submit = () => {
-    setTouched(true)
-    if (valid) setConfirming(true)
-  }
-
-  return (
-    <section aria-labelledby="refund-title" className="bg-card space-y-4 rounded-xl border p-4">
-      <h3 id="refund-title" className="font-display font-semibold">
-        Rambursează
-      </h3>
-      <div role="group" aria-label="Cât rambursezi" className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant={mode === 'full' ? 'default' : 'outline'}
-          aria-pressed={mode === 'full'}
-          className={PILL}
-          onClick={() => setMode('full')}
-        >
-          Tot ({formatMoney(left, payment.currency)})
-        </Button>
-        <Button
-          type="button"
-          variant={mode === 'partial' ? 'default' : 'outline'}
-          aria-pressed={mode === 'partial'}
-          className={PILL}
-          onClick={() => setMode('partial')}
-        >
-          Parțial
-        </Button>
-      </div>
-      {mode === 'partial' && (
-        <div className="grid gap-1.5">
-          <Label htmlFor="refund-amount">Sumă (lei)</Label>
-          <Input
-            id="refund-amount"
-            inputMode="decimal"
-            autoComplete="off"
-            value={amountText}
-            onChange={(e) => setAmountText(e.target.value)}
-            aria-invalid={!!amountError}
-            aria-describedby={amountError ? 'refund-amount-error' : undefined}
-          />
-          {amountError && (
-            <p id="refund-amount-error" className="text-destructive text-sm">
-              {amountError}
-            </p>
-          )}
-        </div>
-      )}
-      <div className="grid gap-1.5">
-        <Label htmlFor="refund-reason">Motiv (apare în istoric)</Label>
-        <Textarea
-          id="refund-reason"
-          maxLength={500}
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          aria-invalid={!!reasonError}
-          aria-describedby={reasonError ? 'refund-reason-error' : undefined}
-        />
-        {reasonError && (
-          <p id="refund-reason-error" className="text-destructive text-sm">
-            {reasonError}
-          </p>
-        )}
-      </div>
-      {canCancel && (
-        <label className="flex min-h-touch-target cursor-pointer items-start gap-3 text-sm">
-          <Checkbox
-            className="mt-0.5"
-            checked={cancelEnrollment}
-            onChange={(e) => setCancelEnrollment(e.target.checked)}
-          />
-          <span>Anulează și înscrierea (participantul nu mai apare la prezență)</span>
-        </label>
-      )}
-      <p className="text-muted-foreground flex items-start gap-2 text-sm">
-        <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-        <span>{feeNote(payment)}</span>
-      </p>
-      <Button
-        type="button"
-        variant="destructive"
-        className={cn(TOUCH, 'w-full')}
-        disabled={refund.isPending}
-        onClick={submit}
-      >
-        {amount && amount <= left
-          ? `Rambursează ${formatMoney(amount, payment.currency)}`
-          : 'Rambursează'}
-      </Button>
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={`Rambursezi ${amount ? formatMoney(amount, payment.currency) : ''} către ${payment.payer_name ?? 'plătitor'}?`}
-        description={`${describe(payment)} · ${cardLabel(payment)}. ${
-          payment.method === 'CARD' ? 'Stripe nu poate anula o rambursare trimisă.' : ''
-        }${canCancel && cancelEnrollment ? ' Înscrierea se anulează.' : ''}`}
-        confirmLabel="Da, rambursează"
-        destructive
-        pending={refund.isPending}
-        onConfirm={() =>
-          amount &&
-          refund.mutate({
-            source: payment.source,
-            id: payment.id,
-            amount,
-            reason: reason.trim(),
-            cancelEnrollment: canCancel && cancelEnrollment,
-          })
-        }
-      />
     </section>
   )
 }
@@ -373,26 +222,39 @@ function CashConfirm({ payment }: { payment: AdminPayment }) {
   )
 }
 
+function amountTitle(payment: AdminPayment) {
+  if (!payment.deposit_amount) return 'Sumă'
+  return listAmount(payment) === payment.amount ? 'Preț total' : 'Avans încasat'
+}
+
 export function PaymentDetailSheet({
   payment,
+  cancellation,
   onClose,
 }: {
   payment: AdminPayment | null
+  cancellation?: CampCancellation
   onClose: () => void
 }) {
   const [refunding, setRefunding] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
   const close = () => {
     setRefunding(false)
+    setCancelling(false)
     onClose()
   }
   const left = payment ? refundableAmount(payment) : 0
+  const canCancelCamp =
+    !!payment?.deposit_amount &&
+    payment.kind === 'CAMP' &&
+    (payment.enrollment_status === 'PENDING' || payment.enrollment_status === 'ACTIVE')
   const lines: [string, string | null][] = payment
     ? [
         [
           'Avans',
           payment.deposit_amount ? formatMoney(payment.deposit_amount, payment.currency) : null,
         ],
-        ['Avans primit la', payment.deposit_paid_at ? when(payment.deposit_paid_at) : null],
+        ['Avans primit la', payment.deposit_paid_at ? whenLabel(payment.deposit_paid_at) : null],
         [
           'Încasat net',
           payment.deposit_amount && payment.collected_amount != null
@@ -417,7 +279,7 @@ export function PaymentDetailSheet({
         ],
         ['Pentru', describe(payment)],
         ['Metodă', payment.method === 'CARD' ? `Card prin Stripe · ${cardLabel(payment)}` : 'Cash'],
-        ['Când', when(paymentTime(payment))],
+        ['Când', whenLabel(paymentTime(payment))],
         ['Banii merg la', receiverLabel(payment)],
         [
           'Cost Stripe al plății',
@@ -453,11 +315,11 @@ export function PaymentDetailSheet({
             <div className="flex flex-col gap-5 px-4 pb-6">
               <div className="bg-muted/40 rounded-xl border px-4 py-3">
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-muted-foreground text-sm">Sumă</p>
+                  <p className="text-muted-foreground text-sm">{amountTitle(payment)}</p>
                   <Badge variant={statusVariant(payment)}>{statusLabel(payment)}</Badge>
                 </div>
                 <p className="font-display text-3xl font-extrabold tabular-nums">
-                  {formatMoney(payment.amount, payment.currency)}
+                  {formatMoney(listAmount(payment), payment.currency)}
                 </p>
                 {payment.amount_refunded > 0 && (
                   <p className="text-muted-foreground text-sm">
@@ -480,6 +342,7 @@ export function PaymentDetailSheet({
                   payment={payment}
                 />
               )}
+              {cancellation && <CancellationDetails cancellation={cancellation} />}
               <dl className="grid gap-3 text-sm">
                 {lines
                   .filter((line): line is [string, string] => !!line[1])
@@ -495,14 +358,32 @@ export function PaymentDetailSheet({
                   Sumele finale apar după decontarea Stripe.
                 </p>
               )}
-              <History payment={payment} />
+              <History payment={payment} cancellation={cancellation} />
               {!payment.deposit_amount && statusOf(payment) === 'cash' && (
                 <CashConfirm key={payment.id} payment={payment} />
               )}
 
               {left > 0 &&
                 (refunding ? (
-                  <RefundForm key={payment.id} payment={payment} onDone={close} />
+                  <RefundForm
+                    key={payment.id}
+                    target={{
+                      source: payment.source,
+                      id: payment.id,
+                      left,
+                      currency: payment.currency,
+                      recipient: payment.payer_name ?? 'plătitor',
+                      summary: `${describe(payment)} · ${cardLabel(payment)}`,
+                      note: feeNote(payment),
+                      byCard: payment.method === 'CARD',
+                      canCancel:
+                        payment.source === 'PAYMENT' &&
+                        !payment.deposit_amount &&
+                        payment.enrollment_status !== 'CANCELLED',
+                      organizerSees: !!payment.deposit_amount,
+                    }}
+                    onDone={close}
+                  />
                 ) : (
                   <Button
                     type="button"
@@ -511,6 +392,26 @@ export function PaymentDetailSheet({
                     onClick={() => setRefunding(true)}
                   >
                     <RotateCcw aria-hidden="true" className="size-4" /> Rambursează
+                  </Button>
+                ))}
+              {cancellation && (
+                <RetainForm
+                  key={`retain:${cancellation.enrollmentId}:${cancellation.undecided}`}
+                  cancellation={cancellation}
+                  onDone={close}
+                />
+              )}
+              {canCancelCamp &&
+                (cancelling ? (
+                  <CancelEnrollmentForm key={payment.id} payment={payment} onDone={close} />
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={TOUCH}
+                    onClick={() => setCancelling(true)}
+                  >
+                    Anulează înscrierea
                   </Button>
                 ))}
             </div>
