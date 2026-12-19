@@ -1,6 +1,7 @@
 import type { MotiGuide } from '../../../../supabase/functions/_shared/moti/catalog'
 import type { MotiAnswer } from './answer'
 import { normalize } from './match'
+import { routeAssistant, routeNotification } from './notification-topic'
 
 function notice(text: string): MotiAnswer {
   return { kind: 'notice', text }
@@ -38,7 +39,11 @@ export function coachInviteShare(
   return coach || (invitation && !other) ? { kind: 'guide', guide } : undefined
 }
 
-export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAnswer | undefined {
+export function resolveTopic(
+  text: string,
+  guides: readonly MotiGuide[],
+  notifications = true,
+): MotiAnswer | 'server' | undefined {
   const q = normalize(text)
   const find = (key: string) => guides.find((g) => g.id.endsWith('.' + key))
   function open(key: string): MotiAnswer {
@@ -68,35 +73,16 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
   ) {
     return notice('Motion nu oferă apeluri video în aplicație.')
   }
-  const assistant = /\b(asistent\w*|mcp)\b/.test(q)
-  const revokeAccountAccess =
-    /\b(retrag\w*|revoc\w*|opresc)\b/.test(q) && /\bacces(ul)?\b/.test(q) && /\bla cont(ul)?\b/.test(q)
-  if (
-    assistant &&
-    (revokeAccountAccess ||
-      /\b(deconect\w*|(?:elimin\w*|sterg\w*|scot) (?:un |acest )?asistent\w*)\b/.test(q)) &&
-    !/\b(fara|nu|notificar\w*|alert[ae]\w*)\b/.test(q)
-  )
-    return open('assistant-disconnect')
-  if (
-    assistant &&
-    /\b(notificar\w*|acces (oprit|permis)|asistenti conectati)\b/.test(q) &&
-    !/\b(prezent\w*|absent\w*|sms|whatsapp)\b/.test(q) &&
-    (!/\bbrowser\w*\b/.test(q) || /\b(acces\w*|permi\w*|autoriz\w*|dau voie)\b/.test(q))
-  )
-    return open('assistant-inbox-access')
-  if (
-    /\b(notificar\w*|clopotel\w*|alert[ae]\w*|marche(?:z|aza) (?:pe )?toate ca citite)\b/.test(q) &&
-    !/\b(sms|whatsapp|email|trimit\w*|expediez|anunt\w*)\b/.test(q)
-  ) {
-    if (/\b(asistent\w*|mcp)\b/.test(q)) return { kind: 'none' }
-    if (/\b(ca citit[ae]|citesc|citeste|marche\w*)\b/.test(q)) return open('notifications')
-    const settings =
-      /\b(activez|activare\w*|dezactiv\w*|opr\w*|porn\w*|setari\w*|configur\w*|push|permis\w*|alert[ae]\w*)\b/
-    if (settings.test(q)) return open('browser-alerts')
-    if (/\b(istoric\w*|list[ae]\w*|vad|vizualiz\w*|consult\w*|gasesc|deschid|necitit\w*)\b/.test(q))
-      return open('notifications')
-    return open(/\bbrowser\w*\b/.test(q) ? 'browser-alerts' : 'notifications')
+  if (notifications) {
+    const assistant = routeAssistant(q)
+    if (assistant === 'server') return 'server'
+    if (assistant !== 'local') return find(assistant) ? open(assistant) : 'server'
+    const notification = routeNotification(q)
+    if (notification === 'server') return 'server'
+    if (notification === 'payment-read' && find('notifications'))
+      return clarify('cash-confirm', 'notifications')
+    if (typeof notification === 'object')
+      return find(notification.open) ? open(notification.open) : 'server'
   }
   if (/\b(factur\w*|document\w* fiscal\w*)\b/.test(q)) {
     const family =

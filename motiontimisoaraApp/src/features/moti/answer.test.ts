@@ -248,3 +248,112 @@ describe.each([coach, club])('Web notifications for $role', (context) => {
     expect(visibleGuides(context.role, 'native').some((g) => g.category === 'Notificări')).toBe(false)
   })
 })
+
+describe.each([coach, club])('Notification words in other questions for $role', (context) => {
+  const portal = context.role.toLowerCase()
+  const on = (platform: 'web' | 'native') => ({ ...context, platform })
+  const off = () => vi.fn().mockResolvedValue({ status: 'unavailable' })
+
+  describe.each(['web', 'native'] as const)('on %s', (platform) => {
+    test.each([
+      'Cum dau o notificare părinților?',
+      'Cum alertez părinții?',
+      'Cum programăm o notificare pentru cursanți?',
+      'Cum se face o notificare pentru părinți?',
+      'Cum pot alerta părinții?',
+      'Cum se notifică părinții?',
+      'Aș vrea să notific sportivii că s-a schimbat ora',
+      'Cum dau de știre printr-o notificare tuturor membrilor?',
+      'Vreau o notificare către toată lumea',
+      'Unde scriu o notificare pentru părinți?',
+      'Se poate trimite o notificare la grupa de marți?',
+      'Cum le spun părinților printr-o alertă că plouă?',
+      'Cum trimit părinților o notificare despre adeverința medicală?',
+      'Cum anunț printr-o notificare părinții că trebuie fișa medicală?',
+    ])('%s opens the announcement guide', async (question) => {
+      const ask = off()
+      expect(ids(await answerWith(question, on(platform), ask))).toEqual([
+        portal + '.announcement-new',
+      ])
+      expect(ask).not.toHaveBeenCalled()
+    })
+
+    test.each([
+      ['Cum trec prezența dintr-o notificare?', 'attendance-mark'],
+      ['Cum notez prezența direct din notificare?', 'attendance-mark'],
+      ['Cum conectez Stripe?', 'card-payments'],
+      ['Cum trimit un anunț cu notificare?', 'announcement-new'],
+      ['Asistentul nu a venit la curs, cum îl trec absent?', 'attendance-mark'],
+    ])('%s opens %s', async (question, key) => {
+      expect(ids(await answerWith(question, on(platform), off()))).toEqual([portal + '.' + key])
+    })
+
+    test.each([
+      'Cum adaug o alertă medicală la copil?',
+      'Unde văd alertele medicale ale copiilor?',
+      'De ce nu au primit părinții notificarea?',
+      'Cum activez notificările pentru părinți?',
+      'Văd părinții notificările mele?',
+      'Cum opresc notificările primite de părinți?',
+      'Cum alertez antrenorii?',
+      'Cum fac o notificare?',
+      'Cum elimin asistentul din echipa clubului?',
+      'Cum elimin un asistent din echipa taberei?',
+      'Cum scot asistentul de antrenor de la curs?',
+      'Cum scot un asistent de la curs?',
+      'Cum șterg un asistent din tabără?',
+      'Cum trimit o notificare unui asistent?',
+      'Cum las asistentul să trimită notificări părinților?',
+      'Cum conectez un asistent AI?',
+      'Cum șterg o notificare trimisă părinților?',
+    ])('%s goes to the server and suggests no guide without it', async (question) => {
+      const ask = off()
+      const answer = await answerWith(question, on(platform), ask)
+      expect(ask).toHaveBeenCalledOnce()
+      expect(answer.kind).toBe('choices')
+      expect(ids(answer)).toEqual([])
+    })
+  })
+
+  test.each([
+    ['Cum activez alertele când părinții plătesc?', 'browser-alerts'],
+    ['Cum opresc notificările când părinții anulează?', 'browser-alerts'],
+    ['Cum opresc notificările de la curs?', 'browser-alerts'],
+    ['Pot primi o alertă pe telefon?', 'browser-alerts'],
+    ['Cum scap de alertele de la tabără?', 'browser-alerts'],
+    ['Cum deschid tabăra dintr-o notificare?', 'notifications'],
+    ['Cum fac să nu mai primesc notificări?', 'browser-alerts'],
+    ['Vreau să primesc notificare când un părinte înscrie copilul', 'notifications'],
+    ['Cum deschid notificarea despre părinții care au plătit?', 'notifications'],
+    ['Cum fac să văd notificările de la părinți?', 'notifications'],
+    ['Cum modific notificările pentru un curs?', 'notifications'],
+    ['Cum marchez notificarea despre plată ca citită?', 'notifications'],
+    ['Cum deconectez asistentul din contul de antrenor?', 'assistant-disconnect'],
+    ['Cum scot asistentul AI de la contul clubului?', 'assistant-disconnect'],
+    ['Cum conectez asistentul la notificări?', 'assistant-inbox-access'],
+    ['Ce notificări vede asistentul?', 'assistant-inbox-access'],
+    ['Cum dau asistentului voie să vadă notificările de la curs?', 'assistant-inbox-access'],
+  ])('%s opens %s on web and no wrong guide on the phone', async (question, key) => {
+    expect(ids(await answerWith(question, on('web'), off()))).toEqual([portal + '.' + key])
+    const ask = off()
+    const phone = await answerWith(question, on('native'), ask)
+    expect(ask).toHaveBeenCalledOnce()
+    expect(phone.kind).toBe('choices')
+    expect(ids(phone)).toEqual([])
+  })
+
+  test('a payment marked as read asks which one is meant, only where both exist', async () => {
+    const question = 'Cum marchez plata ca citită?'
+    expect(ids(await answerWith(question, on('web'), off()))).toEqual([
+      portal + '.cash-confirm',
+      portal + '.notifications',
+    ])
+    expect(ids(await answerWith(question, on('native'), off())).length).not.toBe(1)
+  })
+
+  test('the server answer is used when the local rules are unsure', async () => {
+    const guideId = portal + '.announcement-new'
+    const ask = vi.fn().mockResolvedValue({ status: 'match', guideId })
+    expect(ids(await answerWith('Cum fac o notificare?', on('web'), ask))).toEqual([guideId])
+  })
+})

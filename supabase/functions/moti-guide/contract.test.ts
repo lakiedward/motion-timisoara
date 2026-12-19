@@ -700,14 +700,53 @@ Deno.test("web notifications keep history separate from optional browser alerts"
   }
 });
 
-Deno.test("no notification guide says that reading or an assistant stops browser alerts", () => {
+function linksReadingToLostAlerts(text: string): boolean {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\bnu (?:mai |se |le |iti )*(?:opr|anul|pierd|pierz|bloch|inceteaz|intrerup)\w*/g, " ")
+    .split(/[.!?;]+/)
+    .some((sentence) =>
+      /\b(marc(?:h|a)\w*|citi(?:t|ta|te|ti|rea|re|m|nd)|citesti|citesc|citeste)\b/.test(sentence) &&
+      /\balert\w*/.test(sentence) &&
+      /\b(opr\w*|anul\w*|dispar\w*|pierd\w*|pierz\w*|incet\w*|intrerup\w*|suspend\w*|blocheaz\w*|renunt\w*|netrimis\w*|nu (?:mai|vei|va|vor|se|pleaca|ajung\w*|prim\w*|trimit\w*|apar\w*))\b/.test(sentence)
+    );
+}
+
+Deno.test("the reading and alert check catches the known wordings and allows plain advice", () => {
+  for (const text of [
+    "Marcarea ca citită poate opri alerta din browser.",
+    "Dacă le marchezi ca citite, alertele care nu au plecat încă se opresc.",
+    "După marcare nu mai primești alerta pentru ele.",
+    "Marcarea ca citită anulează alertele în așteptare.",
+    "Dacă asistentul marchează notificări ca citite, alertele încă netrimise pentru ele se pot opri.",
+    "Pierzi alerta dacă o marchezi ca citită.",
+    "Alertele încetează după ce citești notificarea.",
+    "Marcarea ca citită întrerupe alertele.",
+    "Pentru cele marcate ca citite nu trimitem alerte.",
+    "Riști să rămâi fără alertă, pierzând-o prin marcare.",
+    "Citirea unei notificări face ca alerta să dispară.",
+  ]) assert(linksReadingToLostAlerts(text), text);
+  for (const text of [
+    "Alertele pot fi oprite oricând.",
+    "Marcarea ca citită nu oprește alertele.",
+    "Citirea nu anulează și nu întrerupe alertele.",
+    "Apasă „Marchează toate ca citite”.",
+    "Vezi istoricul, chiar dacă alertele din browser sunt oprite.",
+    "Marchează notificarea ca citită. Alertele le oprești din setări.",
+  ]) assert(!linksReadingToLostAlerts(text), text);
+});
+
+Deno.test("no notification or assistant guide ties reading to lost browser alerts", () => {
+  const keys = ["notifications", "browser-alerts", "assistant-disconnect", "assistant-inbox-access"];
   for (const role of ["COACH", "CLUB"] as const) {
-    const guides = guidesForRole(role).filter((g) => g.category === "Notificări");
-    assertEquals(guides.length, 3);
+    const guides = guidesForRole(role).filter((g) => keys.includes(g.id.split(".")[1]));
+    assertEquals(guides.length, keys.length);
     for (const guide of guides) {
-      const text = [guide.answer, ...guide.steps].join(" ");
-      assert(!/netrimise|se pot opri|pot fi oprite/.test(text), guide.id);
-      if (guide.id.endsWith(".assistant-inbox-access")) assert(!/alert/i.test(text), guide.id);
+      for (const text of [guide.title, guide.answer, ...guide.steps]) {
+        assert(!linksReadingToLostAlerts(text), guide.id + ": " + text);
+      }
     }
   }
 });
