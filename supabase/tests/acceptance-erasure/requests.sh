@@ -24,6 +24,8 @@ is "$(row "$first")" 'f|f'
 refused 'Decizia de acum este ERASE' "$(answer "$first" 1 "'KEEP'")"
 refused 'Decizia de acum este KEEP CARD_OPEN' "$(answer "$first" 5 "'ERASE'")"
 refused 'data este obligatorie' "$(answer "$first" 1 "null, 'CHECKED'")"
+refused 'înaintea acceptării' "$(answer "$first" 1 "null, 'PARTICIPATION', date '2026-12-11'")"
+refused 'înaintea primirii cererii' "$(answer "$first" 1 "'ERASE', 'CHECKED', public.test_day(-4)")"
 refused 'cel mult azi' "$(answer "$first" 1 "null, 'PARTICIPATION', public.test_day(1)")"
 refused 'nu este deschisă' "$(answer 999 1 "'ERASE'")"
 refused 'nu poate fi modificat' "delete from public.checkout_acceptances where id = public.test_id(501)"
@@ -71,8 +73,8 @@ is "$(row "$active")" 'ERASED|f|t|OWNER|f'
 sql -c "$(answer "$dispute" 12 "'ERASE'")" >/dev/null
 is "$proofs" 8
 told="$(new)"; other="$(new)"
-keep "$told" 10 "'PARTICIPATION', public.test_day(-20)"
-is "select keep_until = (public.test_day(-20) + private.acceptance_retention())::date from private.data_requests where number = $told" t
+keep "$told" 10 "'PARTICIPATION', public.test_day(-5)"
+is "select keep_until = (public.test_day(-5) + private.acceptance_retention())::date from private.data_requests where number = $told" t
 refused 'Decizia de acum este KEEP PAID_OR_PARTICIPATED' "$(answer "$other" 10 "'ERASE'")"
 sql -f /tmp/due.sql | grep -q "^$told|" && exit 1
 sql -c "update private.data_requests set known_on = public.test_day(-400) where number = $told"

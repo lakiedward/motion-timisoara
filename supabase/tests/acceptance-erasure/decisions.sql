@@ -75,6 +75,7 @@ BEGIN
     PERFORM pg_temp.expect(8, 'ERASE ask');
     PERFORM pg_temp.expect(8, 'WAIT DATE_MISSING', 'PARTICIPATION');
     PERFORM pg_temp.expect(8, kept || '-6 days', 'PARTICIPATION', p_known_on => public.test_day(-6));
+    UPDATE public.checkout_acceptances SET accepted_at = now() - INTERVAL '1300 days' WHERE id = public.test_id(508);
     PERFORM pg_temp.expect(8, 'ERASE', 'PARTICIPATION', p_known_on => public.test_day(-1200));
     UPDATE public.attendance SET status = 'PRESENT' WHERE child_id = public.test_id(208);
     PERFORM pg_temp.expect(8, kept || '-30 days');

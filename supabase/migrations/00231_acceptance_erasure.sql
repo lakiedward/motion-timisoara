@@ -86,6 +86,10 @@ BEGIN
         RAISE EXCEPTION 'Dovada nu există. Nu s-a schimbat nimic.';
     END IF;
 
+    IF p_known_on < (v_proof.accepted_at AT TIME ZONE 'Europe/Bucharest')::DATE OR (p_known = 'CHECKED' AND p_known_on < p_received) THEN
+        RAISE EXCEPTION 'Data % este înaintea acceptării sau, la CHECKED, înaintea primirii cererii. Nu s-a schimbat nimic.', p_known_on;
+    END IF;
+
     IF v_known IS NULL THEN
         SELECT known, known_on INTO v_known, v_known_on FROM private.data_requests
             WHERE acceptance_id = p_acceptance AND known IS NOT NULL

@@ -29,7 +29,11 @@ pornește singur. Ștergerea nu se poate anula.
      Se caută în Stripe după emailul persoanei și ziua acceptării și se întreabă organizatorul.
    - `WAIT DATE_MISSING`: a existat participare, dar data nu se știe. Se adaugă `p_known_on`.
 
-   Ce am aflat în afara bazei se adaugă la aceeași comandă:
+   Prima rulare este mereu fără alte argumente: arată participarea notată deja, în `known` și `known_on`. `CHECKED` sau
+   `UNKNOWN` trece peste ea fără avertisment, deci nu se folosește dacă `known` este `PARTICIPATION`.
+
+   Ce am aflat în afara bazei se adaugă la aceeași comandă. O dată dinaintea acceptării este refuzată, iar la `CHECKED` și
+   una dinaintea primirii cererii:
 
    | Situația | Argumente |
    |---|---|
@@ -38,6 +42,8 @@ pornește singur. Ștergerea nu se poate anula.
    | Înscrierea lipsește și nu se poate afla | `p_known => 'UNKNOWN'` |
    | Reclamație, litigiu sau contestare la bancă | `p_dispute => true` |
    | Plăți anulate sau expirate în Stripe | `p_closed => ARRAY['cs_1', 'paymentId:…']` |
+
+   Dacă Stripe arată o plată deschisă pentru o înscriere care nu mai există, baza nu o vede: ne oprim până se închide plata.
 
    „Ultima dată” este ultima plată sau participare. La un curs, dacă nu se știe, este anularea înscrierii sau ultima
    ședință ținută înainte de ea. La curs data se scrie mereu de mână, pentru că baza nu are data anulării.
@@ -57,6 +63,9 @@ pornește singur. Ștergerea nu se poate anula.
        p_known => 'PARTICIPATION', p_known_on => 'AAAA-LL-ZZ');
    SELECT private.answer_acceptance_request(NUMAR, 'DOVADA', p_approved => 'KEEP CARD_OPEN');
    ```
+
+   Dacă baza răspunde `deadlock detected`, de exemplu când se reînnoiește chiar atunci un curs, nu s-a schimbat nimic și se
+   reia comanda.
 
    Ștergerea și rândul din evidență se scriu împreună. Verificarea după ștergere, doar citire, trebuie să arate
    `ERASED`, `true` și 0:
