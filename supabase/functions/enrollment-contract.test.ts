@@ -738,7 +738,7 @@ Deno.test("an enrollment without rules records the terms version, its hash and t
 Deno.test("a request without a known terms version is refused before any write", async () => {
   const context = fixture();
   const quoted = await quote(context);
-  for (const acceptance of [undefined, {}, { termsVersion: null }, { termsVersion: 1.5 }, { termsVersion: "1.3" }, { termsVersion: "1.5 " }]) {
+  for (const acceptance of [undefined, {}, { termsVersion: null }, { termsVersion: 1.6 }, { termsVersion: "1.3" }, { termsVersion: "1.5" }, { termsVersion: "1.6 " }]) {
     const response = await context.create(undefined, quoted.versions, { acceptance });
     equal(response.status, 409);
     const body = await response.json();
@@ -758,7 +758,7 @@ Deno.test("each accepted terms version is saved with the hash of its archived te
     const text = await Deno.readTextFile(new URL(`../../docs/legal/termeni-${termsVersion}.txt`, import.meta.url));
     equal(await sha256Hex(text.replace(/\s+/g, " ").trim()), termsSha256);
   }
-  equal([...ACCEPTED_TERMS.keys()], ["1.5", "1.4"]);
+  equal([...ACCEPTED_TERMS.keys()], ["1.6", "1.4"]);
 });
 
 Deno.test("a camp with a deposit requires the current terms", async () => {
