@@ -15,19 +15,19 @@ INSERT INTO public.children(id, parent_id, name, birth_date) VALUES
 INSERT INTO public.children(id, parent_id, name, birth_date)
 SELECT public.test_id(100 + i), public.test_id(i), 'Mara', '2016-05-17' FROM generate_series(5, 14) i;
 INSERT INTO public.children(id, parent_id, name, birth_date)
-SELECT public.test_id(150 + i), public.test_id(i), 'Mara', '2016-05-17' FROM generate_series(13, 14) i;
+SELECT public.test_id(150 + i), public.test_id(i), 'Mara', '2016-05-17' FROM generate_series(12, 14) i;
 INSERT INTO public.enrollments(id, kind, entity_id, child_id, adult_profile_id, status)
 SELECT public.test_id(200 + i), 'CAMP', public.test_id(1000), CASE WHEN i <> 2 THEN public.test_id(100 + i) END,
     CASE WHEN i = 2 THEN public.test_id(2) END, CASE i WHEN 3 THEN 'CANCELLED' ELSE 'ACTIVE' END FROM generate_series(1, 14) i;
 UPDATE public.enrollments SET child_id = public.test_id(101) WHERE id = public.test_id(201);
 INSERT INTO public.enrollments(id, kind, entity_id, child_id, status)
-SELECT public.test_id(250 + i), 'CAMP', public.test_id(1000), public.test_id(150 + i), 'ACTIVE' FROM generate_series(13, 14) i;
+SELECT public.test_id(250 + i), 'CAMP', public.test_id(1000), public.test_id(150 + i), 'ACTIVE' FROM generate_series(12, 14) i;
 INSERT INTO public.enrollments(id, kind, entity_id, child_id, status)
 VALUES (public.test_id(215), 'CAMP', public.test_id(1001), public.test_id(102), 'ACTIVE');
 INSERT INTO public.payments(id, enrollment_id, method, amount, currency, status, gateway_txn_id)
-SELECT public.test_id(300 + i), public.test_id(200 + i), CASE WHEN i IN (9, 10, 11, 12, 13, 14, 63, 64) THEN 'CARD' ELSE 'CASH' END,
-    5000, 'RON', 'SUCCEEDED', CASE WHEN i IN (9, 10, 11, 12, 13, 14, 63, 64) THEN 'cs_test_' || i % 50 END
-FROM unnest(ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 63, 64]) i;
+SELECT public.test_id(300 + i), public.test_id(200 + i), CASE WHEN i IN (9, 10, 11, 12, 13, 14, 62, 63, 64) THEN 'CARD' ELSE 'CASH' END,
+    5000, 'RON', 'SUCCEEDED', CASE WHEN i IN (9, 10, 11, 12, 13, 14, 62, 63, 64) THEN 'cs_test_' || i % 50 END
+FROM unnest(ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 62, 63, 64]) i;
 INSERT INTO public.test_reasons VALUES
     (1, 1, 'Vlad s-a retras', true), (2, 1, 'Retragere MARIUCA', true), (3, 15, 'cerere stefania', true),
     (4, 15, 'Familia Ionescu, bolnavi', true), (5, 1, 'Vladimir a anulat', false), (6, 1, 'Vreme rea', false),

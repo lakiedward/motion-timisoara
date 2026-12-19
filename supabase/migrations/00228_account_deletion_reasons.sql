@@ -1,5 +1,9 @@
 DO $guard$
 BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'public.payments'::REGCLASS
+        AND attname = 'deposit_paid_at' AND NOT attisdropped) THEN
+        RAISE EXCEPTION 'Migrația 00228 se aplică după 00203';
+    END IF;
     IF strpos(pg_get_functiondef('public.settle_payment_refund(uuid,text,text,text)'::REGPROCEDURE),
         'FOR UPDATE OF enrollment') = 0 THEN
         RAISE EXCEPTION 'Migrația 00228 se aplică după 00226';
@@ -36,7 +40,9 @@ DECLARE
     v_names TEXT;
 BEGIN
     PERFORM 1 FROM public.enrollments WHERE id = ANY (p_enrollments) ORDER BY id FOR UPDATE;
-    PERFORM 1 FROM public.payments WHERE enrollment_id = ANY (p_enrollments) ORDER BY created_at, id FOR UPDATE;
+    PERFORM 1 FROM public.payments payment WHERE enrollment_id = ANY (p_enrollments)
+        AND EXISTS (SELECT 1 FROM public.payment_refunds WHERE payment_id = payment.id)
+        ORDER BY created_at, id FOR UPDATE;
     SELECT concat_ws(' ', (SELECT name FROM public.profiles WHERE id = p_user),
         (SELECT string_agg(name, ' ') FROM public.children WHERE parent_id = p_user AND name <> 'Copil șters')) INTO v_names;
 
