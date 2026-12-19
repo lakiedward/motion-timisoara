@@ -128,6 +128,8 @@ on:
       - 'supabase/tests/*admin-payments-refunds*'
       - 'supabase/migrations/00106_parent_account_deletion.sql'
       - 'supabase/tests/*parent-account-deletion*'
+      - 'supabase/migrations/00221_profile_protected_fields.sql'
+      - 'supabase/tests/profile-protected-fields/**'
       - 'supabase/migrations/00107_subscriptions.sql'
       - 'supabase/tests/*subscriptions*'
       - 'supabase/migrations/00116_subscription_access_rules.sql'
@@ -375,6 +377,10 @@ jobs:
       - name: Verify parent account deletion
         shell: pwsh
         run: ./supabase/tests/run-parent-account-deletion.ps1
+
+      - name: Verify protected profile fields
+        shell: pwsh
+        run: ./supabase/tests/profile-protected-fields/run.ps1
       - name: Verify subscription schema and access
         shell: pwsh
         run: ./supabase/tests/run-subscriptions.ps1
