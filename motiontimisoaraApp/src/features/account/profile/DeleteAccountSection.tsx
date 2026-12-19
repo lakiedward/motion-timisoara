@@ -86,9 +86,11 @@ export function DeleteAccountSection({ userId }: { userId: string }) {
         ) : null}
         {summary.moneyToRecover || summary.paidActiveDeposit ? (
           <p role="alert" className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
-            {summary.paidActiveDeposit
-              ? 'Ai plătit pentru o înscriere la tabără. Odată cu contul se anulează și înscrierea, iar banii nu se restituie automat. '
-              : 'Ai de recuperat bani pentru o înscriere la tabără. '}
+            {summary.paidActiveDeposit && summary.moneyToRecover
+              ? 'Ai de recuperat bani pentru o înscriere anulată la tabără. Ai plătit și pentru o înscriere încă valabilă: se anulează odată cu contul, iar banii nu se restituie automat. '
+              : summary.paidActiveDeposit
+                ? 'Ai plătit pentru o înscriere la tabără. Odată cu contul se anulează și înscrierea, iar banii nu se restituie automat. '
+                : 'Ai de recuperat bani pentru o înscriere la tabără. '}
             După ștergerea contului nu mai avem numele, emailul și telefonul din cont ca să te
             contactăm. Stabilește restituirea cu organizatorul înainte să ștergi contul.
           </p>

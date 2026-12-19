@@ -156,6 +156,28 @@ test.each([
   else expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
+test('banii de recuperat și înscrierea plătită încă valabilă apar împreună', async () => {
+  const deposit = { amount: 120000, status: 'PENDING', deposit_amount: 30000 }
+  api.getMyEnrollments.mockResolvedValue([
+    { id: 'e1', kind: 'CAMP', status: 'CANCELLED', payments: [deposit] },
+    {
+      id: 'e2',
+      kind: 'CAMP',
+      status: 'PENDING',
+      offer: { schedule: { type: 'period', start: '2099-07-01', end: '2099-07-08' } },
+      payments: [{ ...deposit, deposit_paid_at: '2026-12-01T10:00:00Z' }],
+    },
+  ])
+  refunds.getCampCancellations.mockResolvedValue([{ owed: 30000, undecided: 0, returned: 0 }])
+  renderSection()
+  await userEvent.click(screen.getByRole('button', { name: 'Șterge contul' }))
+  await waitFor(() =>
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Ai de recuperat bani pentru o înscriere anulată la tabără. Ai plătit și pentru o înscriere încă valabilă: se anulează odată cu contul, iar banii nu se restituie automat. După ștergerea contului nu mai avem numele, emailul și telefonul din cont ca să te contactăm. Stabilește restituirea cu organizatorul înainte să ștergi contul.',
+    ),
+  )
+})
+
 test('o verificare eșuată a banilor se vede și se poate relua, iar ștergerea rămâne posibilă', async () => {
   api.getMyEnrollments.mockResolvedValue([
     { id: 'e1', status: 'CANCELLED', payments: [{ deposit_amount: 30000 }] },
