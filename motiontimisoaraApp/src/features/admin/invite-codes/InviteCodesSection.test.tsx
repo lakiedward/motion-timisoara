@@ -88,7 +88,7 @@ test('page hierarchy and active/used/expired states remain readable', async () =
     { ...firstCode, id: 'expired', code: 'SYNTHETIC-EXPIRED', expires_at: '2000-01-01T12:30:00Z' },
   ])
   renderPage()
-  expect(screen.getByRole('heading', { level: 1, name: 'Coduri și antrenori' })).toBeVisible()
+  expect(screen.getByRole('heading', { level: 1, name: 'Coduri invitație' })).toBeVisible()
   expect(screen.getByRole('heading', { level: 2, name: 'Adaugă antrenor direct' })).toBeVisible()
   expect(await screen.findByText('Activ')).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: /Folosite\s*1 cod/ }))

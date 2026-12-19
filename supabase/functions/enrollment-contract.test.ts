@@ -404,6 +404,9 @@ for (const status of ["SUCCEEDED", "REFUNDED"]) {
 Deno.test("pending gateway payments preserve stored amounts despite changed camp pricing", async () => {
   const context = fixture();
   pending(context, "PENDING", "pi_existing");
+  Object.assign(context.db.tables.camps[0], { deposit_mode: "FIXED", deposit_value: 2500 });
+  const resumed = await (await context.validate(["child-a"])).json();
+  equal([resumed.cardAvailable, resumed.results[0].depositAmount], [true, 0]);
   context.db.prices["child-a"] = 50000;
   const original = structuredClone(context.db.tables.payments);
   const quoted = await quote(context, ["child-a"]);
@@ -667,6 +670,10 @@ Deno.test("a parent can enroll themselves alone when the camp has an adult tarif
   equal(context.db.tables.enrollments[0].adult_profile_id, "parent");
   equal(context.db.tables.enrollments[0].child_id, null);
   equal(context.db.rpcCalls, []);
+  Object.assign(context.db.tables.camps[0], { deposit_mode: "PERCENT", deposit_value: 20 });
+  const resumedAdult = await (await context.validate([])).json();
+  equal([resumedAdult.cardAvailable, resumedAdult.adult.depositAmount, resumedAdult.adult.priceVersion],
+    [true, 0, validated.adult.priceVersion]);
 });
 
 Deno.test("a parent can enroll a child and themselves in one camp batch", async () => {
@@ -886,4 +893,54 @@ Deno.test("the birthday after the maximum is the first ineligible day; a blank m
   equal(enrollmentAgeReason(range, participant, "2026-12-13"), null);
   equal(enrollmentAgeReason(range, participant, "2026-12-14"), "Vârsta maximă pentru Copil A este de 25 de ani.");
   equal(enrollmentAgeReason({ age_from: null, age_to: null }, { name: "Adult", birth_date: "1950-01-01" }, "2026-12-14"), null);
+});
+
+Deno.test("camp acceptance binds both versions and rejects replacement under the same name", async () => {
+  const c = fixture();
+  const path = "camp/v2.pdf";
+  const text = "Regulament nou";
+  Object.assign(c.db.tables.camps[0], { rules: "  " + text + "\n", rules_file_storage_path: path, rules_file_name: "reguli.pdf" });
+  c.db.files["camp-rules/" + path] = "%PDF versiunea 2";
+  const { versions } = await quote(c);
+  const submit = (rulesFingerprint?: string) => c.create(undefined, versions,
+    { acceptance: { termsVersion: TERMS_VERSION, rulesFingerprint } });
+  for (const fp of [undefined, "file:" + path, await rulesFingerprint("camp/v1.pdf", text),
+    await rulesFingerprint(path, "Regulament vechi"), await rulesFingerprint(null, text)]) {
+    const response = await submit(fp);
+    equal(response.status, 409);
+    equal((await response.json()).code, "RULES_CHANGED");
+  }
+  equal(c.db.batchCalls, []);
+  const hash = await sha256Hex(text);
+  equal((await submit("file:" + path + "|text:" + hash)).status, 200);
+  const proof = c.db.batchCalls[0].p_acceptance as Row;
+  equal([proof.rulesText, proof.rulesTextSha256, proof.rulesFileName, proof.rulesFilePath, proof.rulesSha256],
+    [text, hash, "reguli.pdf", path, await sha256Hex("%PDF versiunea 2")]);
+});
+
+Deno.test("file-only camp keeps its original fingerprint", async () => {
+  const c = fixture();
+  Object.assign(c.db.tables.camps[0], { rules: "  ", rules_file_storage_path: "camp/v1", rules_file_name: "rules.pdf" });
+  c.db.files["camp-rules/camp/v1"] = "v1";
+  const { versions } = await quote(c);
+  equal((await c.create(undefined, versions, { acceptance: { termsVersion: TERMS_VERSION, rulesFingerprint: "file:camp/v1" } })).status, 200);
+  equal((c.db.batchCalls[0].p_acceptance as Row).rulesSha256, await sha256Hex("v1"));
+});
+
+Deno.test("camp deposits bind the quote, exclude free seats and reject card creation", async () => {
+  const context = fixture();
+  const camp = context.db.tables.camps[0];
+  Object.assign(camp, { deposit_mode: "PERCENT", deposit_value: 25, currency: "EUR", eur_ron_rate_micros: 5123456 });
+  context.db.prices = { "child-a": 10002, "child-b": 0 };
+  context.db.adultPrice = { amount: 10002, currency: "EUR", eur_ron_rate_micros: 5123456 };
+  const data = await (await context.validate()).json();
+  equal([data.cardAvailable, data.results[0].depositAmount, data.results[1].depositAmount, data.adult.depositAmount],
+    [false, 12814, 0, 12814]);
+  const { versions } = await quote(context);
+  equal((await context.create(undefined, versions)).status, 409);
+  camp.deposit_value = 30;
+  equal((await context.create(undefined, versions, { paymentMethod: "CASH" })).status, 409);
+  equal(context.db.attempts.length, 0);
+  const updated = await quote(context);
+  equal((await context.create(undefined, updated.versions, { paymentMethod: "CASH" })).status, 200);
 });

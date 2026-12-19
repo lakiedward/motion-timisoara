@@ -8,6 +8,7 @@ import {
   testRecipients,
 } from "../_shared/subscription-emails.ts";
 import { renderSubscriptionEmail, type SubscriptionEmailContext } from "../_shared/subscription-email-templates.ts";
+import { supabaseEmailStore } from "./store.ts";
 import { resendSender } from "./resend.ts";
 import { type Claim, type EmailStore, previewEmails, runSubscriptionEmails } from "./run.ts";
 
@@ -38,6 +39,7 @@ function sub(patch: Partial<EmailSubscription>): EmailSubscription {
     past_due_since: null,
     cancel_at_period_end: false,
     stripe_subscription_id: null,
+    cancellation_recorded_at: null,
     updated_at: day(-20),
     ...patch,
   };
@@ -53,6 +55,7 @@ function invoice(patch: Partial<EmailInvoice>): EmailInvoice {
     hosted_invoice_url: null,
     period_end: day(30),
     paid_at: day(-1),
+    first_failed_at: day(-1),
     updated_at: day(-1),
     ...patch,
   };
@@ -99,7 +102,7 @@ Deno.test("cancellation is confirmed once, while access still runs, and silences
     current_period_end: day(20),
     cancel_at_period_end: true,
     stripe_subscription_id: "sub_X",
-    updated_at: day(-0.1),
+    cancellation_recorded_at: day(-0.1),
   });
   assertEquals(kinds([paidCanceled]), ["CANCELLATION_CONFIRMED"], "paid subscription canceled at period end");
   const [first] = dueSubscriptionEmails([paidCanceled], [], NO_LAUNCH, NOW);
@@ -111,10 +114,10 @@ Deno.test("cancellation is confirmed once, while access still runs, and silences
     current_period_end: day(10),
     cancel_at_period_end: true,
     stripe_subscription_id: "sub_X",
-    updated_at: day(-1),
+    cancellation_recorded_at: day(-1),
   });
   assertEquals(kinds([trialCanceled]), ["CANCELLATION_CONFIRMED"], "trial with a card canceled: no charge reminder");
-  assertEquals(kinds([{ ...trialCanceled, updated_at: day(-4) }]), [], "old cancellation from before the emails");
+  assertEquals(kinds([{ ...trialCanceled, cancellation_recorded_at: day(-4), updated_at: day(0) }]), [], "old cancellation from before the emails");
   assertEquals(kinds([{ ...paidCanceled, current_period_end: day(-1) }]), ["SUBSCRIPTION_ENDED"], "after the end only the end email");
   assertEquals(kinds([sub({ status: "canceled", current_period_end: day(20), updated_at: day(-1) })]), [], "no Stripe subscription");
 });
@@ -196,7 +199,7 @@ function memoryStore(subscriptions: EmailSubscription[], email: string | null) {
     subscriptions: () => Promise.resolve(subscriptions),
     invoices: () => Promise.resolve([]),
     recentlyEnded: () => Promise.resolve(new Set()),
-    recipient: () => Promise.resolve({ email, name: "Ana", clubName: null }),
+    recipient: () => Promise.resolve({ email, name: "Ana", clubName: null, isTest: false }),
     plan: () => Promise.resolve({ name: "Antrenor", price_bani: 10_000 }),
     claim(due) {
       const row = log.get(due.dedupeKey);
@@ -270,4 +273,149 @@ Deno.test("resend sender posts one email with an idempotency key and surfaces er
     message = (error as Error).message;
   }
   assertEquals(message, "Resend 403: domain not verified", "error surfaced");
+});
+
+Deno.test("test to live: no consumed keys, replays or retroactive batch", async () => {
+  const subs = [
+    sub({ trial_end: day(14) }),
+    sub({ id: "older", trial_end: day(10) }),
+    sub({ id: "expired", status: "expired" }),
+    sub({ id: "ended", status: "expired", current_period_end: day(-1) }),
+    sub({ id: "canceled", status: "canceled", stripe_subscription_id: "s", current_period_end: day(10), cancellation_recorded_at: day(-1), updated_at: day(0) }),
+  ];
+  const real = memoryStore(subs, "a@example.org");
+  real.store.invoices = () => Promise.resolve([invoice({}), invoice({ status: "FAILED", stripe_invoice_id: "failed", updated_at: day(0) })]);
+  const sent: string[] = [];
+  const sender = { send: (_to: string, _email: unknown, key: string) => {
+    sent.push(key);
+    return Promise.resolve({ id: "mock" });
+  } };
+  const opts = { store: real.store, sender, allowed: new Set<string>(), siteUrl: "https://example.org", now: NOW };
+  const test = await runSubscriptionEmails({ ...opts, mode: "test" });
+  assertEquals([test.skipped, real.log.size], [7, 0], "no test claims");
+  const live = { ...opts, mode: "live" as const, liveFrom: day(0) };
+  for (const liveFrom of [undefined, "invalid", "2026-02-31T00:00:00.000Z"]) {
+    let rejected = false;
+    try { await runSubscriptionEmails({ ...live, liveFrom }); } catch { rejected = true; }
+    assert(rejected, "explicit valid activation required");
+  }
+  await runSubscriptionEmails({ ...live, liveFrom: day(1) });
+  assertEquals(real.log.size, 0, "scheduled activation stays off");
+  await runSubscriptionEmails(live);
+  await runSubscriptionEmails(live);
+  assertEquals([sent.length, real.log.size], [1, 1], "only fresh event once");
+  assert(sent[0].startsWith("trial14:sub-1:"), "eligible live key");
+
+  const allowed = memoryStore([subs[0]], "a@example.org");
+  await runSubscriptionEmails({ ...opts, store: allowed.store, mode: "test", allowed: new Set(["a@example.org"]) });
+  await runSubscriptionEmails({ ...live, store: allowed.store });
+  assertEquals(allowed.finished, ["SENT"], "allowlisted test success stays terminal");
+  const legacy = memoryStore([subs[0]], "a@example.org");
+  legacy.log.set(sent[0], { status: "SKIPPED", attempts: 1 });
+  await runSubscriptionEmails({ ...live, store: legacy.store });
+  assertEquals(legacy.finished, [], "no replay of previous SKIPPED");
+});
+
+Deno.test("live preserves current billing notices and retries only failed deliveries", async () => {
+  const { store, log } = memoryStore([
+    sub({ status: "expired", current_period_end: day(0) }),
+    sub({ id: "c", status: "canceled", current_period_end: day(5), stripe_subscription_id: "s", cancellation_recorded_at: day(0) }),
+  ], "a@example.org");
+  store.invoices = () => Promise.resolve([
+    invoice({ paid_at: day(0), updated_at: day(0) }),
+    invoice({ stripe_invoice_id: "fail", status: "FAILED", first_failed_at: day(0), updated_at: day(0) }),
+  ]);
+  let calls = 0;
+  const opts = {
+    store, mode: "live" as const, now: NOW, liveFrom: day(0), siteUrl: "https://example.org",
+    allowed: new Set<string>(), sender: { send: () => {
+      if (++calls === 1) return Promise.reject(new Error("offline"));
+      return Promise.resolve({ id: "mock" });
+    } },
+  };
+  const first = await runSubscriptionEmails(opts);
+  const retry = await runSubscriptionEmails(opts);
+  const repeat = await runSubscriptionEmails(opts);
+  assertEquals([first.sent, first.failed, retry.sent, repeat.sent, log.size], [3, 1, 1, 0, 4], "one retry");
+});
+
+Deno.test("first failure crosses cutover independently of invoice creation and rewrites", async () => {
+  const minute = (n: number) => new Date(NOW.getTime() + n * 60000).toISOString();
+  const { store, log } = memoryStore([sub({ status: "active" })], "a@example.org");
+  const rows = [minute(1), minute(-1), null].map((first_failed_at, i) => ({
+    ...invoice({ status: "FAILED", stripe_invoice_id: "inv" + i, paid_at: null, first_failed_at }),
+    created_at: minute(-1), updated_at: minute(2),
+  }));
+  store.invoices = () => Promise.resolve(rows);
+  const opts = { store, liveFrom: minute(0), now: new Date(minute(3)), mode: "live" as const,
+    allowed: new Set<string>(), siteUrl: "https://example.org",
+    sender: { send: () => Promise.resolve({ id: "mock" }) } };
+  assertEquals((await runSubscriptionEmails(opts)).sent, 1, "new failure");
+  assertEquals([...log.keys()], ["failed:inv0"], "old and undated excluded");
+  assertEquals((await runSubscriptionEmails(opts)).sent, 0, "no repeat");
+});
+
+Deno.test("only stale pending end emails can be reclaimed within the attempt cap", async () => {
+  const age = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+  const row = { id: "log", status: "PENDING", subscription_id: "sub-1", attempts: 1, updated_at: age(2) };
+  const db = { from() {
+    return {
+      select() { return this; },
+      eq() { return this; },
+      in() { return this; },
+      gte: () => Promise.resolve({ data: [row], error: null }),
+      upsert: () => ({ select: () => Promise.resolve({ data: [], error: null }) }),
+      maybeSingle: () => Promise.resolve({ data: row, error: null }),
+      update(patch: { attempts: number }) {
+        Object.assign(row, patch, { updated_at: age(0) });
+        return this;
+      },
+      data: [row],
+      error: null,
+    };
+  } };
+  const store = supabaseEmailStore(db as unknown as Parameters<typeof supabaseEmailStore>[0]);
+  const due = async () => dueSubscriptionEmails(
+    [sub({ status: "expired", current_period_end: day(0) })], [], NO_LAUNCH, NOW,
+    await store.recentlyEnded(day(-30)),
+  );
+  const [event] = await due();
+  assertEquals(await store.claim(event, "a@example.org"), { id: "log" }, "retry after two hours");
+  assertEquals(row.attempts, 2, "one more attempt");
+  assertEquals(await due(), [], "fresh reservation protected");
+  row.updated_at = age(2);
+  row.attempts = 3;
+  assertEquals(await store.claim(event, "a@example.org"), null, "cap preserved");
+  row.status = "SENT";
+  assertEquals(await due(), [], "sent cooldown preserved");
+});
+
+Deno.test("live checks the coach or club owner before claiming", async () => {
+  for (const flag of [true, null, false]) {
+    const users: string[] = [];
+    const db = { from(table: string) {
+      return { select(columns: string) {
+        return { eq(_key: string, id: string) {
+          if (table === "profiles") {
+            assert(columns.includes("is_test_account"), "read test flag");
+            users.push(id);
+          }
+          return { maybeSingle: () => Promise.resolve({ error: null, data: table === "clubs"
+            ? { owner_user_id: "owner", name: "Club" }
+            : { email: "mock@example.org", enabled: true, deleted_at: null, is_test_account: flag } }) };
+        } };
+      } };
+    } };
+    const { store, log } = memoryStore([
+      sub({ trial_end: day(3) }),
+      sub({ id: "club", subscriber_type: "CLUB", coach_user_id: null, club_id: "c", trial_end: day(3) }),
+    ], "mock@example.org");
+    store.recipient = supabaseEmailStore(db as unknown as Parameters<typeof supabaseEmailStore>[0]).recipient;
+    const run = await runSubscriptionEmails({
+      store, mode: "live", liveFrom: day(0), allowed: new Set(["mock@example.org"]),
+      siteUrl: "https://example.org", now: NOW, sender: { send: () => Promise.resolve({ id: "mock" }) },
+    });
+    assertEquals(users.sort(), ["owner", "user-1"], "resolved profiles");
+    assertEquals([log.size, run.sent], flag === false ? [2, 2] : [0, 0], "explicit non-test profiles only");
+  }
 });

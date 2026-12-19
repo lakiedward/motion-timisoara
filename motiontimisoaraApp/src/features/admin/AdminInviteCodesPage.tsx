@@ -15,7 +15,7 @@ const adminCodes: InviteCodesSource = {
 export default function AdminInviteCodesPage() {
   return (
     <div className="min-w-0 space-y-6">
-      <h1 className="font-display text-2xl font-bold text-foreground">Coduri și antrenori</h1>
+      <h1 className="font-display text-2xl font-bold text-foreground">Coduri invitație</h1>
       <CreateCoachForm />
       <InviteCodesSection
         source={adminCodes}

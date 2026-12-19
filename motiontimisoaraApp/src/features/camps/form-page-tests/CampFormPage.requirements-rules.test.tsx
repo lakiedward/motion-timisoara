@@ -83,6 +83,7 @@ test('regulamentul arată câte caractere mai are până la limită', async () =
   fireEvent.change(await screen.findByLabelText('Regulamentul taberei'), {
     target: { value: 'Fără telefoane.' },
   })
+  expect(screen.getByText(/ambele fac parte din regulament/)).toBeVisible()
   expect(screen.getByText('15 din 8.000 de caractere')).toBeInTheDocument()
 })
 
@@ -140,7 +141,7 @@ test('la creare, fișierul PDF se urcă după salvare cu același id', async () 
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
   await screen.findByRole('heading', { name: 'Verificare' })
   expect(screen.getByText(/Fișier: regulament.pdf/)).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Creează tabăra' }))
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() => expect(saveCampOffer).toHaveBeenCalled())
   await waitFor(() => expect(incarcaRegulamentFisier).toHaveBeenCalled())
   expect(vi.mocked(incarcaRegulamentFisier).mock.calls[0][0]).toBe(
@@ -178,7 +179,7 @@ test('după un upload eșuat, editarea taberei începe la Detalii și permite re
   await screen.findByRole('heading', { name: 'Categorii și costuri' })
   await completeazaCategorie(user, randuriCategorii()[0], '6', '8', [{ name: 'Cazare', lei: '400' }])
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
-  await user.click(await screen.findByRole('button', { name: 'Creează tabăra' }))
+  await user.click(await screen.findByRole('button', { name: 'Salvează' }))
 
   await screen.findByRole('heading', { name: 'Editează tabăra' })
   const input = await screen.findByLabelText('Fișierul regulamentului')

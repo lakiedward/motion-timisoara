@@ -171,6 +171,26 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
   )
     return open('course-new')
 
+  if (
+    find('camp-rules') &&
+    /\b(tab[ae]r\w*|cantonament\w*)\b/.test(q) &&
+    (/\bregulament\w*\b/.test(q) || (/\btext\w*\b/.test(q) && /\bfisier\w*\b/.test(q)))
+  )
+    return open('camp-rules')
+  const deposit = /\b(avans(ul|ului|uri|urile)?|trans[ae](le|lor)?)\b/.test(q)
+  const balance =
+    (/\b(rest(ul)?|sold(ul)?)\b/.test(q) &&
+      /\b(confirm\w*|achit\w*|plat\w*|tab[ae]r\w*|cash|avans\w*|incas\w*)\b/.test(q)) ||
+    /\b(confirm\w*|incasez|primit) (si )?diferenta\b/.test(q)
+  if (find('camp-deposit') && (deposit || balance)) {
+    if (
+      balance ||
+      /\b(confirm\w*|primit|incasez|incasat\w*|achitat\w*|inregistr\w*|ramas|bifez)\b/.test(q)
+    )
+      return open('camp-installments')
+    return open('camp-deposit')
+  }
+
   const excursion = /\b(excursi\w*|iesir\w*)\b/.test(q)
   if (
     (excursion || /\bcantonament\w*\b/.test(q)) &&

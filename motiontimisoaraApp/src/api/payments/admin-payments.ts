@@ -34,6 +34,10 @@ export type AdminPayment = {
   card_brand: string | null
   card_last4: string | null
   amount: number
+  deposit_amount?: number
+  deposit_paid_at?: string | null
+  collected_amount?: number
+  balance_amount?: number
   amount_refunded: number
   stripe_fee_amount: number | null
   currency: string

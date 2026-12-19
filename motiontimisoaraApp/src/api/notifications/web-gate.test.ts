@@ -7,6 +7,8 @@ const m = vi.hoisted(() => ({
   set: vi.fn(),
   request: vi.fn(),
   clear: vi.fn(),
+  supported: vi.fn(() => true),
+  write: vi.fn(),
   register: vi.fn(),
 }))
 vi.mock('./backend', () => ({
@@ -23,10 +25,10 @@ vi.mock('./native', () => ({
     binding: { userId: 'a', sessionId: 's', bindingId: 'b' },
     pendingDisableUserId: null,
   }),
-  writePushState: async () => undefined,
+  writePushState: m.write,
 }))
 vi.mock('./web', () => ({
-  supportsWebPush: () => true,
+  supportsWebPush: m.supported,
   clearWebPush: m.clear,
   requestWebPushPermission: m.request,
   webPushPermission: async () => 'granted',
@@ -42,6 +44,7 @@ it.each(['closed', 'offline', 'closed-before-configure'])(
   async (mode) => {
     vi.clearAllMocks()
     m.clear.mockResolvedValue(undefined)
+    m.write.mockResolvedValue(undefined)
     m.availability.mockReset().mockResolvedValue(false)
     if (mode === 'offline') m.availability.mockRejectedValueOnce(new Error('offline'))
     if (mode === 'closed-before-configure') m.availability.mockResolvedValueOnce(true)
@@ -53,5 +56,29 @@ it.each(['closed', 'offline', 'closed-before-configure'])(
     expect(m.register).not.toHaveBeenCalled()
     expect(m.request).not.toHaveBeenCalled()
     expect(m.set).not.toHaveBeenCalled()
+  },
+)
+it.each(['ok', 'write', 'clear', 'server'])(
+  'global opt-out without browser support: %s',
+  async (mode) => {
+    vi.clearAllMocks()
+    m.supported.mockReturnValue(false)
+    m.clear.mockResolvedValue(undefined)
+    m.write.mockResolvedValue(undefined)
+    m.set.mockResolvedValue({ enabled: false })
+    if (mode === 'write') m.write.mockRejectedValue(new Error('storage'))
+    if (mode === 'clear') m.clear.mockRejectedValue(new Error('cleanup'))
+    if (mode === 'server') m.set.mockRejectedValue(new Error('offline'))
+    await pushNotifications.disable('a')
+    expect(m.set).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ userId: 'a' }), false)
+    expect(m.clear).toHaveBeenCalled()
+    expect(m.write).toHaveBeenCalled()
+    expect(m.request).not.toHaveBeenCalled()
+    expect(m.availability).not.toHaveBeenCalled()
+    expect(pushNotifications.getSnapshot()).toMatchObject({
+      status: mode === 'ok' ? 'disabled' : 'error',
+      pendingDisable: mode !== 'ok',
+    })
+    m.supported.mockReturnValue(true)
   },
 )

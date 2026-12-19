@@ -174,3 +174,35 @@ test('shows empty and error states', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Reîncearcă' }))
   await waitFor(() => expect(load).toHaveBeenCalledTimes(3))
 })
+
+test('shows only the confirmed installment amount for both camp payment steps', async () => {
+  load.mockResolvedValue([
+    entry({
+      id: 'log-d', action: 'payment.deposit', entityType: 'payments', entityId: 'pay-1',
+      installment: { amount: 12550, currency: 'RON', method: 'CASH' },
+    }),
+    entry({
+      id: 'log-b', action: 'payment.balance', entityType: 'payments', entityId: 'pay-1',
+      installment: { amount: 37450, currency: 'RON', method: 'CASH' },
+    }),
+  ])
+  renderPage()
+  expect(await screen.findByText('Avans confirmat')).toBeInTheDocument()
+  expect(screen.getByText('Sold confirmat')).toBeInTheDocument()
+  expect(screen.getByText('Sumă: 125,50 lei · cash')).toBeInTheDocument()
+  expect(screen.getByText('Sumă: 374,50 lei · cash')).toBeInTheDocument()
+  expect(screen.queryByText(/Rambursare/)).toBeNull()
+})
+
+test('shows camp deposit field names without guessing historical amounts', async () => {
+  load.mockResolvedValue([
+    entry({
+      action: 'camps.update',
+      entityType: 'camps',
+      columns: ['deposit_mode', 'deposit_value'],
+    }),
+  ])
+  renderPage()
+  expect(await screen.findByText('Câmpuri: Tip avans, Valoare avans')).toBeInTheDocument()
+  expect(screen.queryByText(/deposit_mode|deposit_value/)).toBeNull()
+})

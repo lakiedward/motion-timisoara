@@ -48,7 +48,7 @@ function fixture() {
       token: 'token-1',
     })),
     clear: vi.fn(async () => undefined),
-    permission: vi.fn(async () => 'granted' as const),
+    permission: vi.fn(async () => 'granted' as 'granted' | 'denied' | 'prompt'),
     requestPermission: vi.fn(async () => 'granted' as 'granted' | 'denied'),
     read: vi.fn(async () => structuredClone(stored)),
     write: vi.fn(async (next: PushStoredState) => {
@@ -121,6 +121,57 @@ describe('consent and restoration', () => {
     expect(f.deps.configure).not.toHaveBeenCalled()
   })
 
+  it.each(['denied', 'prompt'] as const)(
+    'revokes only this device on %s and retries offline revocation',
+    async (permission) => {
+      await f.coordinator.enable(userA)
+      f.deps.preferences.mockResolvedValue({ enabled: true })
+      f.deps.permission.mockResolvedValue(permission)
+      f.deps.revoke.mockRejectedValueOnce(new Error('offline'))
+      await f.coordinator.restore(userA)
+      expect(f.saved().binding?.revokePending).toBe(true)
+      expect(f.coordinator.consume(message)).toBeNull()
+      f.deps.permission.mockResolvedValue('granted')
+      await f.coordinator.restore(userA)
+      expect(f.deps.revoke).toHaveBeenCalledWith(active, bindingId)
+      expect(f.deps.revoke).toHaveBeenCalledTimes(2)
+      expect(f.saved().binding).toBeNull()
+      expect(f.deps.register).toHaveBeenCalledTimes(1)
+      expect(f.deps.setEnabled).not.toHaveBeenCalledWith(active, false)
+    },
+  )
+
+  it('revokes the original binding on account switch during authentication', async () => {
+    await f.coordinator.enable(userA)
+    await f.coordinator.pauseForAuthentication()
+    f.coordinator.authChanged(userB, userB)
+    expect(f.deps.revoke).toHaveBeenCalledWith(active, bindingId)
+    expect(f.coordinator.consume(message)).toBeNull()
+  })
+
+  it.each([true, false])(
+    'keeps offline revocation across account changes (authChanged=%s)',
+    async (event) => {
+      await f.coordinator.enable(userA)
+      f.deps.permission.mockResolvedValue('denied')
+      f.deps.revoke.mockRejectedValue(new Error('offline'))
+      await f.coordinator.restore(userA)
+      if (event) f.coordinator.authChanged(userB, userB)
+      f.deps.session.mockResolvedValue({
+        userId: userB,
+        sessionId: userB,
+        accessToken: 'session-b',
+      })
+      await f.coordinator.restore(userB)
+      f.deps.revoke.mockReset().mockResolvedValue(undefined)
+      await f.coordinator.restore(userB)
+      expect(f.deps.revoke).toHaveBeenCalledExactlyOnceWith(active, bindingId)
+      await f.coordinator.restore(userB)
+      expect(f.deps.revoke).toHaveBeenCalledTimes(1)
+      expect(f.coordinator.consume(message)).toBeNull()
+    },
+  )
+
   it('coalesces repeated restoration during StrictMode mounting', async () => {
     const pending = deferred<{ enabled: boolean }>()
     f.deps.preferences.mockReturnValue(pending.promise)
@@ -182,7 +233,101 @@ describe('opt-out and account isolation', () => {
     expect(f.saved()).toEqual({ binding: null, pendingDisableUserId: userA })
     expect(f.coordinator.getSnapshot().pendingDisable).toBe(true)
     expect(f.coordinator.getSnapshot().error).toContain('Nu am putut opri')
+    expect(f.deps.setEnabled).toHaveBeenLastCalledWith(active, false)
+  })
+
+  it('attempts account opt-out before local work settles', async () => {
+    const slow = deferred<void>()
+    f.deps.write.mockReturnValueOnce(slow.promise)
+    const disabling = f.coordinator.disable(userA)
+    await vi.waitFor(() => expect(f.deps.setEnabled).toHaveBeenCalledExactlyOnceWith(active, false))
+    slow.reject(new Error('storage'))
+    await disabling
+    expect(f.coordinator.getSnapshot()).toMatchObject({ status: 'error', pendingDisable: true })
+  })
+
+  it('retries a lost local marker before restoring a stale binding after reconnect', async () => {
+    f.seed({ binding: { userId: userA, sessionId, bindingId }, pendingDisableUserId: null })
+    f.deps.preferences.mockResolvedValue({ enabled: true })
+    f.deps.write.mockRejectedValueOnce(new Error('storage'))
+    f.deps.setEnabled.mockRejectedValueOnce(new Error('offline'))
+    await f.coordinator.disable(userA)
+    expect(f.saved().binding?.userId).toBe(userA)
+    expect(f.coordinator.getSnapshot().pendingDisable).toBe(true)
+    await f.coordinator.restore(userA)
+    expect(f.deps.setEnabled.mock.calls).toEqual([
+      [active, false],
+      [active, false],
+    ])
+    expect(f.deps.configure).not.toHaveBeenCalled()
+    expect(f.deps.register).not.toHaveBeenCalled()
+    expect(f.saved()).toEqual(EMPTY_PUSH_STATE)
+    expect(f.coordinator.getSnapshot()).toMatchObject({ status: 'disabled', pendingDisable: false })
+    await f.coordinator.restore(userA)
+    expect(f.deps.setEnabled).toHaveBeenCalledTimes(2)
+  })
+
+  it('only retries an outstanding stop on browsers without push support', async () => {
+    f.deps.write.mockRejectedValueOnce(new Error('storage'))
+    f.deps.setEnabled.mockRejectedValueOnce(new Error('offline'))
+    await f.coordinator.disable(userA)
+    expect(f.coordinator.getSnapshot()).toMatchObject({ status: 'error', pendingDisable: true })
+    const switched = f.coordinator.retryPendingDisable(userB)
+    const clean = { status: 'disabled', busy: false, pendingDisable: false, error: null }
+    expect(f.coordinator.getSnapshot()).toMatchObject(clean)
+    await switched
+    expect(f.coordinator.getSnapshot()).toMatchObject(clean)
+    await f.coordinator.retryPendingDisable(userB)
+    expect(f.coordinator.getSnapshot()).toMatchObject(clean)
     expect(f.deps.setEnabled).toHaveBeenCalledTimes(1)
+    await f.coordinator.retryPendingDisable(userA)
+    await f.coordinator.retryPendingDisable(userA)
+    expect(f.deps.setEnabled.mock.calls).toEqual([
+      [active, false],
+      [active, false],
+    ])
+    expect(f.deps.configure).not.toHaveBeenCalled()
+    expect(f.deps.preferences).not.toHaveBeenCalled()
+    expect(f.coordinator.getSnapshot()).toMatchObject({ pendingDisable: false, error: null })
+  })
+
+  it('keeps an unwritten opt-out scoped to its owner across account switches', async () => {
+    f.deps.write.mockRejectedValueOnce(new Error('storage'))
+    f.deps.setEnabled.mockRejectedValueOnce(new Error('offline'))
+    await f.coordinator.disable(userA)
+    f.deps.session.mockResolvedValueOnce({ ...active, userId: userB })
+    await f.coordinator.restore(userB)
+    expect(f.deps.setEnabled).toHaveBeenCalledExactlyOnceWith(active, false)
+    f.deps.read.mockRejectedValueOnce(new Error('storage'))
+    await f.coordinator.restore(userA)
+    expect(f.deps.setEnabled.mock.calls).toEqual([
+      [active, false],
+      [active, false],
+    ])
+    expect(f.coordinator.getSnapshot().pendingDisable).toBe(false)
+  })
+
+  it('retries the server even when pending local cleanup fails', async () => {
+    f.seed({ binding: null, pendingDisableUserId: userA })
+    f.deps.clear.mockRejectedValue(new Error('cleanup'))
+    await f.coordinator.restore(userA)
+    expect(f.deps.setEnabled).toHaveBeenCalledExactlyOnceWith(active, false)
+    expect(f.coordinator.getSnapshot().pendingDisable).toBe(true)
+  })
+
+  it('does not transfer a pending opt-out to another session', async () => {
+    const other = { userId: userB, sessionId: 'other', accessToken: 'test-b' }
+    const server = deferred<void>()
+    f.deps.setEnabled.mockReturnValueOnce(server.promise)
+    const disabling = f.coordinator.disable(userA)
+    await vi.waitFor(() => expect(f.deps.setEnabled).toHaveBeenCalledWith(active, false))
+    f.deps.session.mockResolvedValue(other)
+    const switching = f.coordinator.restore(userB)
+    server.reject(new Error('offline'))
+    await Promise.all([disabling, switching])
+    expect(f.deps.setEnabled).toHaveBeenCalledExactlyOnceWith(active, false)
+    expect(f.saved().pendingDisableUserId).toBe(userA)
+    expect(f.coordinator.getSnapshot()).toMatchObject({ pendingDisable: false, error: null })
   })
 
   it('persists opt-out before waiting for an unrelated in-flight network request', async () => {

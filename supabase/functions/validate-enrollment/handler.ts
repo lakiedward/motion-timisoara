@@ -1,5 +1,6 @@
 import { enrollmentAgeReason, type EnrollmentAgeRange } from "../_shared/enrollment-age.ts";
 import { getEnrollmentAdultPrice, getEnrollmentChildPrices, validChildIds, type EnrollmentServices, type EnrollmentOffer, type ExistingEnrollment } from "../_shared/enrollment-pricing.ts";
+import { campTerms } from "../_shared/camp-deposit.ts";
 import type { PriceSnapshot } from "../_shared/price-snapshot.ts";
 import { type CourseChoice, resolveCourseChoice, sessionsChoice } from "../_shared/course-package.ts";
 import { offerAcceptsEnrollments, SUBSCRIPTION_INACTIVE_MESSAGE } from "../_shared/subscription-access.ts";
@@ -28,6 +29,7 @@ interface ChildResult {
   amount?: number;
   currency?: string;
   priceVersion?: string;
+  depositAmount?: number;
   pricingSnapshot?: PriceSnapshot;
 }
 
@@ -40,6 +42,7 @@ interface AdultResult {
   amount?: number;
   currency?: string;
   priceVersion?: string;
+  depositAmount?: number;
   pricingSnapshot?: PriceSnapshot;
 }
 
@@ -105,7 +108,7 @@ export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRol
     } else if (kind === "CAMP") {
       const { data: camp } = await supabaseAdmin
         .from("camps")
-        .select("capacity, allow_cash, currency, eur_ron_rate_micros")
+        .select("capacity, allow_cash, deposit_mode, deposit_value, currency, eur_ron_rate_micros")
         .eq("id", entityId)
         .single();
       if (!camp) return json({ error: "Camp not found" }, 404);
@@ -184,7 +187,7 @@ export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRol
 
       const quote = childPrices.find((price) => price.childId === childId);
       if (quote?.reason) return { childId, name: child.name, eligible: false, severity: "error", reason: quote.reason };
-      const priceFields = quote ? { amount: quote.amount, currency: quote.currency, priceVersion: quote.priceVersion,
+      const priceFields = quote ? { amount: quote.amount, currency: quote.currency, ...campTerms(quote, offer),
         pricingSnapshot: quote.snapshot } : {};
 
       const statuses = byChild.get(childId) ?? [];
@@ -213,6 +216,7 @@ export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRol
 
       return { childId, name: child.name, eligible: true, ...priceFields };
     });
+    let existingCard = childPrices.some((price) => !price.reason && price.payment?.method === "CARD");
     let adult: AdultResult | null = null;
     if (kind === "CAMP") {
       const { data: profile } = await supabaseAdmin.from("profiles").select("id, name").eq("id", user.id).maybeSingle();
@@ -230,6 +234,7 @@ export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRol
       } else if (!acceptsNew && !existing.some((row) => row.adult_profile_id === user.id && row.status === "PENDING")) {
         adult = { adultProfileId: user.id, name, eligible: false, severity: "error", reason: SUBSCRIPTION_INACTIVE_MESSAGE };
       } else {
+        existingCard ||= quote.payment?.method === "CARD";
         const adultExisting = existing.filter((row) => row.adult_profile_id === user.id);
         const pending = adultExisting.some((row) => row.status === "PENDING");
         adult = {
@@ -240,7 +245,7 @@ export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRol
           reason: pending ? "Există o înscriere neplătită; plata cash nu este disponibilă" : undefined,
           amount: quote.amount,
           currency: quote.currency,
-          priceVersion: quote.priceVersion,
+          ...campTerms(quote, offer),
           pricingSnapshot: quote.snapshot,
         };
       }
@@ -258,7 +263,8 @@ export function createValidationHandler({ db: supabaseAdmin, getUser, getUserRol
     }
 
     const requested = results.filter((r) => r.eligible).length;
-    const cardAvailable = !(await cardRecipientRefusal(supabaseAdmin, kind, entityId));
+    const cardAvailable = (!offer.deposit_mode || offer.deposit_mode === "OFF" || existingCard) &&
+      !(await cardRecipientRefusal(supabaseAdmin, kind, entityId));
 
     return json({
       results,

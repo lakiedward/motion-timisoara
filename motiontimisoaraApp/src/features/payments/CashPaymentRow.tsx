@@ -1,4 +1,6 @@
 import type { CashPayment } from '@/api/payments/cash-payments'
+import { installment } from './installment'
+import { Installments } from './Installments'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { AttentionNote } from '@/features/admin/courses/CourseParts'
@@ -17,10 +19,11 @@ export function CashPaymentRow({
   busy: boolean
   onConfirm: () => void
 }) {
+  const next = installment(payment)
   const pending = payment.status === 'PENDING'
   const waiting = pendingDays(payment)
   const details = [
-    formatMoney(payment.amount, payment.currency),
+    next ? null : formatMoney(payment.amount, payment.currency),
     payment.sessions ? plural(payment.sessions, 'ședință', 'ședințe') : null,
     pending
       ? `înscris pe ${formatShortDate(payment.created_at)}`
@@ -30,7 +33,13 @@ export function CashPaymentRow({
   ].filter(Boolean)
 
   return (
-    <li className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+    <li
+      className={
+        next
+          ? 'flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:justify-between'
+          : 'flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5'
+      }
+    >
       <div className="min-w-0 space-y-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <h3 className="font-display min-w-0 font-semibold wrap-anywhere">
@@ -42,6 +51,7 @@ export function CashPaymentRow({
           </Badge>
         </div>
         <p className="text-muted-foreground text-sm">{details.join(' · ')}</p>
+        {next && <Installments payment={payment} />}
         <AttentionNote
           reason={
             waiting > OVERDUE_DAYS ? `În așteptare de ${plural(waiting, 'zi', 'zile')}` : null
@@ -54,10 +64,16 @@ export function CashPaymentRow({
           variant="outline"
           className="h-touch-target min-h-touch-target shrink-0 lg:h-9 lg:min-h-9"
           disabled={busy}
-          aria-label={`Confirmă încasarea de la ${payment.participant_name}`}
+          aria-label={
+            next
+              ? 'Confirmă ' + next.label + ' de la ' + payment.participant_name
+              : `Confirmă încasarea de la ${payment.participant_name}`
+          }
           onClick={onConfirm}
         >
-          Confirmă încasarea
+          {next
+            ? 'Confirmă ' + next.label + ' · ' + formatMoney(next.amount, payment.currency)
+            : 'Confirmă încasarea'}
         </Button>
       )}
     </li>

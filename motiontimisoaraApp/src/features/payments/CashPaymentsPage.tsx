@@ -16,6 +16,8 @@ import { CourseFilterBar, type FilterOption } from '@/features/admin/courses/Cou
 import { KIND_LABEL } from '@/features/account/enrollments/enrollment-display'
 import { plural } from '@/lib/plural'
 import { formatMoney } from '@/lib/money'
+import { installment } from './installment'
+import { confirmCampInstallment } from '@/api/camp-deposit'
 import { CashPaymentRow } from './CashPaymentRow'
 import {
   NO_CASH_FILTERS,
@@ -55,11 +57,21 @@ export default function CashPaymentsPage() {
     refetch,
   } = useQuery({ queryKey: CASH_PAYMENTS_QUERY_KEY, queryFn: getCashPayments })
 
+  const next = toConfirm && installment(toConfirm)
   const confirm = useMutation({
-    mutationFn: confirmCashPayment,
-    onSuccess: () => {
+    mutationFn: (row: CashPayment) => {
+      const due = installment(row)
+      return due
+        ? confirmCampInstallment(row.payment_id, due.part)
+        : confirmCashPayment(row.payment_id)
+    },
+    onSuccess: (_, row) => {
       setToConfirm(null)
-      toast.success('Încasarea a fost confirmată. Înscrierea este activă.')
+      toast.success(
+        installment(row)?.part === 'DEPOSIT'
+          ? 'Avans confirmat. Locul rămâne rezervat. Confirmă restul după ce îl primești.'
+          : 'Încasarea a fost confirmată. Înscrierea este activă.',
+      )
     },
     onError: (error: Error) => toast.error(error.message || 'Nu am putut confirma încasarea.'),
     onSettled: () => {
@@ -89,8 +101,8 @@ export default function CashPaymentsPage() {
         )}
       </div>
       <p className="text-muted-foreground mb-4 max-w-2xl text-sm">
-        Confirmă plata numai după ce ai primit banii de la părinte sau participant. Înscrierea
-        devine activă, iar la cursuri copilul primește ședințele plătite.
+        Confirmă doar banii primiți. Înscrierea devine activă după confirmarea întregii sume. La
+        cursuri, copilul primește ședințele plătite.
       </p>
 
       {isLoading ? (
@@ -178,17 +190,17 @@ export default function CashPaymentsPage() {
         onOpenChange={(open) => !open && setToConfirm(null)}
         title={
           toConfirm
-            ? `Ai primit ${formatMoney(toConfirm.amount, toConfirm.currency)} de la ${toConfirm.participant_name}?`
+            ? `Ai primit ${next ? next.label + ' de ' : ''}${formatMoney(next?.amount ?? toConfirm.amount, toConfirm.currency)} de la ${toConfirm.participant_name}?`
             : ''
         }
         description={
           toConfirm
-            ? `${KIND_LABEL[toConfirm.kind]} · ${toConfirm.offer_title}. Confirmă numai după ce ai banii în mână. Înscrierea devine activă imediat.`
+            ? `${KIND_LABEL[toConfirm.kind]} · ${toConfirm.offer_title}. Confirmă numai după ce ai banii în mână. ${next?.part === 'DEPOSIT' ? 'Locul este deja rezervat. Confirmi doar avansul. Înscrierea devine activă după confirmarea restului.' : 'Înscrierea devine activă imediat.'}`
             : undefined
         }
         confirmLabel="Da, am primit banii"
         pending={confirm.isPending}
-        onConfirm={() => toConfirm && confirm.mutate(toConfirm.payment_id)}
+        onConfirm={() => toConfirm && confirm.mutate(toConfirm)}
       />
     </div>
   )

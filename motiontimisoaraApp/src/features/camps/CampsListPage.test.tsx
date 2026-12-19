@@ -137,7 +137,7 @@ test('rândul duce la editare și la înscriși pe baza portalului', async () =>
     'href',
     '/club/camps/tabara-1/edit',
   )
-  expect(screen.getByRole('link', { name: 'Înscriși la Tabără de munte' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Participanți la Tabără de munte' })).toHaveAttribute(
     'href',
     '/club/camps/tabara-1/enrolled',
   )
@@ -216,7 +216,7 @@ test('antrenorul vede în listă taberele la care a acceptat invitația, fără 
     'href',
     '/tabere/tabara-clubului',
   )
-  expect(screen.getByRole('link', { name: 'Înscriși la Tabăra clubului' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Participanți la Tabăra clubului' })).toHaveAttribute(
     'href',
     '/club/camps/invitata/enrolled',
   )
