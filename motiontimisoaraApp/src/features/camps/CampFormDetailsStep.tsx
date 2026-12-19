@@ -131,8 +131,17 @@ export default function CampFormDetailsStep({
           <Input {...register('location_text')} />
         </CampFormField>
 
-        <CampFormField eticheta="Locuri" ajutor="Lasă gol pentru tabără fără limită.">
-          <Input type="number" min={0} {...register('capacity')} />
+        <CampFormField
+          eticheta="Locuri"
+          ajutor="Lasă gol pentru tabără fără limită."
+          eroare={errors.capacity?.message}
+        >
+          <Input
+            type="number"
+            min={0}
+            {...register('capacity')}
+            aria-invalid={!!errors.capacity}
+          />
         </CampFormField>
       </FormSection>
 
