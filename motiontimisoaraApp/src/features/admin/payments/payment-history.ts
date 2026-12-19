@@ -4,6 +4,13 @@ import { baniToRon } from '@/lib/money'
 
 const TZ = 'Europe/Bucharest'
 
+export const CASH_REFUND_NOTE =
+  'Rambursarea cash doar se notează: confirmi că ai dat banii înapoi personal.'
+export const CHANGED_MESSAGE = 'Situația s-a schimbat între timp. Verifică din nou datele.'
+export const bringIntoView = (form: HTMLElement | null) =>
+  form?.scrollIntoView?.({ block: 'nearest' })
+export const REASON_HINT = 'Nu scrie nume, date medicale sau date de contact.'
+
 export type PeriodPreset = 'today' | '7d' | 'month' | 'last-month' | 'custom'
 export type PaymentStatusFilter = 'all' | 'paid' | 'cash' | 'refunded' | 'failed'
 export type PaymentTypeFilter = '' | 'enrollments' | 'subscriptions'
@@ -119,9 +126,48 @@ export const STATUS_LABEL: Record<ReturnType<typeof statusOf>, string> = {
   failed: 'Eșuată',
 }
 
+export function markRefundsDue(payments: AdminPayment[], due: AdminPayment[]): AdminPayment[] {
+  const ids = new Set(due.map((item) => item.id))
+  return payments.map((p) =>
+    p.source === 'PAYMENT' && p.amount_refunded < p.amount && ids.has(p.id)
+      ? { ...p, refund_due: true }
+      : p,
+  )
+}
+
+function campReturnLabel(p: AdminPayment): string | null {
+  if (!p.deposit_amount || p.enrollment_status !== 'CANCELLED') return null
+  if (p.refunds.some((refund) => refund.status === 'pending')) return 'De restituit'
+  if ((p.undecided_amount ?? 0) > 0) return 'De decis suma'
+  return null
+}
+
+function fullyRetained(p: AdminPayment): boolean {
+  return (
+    p.enrollment_status === 'CANCELLED' &&
+    p.undecided_amount === 0 &&
+    (p.collected_amount ?? 0) > 0 &&
+    p.amount_refunded === 0
+  )
+}
+
+function paidAmount(p: AdminPayment): number {
+  return p.deposit_amount && p.status === 'PENDING' && p.deposit_paid_at
+    ? p.deposit_amount
+    : p.amount
+}
+
+export function listAmount(p: AdminPayment): number {
+  return p.enrollment_status === 'CANCELLED' ? paidAmount(p) : p.amount
+}
+
 export function statusLabel(p: AdminPayment): string {
   const status = statusOf(p)
-  if (status === 'refunded' && p.amount_refunded < p.amount) return 'Rambursată parțial'
+  if (p.refund_due) return refundableAmount(p) > 0 ? 'De rambursat' : 'Rambursare în curs'
+  const campReturn = campReturnLabel(p)
+  if (campReturn) return campReturn
+  if (fullyRetained(p)) return 'Sumă reținută'
+  if (status === 'refunded' && p.amount_refunded < paidAmount(p)) return 'Rambursată parțial'
   if (status === 'pending' && p.enrollment_status === 'CANCELLED') return 'Înscriere anulată'
   if (status === 'cash' && p.deposit_amount)
     return p.deposit_paid_at ? 'Sold de încasat' : 'Avans de încasat'
@@ -234,14 +280,20 @@ export function groupByDay(payments: AdminPayment[]): PaymentDay[] {
 }
 
 export function refundableAmount(p: AdminPayment): number {
-  if (p.status !== 'SUCCEEDED' && p.status !== 'PARTIAL' && p.status !== 'REFUNDED') return 0
+  const settled = p.status === 'SUCCEEDED' || p.status === 'PARTIAL' || p.status === 'REFUNDED'
+  const cancelledDeposit =
+    p.status === 'PENDING' &&
+    !!p.deposit_amount &&
+    !!p.deposit_paid_at &&
+    p.enrollment_status === 'CANCELLED'
+  if (!settled && !cancelledDeposit) return 0
   if (p.method === 'CARD' && !p.gateway_ref) return 0
   const reserved = p.refunds
     .filter(
       (r) => r.status === 'pending' || r.status === 'succeeded' || r.status === 'requires_action',
     )
     .reduce((sum, r) => sum + r.amount, 0)
-  return Math.max(0, p.amount - Math.max(reserved, p.amount_refunded))
+  return Math.max(0, paidAmount(p) - Math.max(reserved, p.amount_refunded))
 }
 
 export function parseRonInput(value: string): number | null {
@@ -278,7 +330,21 @@ export function dayTitle(day: string) {
 
 export const timeOf = (value: string) => timeFormat.format(new Date(value))
 
+const shortDayFormat = new Intl.DateTimeFormat('ro-RO', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: TZ,
+})
+
+export const shortDay = (value: string) => shortDayFormat.format(new Date(value))
+
+export const whenLabel = (value: string) => `${dayTitle(bucharestDay(value))}, ${timeOf(value)}`
+
 export function statusVariant(p: AdminPayment) {
+  if (p.refund_due) return 'highlight' as const
+  if (campReturnLabel(p)) return 'highlight' as const
+  if (fullyRetained(p)) return 'outline' as const
   const status = statusOf(p)
   if (status === 'paid') return 'success' as const
   if (status === 'failed') return 'destructive' as const
@@ -317,7 +383,7 @@ export function paymentsCsv(payments: AdminPayment[]): string {
     p.payer_name,
     p.payer_email,
     cardLabel(p),
-    csvNumber.format(baniToRon(p.amount)),
+    csvNumber.format(baniToRon(listAmount(p))),
     csvNumber.format(baniToRon(p.amount_refunded)),
     statusLabel(p),
     p.receiver_name,

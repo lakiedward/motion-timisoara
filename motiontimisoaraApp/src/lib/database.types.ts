@@ -3320,6 +3320,9 @@ enrollment_monthly_packages: {
           admin_user_id: string | null
           amount: number
           cancel_enrollment: boolean
+          confirmed_at: string | null
+          confirmed_by: string | null
+          confirmed_role: string | null
           created_at: string
           currency: string
           description_snapshot: string | null
@@ -3341,6 +3344,9 @@ enrollment_monthly_packages: {
           admin_user_id?: string | null
           amount: number
           cancel_enrollment?: boolean
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          confirmed_role?: string | null
           created_at?: string
           currency?: string
           description_snapshot?: string | null
@@ -3362,6 +3368,9 @@ enrollment_monthly_packages: {
           admin_user_id?: string | null
           amount?: number
           cancel_enrollment?: boolean
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          confirmed_role?: string | null
           created_at?: string
           currency?: string
           description_snapshot?: string | null
@@ -4382,6 +4391,39 @@ enrollment_monthly_packages: {
         Args: { p_club_id: string; p_plan_code?: string }
         Returns: Json
       }
+      cancel_camp_enrollment: {
+        Args: { p_enrollment_id: string; p_reason?: string; p_withdrawn_by?: string }
+        Returns: Json
+      }
+      confirm_camp_refund: { Args: { p_refund_id: string }; Returns: boolean }
+      retain_camp_deposit: {
+        Args: { p_amount: number; p_enrollment_id: string; p_reason: string }
+        Returns: boolean
+      }
+      get_camp_cancellations: {
+        Args: never
+        Returns: {
+          camp_id: string
+          camp_title: string
+          cancelled_at: string
+          cancelled_by: string
+          collected_amount: number
+          currency: string
+          deposit_terms: Json
+          enrollment_id: string
+          history: Json
+          organizer_cancelled_at: string
+          owed_amount: number
+          owed_refund_id: string
+          participant_name: string
+          payment_id: string
+          reason: string
+          retained_amount: number
+          retained_reason: string
+          returned_amount: number
+          undecided_amount: number
+        }[]
+      }
       club_activity_enrollment_counts: {
         Args: { p_club_id: string }
         Returns: {
@@ -4535,6 +4577,41 @@ enrollment_monthly_packages: {
       }
       get_admin_payments: {
         Args: { p_from: string; p_to: string }
+        Returns: {
+          amount: number
+          amount_refunded: number
+          balance_amount: number
+          card_brand: string
+          card_last4: string
+          collected_amount: number
+          created_at: string
+          currency: string
+          deposit_amount: number
+          deposit_paid_at: string
+          enrollment_status: string
+          gateway_ref: string
+          id: string
+          is_adult: boolean
+          kind: string
+          method: string
+          offer_title: string
+          organizer_payout_amount: number
+          paid_at: string
+          participant_name: string
+          payer_email: string
+          payer_name: string
+          platform_fee_amount: number
+          receiver_kind: string
+          receiver_name: string
+          refunds: Json
+          source: string
+          status: string
+          stripe_fee_amount: number
+          transferred: boolean
+        }[]
+      }
+      get_admin_refunds_due: {
+        Args: never
         Returns: {
           amount: number
           amount_refunded: number
