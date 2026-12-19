@@ -160,6 +160,9 @@ on:
       - 'supabase/functions/_shared/acting-as.ts'
       - 'supabase/tests/club-owned-by-coach/**'
       - 'supabase/migrations/00173_camp_course_feedback.sql'
+      - 'supabase/migrations/00208_attendance_operations_retention.sql'
+      - 'supabase/tests/attendance-operations-retention/**'
+      - 'supabase/migrations/00207_feedback_parent_name_private.sql'
       - 'supabase/tests/camp-course-feedback/**'
       - 'supabase/migrations/00188_child_health_consent.sql'
       - 'supabase/migrations/00194_notification_events.sql'
@@ -381,6 +384,9 @@ jobs:
       - name: Verify admin payment history and refunds
         shell: pwsh
         run: ./supabase/tests/run-admin-payments-refunds.ps1
+      - name: Verify refunds of two-installment camp payments
+        shell: pwsh
+        run: ./supabase/tests/camp-deposit-refund/run.ps1
       - name: Verify admin subscriptions panel
         shell: pwsh
         run: ./supabase/tests/run-admin-subscriptions.ps1
@@ -434,6 +440,9 @@ jobs:
       - name: Verify parent feedback for camps and courses SQL
         shell: pwsh
         run: ./supabase/tests/camp-course-feedback/run.ps1
+      - name: Verify attendance receipts without names and their 30-day purge
+        shell: pwsh
+        run: ./supabase/tests/attendance-operations-retention/run.ps1
       - name: Verify notification isolation
         shell: pwsh
         run: ./supabase/tests/inbox/run.ps1
