@@ -31,7 +31,7 @@ describe('PrivacyPage', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Confidențialitate' })).toBeInTheDocument()
     expect(
-      screen.getByText(/Versiunea 1\.4\.1 · ultima actualizare: 19 decembrie 2026/),
+      screen.getByText(/Versiunea 1\.4\.2 · ultima actualizare: 19 decembrie 2026/),
     ).toBeInTheDocument()
   })
 
@@ -155,6 +155,13 @@ describe('PrivacyPage', () => {
 })
 
 describe('PrivacyPage v1.4', () => {
+  it('lists everything the browser keeps and for how long', () => {
+    renderPage()
+    expect(document.getElementById('cookie-uri')).toHaveTextContent(
+      'În browser păstrăm doar ce e necesar ca site-ul să funcționeze: sesiunea de autentificare, tema aleasă (luminoasă sau întunecată), identificatorul pentru notificări, dacă le-ai permis, iar pentru antrenori și ecranul ales, codul de invitație, valabil 10 minute, și scanările de prezență. Scanările netrimise rămân până se trimit. Cele confirmate se șterg la ieșirea din cont sau la prima deschidere în altă zi, iar cele respinse după cel mult 30 de zile, la prima deschidere. De aceea',
+    )
+  })
+
   it('says when a child profile can be deleted from the account', () => {
     renderPage()
     const kept = document.getElementById('durata-pastrarii')!

@@ -110,7 +110,10 @@ describe('persistent attendance queue', () => {
     await idle(f.queue)
     expect(f.send).toHaveBeenCalledTimes(1)
     expect(f.send.mock.calls[0][1]).toBe('coach-a')
-    expect(f.queue.getSnapshot().entries[1].state).toBe('pending')
+    expect(f.queue.getSnapshot().entries).toMatchObject([
+      { state: 'pending', token: 'b'.repeat(32) },
+    ])
+    expect(f.value()).not.toContain('Copil Test')
   })
 
   it('never replaces unreadable saved scans or transmits an unpersisted capture', async () => {
