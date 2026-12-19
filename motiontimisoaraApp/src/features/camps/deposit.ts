@@ -1,7 +1,7 @@
 import { parseScaledDecimal } from '@/lib/pricing/offer-currency'
 import { baniToRon, formatMoney } from '@/lib/money'
 
-export const CAMP_DEPOSIT_LAUNCHED: boolean = false
+export { CAMP_DEPOSIT_LAUNCHED } from '../../../../supabase/functions/_shared/camp-deposit-launch'
 
 type Draft = { depositMode?: 'OFF' | 'FIXED' | 'PERCENT'; depositInput?: string }
 export function fromCamp(c: object) {
