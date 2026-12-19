@@ -15,7 +15,9 @@ test('pagina publică explică pașii, ce se șterge și ce rămâne', () => {
     '/account/profile#sterge-contul',
   )
   expect(screen.getByRole('heading', { name: /Ce se șterge/ })).toBeInTheDocument()
-  expect(screen.getByText(/Plățile făcute și facturile/)).toBeInTheDocument()
+  expect(document.getElementById('ce-pastram')).toHaveTextContent(
+    'Plățile făcute și facturile, cu datele de facturare și, la plata cu cardul, marca și ultimele patru cifre ale cardului, cât cere legislația contabilă și fiscală',
+  )
   expect(document.getElementById('ce-pastram')).toHaveTextContent(
     'Înscrierile, prezența, sosirea și plecarea din tabără și rezultatele la concursuri, fără numele tău sau al copiilor, ca evidență a organizatorului. Din data nașterii copiilor rămâne doar anul. La concursuri rămâne și vârsta de la înscriere, iar data nașterii adultului înscris se șterge',
   )
