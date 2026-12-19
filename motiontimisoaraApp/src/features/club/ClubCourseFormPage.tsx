@@ -36,6 +36,7 @@ import { useCourseCreation } from '@/components/course-packages/use-course-creat
 import { publicUrl } from '@/api/public'
 import { HeroPhotoField } from '@/components/HeroPhotoField'
 import GalleryPhotosSection from '@/features/photo-gallery/GalleryPhotosSection'
+import { capacityRefusal } from '@/lib/capacity-refusal'
 import { mesajHeroLipsa } from '@/lib/hero-photo'
 import { fetchSports } from '@/api/sports'
 import { OfferRulesFieldset } from '@/components/RulesFileField'
@@ -60,6 +61,7 @@ import {
   storeCoursePackages,
 } from '@/components/course-packages/store-course-packages'
 import { coursePackagesSchema, packagesToForm } from '@/lib/course-packages/course-packages'
+import { CapacityField } from '@/components/CapacityField'
 import { FormSection, RequiredFieldsNote, RequiredMark } from '@/components/FormSection'
 import { CourseOwnerField } from './course-form/CourseOwnerField'
 import { useCourseFormOwner, type CourseFormPortal } from './course-form/useCourseFormOwner'
@@ -132,6 +134,7 @@ export default function ClubCourseFormPage({ portal = 'club' }: { portal?: Cours
     register,
     control,
     handleSubmit,
+    setError,
     reset,
     setValue,
     formState: { errors, isSubmitting },
@@ -260,8 +263,10 @@ export default function ClubCourseFormPage({ portal = 'club' }: { portal?: Cours
           : 'Curs creat. Ședințele au fost generate din program.',
       )
       navigate(listPath)
-    } catch {
-      toast.error('Nu am putut salva cursul.')
+    } catch (error) {
+      const refusal = capacityRefusal(error)
+      if (refusal) setError('capacity', { message: refusal }, { shouldFocus: true })
+      else toast.error('Nu am putut salva cursul.')
     }
   }
 
@@ -470,18 +475,11 @@ export default function ClubCourseFormPage({ portal = 'club' }: { portal?: Cours
                 options={levelOptions}
               />
             </div>
-            <div className="min-w-0 space-y-1.5">
-              <Label htmlFor="capacity">Capacitate</Label>
-              <Input
-                id="capacity"
-                type="number"
-                aria-describedby="capacitate-hint"
-                {...register('capacity')}
-              />
-              <p id="capacitate-hint" className="text-muted-foreground text-sm">
-                Lasă gol dacă nu ai limită.
-              </p>
-            </div>
+            <CapacityField
+              className="min-w-0 space-y-1.5"
+              error={errors.capacity?.message}
+              {...register('capacity')}
+            />
             <div className="min-w-0 space-y-1.5">
               <Label htmlFor="age_from">Vârstă minimă</Label>
               <Input

@@ -30,6 +30,7 @@ import { renuntaLaOfertaFaraHero, schimbaPozaOferta } from '@/api/offer-hero'
 import { publicUrl } from '@/api/public'
 import { fetchSports } from '@/api/sports'
 import { ActivityScheduleFields } from '@/components/ActivityScheduleFields'
+import { CapacityField } from '@/components/CapacityField'
 import { FormSection, RequiredFieldsNote, RequiredMark } from '@/components/FormSection'
 import { HeroPhotoField } from '@/components/HeroPhotoField'
 import GalleryPhotosSection from '@/features/photo-gallery/GalleryPhotosSection'
@@ -38,6 +39,7 @@ import { BackLink } from '@/components/page-header/PageHeader'
 import { Button } from '@/components/ui/button'
 import { OfferDeleteAction } from '@/components/OfferDeleteAction'
 import { FieldMessage, fieldDescription } from '@/components/ui/field'
+import { capacityRefusal } from '@/lib/capacity-refusal'
 import { AGE_RANGE_HINT, MAX_AGE, validateAgeRangeFields } from '@/lib/age-range/age-range'
 import { Input } from '@/components/ui/input'
 import { LeaveFormDialog } from '@/components/leave-form/LeaveFormDialog'
@@ -153,6 +155,7 @@ export function ClubActivityForm() {
     register,
     control,
     handleSubmit,
+    setError,
     reset,
     setValue,
     formState: { errors, isSubmitting, isDirty },
@@ -265,8 +268,10 @@ export function ClubActivityForm() {
       toast.success(isEdit ? 'Activitate actualizată.' : 'Activitate creată.')
       plecare.allowLeave()
       navigate('/club/activities')
-    } catch {
-      toast.error('Nu am putut salva activitatea.')
+    } catch (error) {
+      const refusal = capacityRefusal(error)
+      if (refusal) setError('capacity', { message: refusal }, { shouldFocus: true })
+      else toast.error('Nu am putut salva activitatea.')
     }
   }
 
@@ -458,18 +463,11 @@ export function ClubActivityForm() {
           title="Copii și locuri"
           description="Pentru cine e activitatea și câți copii primești."
         >
-          <div className="space-y-1.5 sm:max-w-[calc(50%-0.5rem)]">
-            <Label htmlFor="capacity">Capacitate</Label>
-            <Input
-              id="capacity"
-              type="number"
-              aria-describedby="capacitate-hint"
-              {...register('capacity')}
-            />
-            <p id="capacitate-hint" className="text-muted-foreground text-sm">
-              Lasă gol dacă nu ai limită.
-            </p>
-          </div>
+          <CapacityField
+            className="space-y-1.5 sm:max-w-[calc(50%-0.5rem)]"
+            error={errors.capacity?.message}
+            {...register('capacity')}
+          />
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="min-w-0 space-y-1.5">
               <Label htmlFor="age_from">Vârstă minimă</Label>
