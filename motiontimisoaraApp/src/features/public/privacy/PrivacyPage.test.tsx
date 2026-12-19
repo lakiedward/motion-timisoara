@@ -229,10 +229,10 @@ it('spune ce date ale cardului păstrăm și ce ajunge doar la Stripe', () => {
   renderPage()
   const kept = 'La plata cu cardul păstrăm marca și ultimele patru cifre ale cardului'
   expect(document.body).toHaveTextContent(
-    `${kept}, ca să recunoaștem plata. Numărul complet, data expirării și codul CVC ajung doar la Stripe, nu la noi.`,
+    `${kept}, ca să recunoaștem plata. Nu păstrăm numărul complet, data expirării sau codul CVC.`,
   )
   expect(document.body).toHaveTextContent(
-    `${kept}. Numărul complet, data expirării și codul CVC ajung doar la Stripe.`,
+    `${kept}. Nu păstrăm numărul complet, data expirării sau codul CVC.`,
   )
   expect(document.body).toHaveTextContent(
     'Numărul complet al cardului ajunge doar la Stripe. Stripe păstrează datele scrise în pagina lui de plată, de exemplu emailul, după regulile lui.',
