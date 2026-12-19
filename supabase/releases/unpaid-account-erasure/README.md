@@ -3,15 +3,25 @@
 Când un părinte își șterge contul cu o plată cu cardul începută sau eșuată, rămân plata și un cont fără nume și email
 (00219). Politica de confidențialitate spune că le poate cere șterse. Până la ștergerea automată, pașii sunt aceștia.
 
-1. Se verifică cererea. Contul nu mai are email, deci persoana dă data și suma plății sau referința Stripe. Contul se
-   găsește doar prin citire:
+1. Se verifică cererea. Contul golit nu mai are nume sau email, deci plata se caută după referința Stripe sau după dată,
+   sumă și ofertă.
+   - Persoana scrie de pe emailul folosit la plată. Îl comparăm cu cel din Stripe, dacă există acolo.
+   - Nu cerem numărul cardului sau copia buletinului.
+   - Dacă rămân mai multe potriviri sau identitatea nu se confirmă, nu se șterge nimic și i se spune ce informație
+     lipsește.
+   - Răspunsul pleacă în cel mult o lună de la cerere (GDPR, art. 12).
+
+   Doar prin citire:
 
    ```sql
-   SELECT coalesce(child.parent_id, enrollment.adult_profile_id) AS profile_id, payment.amount, payment.created_at
+   SELECT coalesce(child.parent_id, enrollment.adult_profile_id) AS profile_id, payment.gateway_txn_id, payment.amount,
+       payment.created_at, enrollment.kind, enrollment.entity_id
    FROM public.payments payment
    JOIN public.enrollments enrollment ON enrollment.id = payment.enrollment_id
    LEFT JOIN public.children child ON child.id = enrollment.child_id
-   WHERE payment.gateway_txn_id = 'REFERINTA';
+   WHERE payment.release_confirmed_at IS NOT NULL
+     AND (payment.gateway_txn_id = 'REFERINTA'
+       OR (payment.amount = SUMA_IN_BANI AND payment.created_at::DATE = 'AAAA-LL-ZZ'));
    ```
 
 2. Se înlocuiește `PROFILE_ID` în `erase.sql` și se rulează cu `execute_sql` sau SQL Editor. Cu `false`, fișierul doar
