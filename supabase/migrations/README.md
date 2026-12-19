@@ -927,3 +927,7 @@ npx supabase migration list
 ### 00205 - Camp rules acceptance
 
 New camp receipts preserve the accepted text and its SHA-256 alongside the file name, unique path and SHA-256 of the downloaded bytes. Historical receipts are unchanged. Replacing a file uses a new UUID even when the name stays the same. A digest cannot recover a deleted file. No binary archive is created. Evaluate retention with legal before launch. Coordinate the client, create-enrollment and migration rollout. Older clients presenting only the file for a dual offer must refresh and accept both.
+
+### 00207 - Feedback without the parent's name for assigned coaches
+
+NOT applied remotely. Owner decision of 2026-12-18. `list_offer_feedback` returns `parent_name` only to the offer owner and ADMIN; an assigned course coach and an accepted camp coach get `NULL`, with the score, texts and averages unchanged. The SELECT policies of `feedback_rounds` and `feedback_answers` no longer admit those coaches, because the rows carry `parent_id`; the site reads feedback only through RPCs. Parents, owners and ADMIN keep their direct reads. The migration stops if the three functions differ from the reviewed source. The organizer page accepts a missing name in either release order. Test: `pwsh -NoProfile -File supabase/tests/camp-course-feedback/run.ps1`.
