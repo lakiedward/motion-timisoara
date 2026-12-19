@@ -4,7 +4,20 @@ import type { ToolContext } from "../context.ts";
 import { defineTool } from "../lib/define.ts";
 import { fromDb, ToolError } from "../lib/errors.ts";
 import { setHeroFromUrl } from "../lib/hero.ts";
-import { ageOn, currency, deleteOffer, eurRate, heroUrl, id, link, panel, requireClubIfClub, resolveRate } from "./shared.ts";
+import {
+  ageOn,
+  applyOfferTerms,
+  currency,
+  deleteOffer,
+  eurRate,
+  hasOpenEnrollments,
+  heroUrl,
+  id,
+  link,
+  panel,
+  requireClubIfClub,
+  resolveRate,
+} from "./shared.ts";
 
 const component = z.object({
   name: z.string().trim().min(1).max(120).describe("Ce acoperă suma (ex. Cazare, Masă, Transport)."),
@@ -139,6 +152,15 @@ function campDetails(args: CampArgs, current?: Record<string, unknown>) {
   };
 }
 
+async function campRate(ctx: ToolContext, args: CampArgs, campId: string, current?: Record<string, unknown>) {
+  if (!current) return await resolveRate(ctx, args.currency, args.eurRonRateMicros);
+  const sameCurrency = args.currency === current.currency;
+  if (args.eurRonRateMicros === undefined && sameCurrency && current.eur_ron_rate_micros) return current.eur_ron_rate_micros;
+  const terms: Record<string, unknown> = { currency: args.currency };
+  await applyOfferTerms(ctx, "CAMP", campId, current, terms, ["currency"], args.eurRonRateMicros);
+  return terms.eur_ron_rate_micros;
+}
+
 async function saveCamp(ctx: ToolContext, campId: string, slug: string, args: CampArgs, current?: Record<string, unknown>) {
   if (args.periodEnd < args.periodStart) throw new ToolError("Ultima zi a taberei este înainte de prima.", "INVALID");
   for (const p of args.agePrices) {
@@ -156,8 +178,7 @@ async function saveCamp(ctx: ToolContext, campId: string, slug: string, args: Ca
     ...campPaymentFields(args, [...args.agePrices.map((p) => sum(p.components)), sum(args.adultPrice)], current),
   };
   if (args.campRequirements) metadata.camp_requirements = args.campRequirements;
-  const sameRate = args.eurRonRateMicros === undefined && args.currency === current?.currency && current.eur_ron_rate_micros;
-  const rate = sameRate || await resolveRate(ctx, args.currency, args.eurRonRateMicros);
+  const rate = await campRate(ctx, args, campId, current);
   const { error } = await ctx.db.rpc("save_camp_offer", {
     p_camp_id: campId,
     p_metadata: metadata,
@@ -262,20 +283,21 @@ export const campTools = [
   defineTool({
     name: "get_camp",
     title: "Detaliile unei tabere",
-    description: "Tabăra cu categoriile de vârstă, prețul pentru adult și antrenorii invitați.",
+    description: "Tabăra cu categoriile de vârstă, prețul pentru adult, antrenorii invitați și dacă are înscrieri active sau în așteptare.",
     input: z.object({ id: id("taberei") }),
     kind: "read",
     roles: ["COACH", "CLUB"],
     run: async ({ id: campId }, ctx) => {
       const camp = await readCamp(ctx, campId);
-      const [prices, coaches] = await Promise.all([
+      const [prices, coaches, hasActiveEnrollments] = await Promise.all([
         readPrices(ctx, campId, camp),
         ctx.db.from("camp_coaches")
           .select("coach_profile_id, status, responded_at, coach_profile:coach_profiles(profile:profiles(name))")
           .eq("camp_id", campId).order("invited_at"),
+        hasOpenEnrollments(ctx, "CAMP", campId),
       ]);
       if (coaches.error) throw fromDb(coaches.error);
-      return { ...camp, ...prices, coaches: coaches.data ?? [], editLink: link(ctx, `${panel(ctx)}/camps/${campId}/edit`) };
+      return { ...camp, ...prices, coaches: coaches.data ?? [], hasActiveEnrollments, editLink: link(ctx, `${panel(ctx)}/camps/${campId}/edit`) };
     },
   }),
   defineTool({
@@ -284,6 +306,7 @@ export const campTools = [
     description:
       "Fără id creează o tabără nouă (poza principală obligatorie, tabăra devine publică imediat). Cu id modifică tabăra existentă: preia titlul, perioada și toate tarifele din get_camp. " +
       "Celelalte câmpuri omise rămân neschimbate, iar null sau text gol le șterge. " +
+      "Cât tabăra are înscrieri active sau în așteptare, moneda și cursul EUR/RON nu se pot schimba, dar prețul da. " +
       (CAMP_DEPOSIT_LAUNCHED ? "Dacă nu schimbi avansul, omite împreună depositMode și depositValue. " : "") +
       "Omite rules dacă utilizatorul nu cere modificarea regulamentului în format text. " +
       "Trimite null sau text gol, inclusiv doar spații, numai la cererea explicită de ștergere a textului. Fișierul și acceptările anterioare rămân neschimbate.",

@@ -75,9 +75,17 @@ async function clubActivityHasOpenEnrollments(ctx: ToolContext, clubId: string, 
   return !!row && row.active_count + row.pending_count > 0;
 }
 
+type OfferKind = "COURSE" | "ACTIVITY" | "CAMP";
+
+const LOCKED_TERMS: Record<OfferKind, string> = {
+  COURSE: "Cursul are înscrieri active: sportul, locația, moneda, prețul și cursul EUR/RON nu se mai pot schimba.",
+  ACTIVITY: "Activitatea are înscrieri active: sportul, locația, moneda, prețul și cursul EUR/RON nu se mai pot schimba.",
+  CAMP: "Tabăra are înscrieri active sau în așteptare: moneda și cursul EUR/RON nu se mai pot schimba. Prețul se poate modifica.",
+};
+
 export async function hasOpenEnrollments(
   ctx: ToolContext,
-  kind: "COURSE" | "ACTIVITY",
+  kind: OfferKind,
   entityId: string,
 ): Promise<boolean> {
   const clubId = ctx.clubId ?? ctx.ownedClubId;
@@ -102,7 +110,7 @@ function lockedChanges(
 
 export async function applyOfferTerms(
   ctx: ToolContext,
-  kind: "COURSE" | "ACTIVITY",
+  kind: OfferKind,
   offerId: string,
   current: Record<string, unknown>,
   next: Record<string, unknown>,
@@ -115,10 +123,7 @@ export async function applyOfferTerms(
   const changed = lockedChanges(current, next, fields).length > 0 || (cur === "EUR" && rate != null && rate !== saved);
   const locked = (changed || (setsRate && cur === "EUR")) && await hasOpenEnrollments(ctx, kind, offerId);
   if (locked && changed) {
-    throw new ToolError(
-      `${kind === "COURSE" ? "Cursul" : "Activitatea"} are înscrieri active: sportul, locația, moneda, prețul și cursul EUR/RON nu se mai pot schimba.`,
-      "LOCKED",
-    );
+    throw new ToolError(LOCKED_TERMS[kind], "LOCKED");
   }
   if (setsRate) next.eur_ron_rate_micros = (locked ? saved : null) ?? await resolveRate(ctx, cur, rate);
 }

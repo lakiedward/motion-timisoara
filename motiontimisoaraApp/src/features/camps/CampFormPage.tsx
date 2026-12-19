@@ -34,7 +34,7 @@ import {
 import { schimbaPozaHero } from '@/api/camp-photos'
 import { mesajHeroLipsa } from '@/lib/hero-photo'
 import { getClubSelectableLocations } from '@/api/club'
-import { getSelectableLocations } from '@/api/coach'
+import { getSelectableLocations, tabaraAreInscrieri } from '@/api/coach'
 import { campRequirementsForSave, readCampRequirements } from '@/lib/camp-requirements'
 import {
   campRulesFileContentType,
@@ -46,6 +46,7 @@ import {
 import { incarcaRegulamentFisier } from '@/api/camp-rules-file'
 import { BackLink } from '@/components/page-header/PageHeader'
 import { Button } from '@/components/ui/button'
+import { useOfferLock } from '@/components/offer-lock/useOfferLock'
 import { OfferDeleteAction } from '@/components/OfferDeleteAction'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusView } from '@/components/ui/status-view'
@@ -86,7 +87,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
 
   const {
     data: tabara,
-    isPending: seIncarcaTabara,
+    isFetchedAfterMount: tabaraCitita,
     isError: eroareTabara,
     refetch: reincarcaTabara,
   } = useQuery({
@@ -94,6 +95,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
     queryFn: () => getTabaraDeEditat(id as string),
     enabled: eEditare,
   })
+  const lock = useOfferLock('camp', id, tabaraAreInscrieri)
   const { data: categorii, isSuccess: categoriiGata } = useQuery({
     queryKey: ['categoriile-taberei', id],
     queryFn: () => getCategoriile(id as string),
@@ -370,7 +372,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
     )
   }
 
-  if (eEditare && !seIncarcaTabara && !tabara) {
+  if (eEditare && tabaraCitita && !tabara) {
     return (
       <div className="mx-auto max-w-2xl">
         {backLink}
@@ -384,7 +386,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
     )
   }
 
-  if (eEditare && seIncarcaTabara) {
+  if (eEditare && !tabaraCitita) {
     return (
       <div className="mx-auto max-w-2xl">
         {backLink}
@@ -504,6 +506,8 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
             proprietar={proprietar}
             campId={id}
             gata={gata}
+            lock={lock}
+            savedRate={tabara?.eur_ron_rate_micros}
           />
         )}
         {step === 2 && (
