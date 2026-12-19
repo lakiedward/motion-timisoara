@@ -166,7 +166,12 @@ on:
       - 'supabase/migrations/00195_notification_web.sql'
       - 'supabase/migrations/00196_notification_objection.sql'
       - 'supabase/migrations/00197_web_push_gate.sql'
+      - 'supabase/migrations/00198_service_history_only.sql'
+      - 'supabase/migrations/00199_mcp_inbox_access.sql'
+      - 'supabase/migrations/00223_notification_lock_order.sql'
       - 'supabase/tests/inbox/**'
+      - 'supabase/releases/notification-history/**'
+      - 'supabase/tests/notification-history-release/**'
       - 'supabase/migrations/00193_notification_inbox.sql'
       - 'supabase/tests/child-health-consent/**'
       - 'supabase/migrations/00189_child_health_reminder.sql'
@@ -432,6 +437,10 @@ jobs:
       - name: Verify notification isolation
         shell: pwsh
         run: ./supabase/tests/inbox/run.ps1
+
+      - name: Verify the notification history release package
+        shell: pwsh
+        run: ./supabase/tests/notification-history-release/run.ps1
       - name: Verify the separate consent for children's health data
         shell: pwsh
         run: ./supabase/tests/child-health-consent/run.ps1

@@ -38,7 +38,7 @@ export function AddChildInline({
   onAdd,
   pending,
 }: {
-  onAdd: (v: { name: string; birth_date: string }) => void
+  onAdd: (v: { name: string; birth_date: string }, onSaved: () => void) => void
   pending: boolean
 }) {
   const [open, setOpen] = useState(false)
@@ -60,12 +60,13 @@ export function AddChildInline({
       <div className="flex gap-2">
         <Button
           disabled={pending || name.trim().length < 2 || !birthDate}
-          onClick={() => {
-            onAdd({ name: name.trim(), birth_date: birthDate })
-            setName('')
-            setBirthDate('')
-            setOpen(false)
-          }}
+          onClick={() =>
+            onAdd({ name: name.trim(), birth_date: birthDate }, () => {
+              setName('')
+              setBirthDate('')
+              setOpen(false)
+            })
+          }
         >
           {pending && <Loader2 className="mr-2 size-4 animate-spin" />}
           Salvează
