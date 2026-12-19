@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { getPublishedCompetitionPodium } from '@/api/competition/competition-podium'
+import {
+  getPublishedCompetitionPodium,
+  hasPublishedCompetitionPodium,
+} from '@/api/competition/competition-podium'
 import type { CompetitionCategory } from '@/api/competition/competition-offers'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -19,9 +22,13 @@ export function CompetitionResultsSection({
 }) {
   const podium = useQuery({
     queryKey: ['competition-podium-public', competitionId],
-    queryFn: () => getPublishedCompetitionPodium(competitionId),
+    queryFn: async () => {
+      const results = await getPublishedCompetitionPodium(competitionId)
+      const published = results.length > 0 || (await hasPublishedCompetitionPodium(competitionId))
+      return { results, published }
+    },
   })
-  const results = podium.data ?? []
+  const results = podium.data?.results ?? []
   const withResults = categories.filter((category) =>
     results.some((result) => result.category_id === category.id),
   )
@@ -68,7 +75,9 @@ export function CompetitionResultsSection({
         </div>
       ) : (
         <p className="text-muted-foreground rounded-xl border border-dashed p-5 text-sm">
-          Podiumul nu a fost publicat încă.
+          {podium.data?.published
+            ? 'Momentan nu avem rezultate de afișat.'
+            : 'Podiumul nu a fost publicat încă.'}
         </p>
       )}
     </section>
