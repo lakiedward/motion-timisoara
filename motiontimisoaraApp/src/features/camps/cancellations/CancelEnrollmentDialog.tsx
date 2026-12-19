@@ -12,6 +12,7 @@ import { CASH_PAYMENTS_QUERY_KEY } from '@/api/payments/cash-payments'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { cn } from '@/lib/utils'
 
 const MIN_REASON = 3
 const MAX_REASON = 500
@@ -80,7 +81,12 @@ export function CancelEnrollmentDialog({
       confirmDisabled={confirmDisabled || !validReason}
       onConfirm={() => cancel.mutate()}
     >
-      <div className="grid max-h-[55dvh] gap-3 overflow-y-auto text-sm">
+      <div
+        className={cn(
+          'grid gap-3 overflow-y-auto text-sm',
+          cancel.isError ? 'max-h-[min(55dvh,calc(100dvh-26rem))]' : 'max-h-[55dvh]',
+        )}
+      >
         {children}
         <div className="grid gap-1.5">
           <Label htmlFor={fieldId}>{reasonRequired ? 'Motiv' : 'Motiv (opțional)'}</Label>
@@ -97,13 +103,13 @@ export function CancelEnrollmentDialog({
             Scrie pe scurt motivul. Nu scrie nume sau date medicale.
           </p>
         </div>
-        {cancel.isError ? (
-          <div role="alert" className="bg-destructive/10 text-destructive rounded-md p-3">
-            <p>{cancel.error.message}</p>
-            {refused && refusedHint ? <p>{refusedHint}</p> : null}
-          </div>
-        ) : null}
       </div>
+      {cancel.isError ? (
+        <div role="alert" className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
+          <p>{cancel.error.message}</p>
+          {refused && refusedHint ? <p>{refusedHint}</p> : null}
+        </div>
+      ) : null}
     </ConfirmDialog>
   )
 }

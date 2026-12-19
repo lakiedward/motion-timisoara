@@ -30,8 +30,8 @@ export function ParticipantCancelButton({
 }) {
   const [open, setOpen] = useState(false)
   const payment = depositPayment(e)
-  const ended = e.offer?.schedule?.type === 'period' && e.offer.schedule.end < bucharestDate()
-  if (!payment || ended || !['ACTIVE', 'PENDING'].includes(e.status)) return null
+  const started = e.offer?.schedule?.type === 'period' && e.offer.schedule.start <= bucharestDate()
+  if (!payment || started || !['ACTIVE', 'PENDING'].includes(e.status)) return null
   return (
     <>
       <Button

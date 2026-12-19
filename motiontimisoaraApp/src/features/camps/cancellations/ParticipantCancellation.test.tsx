@@ -11,6 +11,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { EnrollmentRow } from '@/api/account'
+import { bucharestDate } from '@/lib/course-packages/package-days'
 import type { Database } from '@/lib/database.types'
 import { supabase } from '@/lib/supabase'
 import { EnrollmentPhotoCards } from '@/features/account/enrollments/EnrollmentPhotoCards'
@@ -179,6 +180,7 @@ test('without internet the dialog says the request did not leave and reconnectin
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(
     'Nu ai internet, deci cererea nu a plecat acum. Conectează-te și încearcă din nou.',
   )
+  expect(within(dialog).getByRole('alert').parentElement).toBe(dialog)
   expect(confirm(dialog)).toBeEnabled()
   connection.mockReturnValue(true)
   onlineManager.setOnline(true)
@@ -212,6 +214,7 @@ test('a server refusal is shown in the dialog, with the parent’s rights', asyn
   await userEvent.click(confirm(dialog))
   const alert = await within(dialog).findByRole('alert')
   expect(alert).toHaveTextContent(message)
+  expect(alert.parentElement).toBe(dialog)
   expect(alert).toHaveTextContent('Drepturile tale prevăzute de lege rămân valabile.')
 })
 
@@ -220,6 +223,11 @@ test.each([
   [enrollment({}, { deposit_amount: 0 })],
   [enrollment({ status: 'CANCELLED' }, { deposit_paid_at: null })],
   [enrollment({ offer: { schedule: { type: 'period', start: '2020-07-01', end: '2020-07-08' } } })],
+  [
+    enrollment({
+      offer: { schedule: { type: 'period', start: bucharestDate(), end: '2099-07-08' } },
+    }),
+  ],
 ])('cancelling is offered only for a current camp enrollment with a deposit', (e) => {
   show(e)
   expect(screen.queryByRole('button', { name: 'Anulează înscrierea' })).not.toBeInTheDocument()
