@@ -211,6 +211,9 @@ it('spune cine vede părerile, cât le păstrăm și ce rămâne din marcarea pr
     'Nu are încă un termen automat de ștergere. Poți cere oricând să o ștergem; îți spunem dacă legea sau o reclamație deschisă ne obligă să o păstrăm.',
   )
   expect(kept).toHaveTextContent(
+    'Poza din profilul copilului, dacă există una: cât timp rămâne în profil. Când este schimbată sau scoasă ori când se șterge profilul copilului sau contul, o ștergem automat, de obicei în câteva minute. Dacă ștergerea nu reușește din prima, o reluăm automat.',
+  )
+  expect(kept).toHaveTextContent(
     'Mesajele din formularul de contact: numele, emailul, subiectul și mesajul scrise de tine. Nu sunt legate de cont, deci rămân și după ștergerea lui.',
   )
   expect(kept).toHaveTextContent(
