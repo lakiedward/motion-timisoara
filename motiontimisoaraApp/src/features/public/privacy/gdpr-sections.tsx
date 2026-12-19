@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom'
 import {
   Archive,
   Baby,
+  Bell,
   Building2,
   Cookie,
   Database,
@@ -108,9 +109,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
         </li>
         <li>
           <strong>Date tehnice:</strong> adresa IP la vizitarea site-ului, identificatorul
-          telefonului pentru notificări, jurnalele de securitate și jurnalul acțiunilor
-          administratorilor (cine a schimbat ce și când, fără valorile schimbate; la rambursări, și
-          suma și tipul rambursării, fără motivul ei).
+          telefonului pentru notificări, datele de notificare descrise mai jos, jurnalele de
+          securitate și jurnalul acțiunilor administratorilor (cine a schimbat ce și când, fără
+          valorile schimbate; la rambursări, și suma și tipul rambursării, fără motivul ei).
         </li>
       </ul>
     ),
@@ -146,8 +147,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
           Refuzul nu afectează înscrierea.
         </li>
         <li>
-          <strong>Notificări pe telefon:</strong> doar după ce le permiți din aplicație și din
-          setările telefonului.
+          <strong>Notificări în aplicația Android:</strong> doar după ce le permiți din aplicație și
+          din setările telefonului.
         </li>
         <li>
           <strong>Securitate și prevenirea abuzurilor:</strong> jurnale tehnice și verificări de
@@ -229,8 +230,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
             factură, iar ANAF le primește prin sistemul e-Factura, când legea cere.
           </li>
           <li>
-            <strong>Google:</strong> conectarea cu contul Google, dacă o alegi, și notificările pe
-            telefon (pe iPhone, livrate prin Apple).
+            <strong>Google:</strong> conectarea cu contul Google, dacă o alegi, și notificările din
+            aplicația Android.
           </li>
           <li>
             <strong>Netlify:</strong> găzduirea site-ului, care primește adresa IP la fiecare
@@ -421,6 +422,85 @@ export const GDPR_SECTIONS: LegalSection[] = [
             dataprotection.ro
           </a>
           .
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'centru-notificari',
+    title: 'Centrul de notificări',
+    icon: Bell,
+    body: (
+      <>
+        <p>
+          În cont găsești actualizări de serviciu din ultimele 30 de zile. În funcție de rol, poți
+          primi, de exemplu,
+        </p>
+        <ul className={listClass}>
+          <li>
+            ca părinte, actualizări despre înscrieri, anulări, program, anunțuri, prezență, ședințe
+            rămase, plăți și rambursări sau invitații de a lăsa o părere
+          </li>
+          <li>
+            ca antrenor, actualizări despre înscrieri, retrageri și păreri, iar dacă deții un club,
+            și despre schimbările din echipa lui
+          </li>
+          <li>
+            ca reprezentant al clubului, actualizări despre înscrieri, retrageri și schimbări în
+            echipa de antrenori
+          </li>
+          <li>ca administrator, solicitări de aprobare a cluburilor.</li>
+        </ul>
+        <p>
+          Folosim date din activitatea de pe platformă ca să îți arătăm ce s-a schimbat între
+          vizite. Pentru fiecare notificare păstrăm contul destinatar, rolul, tipul actualizării,
+          identificatori interni care fac legătura cu evenimentul, data și ora creării și, dacă ai
+          citit-o, momentul citirii. Istoricul nu copiază numele copiilor, datele de sănătate,
+          sumele sau textul anunțurilor și al părerilor.
+        </p>
+        <p>
+          Avem un interes legitim să te ajutăm să regăsești schimbările relevante pe durata unui
+          ciclu lunar de activitate și să deosebești actualizările noi de cele deja citite (art. 6
+          alin. 1 lit. f din GDPR). Folosim centrul pentru informații de serviciu, fără publicitate.
+        </p>
+        <p>
+          Fiecare notificare dispare din centru la 30 de zile de la creare, indiferent când o
+          citești. Ștergem înregistrările expirate la următoarea curățare, programată în fiecare
+          oră. La schimbarea rolului sau la ștergerea contului, ștergem imediat istoricul aferent
+          acelui cont. Datele de bază, cum sunt evidențele plăților, au propriile termene de
+          păstrare. Dacă ești antrenor sau club și ai conectat un asistent AI, el vede lista doar
+          dacă îi permiți separat accesul.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'opozitie-notificari',
+    title: 'Dreptul tău la opoziție față de păstrarea istoricului',
+    icon: Bell,
+    body: (
+      <>
+        <p>
+          Te poți opune oricând păstrării istoricului, din motive legate de situația ta particulară.
+          Scrie-ne la{' '}
+          <a className={linkClass} href={`mailto:${PRIVACY_EMAIL}`}>
+            {PRIVACY_EMAIL}
+          </a>
+          . Vom înceta prelucrarea, cu excepția cazului în care demonstrăm motive legitime și
+          imperioase care prevalează asupra intereselor, drepturilor și libertăților tale sau avem
+          nevoie de date pentru constatarea, exercitarea ori apărarea unui drept în instanță.
+        </p>
+        <p>
+          Dacă admitem integral opoziția, ștergem istoricul și oprim adăugarea de notificări în
+          centru. Notificările din aplicația Android se opresc separat, din Profilul meu. Ca să
+          respectăm opoziția și după o schimbare de rol, folosim o listă de excludere.
+        </p>
+        <p>
+          Păstrăm pe această listă doar identificatorul profilului, până la ștergerea contului sau
+          până când punem în aplicare o cerere expresă de reluare, dacă aceasta intervine mai
+          devreme. Păstrăm acest identificator pentru a ne îndeplini obligația legală de a respecta
+          opoziția ta (art. 6 alin. 1 lit. c și art. 21 din GDPR). Dacă te răzgândești, scrie-ne la
+          aceeași adresă. După reluare, notificările șterse nu mai apar.
         </p>
       </>
     ),

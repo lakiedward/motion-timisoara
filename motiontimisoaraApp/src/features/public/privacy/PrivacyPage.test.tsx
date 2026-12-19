@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import PrivacyPage from '../PrivacyPage'
 
@@ -20,11 +20,31 @@ const sectionIds = [
   'furnizori-si-control',
   'durata-pastrarii',
   'drepturile-tale',
+  'centru-notificari',
+  'opozitie-notificari',
   'cookie-uri',
   'ce-se-partajeaza',
   'cine-poate-vedea-pozitia',
   'cat-timp-raman-datele',
 ]
+
+afterEach(() => {
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  window.history.replaceState(null, '', '/')
+})
+
+it.each([
+  ['#centru-notificari', ['centru-notificari']],
+  ['#opozitie-notificari', ['opozitie-notificari']],
+  ['', []],
+  ['#sectiune-inexistenta', []],
+])('un link cu „%s” deschide pagina la secțiunea lui', (hash, opened) => {
+  window.history.replaceState(null, '', `/confidentialitate${hash}`)
+  const scrolled = vi.fn()
+  Element.prototype.scrollIntoView = scrolled
+  renderPage()
+  expect(scrolled.mock.contexts.map((section) => (section as Element).id)).toEqual(opened)
+})
 
 describe('PrivacyPage', () => {
   it('shows the legal header with version and update date', () => {
@@ -155,6 +175,39 @@ describe('PrivacyPage', () => {
 })
 
 describe('PrivacyPage v1.4', () => {
+  it('explains the notification history and the objection, without web alerts', () => {
+    renderPage()
+    expect(document.getElementById('opozitie-notificari')).toHaveTextContent(
+      'Dreptul tău la opoziție',
+    )
+    expect(document.getElementById('opozitie-notificari')).toHaveTextContent(
+      'Dacă te răzgândești, scrie-ne la aceeași adresă. După reluare, notificările șterse nu mai apar.',
+    )
+    expect(document.getElementById('opozitie-notificari')).toHaveTextContent(
+      'Dacă admitem integral opoziția, ștergem istoricul și oprim adăugarea de notificări în centru. Notificările din aplicația Android se opresc separat, din Profilul meu. Ca să respectăm opoziția și după o schimbare de rol, folosim o listă de excludere.',
+    )
+    expect(document.getElementById('centru-notificari')).toHaveTextContent(
+      'ca antrenor, actualizări despre înscrieri, retrageri și păreri, iar dacă deții un club, și despre schimbările din echipa lui',
+    )
+    expect(document.getElementById('centru-notificari')).toHaveTextContent(
+      'Dacă ești antrenor sau club și ai conectat un asistent AI, el vede lista doar dacă îi permiți separat accesul.',
+    )
+    expect(document.body).toHaveTextContent(
+      'Notificări în aplicația Android: doar după ce le permiți din aplicație și din setările telefonului.',
+    )
+    expect(document.body).toHaveTextContent(
+      'Google: conectarea cu contul Google, dacă o alegi, și notificările din aplicația Android.',
+    )
+    expect(document.body).not.toHaveTextContent('iPhone')
+    expect(document.getElementById('opozitie-notificari')).toHaveTextContent(
+      'Păstrăm acest identificator pentru a ne îndeplini obligația legală de a respecta opoziția ta (art. 6 alin. 1 lit. c și art. 21 din GDPR).',
+    )
+    expect(document.getElementById('centru-notificari')).toHaveTextContent(
+      '30 de zile de la creare',
+    )
+    expect(document.getElementById('alerte-browser')).not.toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/alertele (din|în) browser|alertele web/i)
+  })
   it('describes the separate health consent, AI assistants and cookies', () => {
     renderPage()
     const purposes = document.getElementById('scop-si-temei')!
@@ -172,8 +225,9 @@ describe('PrivacyPage v1.4', () => {
     )
     expect(providers).toHaveTextContent('lista notificărilor din ultimele 30 de zile')
     expect(providers).toHaveTextContent(
-      'alertele pentru ele care încă nu au fost trimise pot fi oprite',
+      'Dacă ești antrenor și deții un club, lista include și notificările despre înscrierile și retragerile de la ofertele clubului și despre schimbările din echipa lui.',
     )
+    expect(providers).not.toHaveTextContent(/alerte(le|lor)?\b/i)
     expect(providers).toHaveTextContent('fără textul notificărilor sau datele dispozitivului')
     expect(document.body).toHaveTextContent('jurnalul nu păstrează identificatorul notificării')
     expect(document.getElementById('cookie-uri')).toHaveTextContent(

@@ -1,8 +1,12 @@
+import { useEffect } from 'react'
 import { LegalPage } from './legal/LegalPage'
 import { GDPR_SECTIONS } from './privacy/gdpr-sections'
 import { LOCATION_SECTIONS } from './privacy/location-sections'
 
 export default function PrivacyPage() {
+  useEffect(() => {
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView()
+  }, [])
   return (
     <LegalPage
       title="Confidențialitate"
