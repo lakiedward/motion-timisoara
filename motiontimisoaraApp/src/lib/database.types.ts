@@ -1066,6 +1066,7 @@ export type Database = {
         Row: {
           allergies: string | null
           birth_date: string
+          deleted_at: string | null
           dietary_restrictions: string | null
           emergency_contact_name: string | null
           emergency_phone: string | null
@@ -1089,6 +1090,7 @@ export type Database = {
         Insert: {
           allergies?: string | null
           birth_date: string
+          deleted_at?: string | null
           dietary_restrictions?: string | null
           emergency_contact_name?: string | null
           emergency_phone?: string | null
@@ -1112,6 +1114,7 @@ export type Database = {
         Update: {
           allergies?: string | null
           birth_date?: string
+          deleted_at?: string | null
           dietary_restrictions?: string | null
           emergency_contact_name?: string | null
           emergency_phone?: string | null
@@ -3429,6 +3432,8 @@ enrollment_monthly_packages: {
           paid_at: string | null
           platform_fee_amount: number | null
           pricing_snapshot: Json | null
+          refund_required_at: string | null
+          release_requested_at: string | null
           status: string
           stripe_destination_account: string | null
           stripe_fee_amount: number | null
@@ -3461,6 +3466,8 @@ enrollment_monthly_packages: {
           paid_at?: string | null
           platform_fee_amount?: number | null
           pricing_snapshot?: Json | null
+          refund_required_at?: string | null
+          release_requested_at?: string | null
           status: string
           stripe_destination_account?: string | null
           stripe_fee_amount?: number | null
@@ -3493,6 +3500,8 @@ enrollment_monthly_packages: {
           paid_at?: string | null
           platform_fee_amount?: number | null
           pricing_snapshot?: Json | null
+          refund_required_at?: string | null
+          release_requested_at?: string | null
           status?: string
           stripe_destination_account?: string | null
           stripe_fee_amount?: number | null
@@ -4479,6 +4488,14 @@ enrollment_monthly_packages: {
         Returns: Json
       }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
+      delete_child_profile: {
+        Args: {
+          p_child_id: string
+          p_expect_history: boolean
+          p_version?: string
+        }
+        Returns: Json
+      }
       delete_my_account: { Args: never; Returns: Json }
       delete_unused_location: { Args: { p_location_id: string }; Returns: string }
       dismiss_feedback_round: {
@@ -4522,6 +4539,7 @@ enrollment_monthly_packages: {
         }
         Returns: undefined
       }
+      finish_payment_release: { Args: { p_gateway_id: string }; Returns: number }
       freeze_payment_intent_request: {
         Args: { p_params: Json; p_payment_id: string }
         Returns: Json
@@ -4636,6 +4654,7 @@ enrollment_monthly_packages: {
           registration_id: string
         }[]
       }
+      get_child_deletion_preview: { Args: { p_child_id: string }; Returns: Json }
       get_coach_entrance_code: { Args: { p_coach_id?: string }; Returns: Json }
       get_my_children_camp_attendance: {
         Args: never
