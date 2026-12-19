@@ -44,7 +44,7 @@ test('la creare, „Salvează și ca șablon” salvează șablonul după tabăr
   await screen.findByRole('heading', { name: 'Verificare' })
   await user.click(screen.getByRole('checkbox', { name: 'Salvează și ca șablon' }))
   expect(screen.getByLabelText('Numele șablonului')).toHaveValue('Tabără de înot')
-  await user.click(screen.getByRole('button', { name: 'Creează tabăra' }))
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() => expect(salveazaSablonTabara).toHaveBeenCalled())
   expect(vi.mocked(saveCampOffer).mock.invocationCallOrder[0]).toBeLessThan(
     vi.mocked(salveazaSablonTabara).mock.invocationCallOrder[0],
@@ -65,7 +65,7 @@ test('fără bifă, crearea taberei nu salvează niciun șablon', async () => {
   ])
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
   await screen.findByRole('heading', { name: 'Verificare' })
-  await user.click(screen.getByRole('button', { name: 'Creează tabăra' }))
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() => expect(saveCampOffer).toHaveBeenCalled())
   expect(salveazaSablonTabara).not.toHaveBeenCalled()
 })
@@ -75,9 +75,9 @@ test('retry after an uncertain save reuses the camp identity and complete offer'
   vi.mocked(saveCampOffer).mockRejectedValueOnce(new Error('Răspuns pierdut'))
   renderForm()
   await laVerificare(user)
-  await user.click(screen.getByRole('button', { name: 'Creează tabăra' }))
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Răspuns pierdut'))
-  await user.click(screen.getByRole('button', { name: 'Creează tabăra' }))
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() => expect(saveCampOffer).toHaveBeenCalledTimes(2))
   expect(vi.mocked(saveCampOffer).mock.calls[0]).toEqual(vi.mocked(saveCampOffer).mock.calls[1])
 })
@@ -87,13 +87,13 @@ test('retry after removing a camp with a failed hero upload creates it with a fr
   vi.mocked(schimbaPozaHero).mockRejectedValueOnce(new Error('Încărcarea a eșuat'))
   renderForm()
   await laVerificare(user)
-  await user.click(screen.getByRole('button', { name: 'Creează tabăra' }))
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() =>
     expect(toast.error).toHaveBeenCalledWith('Fără poza din capul paginii tabăra nu se salvează.'),
   )
   const firstId = vi.mocked(saveCampOffer).mock.calls[0][0]
   expect(stergeTabara).toHaveBeenCalledWith(firstId)
-  await user.click(screen.getByRole('button', { name: 'Creează tabăra' }))
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() => expect(saveCampOffer).toHaveBeenCalledTimes(2))
   expect(vi.mocked(saveCampOffer).mock.calls[1][0]).not.toBe(firstId)
 })
@@ -107,13 +107,13 @@ test('a lost rollback response keeps the ID until the database confirms deletion
     .mockRejectedValueOnce(new CampDeletedError())
   renderForm()
   await laVerificare(user)
-  const create = () => user.click(screen.getByRole('button', { name: 'Creează tabăra' }))
+  const create = () => user.click(screen.getByRole('button', { name: 'Salvează' }))
   await create()
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Răspuns pierdut'))
   await create()
   await waitFor(() =>
     expect(toast.error).toHaveBeenCalledWith(
-      'Salvarea anterioară a fost anulată. Apasă din nou pe „Creează tabăra”.',
+      'Salvarea anterioară a fost anulată. Apasă din nou pe „Salvează”.',
     ),
   )
   await create()
@@ -131,7 +131,7 @@ test('creation keeps the original ID if someone else deleted the camp after an u
     .mockRejectedValue(new CampDeletedError())
   renderForm()
   await laVerificare(user)
-  const create = () => user.click(screen.getByRole('button', { name: 'Creează tabăra' }))
+  const create = () => user.click(screen.getByRole('button', { name: 'Salvează' }))
   await create()
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Răspuns pierdut'))
   await create()
@@ -163,7 +163,7 @@ test('salvarea trimite location_id, regulamentul și necesar fără preț global
   ])
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
   await screen.findByRole('heading', { name: 'Verificare' })
-  await user.click(screen.getByRole('button', { name: 'Creează tabăra' }))
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() => expect(saveCampOffer).toHaveBeenCalled())
   expect(vi.mocked(saveCampOffer).mock.calls[0][1]).toBe(0)
   expect(vi.mocked(saveCampOffer).mock.calls[0][6]).toMatchObject({
@@ -173,7 +173,7 @@ test('salvarea trimite location_id, regulamentul și necesar fără preț global
   })
 })
 
-test('la editare, Salvează tabăra actualizează oferta existentă', async () => {
+test('la editare, Salvează actualizează oferta existentă', async () => {
   const user = userEvent.setup()
   vi.mocked(getTabaraDeEditat).mockResolvedValue({ ...TABARA, pricing_mode: 'by_age' } as never)
   vi.mocked(getCategoriile).mockResolvedValue([])
@@ -195,7 +195,7 @@ test('la editare, Salvează tabăra actualizează oferta existentă', async () =
   await screen.findByRole('heading', { name: 'Categorii și costuri' })
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
   await screen.findByRole('heading', { name: 'Verificare' })
-  await user.click(screen.getByRole('button', { name: 'Salvează tabăra' }))
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
   await waitFor(() => expect(saveCampOffer).toHaveBeenCalled())
   expect(vi.mocked(saveCampOffer).mock.calls[0][0]).toBe('tabara-1')
   expect(toast.success).toHaveBeenCalledWith('Tabără actualizată.')
@@ -219,4 +219,15 @@ test('dacă tabăra nu se poate citi, Reîncearcă repetă citirea', async () =>
   vi.mocked(getTabaraDeEditat).mockResolvedValue({ ...TABARA } as never)
   await userEvent.setup().click(screen.getByRole('button', { name: 'Reîncearcă' }))
   expect(await screen.findByRole('heading', { name: 'Editează tabăra' })).toBeInTheDocument()
+})
+
+test.each(PORTALE)('la pasul final revine la %s fără a salva', async (baza) => {
+  const user = userEvent.setup()
+  renderForm(baza + '/new')
+  await laVerificare(user)
+  const cancel = screen.getByRole('button', { name: 'Anulează' })
+  expect(cancel.previousElementSibling).toHaveTextContent('Salvează')
+  await user.click(cancel)
+  expect(screen.queryByRole('heading', { name: 'Verificare' })).not.toBeInTheDocument()
+  expect(saveCampOffer).not.toHaveBeenCalled()
 })

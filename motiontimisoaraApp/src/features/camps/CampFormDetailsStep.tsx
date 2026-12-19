@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useWatch } from 'react-hook-form'
 import type { Control, FieldErrors, UseFormRegister, UseFormSetValue } from 'react-hook-form'
 import { FormSection, RequiredFieldsNote } from '@/components/FormSection'
 import { Input } from '@/components/ui/input'
@@ -51,6 +52,7 @@ export default function CampFormDetailsStep({
   eroareHero: string | null
   onPozaHero: (fisier: File) => void
 }) {
+  const mode = useWatch({ control, name: 'depositMode' })
   const titluReg = register('title')
 
   return (
@@ -92,11 +94,7 @@ export default function CampFormDetailsStep({
         </CampFormField>
       </FormSection>
 
-      <CampPeriodSection
-        control={control}
-        setValue={setValue}
-        errors={errors}
-      />
+      <CampPeriodSection control={control} setValue={setValue} errors={errors} />
 
       <FormSection title="Loc și locuri" description="Unde are loc tabăra și câți copii primești.">
         <CampFormField
@@ -149,11 +147,15 @@ export default function CampFormDetailsStep({
 
       <CampRequirementsSection control={control} register={register} errors={errors} />
 
-      <FormSection title="Plată" description="Pe lângă plata cu cardul.">
-        <label className="flex min-h-touch-target items-center gap-3 text-sm">
-          <Checkbox {...register('allow_cash')} />
-          Acceptă plata cash
-        </label>
+      <FormSection title="Plată" description="Pentru taberele cu avans se acceptă doar plata cash.">
+        {mode && mode !== 'OFF' ? (
+          <p className="text-sm">Avans activ. Îl poți modifica la pasul „Categorii și costuri”.</p>
+        ) : (
+          <label className="flex min-h-touch-target items-center gap-3 text-sm">
+            <Checkbox {...register('allow_cash')} />
+            Acceptă plata cash
+          </label>
+        )}
       </FormSection>
 
       {eEditare && tabara ? (

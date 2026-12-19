@@ -32,6 +32,8 @@ const FIELD_LABELS: Record<string, string> = {
   current_uses: 'utilizări',
   default_photo_storage_path: 'poză standard',
   deleted_at: 'ștergere',
+  deposit_mode: 'Tip avans',
+  deposit_value: 'Valoare avans',
   description: 'descriere',
   email: 'email',
   enabled: 'cont activ',

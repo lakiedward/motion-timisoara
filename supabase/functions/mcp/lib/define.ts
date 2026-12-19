@@ -14,6 +14,8 @@ export type ToolDef<S extends z.ZodObject = z.ZodObject> = {
   kind: ToolKind;
   roles: Role[];
   openWorld?: boolean;
+  /** The RPC binds to the signed-in profile, never a delegated club. */
+  requiresInboxAccess?: boolean;
   run: (args: z.infer<S>, ctx: ToolContext) => Promise<unknown>;
 };
 
@@ -43,13 +45,16 @@ export function ownsClub(ctx: Pick<ToolContext, "role" | "ownedClubId">): boolea
  * so it calls the same ownership-checked tables and RPCs as the site's club pages.
  */
 export function actingContext(
-  def: Pick<ToolDef, "roles">,
+  def: Pick<ToolDef, "roles" | "requiresInboxAccess">,
   args: Record<string, unknown>,
   ctx: ToolContext,
 ): { args: Record<string, unknown>; ctx: ToolContext } {
   const { as, ...rest } = args;
   if (as !== undefined && as !== "coach" && as !== "club") {
     throw new ToolError('as poate fi doar "coach" sau "club".', "INVALID");
+  }
+  if (def.requiresInboxAccess && as !== undefined) {
+    throw new ToolError("Notificările aparțin rolului activ al contului. Omite parametrul as.", "INVALID");
   }
   if (!ownsClub(ctx)) {
     if (as === "club" && ctx.role !== "CLUB") throw new ToolError(AS_NOT_OWNER, "INVALID");
@@ -120,6 +125,9 @@ export async function runTool(def: ToolDef, rawArgs: unknown, caller: ToolContex
   try {
     ({ args, ctx } = actingContext(def, args, caller));
     assertClubOpen(def, args, ctx);
+    if (def.requiresInboxAccess && ctx.inboxAllowed !== true) {
+      throw new ToolError("Accesul la notificări nu este autorizat.", "ROLE");
+    }
     if (writes) await assertWriteAllowed(ctx);
     const result = await def.run(args as never, ctx);
     if (writes) await recordAction(ctx, def.name, targetIdOf(args, result), true, null);
@@ -144,7 +152,7 @@ const AS_REQUIRED = z.literal("club").describe('Unealta e pentru clubul pe care 
 /** The tool as the caller sees it: a club owner's coach account gets `as` on the tools for clubs. */
 export function toolFor(def: ToolDef, ctx: Pick<ToolContext, "role" | "ownedClubId">): ToolDef | null {
   const forOwn = def.roles.includes(ctx.role);
-  const forClub = ownsClub(ctx) && def.roles.includes("CLUB");
+  const forClub = !def.requiresInboxAccess && ownsClub(ctx) && def.roles.includes("CLUB");
   if (!forClub) return forOwn ? def : null;
   return {
     ...def,
@@ -157,6 +165,7 @@ export function toolFor(def: ToolDef, ctx: Pick<ToolContext, "role" | "ownedClub
 
 export function registerTools(server: McpServer, tools: ToolDef[], ctx: ToolContext): void {
   for (const tool of tools) {
+    if (tool.requiresInboxAccess && ctx.inboxAllowed !== true) continue;
     const def = toolFor(tool, ctx);
     if (!def) continue;
     server.registerTool(

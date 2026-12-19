@@ -5,7 +5,8 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE ev private.push_events;
 BEGIN
  FOR ev IN SELECT * FROM private.push_events
-   WHERE inbox_checked_at IS NULL AND cancelled_at IS NULL AND not_before<=now()
+   WHERE source_type IN ('course_announcement','club_announcement','attendance','feedback_round')
+     AND inbox_checked_at IS NULL AND cancelled_at IS NULL AND not_before<=now()
      AND expires_at>now() ORDER BY not_before,id LIMIT 50 FOR UPDATE SKIP LOCKED LOOP
    INSERT INTO private.notification_inbox(recipient,audience,kind,event_key)
    SELECT p.id,p.role,m.data->>'kind',ev.id::text FROM public.profiles p

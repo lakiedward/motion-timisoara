@@ -14,6 +14,25 @@ function ids(answer: MotiAnswer) {
   return []
 }
 
+describe.each([coach, club])('camp-rules offline $role', (context) => {
+  test.each([
+    'Cum adaug regulamentul taberei?',
+    'Pot pune și text și fișier la regulamentul taberei?',
+    'Ce acceptă părintele dacă schimb regulamentul taberei?',
+    'Cum înlocuiesc fișierul cu regulamentul taberei?',
+    'Pot crea tabăra fără regulament?',
+    'Se acceptă regulamentul și la o tabără gratuită?',
+    'Pot scrie doar text pentru regulamentul taberei?',
+    'Cum șterg regulamentul taberei?',
+  ])('%s', async (question) => {
+    const ask = vi.fn(async () => ({ status: 'unavailable' as const }))
+    const answer = await answerWith(question, context, ask)
+    expect(answer.kind).toBe('guide')
+    expect(ids(answer)).toEqual([context.role.toLowerCase() + '.camp-rules'])
+    expect(ask).not.toHaveBeenCalled()
+  })
+})
+
 describe('features Motion does not have', () => {
   test.each([
     'cum trimit SMS la toti parintii',
@@ -76,6 +95,32 @@ describe('features Motion does not have', () => {
       expect(ids(answer)).toEqual([id])
     },
   )
+})
+
+describe.each([coach, club])('camp deposits $role', (context) => {
+  test.each([
+    ['Cum cer avans la tabără?', 'camp-deposit'],
+    ['Cum confirm avansul cash?', 'camp-installments'],
+    ['Cum confirm restul de plată?', 'camp-installments'],
+    ['Cum confirm plata cash?', 'cash-confirm'],
+    ['Copilul gratuit plătește avans?', 'camp-deposit'],
+    ['Cum pun avans procentual pentru adult?', 'camp-deposit'],
+    ['Cum dezactivez avansul la tabără?', 'camp-deposit'],
+    ['Cum confirm plata integrală cash?', 'cash-confirm'],
+    ['Cum văd restul de achitat la tabără?', 'camp-installments'],
+    ['Cum setez un avans fix?', 'camp-deposit'],
+    ['Cum confirm diferența?', 'camp-installments'],
+    [
+      'Pentru a relua plata cu cardul, debifează participanții cu avans. Îi poți înscrie separat.',
+      'camp-deposit',
+    ],
+    ['Cum modific selecția pentru a relua plata cu cardul la tabăra cu avans?', 'camp-deposit'],
+  ])('%s', async (question, key) => {
+    const ask = vi.fn(async () => ({ status: 'unavailable' as const }))
+    const answer = await answerWith(question, context, ask)
+    expect(ids(answer)).toEqual([context.role.toLowerCase() + '.' + key])
+    expect(ask).not.toHaveBeenCalled()
+  })
 })
 
 describe('vague questions', () => {
@@ -164,6 +209,15 @@ describe.each([coach, club])('Web notifications for $role', (context) => {
     ['Ce înseamnă clopoțelul?', 'notifications'],
     ['Cum marchez o notificare ca citită?', 'notifications'],
     ['Cum marchez toate notificările ca citite?', 'notifications'],
+    ['Cum marchez toate notificările ca citite în browser?', 'notifications'],
+    ['În browser cum marchez o notificare ca citită?', 'notifications'],
+    ['Cum citesc notificările în browser?', 'notifications'],
+    ['Unde văd istoricul notificărilor în browser?', 'notifications'],
+    ['Cum văd toate notificările în browser?', 'notifications'],
+    ['Unde găsesc lista notificărilor în browser?', 'notifications'],
+    ['Unde văd setările de notificare în browser?', 'browser-alerts'],
+    ['Cum opresc toate notificările în browser?', 'browser-alerts'],
+    ['Cum opresc alertele din browser?', 'browser-alerts'],
     ['Marchează toate ca citite', 'notifications'],
     ['Cum activez alertele în browser?', 'browser-alerts'],
     ['Cum dezactivez notificările?', 'browser-alerts'],
@@ -174,6 +228,19 @@ describe.each([coach, club])('Web notifications for $role', (context) => {
     const ask = vi.fn().mockResolvedValue({ status: 'unavailable' })
     const answer = await answerWith(question, context, ask)
     expect(ids(answer)).toEqual([context.role.toLowerCase() + '.' + key])
+    expect(ask).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    'Cum opresc accesul asistentului la notificări?',
+    'Cum dau asistentului acces la notificări?',
+    'Cum retrag accesul asistentului la notificări în browser?',
+  ])('%s never opens the personal inbox or browser settings', async (question) => {
+    const ask = vi.fn().mockResolvedValue({ status: 'unavailable' })
+    const answer = await answerWith(question, context, ask)
+    const portal = context.role.toLowerCase()
+    expect(ids(answer)).not.toContain(portal + '.browser-alerts')
+    expect(ids(answer)).not.toContain(portal + '.notifications')
     expect(ask).not.toHaveBeenCalled()
   })
 

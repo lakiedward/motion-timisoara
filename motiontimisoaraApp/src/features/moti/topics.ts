@@ -78,7 +78,6 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
     !/\b(fara|nu|notificar\w*|alert[ae]\w*)\b/.test(q)
   )
     return open('assistant-disconnect')
-  // Changing an assistant's grant is separate from changing browser permissions.
   if (
     assistant &&
     /\b(notificar\w*|acces (oprit|permis)|asistenti conectati)\b/.test(q) &&
@@ -90,9 +89,14 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
     /\b(notificar\w*|clopotel\w*|alert[ae]\w*|marche(?:z|aza) (?:pe )?toate ca citite)\b/.test(q) &&
     !/\b(sms|whatsapp|email|trimit\w*|expediez|anunt\w*)\b/.test(q)
   ) {
+    if (/\b(asistent\w*|mcp)\b/.test(q)) return { kind: 'none' }
+    if (/\b(ca citit[ae]|citesc|citeste|marche\w*)\b/.test(q)) return open('notifications')
     const settings =
-      /\b(activez|activare\w*|dezactiv\w*|opr\w*|porn\w*|setari\w*|configur\w*|browser\w*|push|permis\w*|alert[ae]\w*)\b/
-    return open(settings.test(q) ? 'browser-alerts' : 'notifications')
+      /\b(activez|activare\w*|dezactiv\w*|opr\w*|porn\w*|setari\w*|configur\w*|push|permis\w*|alert[ae]\w*)\b/
+    if (settings.test(q)) return open('browser-alerts')
+    if (/\b(istoric\w*|list[ae]\w*|vad|vizualiz\w*|consult\w*|gasesc|deschid|necitit\w*)\b/.test(q))
+      return open('notifications')
+    return open(/\bbrowser\w*\b/.test(q) ? 'browser-alerts' : 'notifications')
   }
   if (/\b(factur\w*|document\w* fiscal\w*)\b/.test(q)) {
     const family =
@@ -196,6 +200,26 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
     !/\b(tarif\w*|pret\w*|abonament\w*|pachet\w*)\b/.test(q)
   )
     return open('course-new')
+
+  if (
+    find('camp-rules') &&
+    /\b(tab[ae]r\w*|cantonament\w*)\b/.test(q) &&
+    (/\bregulament\w*\b/.test(q) || (/\btext\w*\b/.test(q) && /\bfisier\w*\b/.test(q)))
+  )
+    return open('camp-rules')
+  const deposit = /\b(avans(ul|ului|uri|urile)?|trans[ae](le|lor)?)\b/.test(q)
+  const balance =
+    (/\b(rest(ul)?|sold(ul)?)\b/.test(q) &&
+      /\b(confirm\w*|achit\w*|plat\w*|tab[ae]r\w*|cash|avans\w*|incas\w*)\b/.test(q)) ||
+    /\b(confirm\w*|incasez|primit) (si )?diferenta\b/.test(q)
+  if (find('camp-deposit') && (deposit || balance)) {
+    if (
+      balance ||
+      /\b(confirm\w*|primit|incasez|incasat\w*|achitat\w*|inregistr\w*|ramas|bifez)\b/.test(q)
+    )
+      return open('camp-installments')
+    return open('camp-deposit')
+  }
 
   const excursion = /\b(excursi\w*|iesir\w*)\b/.test(q)
   if (

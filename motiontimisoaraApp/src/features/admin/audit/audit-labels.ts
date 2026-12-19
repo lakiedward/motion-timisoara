@@ -29,6 +29,8 @@ const NAMED_ACTIONS: Record<string, string> = {
   'feedback_answer.hide': 'Părere ascunsă',
   'feedback_answer.unhide': 'Părere afișată din nou',
   'feedback_answer.delete': 'Părere ștearsă',
+  'payment.deposit': 'Avans confirmat',
+  'payment.balance': 'Sold confirmat',
   'payment.refund': 'Rambursare',
   'payment.refund_fail': 'Rambursare eșuată în Stripe',
 }
@@ -84,10 +86,11 @@ export function actionLabel(entry: Pick<AdminAuditEntry, 'action' | 'entityType'
   return `${entityLabel(entry.entityType)} ${form}`
 }
 
-export function refundLine(entry: Pick<AdminAuditEntry, 'refund'>) {
-  if (!entry.refund) return null
-  const method = entry.refund.method === 'CASH' ? 'cash' : 'card'
-  return `Sumă: ${formatMoney(entry.refund.amount, entry.refund.currency)} · ${method}`
+export function paymentLine(entry: Pick<AdminAuditEntry, 'refund' | 'installment'>) {
+  const payment = entry.installment ?? entry.refund
+  if (!payment) return null
+  const method = payment.method === 'CASH' ? 'cash' : 'card'
+  return `Sumă: ${formatMoney(payment.amount, payment.currency)} · ${method}`
 }
 
 export function actorLabel(entry: Pick<AdminAuditEntry, 'actorName' | 'source'>) {

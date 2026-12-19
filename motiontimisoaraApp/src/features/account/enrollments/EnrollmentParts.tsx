@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom'
 import { CalendarDays } from 'lucide-react'
 
 import type { EnrollmentRow } from '@/api/account'
+import { installment } from '@/features/payments/installment'
+import { Installments } from '@/features/payments/Installments'
 import { expiredMonthlyPayment } from '@/api/payments/enrollments'
 import { AcceptedPriceDetails } from '@/components/AcceptedPriceDetails'
 import { Badge } from '@/components/ui/badge'
@@ -87,6 +89,14 @@ export function SessionsLeft({ e }: { e: EnrollmentRow }) {
 export function PaymentSummary({ e, className }: { e: EnrollmentRow; className?: string }) {
   const payment = e.payments?.[0]
   if (!payment) return null
+  if (installment(payment))
+    return (
+      <div className="space-y-1 text-sm">
+        <p>{paymentLabel(payment.status)}</p>
+        <Installments payment={payment} />
+        <AcceptedPriceDetails snapshot={payment.pricing_snapshot} />
+      </div>
+    )
   const monthEnded = expiredMonthlyPayment(payment)
   return (
     <div className={cn('flex items-start justify-between gap-3 text-sm', className)}>

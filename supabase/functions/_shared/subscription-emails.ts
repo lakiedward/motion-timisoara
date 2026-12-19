@@ -19,6 +19,7 @@ export interface EmailSubscription {
   current_period_end: string | null;
   past_due_since: string | null;
   cancel_at_period_end: boolean;
+  cancellation_recorded_at: string | null;
   stripe_subscription_id: string | null;
   updated_at: string;
 }
@@ -32,6 +33,7 @@ export interface EmailInvoice {
   hosted_invoice_url: string | null;
   period_end: string | null;
   paid_at: string | null;
+  first_failed_at: string | null;
   updated_at: string;
 }
 
@@ -126,7 +128,8 @@ export function canceledAccessEnd(subscription: EmailSubscription): string | nul
 function cancellationEmail(subscription: EmailSubscription, now: Date): DueEmail | null {
   const end = canceledAccessEnd(subscription);
   if (!end || time(end) <= now.getTime()) return null;
-  if (now.getTime() - time(subscription.updated_at) > EVENT_LOOKBACK_MS) return null;
+  const age = now.getTime() - time(subscription.cancellation_recorded_at);
+  if (!(age >= 0 && age <= EVENT_LOOKBACK_MS)) return null;
   return {
     kind: "CANCELLATION_CONFIRMED",
     subscriptionId: subscription.id,
@@ -148,8 +151,10 @@ function endedEmail(subscription: EmailSubscription, settings: EmailSettings, no
 function invoiceEmail(invoice: EmailInvoice, now: Date): DueEmail | null {
   if (!invoice.subscription_id) return null;
   if (invoice.status === "FAILED") {
-    if (now.getTime() - time(invoice.updated_at) > EVENT_LOOKBACK_MS) return null;
-    return { kind: "PAYMENT_FAILED", subscriptionId: invoice.subscription_id, dedupeKey: `failed:${invoice.stripe_invoice_id}`, date: invoice.updated_at, invoice };
+    // Use the first locally recorded failure, not the invoice creation time. Further upserts must not restart the window.
+    const age = now.getTime() - time(invoice.first_failed_at);
+    if (!(age >= 0 && age <= EVENT_LOOKBACK_MS)) return null;
+    return { kind: "PAYMENT_FAILED", subscriptionId: invoice.subscription_id, dedupeKey: `failed:${invoice.stripe_invoice_id}`, date: invoice.first_failed_at, invoice };
   }
   if (invoice.status === "PAID" && invoice.amount > 0 && invoice.paid_at) {
     if (now.getTime() - time(invoice.paid_at) > EVENT_LOOKBACK_MS) return null;
