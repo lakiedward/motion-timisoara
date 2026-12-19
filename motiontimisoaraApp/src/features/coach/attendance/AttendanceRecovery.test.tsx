@@ -22,7 +22,9 @@ vi.mock('@/api/attendance', async (original) => ({
   recordAttendance: mocks.send,
 }))
 vi.mock('@/lib/platform', () => ({ isNative: () => true }))
-vi.mock('@capacitor/preferences', () => ({ Preferences: { get: mocks.get, set: mocks.set } }))
+vi.mock('@capacitor/preferences', () => ({
+  Preferences: { get: mocks.get, set: mocks.set, keys: async () => ({ keys: [] }) },
+}))
 vi.mock('@capacitor/app', () => ({
   App: {
     addListener: vi.fn(async (_event, callback) => {
@@ -144,7 +146,14 @@ it.each(['COACH', 'PARENT', 'CLUB', 'ADMIN'])(
 it('allows dismissing a rejected scan whose occurrence is absent from the current catalog', async () => {
   let saved = JSON.stringify({
     version: 1,
-    entries: [{ ...entry, state: 'rejected', message: 'Ședința a fost eliminată.' }],
+    entries: [
+      {
+        ...entry,
+        capturedAt: new Date().toISOString(),
+        state: 'rejected',
+        message: 'Ședința a fost eliminată.',
+      },
+    ],
   })
   const queue = new AttendanceQueue(
     'coach',

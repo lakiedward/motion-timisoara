@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 
 import type { LegalSection } from '../legal/LegalPage'
+import { REJECTED_SCAN_DAYS } from '@/features/coach/attendance/stored/scan-retention'
 import { PRIVACY_EMAIL } from '../legal/operator'
 import { OperatorDetails } from './OperatorDetails'
 import { linkClass, listClass } from './privacy-styles'
@@ -378,9 +379,13 @@ export const GDPR_SECTIONS: LegalSection[] = [
     body: (
       <p>
         Nu folosim cookie-uri de reclamă sau de statistică. În browser păstrăm doar ce e necesar ca
-        site-ul să funcționeze: sesiunea de autentificare, tema aleasă (luminoasă sau întunecată) și
-        identificatorul pentru notificări, dacă le-ai permis. De aceea nu îți cerem acordul pentru
-        ele. Harta încarcă imagini de la CARTO, care primește adresa IP.
+        site-ul să funcționeze: sesiunea de autentificare, tema aleasă (luminoasă sau întunecată),
+        identificatorul pentru notificări, dacă le-ai permis, iar pentru antrenori și ecranul ales,
+        codul de invitație, valabil 10 minute, și scanările de prezență. Scanările netrimise rămân
+        până se trimit. Cele confirmate se șterg la ieșirea din cont sau la prima deschidere în altă
+        zi, iar cele respinse după cel mult {REJECTED_SCAN_DAYS} de zile, la prima deschidere. De
+        aceea nu îți cerem acordul pentru ele. Harta încarcă imagini de la CARTO, care primește
+        adresa IP.
       </p>
     ),
   },
