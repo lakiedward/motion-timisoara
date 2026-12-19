@@ -29,7 +29,7 @@ vi.mock('@capacitor/preferences', () => ({
     set: mocks.set,
   },
 }))
-vi.mock('sonner', () => ({ toast: { info: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { info: vi.fn(() => 'unsent'), dismiss: vi.fn() } }))
 
 const unsent =
   'Ai scanări de prezență netrimise. Rămân pe acest dispozitiv și se trimit când intri din nou în acest cont, cu internet.'
@@ -107,7 +107,9 @@ test('signing out offline removes confirmed scans, keeps unsent ones and says so
   expect(states('out')).toEqual(['confirmed', 'pending', 'rejected'])
   app.become(signedOut)
   await waitFor(() => expect(states('out')).toEqual(['pending', 'rejected']))
-  expect(toast.info).toHaveBeenCalledExactlyOnceWith(unsent, { duration: 15_000 })
+  await waitFor(() =>
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith(unsent, { duration: 15_000 }),
+  )
   const [waiting] = stored('out')
   mocks.send.mockResolvedValue({ success: true, outcome: 'recorded', childName: 'Ana Fictivă' })
   app.become(coach('out'))
@@ -116,6 +118,29 @@ test('signing out offline removes confirmed scans, keeps unsent ones and says so
     requestId: waiting.id,
     qrToken: waiting.token,
   })
+})
+
+test('signing out also reports an unsent scan saved by another tab', async () => {
+  save('shared', [scan('confirmed')])
+  const app = open(coach('shared'))
+  await act(async () => {})
+  save('shared', [scan('confirmed'), scan('pending')])
+  app.become(signedOut)
+  await waitFor(() => expect(toast.info).toHaveBeenCalledOnce())
+  expect(states('shared')).toEqual(['pending'])
+})
+
+test('the message about unsent scans closes when an account signs in', async () => {
+  save('leaving', [scan('pending')])
+  const app = open(coach('leaving'))
+  await waitFor(() => expect(mocks.send).toHaveBeenCalled())
+  app.become(signedOut)
+  await waitFor(() => expect(toast.info).toHaveBeenCalledOnce())
+  expect(toast.dismiss).not.toHaveBeenCalled()
+  app.become({ ...signedOut, user: { id: 'parent', role: 'PARENT' } })
+  expect(toast.dismiss).toHaveBeenCalledExactlyOnceWith('unsent')
+  app.become(coach('other'))
+  expect(toast.info).toHaveBeenCalledOnce()
 })
 
 test('switching accounts cleans the first one, and nothing unsent means no message', async () => {
@@ -161,6 +186,21 @@ test('a list saved earlier is cleaned at the next opening, also when signed out'
   save('visitor', [scan('confirmed')])
   open(signedOut)
   await waitFor(() => expect(states('visitor')).toEqual([]))
+  expect(toast.info).not.toHaveBeenCalled()
+})
+
+test('opening offline on another day cleans every saved list, with the profile unread', async () => {
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString()
+  save('offline', [
+    scan('confirmed', { capturedAt: yesterday }),
+    scan('confirmed'),
+    scan('pending', { capturedAt: yesterday }),
+  ])
+  const app = open({ ...signedOut, profileError: 'Offline' })
+  await waitFor(() => expect(states('offline')).toEqual(['confirmed', 'pending']))
+  app.become(coach('offline'))
+  await waitFor(() => expect(mocks.send).toHaveBeenCalled())
+  expect(states('offline')).toEqual(['confirmed', 'pending'])
   expect(toast.info).not.toHaveBeenCalled()
 })
 
