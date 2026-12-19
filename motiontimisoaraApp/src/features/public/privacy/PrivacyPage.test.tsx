@@ -31,7 +31,7 @@ describe('PrivacyPage', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Confidențialitate' })).toBeInTheDocument()
     expect(
-      screen.getByText(/Versiunea 1\.4 · ultima actualizare: 16 decembrie 2026/),
+      screen.getByText(/Versiunea 1\.4\.1 · ultima actualizare: 19 decembrie 2026/),
     ).toBeInTheDocument()
   })
 
@@ -155,6 +155,18 @@ describe('PrivacyPage', () => {
 })
 
 describe('PrivacyPage v1.4', () => {
+  it('says when a child profile can be deleted from the account', () => {
+    renderPage()
+    const kept = document.getElementById('durata-pastrarii')!
+    expect(kept).toHaveTextContent(
+      'Un profil de copil îl poți șterge din cont dacă nu are plăți, plăți cu cardul începute, restituiri, prezență, sosire la tabără sau rezultate la concursuri. Dacă are, scrie-ne din pagina de contact ca să îi ștergem datele personale; îți răspundem în cel mult o lună. Contul întreg îl ștergi din Profilul meu, cu pașii de pe pagina de ștergere a contului.',
+    )
+    expect(kept).toHaveTextContent(
+      'cât timp e valabil acordul tău. Îl poți retrage oricând din profilul copilului, iar atunci le ștergem imediat. Le ștergem și când se șterge profilul copilului sau contul.',
+    )
+    expect(kept).not.toHaveTextContent('șterge oricând')
+  })
+
   it('describes the separate health consent, AI assistants and cookies', () => {
     renderPage()
     const purposes = document.getElementById('scop-si-temei')!
