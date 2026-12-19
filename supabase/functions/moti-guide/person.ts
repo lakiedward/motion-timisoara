@@ -62,6 +62,13 @@ const PRICE_TERMS = new Set([
   "saptamanal", "saptamanala", "saptamanale", "lunar", "lunara", "lunare",
 ]);
 
+const NAMES_LIKE_COMMON_WORDS = new Set([
+  "banea", "banu", "bunea", "candea", "codea", "costea", "costi", "deju",
+  "dina", "dinu", "fatu", "golea", "josu", "leia", "lora", "maia",
+  "manea", "manu", "mota", "motu", "mutu", "nica", "nicu", "nistea",
+  "oprescu", "oprita", "puia", "puiu", "tina", "vestea",
+]);
+
 const plain = (text: string) =>
   text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
@@ -87,7 +94,8 @@ export function vocabulary(texts: readonly string[]): Vocabulary {
 }
 
 function known(word: string, vocab: Vocabulary): boolean {
-  return vocab.words.has(word) || vocab.stems.has(stem(word));
+  return !NAMES_LIKE_COMMON_WORDS.has(word) &&
+    (vocab.words.has(word) || vocab.stems.has(stem(word)));
 }
 
 export function mentionsPerson(text: string, vocab: Vocabulary): boolean {
