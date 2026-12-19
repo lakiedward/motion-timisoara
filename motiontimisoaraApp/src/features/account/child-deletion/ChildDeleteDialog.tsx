@@ -1,4 +1,3 @@
-import { useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
@@ -15,25 +14,33 @@ import {
 } from '@/api/child-deletion'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { isOffline, OFFLINE_ERROR } from '@/lib/connection'
 
 const DELETED = 'Profilul copilului a fost șters.'
 const IRREVERSIBLE = 'Acțiunea nu se poate anula.'
+const unconfirmed = new Set<string>()
+const wasOffline = (error: unknown) => error instanceof Error && error.message === OFFLINE_ERROR
 
 export function ChildDeleteDialog({ child, onClose }: { child: Child; onClose: () => void }) {
   const qc = useQueryClient()
-  const attempted = useRef(false)
   const preview = useQuery({
     queryKey: ['child-deletion', child.id],
-    queryFn: () => getChildDeletionPreview(child.id),
+    queryFn: async () => {
+      const seen = await getChildDeletionPreview(child.id)
+      unconfirmed.delete(child.id)
+      return seen
+    },
     gcTime: 0,
     staleTime: 0,
     refetchOnWindowFocus: false,
     retry: false,
     networkMode: 'always',
   })
+  const offline = wasOffline(preview.error)
   const ready = preview.isSuccess && !preview.isFetching ? preview.data : null
 
   function finish(message: string) {
+    unconfirmed.delete(child.id)
     void qc.invalidateQueries({ queryKey: ['children'] })
     void qc.invalidateQueries({ queryKey: ['enrollments'] })
     void qc.invalidateQueries({ queryKey: ['child-health-pending'] })
@@ -43,7 +50,7 @@ export function ChildDeleteDialog({ child, onClose }: { child: Child; onClose: (
 
   async function reread() {
     const { error, isSuccess } = await preview.refetch()
-    if (attempted.current && isMissingChild(error)) {
+    if (unconfirmed.has(child.id) && isMissingChild(error)) {
       void removeChildPhoto(child)
       finish(DELETED)
     }
@@ -53,7 +60,7 @@ export function ChildDeleteDialog({ child, onClose }: { child: Child; onClose: (
   const remove = useMutation({
     networkMode: 'always',
     mutationFn: (seen: ChildDeletionPreview) => {
-      attempted.current = true
+      if (!isOffline()) unconfirmed.add(child.id)
       return deleteChildProfile(child, seen)
     },
     onSuccess: (mode) =>
@@ -63,14 +70,14 @@ export function ChildDeleteDialog({ child, onClose }: { child: Child; onClose: (
           : DELETED,
       ),
     onError: async (error) => {
-      if (error instanceof ChildPaymentBusyError) {
-        toast.error(error.message)
-        return
-      }
-      if (error instanceof ChildDeletionChangedError) toast.error(error.message)
+      const changed = error instanceof ChildDeletionChangedError
+      const busy = error instanceof ChildPaymentBusyError
+      if (changed || busy) unconfirmed.delete(child.id)
+      if (changed || busy || wasOffline(error)) toast.error(error.message)
+      if (busy || wasOffline(error)) return
       void qc.invalidateQueries({ queryKey: ['children'] })
       const kept = await reread()
-      if (kept && !(error instanceof ChildDeletionChangedError)) toast.error(CHILD_DELETION_ERROR)
+      if (kept && !changed) toast.error(CHILD_DELETION_ERROR)
     },
   })
 
@@ -91,9 +98,11 @@ export function ChildDeleteDialog({ child, onClose }: { child: Child; onClose: (
       ) : preview.isError && !preview.isFetching ? (
         <div role="alert" className="bg-destructive/10 grid gap-3 rounded-md p-3 text-sm">
           <p className="text-destructive">
-            {remove.isError && !(remove.error instanceof ChildDeletionChangedError)
-              ? 'Nu am putut verifica dacă profilul a fost șters. Încearcă din nou.'
-              : 'Nu am putut verifica înscrierile și plățile copilului. Nu am șters nimic. Încearcă din nou.'}
+            {offline ? 'Nu ai internet. ' : ''}
+            {unconfirmed.has(child.id)
+              ? 'Nu am putut verifica dacă profilul a fost șters. '
+              : 'Nu am putut verifica înscrierile și plățile copilului. Nu am șters nimic. '}
+            {offline ? 'Conectează-te și încearcă din nou.' : 'Încearcă din nou.'}
           </p>
           <Button type="button" variant="outline" onClick={() => void reread()}>
             Reîncearcă

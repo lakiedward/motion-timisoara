@@ -23,6 +23,8 @@ vi.mock('@/api/account', () => ({
 const ana = { id: 'c1', name: 'Ana Spec', photo_storage_path: 'parent/c1/a.jpg' } as Child
 const rpc = vi.mocked(supabase.rpc)
 const removePhoto = vi.fn()
+const gone = { code: '42501', message: 'Copilul nu este în contul tău.' }
+const lost = { code: '', message: 'TypeError: Failed to fetch' }
 const empty = {
   has_history: false,
   card_payment_pending: false,
@@ -69,7 +71,88 @@ beforeEach(() => {
   vi.mocked(supabase.storage.from).mockReturnValue({ remove: removePhoto } as never)
 })
 
-afterEach(() => onlineManager.setOnline(true))
+afterEach(() => {
+  vi.restoreAllMocks()
+  onlineManager.setOnline(true)
+})
+
+const reopen = async (dialog: HTMLElement) => {
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Renunță' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Șterge' }))
+  return screen.findByRole('alertdialog')
+}
+const refusal = (hint: string) => ({ code: '22023', hint, message: 'refuzat' })
+
+test('an unconfirmed deletion is remembered after the dialog is closed and reopened', async () => {
+  server([empty, lost, lost, gone], [lost])
+  const dialog = await openDialog()
+  await waitFor(() => expect(confirm(dialog)).toBeEnabled())
+  await userEvent.click(confirm(dialog))
+  await within(dialog).findByRole('alert')
+  const again = await reopen(dialog)
+  expect(await within(again).findByRole('alert')).toHaveTextContent(
+    'Nu am putut verifica dacă profilul a fost șters. Încearcă din nou.',
+  )
+  expect(again).not.toHaveTextContent('Nu am șters nimic')
+  await userEvent.click(within(again).getByRole('button', { name: 'Reîncearcă' }))
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledWith('Profilul copilului a fost șters.'),
+  )
+  expect(deletions()).toHaveLength(1)
+})
+
+test('an unconfirmed deletion reopened without internet says both things', async () => {
+  server([empty, lost, empty], [lost])
+  const dialog = await openDialog()
+  await waitFor(() => expect(confirm(dialog)).toBeEnabled())
+  await userEvent.click(confirm(dialog))
+  await within(dialog).findByRole('alert')
+  const connection = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  const again = await reopen(dialog)
+  expect(await within(again).findByRole('alert')).toHaveTextContent(
+    'Nu ai internet. Nu am putut verifica dacă profilul a fost șters. Conectează-te și încearcă din nou.',
+  )
+  connection.mockReturnValue(true)
+  await userEvent.click(within(again).getByRole('button', { name: 'Reîncearcă' }))
+  await waitFor(() => expect(confirm(again)).toBeEnabled())
+})
+
+test.each([
+  ['a successful read', [empty, lost, empty, lost], [lost], true],
+  ['a busy refusal', [empty, lost], [refusal('child_payment_busy')], false],
+  ['a changed refusal', [empty, lost], [refusal('child_history_changed')], false],
+])('%s ends the doubt about an earlier attempt', async (_, previews, results, retry) => {
+  server(previews, results)
+  const dialog = await openDialog()
+  await waitFor(() => expect(confirm(dialog)).toBeEnabled())
+  await userEvent.click(confirm(dialog))
+  if (retry) {
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Reîncearcă' }))
+    await waitFor(() => expect(confirm(dialog)).toBeEnabled())
+  } else await waitFor(() => expect(toast.error).toHaveBeenCalled())
+  const again = await reopen(dialog)
+  expect(await within(again).findByRole('alert')).toHaveTextContent('Nu am șters nimic.')
+})
+
+test('a deletion pressed without internet says that nothing was sent', async () => {
+  server([empty], [{ mode: 'deleted' }])
+  const dialog = await openDialog()
+  await waitFor(() => expect(confirm(dialog)).toBeEnabled())
+  const connection = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  await userEvent.click(confirm(dialog))
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(
+      'Nu ai internet. Nu am trimis nimic. Conectează-te și încearcă din nou.',
+    ),
+  )
+  expect(confirm(dialog)).toBeEnabled()
+  const again = await reopen(dialog)
+  expect(await within(again).findByRole('alert')).toHaveTextContent(
+    'Nu ai internet. Nu am putut verifica înscrierile și plățile copilului. Nu am șters nimic. Conectează-te și încearcă din nou.',
+  )
+  connection.mockReturnValue(true)
+  expect(deletions()).toHaveLength(0)
+})
 
 test('a child without history is deleted completely, after confirmation', async () => {
   server([empty], [{ mode: 'deleted' }])
@@ -220,8 +303,6 @@ test('a card payment confirmed while the dialog is open shows the new situation'
   ])
 })
 
-const gone = { code: '42501', message: 'Copilul nu este în contul tău.' }
-
 test('an answer lost after a successful deletion ends as deleted', async () => {
   server([empty, gone], [{ code: '', message: 'TypeError: Failed to fetch' }])
   const dialog = await openDialog()
@@ -237,7 +318,6 @@ test('an answer lost after a successful deletion ends as deleted', async () => {
 })
 
 test('while the connection is still down it never claims that nothing was deleted', async () => {
-  const lost = { code: '', message: 'TypeError: Failed to fetch' }
   server([empty, lost, gone], [lost])
   const dialog = await openDialog()
   await waitFor(() => expect(confirm(dialog)).toBeEnabled())
@@ -253,8 +333,6 @@ test('while the connection is still down it never claims that nothing was delete
   )
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
 })
-
-const lost = { code: '', message: 'TypeError: Failed to fetch' }
 
 test('a deletion pressed offline fails at once and never starts by itself later', async () => {
   server([empty, lost, empty], [lost, { mode: 'deleted' }])

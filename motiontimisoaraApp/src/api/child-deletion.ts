@@ -1,3 +1,4 @@
+import { isOffline, OFFLINE_ERROR } from '@/lib/connection'
 import { supabase } from '@/lib/supabase'
 
 export interface ChildDeletionPreview {
@@ -37,6 +38,7 @@ function isPreview(value: unknown): value is {
 }
 
 export async function getChildDeletionPreview(childId: string): Promise<ChildDeletionPreview> {
+  if (isOffline()) throw new Error(OFFLINE_ERROR)
   const { data, error } = await supabase.rpc('get_child_deletion_preview', { p_child_id: childId })
   if (error) throw error
   if (!isPreview(data)) throw new Error('invalid_child_deletion_preview')
@@ -69,6 +71,7 @@ export async function deleteChildProfile(
   child: DeletedChild,
   { hasHistory, version }: Pick<ChildDeletionPreview, 'hasHistory' | 'version'>,
 ): Promise<ChildDeletionMode> {
+  if (isOffline()) throw new Error(OFFLINE_ERROR)
   const { data, error } = await supabase.rpc('delete_child_profile', {
     p_child_id: child.id,
     p_expect_history: hasHistory,
