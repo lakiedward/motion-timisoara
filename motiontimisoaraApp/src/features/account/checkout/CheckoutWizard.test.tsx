@@ -97,7 +97,7 @@ test('camp deposit uses accepted amounts per participant and never starts a card
   for (const name of [/Ana/, /Bebe/, /Maria/])
     await user.click(await screen.findByRole('checkbox', { name }))
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
-  await user.click(screen.getByText('Condițiile avansului'))
+  await user.click(screen.getByText('Termene și neplată'))
   expect(screen.getByText(/primești înapoi tot ce ai plătit, inclusiv avansul/)).toBeVisible()
   expect(screen.getByText(/varianta mai favorabilă pentru tine/)).toBeVisible()
   expect(screen.getByText('Prima zi a taberei')).toBeVisible()

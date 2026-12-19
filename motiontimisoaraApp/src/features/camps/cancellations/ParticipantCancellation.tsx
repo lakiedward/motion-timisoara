@@ -7,7 +7,6 @@ import {
   CAMP_CANCELLATIONS_QUERY_KEY,
   getCampCancellations,
 } from '@/api/payments/camp-cancellations'
-import { getAcceptedDepositTerms } from '@/api/accepted-deposit-terms'
 import { Button } from '@/components/ui/button'
 import { bucharestDate } from '@/lib/course-packages/package-days'
 import { formatMoney } from '@/lib/money'
@@ -19,13 +18,8 @@ import {
   owedLine,
   returnedLine,
 } from './cancellation-status'
-import { questions, readTerms, type DepositTerms } from '../terms/deposit-terms'
-
-const WITHDRAWAL_QUESTIONS = ['cancellation', 'refund'] as const
-
-function acceptedTerms(value: unknown): DepositTerms {
-  return readTerms({ deposit_terms: value }).depositTerms
-}
+import { moneyKeys, termsSchema } from '../terms/deposit-terms'
+import { DepositAnswers } from '../terms/DepositTermsPanel'
 
 export function ParticipantCancelButton({
   e,
@@ -72,20 +66,15 @@ function ParticipantCancelDialog({
   onClose: () => void
 }) {
   const collected = collectedAmount(payment)
-  const terms = useQuery({
-    queryKey: ['accepted-deposit-terms', payment.id],
-    queryFn: async () => acceptedTerms(await getAcceptedDepositTerms(payment.id)),
-    enabled: collected > 0,
-    retry: false,
-  })
+  const terms = termsSchema.safeParse(payment.deposit_terms ?? {}).data
   const whose = participant === 'Tu' ? 'Înscrierea ta' : `Înscrierea lui ${participant}`
-  const written = WITHDRAWAL_QUESTIONS.filter((key) => terms.data?.[key])
+  const written = moneyKeys.filter((key) => terms?.[key])
 
   return (
     <CancelEnrollmentDialog
       enrollmentId={e.id}
       title="Anulezi înscrierea la tabără?"
-      confirmDisabled={collected > 0 && !terms.isSuccess}
+      confirmDisabled={collected > 0 && !terms}
       refusedHint="Scrie-i organizatorului. Drepturile tale prevăzute de lege rămân valabile."
       onClose={onClose}
     >
@@ -99,35 +88,22 @@ function ParticipantCancelDialog({
           <p>
             Ai plătit <strong>{formatMoney(collected, payment.currency)}</strong>. Banii nu se
             restituie automat.{' '}
-            {terms.isSuccess
-              ? terms.data.refund
+            {terms
+              ? terms.refund
                 ? 'Suma pe care o primești înapoi se stabilește după condițiile acceptate la înscriere.'
                 : 'La înscriere nu a fost stabilită o sumă care se reține la retragere. Dacă organizatorul vrea să rețină o parte, trebuie să îți explice cât și de ce.'
               : ''}{' '}
             Îți comunicăm suma și motivul.
           </p>
-          {terms.isError ? (
-            <div role="alert" className="bg-destructive/10 grid gap-2 rounded-md p-3">
-              <p className="text-destructive">
-                Nu am putut încărca condițiile acceptate la înscriere. Încearcă din nou.
-              </p>
-              <Button type="button" variant="outline" onClick={() => void terms.refetch()}>
-                Reîncearcă
-              </Button>
-            </div>
-          ) : terms.isLoading ? (
-            <p role="status" className="text-muted-foreground">
-              Se încarcă condițiile acceptate…
+          {!terms ? (
+            <p role="alert" className="bg-destructive/10 text-destructive rounded-md p-3">
+              Nu am putut citi condițiile acceptate la înscriere. Reîncarcă pagina și încearcă din
+              nou.
             </p>
           ) : written.length ? (
-            <dl className="bg-muted space-y-2 rounded-md p-3">
-              {written.map((key) => (
-                <div key={key}>
-                  <dt className="font-medium">{questions[key]}</dt>
-                  <dd className="wrap-anywhere whitespace-pre-wrap">{terms.data?.[key]}</dd>
-                </div>
-              ))}
-            </dl>
+            <div className="bg-muted rounded-md p-3">
+              <DepositAnswers terms={terms} only={written} />
+            </div>
           ) : null}
           <p>
             Dacă organizatorul a anulat tabăra, nu anula tu înscrierea. Primești înapoi tot ce ai

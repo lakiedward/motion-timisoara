@@ -9,12 +9,11 @@ import type { Database } from '@/lib/database.types'
 import { supabase } from '@/lib/supabase'
 import { EnrollmentPhotoCards } from '@/features/account/enrollments/EnrollmentPhotoCards'
 
-vi.mock('@/lib/supabase', () => ({ supabase: { rpc: vi.fn(), from: vi.fn() } }))
+vi.mock('@/lib/supabase', () => ({ supabase: { rpc: vi.fn() } }))
 
 type CancellationRow = Database['public']['Functions']['get_camp_cancellations']['Returns'][number]
 
 const rpc = vi.mocked(supabase.rpc)
-const readTerms = vi.fn()
 
 function enrollment(patch: object = {}, payment: object = {}) {
   return {
@@ -35,6 +34,7 @@ function enrollment(patch: object = {}, payment: object = {}) {
         method: 'CASH',
         deposit_amount: 30000,
         deposit_paid_at: '2026-12-01T10:00:00Z',
+        deposit_terms: { refund: 'Jumătate din avans.', depositDue: 'În 3 zile.' },
         ...payment,
       },
     ],
@@ -84,13 +84,6 @@ const confirm = (dialog: HTMLElement) =>
 
 beforeEach(() => {
   vi.clearAllMocks()
-  readTerms.mockResolvedValue({
-    data: { deposit_terms: { refund: 'Jumătate din avans.', depositDue: 'În 3 zile.' } },
-    error: null,
-  })
-  vi.mocked(supabase.from).mockReturnValue({
-    select: () => ({ eq: () => ({ single: readTerms }) }),
-  } as never)
   rpc.mockResolvedValue({
     data: { changed: true, owed: 0, undecided: 30000 },
     error: null,
@@ -116,20 +109,27 @@ test('the parent sees the paid money and the accepted withdrawal conditions befo
 })
 
 test('without refund conditions nothing is presented as withheld', async () => {
-  readTerms.mockResolvedValue({ data: { deposit_terms: null }, error: null })
-  const dialog = await openDialog(enrollment())
+  const dialog = await openDialog(enrollment({}, { deposit_terms: null }))
   expect(
     await within(dialog).findByText(/La înscriere nu a fost stabilită o sumă care se reține/),
   ).toBeInTheDocument()
 })
 
-test('cancelling stays off until the accepted conditions load', async () => {
-  readTerms.mockResolvedValueOnce({ data: null, error: { code: '500' } })
-  const dialog = await openDialog(enrollment())
-  await within(dialog).findByText(/Nu am putut încărca condițiile acceptate/)
+test('cancelling stays off when the accepted conditions cannot be read', async () => {
+  const dialog = await openDialog(enrollment({}, { deposit_terms: { refund: 20 } }))
+  expect(within(dialog).getByRole('alert')).toHaveTextContent(
+    'Nu am putut citi condițiile acceptate la înscriere.',
+  )
+  expect(dialog).not.toHaveTextContent('nu a fost stabilită o sumă')
   expect(confirm(dialog)).toBeDisabled()
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Reîncearcă' }))
-  await waitFor(() => expect(confirm(dialog)).toBeEnabled())
+})
+
+test('the accepted conditions stay readable after the cancellation', async () => {
+  rpc.mockResolvedValue({ data: [row({ undecided_amount: 30000 })], error: null } as never)
+  show(enrollment({ status: 'CANCELLED' }))
+  expect(await screen.findByText(/Restituirea este în curs de stabilire/)).toBeInTheDocument()
+  await userEvent.click(screen.getByText('Condițiile acceptate la înscriere'))
+  expect(screen.getByText('Jumătate din avans.')).toBeVisible()
 })
 
 test('an adult with nothing paid is told there is nothing to recover', async () => {
@@ -138,7 +138,6 @@ test('an adult with nothing paid is told there is nothing to recover', async () 
   )
   expect(dialog).toHaveTextContent('Înscrierea ta la „La munte”')
   expect(dialog).toHaveTextContent('Nu ai plătit nimic, deci nu ai nimic de recuperat.')
-  expect(readTerms).not.toHaveBeenCalled()
   const reason = within(dialog).getByRole('textbox', { name: 'Motiv (opțional)' })
   await userEvent.type(reason, 'ab')
   expect(confirm(dialog)).toBeDisabled()

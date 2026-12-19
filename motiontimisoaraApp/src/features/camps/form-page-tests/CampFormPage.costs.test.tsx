@@ -23,6 +23,11 @@ import {
   renderForm,
 } from './camp-form-page-helpers'
 
+vi.mock('../deposit', async (original) => ({
+  ...(await original<typeof import('../deposit')>()),
+  CAMP_DEPOSIT_LAUNCHED: true,
+}))
+
 beforeEach(configureCampFormMocks)
 test('avansul este opțional și trebuie să lase rest la fiecare tarif pozitiv', async () => {
   const user = userEvent.setup()

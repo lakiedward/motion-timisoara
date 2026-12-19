@@ -431,7 +431,7 @@ export default function CheckoutWizard({
           <CheckoutPriceReview lines={summaryLines} total={pricesReady ? total : undefined} />
 
           {installments && pricesReady && (
-            <DepositTermsPanel compact checkout terms={offering.depositTerms} />
+            <DepositTermsPanel checkout terms={offering.depositTerms} />
           )}
           <CheckoutRulesConsent
             deposit={consent.deposit}
