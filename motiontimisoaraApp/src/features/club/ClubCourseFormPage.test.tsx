@@ -37,6 +37,7 @@ vi.mock('@/api/club', () => ({
   setClubCourseActive: vi.fn(),
   updateClubCourse: vi.fn(),
 }))
+vi.mock('@/api/coach', () => ({ cursulAreInscrieri: vi.fn(async () => false) }))
 vi.mock('@/api/sports', () => ({ fetchSports: vi.fn() }))
 vi.mock('@/api/bnr-rate', async () => {
   const real = await vi.importActual<typeof import('@/api/bnr-rate')>('@/api/bnr-rate')
