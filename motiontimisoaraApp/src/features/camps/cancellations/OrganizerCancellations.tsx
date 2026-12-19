@@ -12,11 +12,19 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { StatusView } from '@/components/ui/status-view'
 import { formatMoney } from '@/lib/money'
-import { cancelledLine, owedLine, returnedLine } from './cancellation-status'
+import { CancelEnrollmentDialog } from './CancelEnrollmentDialog'
+import {
+  canRecordCampCancellation,
+  cancelledLine,
+  laterCampCancellation,
+  owedLine,
+  returnedLine,
+} from './cancellation-status'
 
 export function OrganizerCancellations({ campId }: { campId: string }) {
   const qc = useQueryClient()
   const [toConfirm, setToConfirm] = useState<CampCancellation | null>(null)
+  const [toRecord, setToRecord] = useState<CampCancellation | null>(null)
   const cancellations = useQuery({
     queryKey: CAMP_CANCELLATIONS_QUERY_KEY,
     queryFn: getCampCancellations,
@@ -74,10 +82,42 @@ export function OrganizerCancellations({ campId }: { campId: string }) {
           </summary>
           <ul className="bg-card divide-y overflow-hidden rounded-xl border">
             {others.map((row) => (
-              <CancellationRow key={row.enrollmentId} row={row} />
+              <CancellationRow key={row.enrollmentId} row={row}>
+                {canRecordCampCancellation(row) && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-touch-target w-full sm:w-auto"
+                    aria-label={`Am anulat tabăra, pentru ${row.participantName ?? 'participant'}`}
+                    onClick={() => setToRecord(row)}
+                  >
+                    Am anulat tabăra
+                  </Button>
+                )}
+              </CancellationRow>
             ))}
           </ul>
         </details>
+      )}
+      {toRecord && (
+        <CancelEnrollmentDialog
+          enrollmentId={toRecord.enrollmentId}
+          title="Ai anulat toată tabăra?"
+          reasonRequired
+          confirmLabel="Da, am anulat tabăra"
+          cancelLabel="Renunță"
+          recordedMessage="Am notat că ai anulat tabăra."
+          onClose={() => setToRecord(null)}
+        >
+          <p>
+            {toRecord.participantName ?? 'Participantul'} s-a retras primul. Notezi că tabăra a fost
+            anulată după aceea. Ambele anulări rămân în istoric, iar notarea nu se poate retrage.
+          </p>
+          <p>
+            Nu se restituie nimic automat. Platforma stabilește ce mai are de primit, ținând cont de
+            banii deja dați.
+          </p>
+        </CancelEnrollmentDialog>
       )}
       <ConfirmDialog
         open={toConfirm !== null}
@@ -121,6 +161,9 @@ function CancellationRow({
           <p>Platforma stabilește ce se întâmplă cu {formatMoney(row.undecided, row.currency)}.</p>
         ) : null}
         <p className="text-muted-foreground">{cancelledLine(row)}</p>
+        {laterCampCancellation(row) ? (
+          <p className="text-muted-foreground">{laterCampCancellation(row)}</p>
+        ) : null}
         {row.reason ? (
           <p className="text-muted-foreground wrap-anywhere">Motiv: {row.reason}</p>
         ) : null}

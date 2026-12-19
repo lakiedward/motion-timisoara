@@ -12,7 +12,13 @@ import { Button } from '@/components/ui/button'
 import { bucharestDate } from '@/lib/course-packages/package-days'
 import { formatMoney } from '@/lib/money'
 import { CancelEnrollmentDialog } from './CancelEnrollmentDialog'
-import { collectedAmount, depositPayment, owedLine, returnedLine } from './cancellation-status'
+import {
+  collectedAmount,
+  depositPayment,
+  laterCampCancellation,
+  owedLine,
+  returnedLine,
+} from './cancellation-status'
 import { questions, readTerms, type DepositTerms } from '../terms/deposit-terms'
 
 const WITHDRAWAL_QUESTIONS = ['cancellation', 'refund'] as const
@@ -167,6 +173,7 @@ export function ParticipantRefund({ e }: { e: EnrollmentRow }) {
         <p className="wrap-anywhere">Motiv: {row.reason}</p>
       ) : null}
       {returned ? <p className="font-semibold">{returned}</p> : null}
+      {laterCampCancellation(row) ? <p>{laterCampCancellation(row)}.</p> : null}
       {row.retained > 0 ? (
         <p className="wrap-anywhere">
           Reținut de organizator: {formatMoney(row.retained, row.currency)}.

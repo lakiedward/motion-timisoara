@@ -458,6 +458,35 @@ test('a decided retention is shown to the organizer with its reason', async () =
   ).toBeInTheDocument()
 })
 
+test('a camp cancelled after the participant withdrew is recorded once, without a refund', async () => {
+  const withdrawn = { ...owed, cancelledBy: 'PARTICIPANT' as const, owed: 0, undecided: 30000 }
+  vi.mocked(getCampCancellations)
+    .mockResolvedValueOnce([withdrawn])
+    .mockResolvedValue([{ ...withdrawn, organizerCancelledAt: '2026-12-17T10:00:00Z' }])
+  vi.mocked(cancelCampEnrollment).mockResolvedValue({ changed: false, owed: 0, undecided: 30000 })
+  renderPage()
+  fireEvent.click(await screen.findByText('Alte înscrieri anulate · 1'))
+  fireEvent.click(screen.getByText('Am anulat tabăra'))
+  const dialog = await screen.findByRole('alertdialog', { name: 'Ai anulat toată tabăra?' })
+  expect(dialog).toHaveTextContent('Mara Spec s-a retras primul.')
+  const confirm = within(dialog).getByRole('button', { name: 'Da, am anulat tabăra' })
+  expect(confirm).toBeDisabled()
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Motiv' }), {
+    target: { value: 'Cazarea s-a închis' },
+  })
+  fireEvent.click(confirm)
+  expect(
+    await screen.findByText('Tabăra a fost anulată de organizator, 17 decembrie 2026'),
+  ).toBeInTheDocument()
+  expect(cancelCampEnrollment).toHaveBeenCalledWith({
+    enrollmentId: 'e-old',
+    reason: 'Cazarea s-a închis',
+  })
+  expect(screen.getByText('Anulată de participant, 1 decembrie 2026')).toBeInTheDocument()
+  expect(screen.queryByText('Am anulat tabăra')).not.toBeInTheDocument()
+  expect(confirmCampRefund).not.toHaveBeenCalled()
+})
+
 test('money is confirmed as returned only after a second confirmation', async () => {
   vi.mocked(getCampCancellations).mockResolvedValue([
     owed,

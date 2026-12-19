@@ -20,6 +20,9 @@ export function CancelEnrollmentDialog({
   reasonRequired = false,
   confirmDisabled = false,
   refusedHint,
+  confirmLabel = 'Anulează înscrierea',
+  cancelLabel = 'Păstrează înscrierea',
+  recordedMessage = 'Înscrierea era deja anulată.',
   onClose,
   children,
 }: {
@@ -28,6 +31,9 @@ export function CancelEnrollmentDialog({
   reasonRequired?: boolean
   confirmDisabled?: boolean
   refusedHint?: string
+  confirmLabel?: string
+  cancelLabel?: string
+  recordedMessage?: string
   onClose: () => void
   children: ReactNode
 }) {
@@ -40,7 +46,7 @@ export function CancelEnrollmentDialog({
   const cancel = useMutation({
     mutationFn: () => cancelCampEnrollment({ enrollmentId, reason: reason.trim() || undefined }),
     onSuccess: (result) => {
-      toast.success(result.changed ? 'Înscrierea este anulată.' : 'Înscrierea era deja anulată.')
+      toast.success(result.changed ? 'Înscrierea este anulată.' : recordedMessage)
       onClose()
     },
     onSettled: () => {
@@ -60,8 +66,8 @@ export function CancelEnrollmentDialog({
       open
       onOpenChange={(open) => !open && onClose()}
       title={title}
-      confirmLabel={cancel.isPending ? 'Se anulează…' : 'Anulează înscrierea'}
-      cancelLabel="Păstrează înscrierea"
+      confirmLabel={cancel.isPending ? 'Se salvează…' : confirmLabel}
+      cancelLabel={cancelLabel}
       destructive
       pending={cancel.isPending}
       confirmDisabled={confirmDisabled || !validReason}

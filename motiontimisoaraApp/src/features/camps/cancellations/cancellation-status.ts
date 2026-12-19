@@ -47,6 +47,15 @@ export function returnedLine(row: CampCancellation): string | null {
     : `Restituit: ${amount}.`
 }
 
+export function canRecordCampCancellation(row: CampCancellation): boolean {
+  return row.cancelledBy === 'PARTICIPANT' && !row.organizerCancelledAt
+}
+
+export function laterCampCancellation(row: CampCancellation): string | null {
+  if (!row.organizerCancelledAt || row.cancelledBy === 'ORGANIZER') return null
+  return `Tabăra a fost anulată de organizator, ${day.format(new Date(row.organizerCancelledAt))}`
+}
+
 export function cancelledLine(row: CampCancellation): string {
   const who =
     row.cancelledBy === 'PARTICIPANT'

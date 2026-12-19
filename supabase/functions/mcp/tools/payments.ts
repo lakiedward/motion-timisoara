@@ -67,7 +67,7 @@ export const paymentTools = [
   defineTool({
     name: "cancel_camp_enrollment",
     title: "Anulează o înscriere la tabără cu avans",
-    description: "Anulează înscrierea în numele organizatorului. Locul se eliberează imediat, anularea nu se poate retrage, iar organizatorul trebuie să restituie tot ce s-a plătit. Cere confirmarea explicită a organizatorului pentru participant și motiv. Dacă participantul vrea să se retragă, anulează din contul lui. Motivul nu conține nume sau date medicale.",
+    description: "Anulează înscrierea în numele organizatorului. Locul se eliberează imediat, anularea nu se poate retrage, iar organizatorul trebuie să restituie tot ce s-a plătit. Pe o înscriere anulată deja de participant doar notează că tabăra a fost anulată după aceea: changed este fals, iar undecided arată suma asupra căreia decide administratorul. Cere confirmarea explicită a organizatorului pentru participant și motiv. Dacă participantul vrea să se retragă, anulează din contul lui. Motivul nu conține nume sau date medicale.",
     input: z.object({
       enrollmentId: id("înscrierii din list_camp_enrollments"),
       reason: z.string().trim().min(3).max(500).describe("Motivul anulării, fără nume sau date medicale"),
