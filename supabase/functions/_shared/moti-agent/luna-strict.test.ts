@@ -1,105 +1,127 @@
 import { deepStrictEqual as eq, ok } from "node:assert/strict";
-import { createStrictLunaPlan, type LunaRequest } from "./luna-strict.ts";
+import {
+  createStrictLunaPlan,
+  type Kind,
+  type LunaRequest,
+} from "./luna-strict.ts";
 
-const tool = "save_course";
-const patch = (changes: object, evidence: object) => ({
-  kind: "patch",
-  tool,
-  changes,
-  evidence,
+const offer = (fields: object = {}) => ({
+  status: "offer",
+  kind: null,
+  name: null,
+  location: null,
+  day: null,
+  ...fields,
 });
 for (const role of ["CLUB", "COACH"]) {
-  const run = async (message: string, answer: unknown) => {
+  const run = async (message: string, answer: unknown, known?: Kind) => {
     const sent: LunaRequest[] = [];
     const plan = await createStrictLunaPlan((body) => {
       sent.push(body);
       return Promise.resolve(answer);
-    })({ message, locationId: null }, null, { role });
+    }, known)({ message, locationId: null }, null, { role });
     return { plan, sent, args: plan.draft?.args };
   };
 
   Deno.test(role + " the request is bounded and minimal", async () => {
-    const { sent } = await run("Curs de înot, luni la 17, 50 lei", {});
-    const { instructions, input, ...config } = sent[0];
+    const { sent } = await run("Curs de înot, luni la 17, 50 lei", offer());
+    const { instructions, input, text, ...config } = sent[0];
     eq(config, {
       model: "gpt-6-luna",
       reasoning: { effort: "none" },
       store: false,
       max_output_tokens: 256,
-      text: { format: { type: "json_object" } },
     });
+    eq([text.format.type, text.format.strict], ["json_schema", true]);
+    eq(Object.keys(text.format.schema.properties), [
+      "status",
+      "kind",
+      "name",
+      "location",
+      "day",
+    ]);
     ok(instructions.length < 2000);
-    eq(
-      input,
-      "Return JSON. " +
-        JSON.stringify({
-          message: "Curs de înot, luni la [N1], [N2] lei",
-          fields: [],
-        }),
-    );
-    eq((await run("cursul și ședința ".repeat(200), {})).sent, []);
+    eq(JSON.parse(input), {
+      message: "Curs de înot, luni la [N1], [N2] lei",
+      kind: null,
+      fields: ["day"],
+    });
+    eq((await run("cursul și ședința ".repeat(200), offer())).sent, []);
   });
 
-  Deno.test(role + " numbers never fill a field", async () => {
-    const message = "Curs la Sala Mare 50 lei, luni la 17";
-    const good = patch({ location: "[T1]", day: "luni" }, {
-      location: "la [T1]",
-      day: "luni",
-    });
-    eq((await run(message, good)).args, {
-      intent: "create",
-      location: "Sala Mare",
-      day: "luni",
-    });
-    const mixed = await run(
-      message,
-      patch({ location: "[N2]", day: "luni" }, {
-        location: "[N2] lei",
+  Deno.test(role + " clear messages never reach the model", async () => {
+    const clear: [string, object][] = [
+      ["Cursul Delfinii la Sala Mare, luni la 17, 50 lei", {
+        name: "Delfinii",
+        location: "Sala Mare",
         day: "luni",
-      }),
-    );
-    eq(mixed.args, { intent: "create", day: "luni" });
-    for (const changes of [{ price: 50 }, { capacity: 12 }, { time: "17" }]) {
-      const result = await run(message, patch(changes, {}));
-      eq([result.plan.form, result.args], [true, undefined]);
+      }],
+      ["Curs numit Delfinii, luni și miercuri", { name: "Delfinii" }],
+      ["Curs de marți la Sala Mare", { location: "Sala Mare", day: "marți" }],
+    ];
+    for (const [message, args] of clear) {
+      const result = await run(message, offer({ name: "Altceva" }), "course");
+      eq([result.sent, result.args], [[], { intent: "create", ...args }]);
     }
   });
 
-  Deno.test(role + " several days are left to the form", async () => {
+  Deno.test(role + " the model cannot replace a sure field", async () => {
+    const message = "Curs numit Delfinii la Sala Mare, Zbrancovia, luni";
     const result = await run(
-      "Cursul Delfinii, luni și miercuri",
-      patch({ name: "[T1]", day: "luni" }, { name: "[T1]", day: "luni" }),
+      message,
+      offer({ kind: "camp", name: "[T2]", location: "[T2]", day: "joi" }),
+      "course",
     );
-    eq(result.args, { intent: "create", name: "Delfinii" });
+    eq(result.sent.length, 1);
+    eq(result.plan.draft, {
+      tool: "save_course",
+      args: {
+        intent: "create",
+        name: "Delfinii",
+        location: "Sala Mare",
+        day: "luni",
+      },
+    });
   });
 
-  Deno.test(role + " only exact quotes are accepted", async () => {
-    const message = "Creează cursul Delfinii, joi";
+  Deno.test(role + " only marks from the message are accepted", async () => {
+    const message = "Curs, Zbrancovia, 50 lei, joi";
     for (
-      const bad of [
-        patch({ name: "[T1]" }, { name: "cursul" }),
-        patch({ name: "Altceva" }, { name: "[T1]" }),
-        patch({ name: "[T1]", day: "marți" }, { name: "[T1]", day: "joi" }),
-        patch({ name: "[T2]" }, { name: "[T2]" }),
-        patch({ name: "[T1]" }, {}),
-        { ...patch({ name: "[T1]" }, { name: "[T1]" }), extra: true },
-        null,
-        "text",
-      ]
+      const name of ["Altceva", "[T9]", "[N2]", "[T1], [N2]", "curs", "", 7]
     ) {
-      const { plan } = await run(message, bad);
+      eq((await run(message, offer({ name }), "course")).args, {
+        intent: "create",
+        day: "joi",
+      });
+    }
+    for (const bad of [null, "text", {}, { status: "patch" }]) {
+      const { plan } = await run(message, bad, "course");
       eq([plan.needsInput, plan.draft], [true, undefined]);
     }
+    eq((await run(message, offer({ name: "[T1]" }), "course")).args, {
+      intent: "create",
+      name: "Zbrancovia",
+      day: "joi",
+    });
+  });
+
+  Deno.test(role + " a rejected or alternative day stays empty", async () => {
     for (
       const [text, day] of [
         ["Curs, dar nu joi", "joi"],
         ["Curs joi sau vineri", "joi"],
-        ["Curs marți, nu miercuri", "miercuri"],
+        ["Curs luni și marți", "marți"],
       ]
     ) {
-      eq((await run(text, patch({ day }, { day }))).plan.needsInput, true);
+      const { plan } = await run(text, offer({ day }), "course");
+      eq([plan.needsInput, plan.draft], [true, undefined]);
     }
-    eq((await run("Renunț", { kind: "cancel" })).plan.cancelled, true);
-    eq((await run("Nu anula", { kind: "cancel" })).plan.cancelled, undefined);
+  });
+
+  Deno.test(role + " giving up needs no model", async () => {
+    const dropped = await run("Renunț", offer());
+    eq([dropped.plan.cancelled, dropped.sent], [true, []]);
+    const kept = await run("Nu anula", { ...offer(), status: "cancel" });
+    eq(kept.plan.cancelled, undefined);
   });
 }

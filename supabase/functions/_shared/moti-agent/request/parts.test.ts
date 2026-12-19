@@ -1,0 +1,93 @@
+import { deepStrictEqual as eq, ok } from "node:assert/strict";
+import { prepareOffer } from "../../../moti-offer/proposal.ts";
+
+const silent = () =>
+  Promise.resolve({
+    status: "unclear",
+    kind: null,
+    name: null,
+    location: null,
+    day: null,
+  });
+const read = async (message: string, draft?: { kind: "course" }) => {
+  const answer = await prepareOffer(message, "COACH", draft, silent);
+  return "draft" in answer ? answer.draft : undefined;
+};
+
+Deno.test("titles are cut where the next detail starts", async () => {
+  for (
+    const [message, name] of [
+      ["Tabăra Aventura la Sinaia, 5 zile", "Aventura"],
+      ["Curs numit Șoimii și descriere: Învățăm jocul.", "Șoimii"],
+      ["Cursul Micii Campioni de marți la Sala Nova", "Micii Campioni"],
+      ["Activitate nouă: Alergăm în parc, vineri", "Alergăm în parc"],
+      ["Activitate numită Alergarea de duminică", "Alergarea de duminică"],
+      [
+        "tabara numita Exploratorii la Muntele Mic pentru copii intre 7 si 11 ani",
+        "Exploratorii",
+      ],
+    ]
+  ) eq((await read(message))?.name, name, message);
+});
+
+Deno.test("type, sport, audience and towns are not titles", async () => {
+  for (
+    const message of [
+      "Curs de volei, luni",
+      "Curs Înot, luni",
+      "Grupa mare de înot, joi",
+      "Grupa Avansați, miercuri",
+      "Tabără de vară",
+      "Tabără Sinaia 5-10 august",
+      "Antrenament deschis, sâmbătă",
+    ]
+  ) eq((await read(message))?.name, undefined, message);
+});
+
+Deno.test("a place after the title is not part of it", async () => {
+  for (
+    const message of [
+      "Tabără numită Pirații la Sadova, 5 zile",
+      "Tabără numită Pirații la Sadova pentru copii",
+    ]
+  ) {
+    eq(
+      await read(message),
+      { kind: "camp", name: "Pirații", location: "Sadova" },
+      message,
+    );
+  }
+});
+
+Deno.test("places are taken only when there is one", async () => {
+  for (
+    const [message, location] of [
+      ["Curs luni, Bazinul Delta", "Bazinul Delta"],
+      ["Curs marți 10:00 Bazinul Delta 70 lei", "Bazinul Delta"],
+      ["Curs joi la bazinul de la Colegiul Nou", "bazinul de la Colegiul Nou"],
+      ["Curs joi, nu la Dacia, la Sala Mare", "Sala Mare"],
+      ["Curs joi la Sala Nova sau la Sala Titan", undefined],
+      ["Curs joi la Sala Nova și la Sala Titan", undefined],
+      ["Tabără la Straja, plecare din Timișoara", "Straja"],
+      ["Curs joi, Baza Sportivă Nr. 2", undefined],
+      ["Tabără la Baza Albatros, cazare la Hotel Nord", "Baza Albatros"],
+    ]
+  ) eq((await read(String(message)))?.location, location, message);
+});
+
+Deno.test("a race is an activity, not a course", async () => {
+  eq(await read("Fac o cursă sâmbătă"), { kind: "activity", weekday: 6 });
+  eq(await read("Fac un curs sâmbătă"), { kind: "course", weekday: 6 });
+  ok((await read("Cursul Delfinii, sâmbătă"))?.kind === "course");
+});
+
+Deno.test("a short correction fills one field", async () => {
+  const draft = { kind: "course" } as const;
+  eq(await read("Bazinul Opal", draft), { ...draft, location: "Bazinul Opal" });
+  eq(await read("schimbă numele în Rechinii", draft), {
+    ...draft,
+    name: "Rechinii",
+  });
+  eq(await read("zi-i Șoimii", draft), { ...draft, name: "Șoimii" });
+  eq(await read("de luni pe joi", draft), { ...draft, weekday: 4 });
+});

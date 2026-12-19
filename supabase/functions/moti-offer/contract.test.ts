@@ -16,12 +16,15 @@ const reply = (value: unknown, usage: unknown = {
       content: [{ type: "output_text", text: JSON.stringify(value) }],
     }],
   });
-const patch = (tool: string, changes: Row, evidence: Row) => ({
-  kind: "patch",
-  tool,
-  changes,
-  evidence,
+const offer = (fields: Row = {}) => ({
+  status: "offer",
+  kind: null,
+  name: null,
+  location: null,
+  day: null,
+  ...fields,
 });
+const vague = "Curs de înot, Zbrancovia, luni";
 const granted: Reservation = {
   status: "ok",
   callId: "call",
@@ -82,13 +85,7 @@ function setup(
 }
 
 Deno.test("a message with numbers fills everything except the numbers", async () => {
-  const s = setup(() =>
-    reply(patch("save_course", {
-      name: "[T1]",
-      location: "[T2]",
-      day: "luni",
-    }, { name: "cursul [T1]", location: "la [T2]", day: "luni" }))
-  );
+  const s = setup();
   const { body } = await s.ask(
     "Creează cursul Delfinii la Bazinul Dacia, luni la 17, 50 lei",
   );
@@ -102,11 +99,26 @@ Deno.test("a message with numbers fills everything except the numbers", async ()
     },
     note: "Prețul, locurile și orele se completează în formular.",
   });
-  const [request] = s.sent;
-  eq(
-    request.input,
-    'Return JSON. {"message":"Creează cursul [T1] la [T2], luni la [N3], [N4] lei","fields":[]}',
+  eq([s.sent, s.money], [[], []]);
+});
+
+Deno.test("only the unclear part asks the model, masked", async () => {
+  const s = setup(() => reply(offer({ name: "[T1]" })));
+  const { body } = await s.ask(
+    "Curs de înot, Zbrancovia, la Bazinul Dacia, luni la 17, 50 lei",
   );
+  eq(body.draft, {
+    kind: "course",
+    name: "Zbrancovia",
+    location: "Bazinul Dacia",
+    weekday: 1,
+  });
+  const [request] = s.sent;
+  eq(JSON.parse(String(request.input)), {
+    message: "Curs de înot, [T1], la [T2], luni la [N3], [N4] lei",
+    kind: "course",
+    fields: ["location", "day"],
+  });
   eq(Object.keys(request).sort(), [
     "input",
     "instructions",
@@ -121,74 +133,41 @@ Deno.test("a message with numbers fills everything except the numbers", async ()
 });
 
 Deno.test("a camp and an activity keep their own title", async () => {
-  const camp = setup(() =>
-    reply(patch("save_camp", { name: "[T1]", location: "[T2]" }, {
-      name: "[T1]",
-      location: "[T2]",
-    }))
-  );
+  const { ask } = setup();
   eq(
-    (await camp.ask("Tabăra Aventura la Sadova, 5-12 iulie, 1500 lei")).body
-      .draft,
+    (await ask("Tabăra Aventura la Sadova, 5-12 iulie, 1500 lei")).body.draft,
     { kind: "camp", name: "Aventura", location: "Sadova" },
   );
-  const activity = setup(() =>
-    reply(
-      patch("save_activity", { location: "[T1]", day: "sâmbătă" }, {
-        location: "în [T1]",
-        day: "sâmbătă",
-      }),
-    )
-  );
   eq(
-    (await activity.ask("Activitate de alergare în Pădurea Verde, sâmbătă"))
-      .body.draft,
+    (await ask("Activitate de alergare în Pădurea Verde, sâmbătă")).body.draft,
     { kind: "activity", location: "Pădurea Verde", weekday: 6 },
   );
 });
 
 Deno.test("a number copied by the model never reaches a field", async () => {
-  const s = setup(() =>
-    reply(patch("save_course", { location: "[T1] [N2]" }, {
-      location: "la [T1] [N2]",
-    }))
-  );
-  const { body } = await s.ask("Curs de înot la Dacia 50 lei");
-  eq(body.status, "clarify");
-  eq(body.draft, { kind: "course" });
-  const title = setup(() =>
-    reply(patch("save_course", { name: "[T1]" }, { name: "[T1]" }))
-  );
-  const kept = await title.ask("Curs numit Delfinii cu 50 lei, joi");
+  const s = setup(() => reply(offer({ name: "[T1] [N2]", location: "[N2]" })));
+  const { body } = await s.ask("Curs de înot, Zbrancovia 50 lei");
+  eq([body.status, body.draft], ["clarify", { kind: "course" }]);
+  const kept = await setup().ask("Curs numit Delfinii cu 50 lei, joi");
   ok(!JSON.stringify(kept.body.draft).includes("50"));
-  const venue = setup(() =>
-    reply(patch("save_course", { location: "[T1]" }, { location: "[T1]" }))
-  );
-  eq((await venue.ask("Curs de înot la Sala 2")).body.draft, {
-    kind: "course",
-    location: "Sala 2",
-  });
 });
 
 Deno.test("a correction changes only its own field", async () => {
   const draft = { kind: "course", name: "Delfinii", weekday: 1 };
-  const s = setup(() =>
-    reply(patch("save_course", { day: "joi" }, { day: "pe joi" }))
-  );
-  const { body } = await s.ask("Mută pe joi", { draft });
-  eq(body.draft, { ...draft, weekday: 4 });
-  const input = String(s.sent[0].input);
-  ok(input.includes('"fields":["name","day"]'));
-  ok(!input.includes("Delfinii"));
-  const full = setup();
-  await full.ask("Pune joi", {
+  const s = setup();
+  eq((await s.ask("Mută pe joi", { draft })).body.draft, {
+    ...draft,
+    weekday: 4,
+  });
+  eq(s.sent, []);
+  const full = setup(() => reply({ ...offer(), status: "unclear" }));
+  const result = await full.ask("Zbrancovia", {
     draft: { ...draft, location: "Sala Mare", description: "Text ales" },
   });
+  eq(result.body.status, "clarify");
   const all = String(full.sent[0].input);
-  ok(all.includes('"fields":["name","location","day","description"]'));
+  eq(JSON.parse(all).fields, ["name", "location", "day", "description"]);
   ok(!/Delfinii|Sala Mare|Text ales/.test(all));
-  const unclear = await setup().ask("Nu știu", { draft });
-  eq([unclear.body.status, unclear.body.draft], ["clarify", draft]);
 });
 
 Deno.test("local answers never reserve and never leave", async () => {
@@ -259,7 +238,7 @@ Deno.test("off, limits, refusals and silence give a clear answer", async () => {
     ]
   ) {
     const s = setup(undefined, { config: () => config });
-    const { code, body } = await s.ask("Curs de înot luni");
+    const { code, body } = await s.ask(vague);
     eq([code, body.status, body.reason], [200, "unavailable", "off"]);
     eq([s.sent, s.money], [[], []]);
   }
@@ -273,7 +252,7 @@ Deno.test("off, limits, refusals and silence give a clear answer", async () => {
     ] as const
   ) {
     const s = setup(undefined, { reserve: () => Promise.resolve({ status }) });
-    eq((await s.ask("Curs de înot luni")).body.reason, reason);
+    eq((await s.ask(vague)).body.reason, reason);
     eq(s.sent, []);
   }
   for (
@@ -285,7 +264,7 @@ Deno.test("off, limits, refusals and silence give a clear answer", async () => {
     ] as const
   ) {
     const s = setup(respond);
-    const { body } = await s.ask("Curs de înot luni");
+    const { body } = await s.ask(vague);
     eq([body.status, body.reason], ["unavailable", "failed"]);
     ok(String(body.reply).includes("formularul"));
     eq(s.money.at(-1), last);
@@ -300,13 +279,13 @@ Deno.test("off, limits, refusals and silence give a clear answer", async () => {
         });
       }),
   });
-  eq((await silent.ask("Curs de înot luni")).body.reason, "failed");
+  eq((await silent.ask(vague)).body.reason, "failed");
   eq(silent.money.at(-1), ["keep", "call"]);
 });
 
 Deno.test("the budget is reserved before and settled after the call", async () => {
   const s = setup();
-  await s.ask("Curs de înot luni");
+  await s.ask(vague);
   eq(s.money.map(([name]) => name), ["reserve", "settle"]);
   const [, user, reserved] = s.money[0], [, , actual] = s.money[1];
   eq(user, "user-1");
@@ -316,16 +295,16 @@ Deno.test("the budget is reserved before and settled after the call", async () =
     () => reply({}, { input_tokens: 90_000, output_tokens: 256 }),
     { settle: () => Promise.reject(Error("down")) },
   );
-  await over.ask("Curs de înot luni");
+  await over.ask(vague);
   eq(over.money.at(-1), ["stop", "2026-12-01"]);
-  eq((await over.ask("Curs de înot luni")).body.reason, "limit");
+  eq((await over.ask(vague)).body.reason, "limit");
   eq(over.sent.length, 1);
 });
 
 Deno.test("only organizers with the right account are served", async () => {
   const code = async (over: Partial<OfferDeps>, extra: Row = {}) => {
     const s = setup(undefined, over);
-    const result = await s.ask("Curs de înot luni", extra);
+    const result = await s.ask(vague, extra);
     if (result.code !== 200) eq([s.sent, s.money], [[], []]);
     return result.code;
   };
@@ -365,9 +344,7 @@ Deno.test("foreign or malformed input is refused", async () => {
 });
 
 Deno.test("logs hold outcomes, never text", async () => {
-  const s = setup(() =>
-    reply(patch("save_course", { name: "[T1]" }, { name: "[T1]" }))
-  );
+  const s = setup(() => reply(offer()));
   await s.ask("Creează cursul Delfinii, joi");
   await s.ask("Curs cu maria");
   eq(s.logs, [

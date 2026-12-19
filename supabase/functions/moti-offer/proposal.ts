@@ -110,8 +110,8 @@ function fromPlan({ tool, args }: Draft): OfferDraft {
 }
 
 const kinds: Record<OfferKind, RegExp> = {
-  course: /\b(?:curs(?!ant)\w*|grup[ae]\w*|antrenament\w*)\b/,
-  activity: /\bactivitat\w*\b/,
+  course: /\b(?:curs(?!ant|a\b|e\b|ei\b|el)\w*|grup[ae]\w*|antrenament\w*)\b/,
+  activity: /\b(?:activitat\w*|curs(?:a|e|ei|ele|elor))\b/,
   camp: /\b(?:tabar|taber)\w*\b/,
 };
 export function namedKind(message: string): OfferKind | undefined {
@@ -202,7 +202,7 @@ export async function prepareOffer(
       reply: join(hints, kept ? more[kept.kind] : choose),
     };
   }
-  const plan: Plan = await createStrictLunaPlan(send)(
+  const plan: Plan = await createStrictLunaPlan(send, guess)(
     {
       message: request.message,
       locationId: null,

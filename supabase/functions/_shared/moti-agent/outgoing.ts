@@ -316,10 +316,11 @@ export function outgoing(
       }
     }
     marks.push({ text: text.slice(start, spans[last].end), start });
-    const tag =
-      tagged && onlyNumber.test(fold(text.slice(start, spans[last].end)))
-        ? "N"
-        : "T";
+    const covered = fold(text.slice(start, spans[last].end));
+    const tag = tagged &&
+        (onlyNumber.test(covered) || /^\d+\s+(?:de\s+)?nopti$/.test(covered))
+      ? "N"
+      : "T";
     result += `[${tag}${marks.length}]`;
     i = last;
   }

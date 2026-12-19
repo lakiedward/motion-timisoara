@@ -1,12 +1,12 @@
 import { openWords } from "../outgoing.ts";
 import { corrected } from "./spelling.ts";
 import { sport } from "./neutral.ts";
-import { blanked } from "./text.ts";
+import { blanked, fold, inQuotes, titled } from "./text.ts";
 
 const people =
   "copii|copiii|juniori|juniorii|adulti|adultii|participanti|participantii|fete|fetele|baieti|baietii|elevi|elevii|sportivi|sportivii|cursanti|cursantii|adolescenti|adolescentii|prescolari|scolari|tineri|seniori|incepatori|avansati|persoane";
 const ages = new RegExp(
-  `(\\b(?:grupa|grupe|grupei|grup|curs|cursul|cursuri|tabara|tabere|taberei|activitate|activitatea|${people}|pentru|varst[ae]\\w*)(?:\\s+(?:mica|mare|noua|medie|mici|mari|mijlocie))?((?:\\s+(?!(?:de|cu|pentru|la|e|este|sa|intre|si)\\b)[a-z]+){0,3}?)(?:\\s+(?:de|cu|pentru)\\s+(?!la\\b)([a-z]+))?),?\\s+(?:(?:de la|de|pentru|la|e|este|sa fie|(cu varst[ae] intre|intre))\\s+)?(\\d{1,2})\\s*(-|–|—|la|si)\\s*(\\d{1,2})\\s+(?:de\\s+)?ani\\b`,
+  `(\\b(?:grupa|grupe|grupei|grup|curs|cursul|cursuri|tabara|tabere|taberei|activitate|activitatea|${people}|pentru|varst[ae]\\w*)(?:\\s+(?:mica|mare|noua|medie|mici|mari|mijlocie))?((?:\\s+(?!(?:de|cu|pentru|la|in|pe|e|este|sa|intre|si)\\b)[a-z]+){0,3}?)(?:\\s+(?:de|cu|pentru)\\s+(?!la\\b)([a-z]+))?),?\\s+(?:(?:de la|de|pentru|la|e|este|sa fie|(cu varst[ae] intre|intre))\\s+)?(\\d{1,2})\\s*(-|–|—|la|si)\\s*(\\d{1,2})\\s+(?:de\\s+)?ani\\b`,
   "g",
 );
 
@@ -14,6 +14,8 @@ const single = new RegExp(
   `(\\b(?:${people})),?\\s+(?:(?:cu\\s+varsta\\s+)?(?:(?:de|incepand)\\s+(?:la|peste|cel putin)|peste|sub|minim|pana\\s+la|de))\\s+\\d{1,2}\\s+(?:de\\s+)?ani\\b(?:\\s+in\\s+sus\\b)?`,
   "g",
 );
+const forPeople = new RegExp(`\\bpentru\\s+(?:${people})\\b`);
+const crowd = new RegExp(`^(?:${people})$`);
 const sported = new RegExp(`^(?:${sport}|${people})$`);
 const alone = /^\W*(\d{1,2})\s*[-–—]\s*(\d{1,2})\s+(?:de\s+)?ani\W*$/;
 const creating =
@@ -41,11 +43,16 @@ export function offerRequest(
 ): OfferRequest {
   let message = source.normalize("NFC");
   const found: { start: number; end: number }[] = [];
-  const text = blanked(message);
+  const title = titled(message);
+  const text = blanked(
+    message,
+    !title || inQuotes(message, title) || !forPeople.test(fold(title.value)),
+  );
   for (const match of text.matchAll(ages)) {
     const [whole, lead, title, word, between, low, joint, high] = match;
     const named = title.trim().split(/\s+/).filter(Boolean);
     if (
+      !crowd.test(word ?? "") &&
       named.some((w) => !openWords.has(w) && !sported.test(w)) &&
       !creating.test(text.slice(0, match.index))
     ) continue;
