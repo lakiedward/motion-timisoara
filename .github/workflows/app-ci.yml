@@ -128,6 +128,7 @@ on:
       - 'supabase/tests/*admin-payments-refunds*'
       - 'supabase/migrations/00212_camp_deposit_refund.sql'
       - 'supabase/migrations/00215_camp_deposit_only_refund.sql'
+      - 'supabase/migrations/00227_camp_deposit_list.sql'
       - 'supabase/tests/camp-deposit-refund/**'
       - 'supabase/migrations/00106_parent_account_deletion.sql'
       - 'supabase/tests/*parent-account-deletion*'

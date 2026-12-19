@@ -4418,6 +4418,14 @@ enrollment_monthly_packages: {
           undecided_amount: number
         }[]
       }
+      get_camp_deposits: {
+        Args: { p_camp_id: string }
+        Returns: {
+          collected_amount: number
+          currency: string
+          enrollment_id: string
+        }[]
+      }
       club_activity_enrollment_counts: {
         Args: { p_club_id: string }
         Returns: {

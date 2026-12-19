@@ -6,6 +6,7 @@ sql() { psql -XAtq -v ON_ERROR_STOP=1 -U supabase_admin -d "$database" "$@"; }
 sql -f /tmp/setup.sql
 sql -f /tmp/refund.sql
 sql -f /tmp/deposit-only.sql
+sql -f /tmp/deposit-list.sql
 echo 'Partial, full, repeated and direct changes passed for club and coach camps'
 
 service='set local role service_role;'
