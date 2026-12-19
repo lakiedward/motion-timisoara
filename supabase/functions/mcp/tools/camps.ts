@@ -36,10 +36,13 @@ const campFields = {
   ),
   periodStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Prima zi, AAAA-LL-ZZ."),
   periodEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Ultima zi, AAAA-LL-ZZ."),
-  locationId: id("locației").nullable().optional(),
-  locationText: z.string().trim().max(300).nullable().optional().describe("Locul, ca text, dacă nu e o locație salvată."),
+  locationId: id("locației").nullable().optional().describe(
+    "Id-ul (UUID) locației salvate. La editare, o locație nouă șterge textul vechi dacă nu dai și locationText; null scoate doar locația.",
+  ),
+  locationText: z.string().trim().max(300).nullable().optional().describe("Locul, ca text, pe lângă sau în locul unei locații salvate. La editare schimbă doar textul."),
   capacity: z.number().int().min(1).max(10_000).nullable().optional(),
-  allowCash: z.boolean().optional().describe("Părinții pot plăti în numerar. Omite allowCash la editare pentru a păstra setarea. Avansul activează plata în numerar."),
+  allowCash: z.boolean().optional().describe("Părinții pot plăti în numerar. Omite allowCash la editare pentru a păstra setarea." +
+    (CAMP_DEPOSIT_LAUNCHED ? " Avansul activează plata în numerar." : "")),
   depositMode: z.enum(["OFF", "FIXED", "PERCENT"]).optional().describe(CAMP_DEPOSIT_LAUNCHED
     ? "Avans per participant, doar în numerar. Trebuie să fie sub fiecare tarif pozitiv, inclusiv cel de adult. Participanții gratuiți nu plătesc avans. La editare omite depositMode și depositValue pentru a păstra avansul."
     : NO_DEPOSIT),
@@ -47,7 +50,9 @@ const campFields = {
     ? "FIXED în bani sau cenți, PERCENT între 1 și 99, OFF cu 0."
     : NO_DEPOSIT),
   currency,
-  eurRonRateMicros: eurRate.nullable().optional(),
+  eurRonRateMicros: eurRate.nullable().optional().describe(
+    "Curs EUR/RON în milionimi (5,0731 lei = 5073100). La editare, dacă moneda rămâne EUR, omite-l pentru a păstra cursul salvat; null ia cursul BNR al zilei. La creare sau la trecerea pe EUR, implicit cursul BNR al zilei.",
+  ),
   agePrices: z.array(agePrice).min(1).max(20).describe("Categoriile de vârstă cu prețurile lor, fără suprapuneri."),
   adultPrice: z.array(component).min(1).max(20).describe("Componentele prețului pentru un adult înscris."),
   campRequirements: requirements.optional(),
@@ -123,7 +128,18 @@ export function campPaymentFields(args: Pick<CampArgs, "depositMode" | "depositV
   };
 }
 
-async function saveCamp(ctx: ToolContext, campId: string, slug: string, args: CampArgs, rate: number | null, current?: Record<string, unknown>) {
+function campDetails(args: CampArgs, current?: Record<string, unknown>) {
+  const keep = (given: unknown, column: string) => given === undefined ? current?.[column] ?? null : given || null;
+  const newPlace = !!args.locationId && args.locationId !== current?.location_id;
+  return {
+    description: keep(args.description, "description"),
+    location_id: keep(args.locationId, "location_id"),
+    location_text: newPlace ? args.locationText || null : keep(args.locationText, "location_text"),
+    capacity: keep(args.capacity, "capacity"),
+  };
+}
+
+async function saveCamp(ctx: ToolContext, campId: string, slug: string, args: CampArgs, current?: Record<string, unknown>) {
   if (args.periodEnd < args.periodStart) throw new ToolError("Ultima zi a taberei este înainte de prima.", "INVALID");
   for (const p of args.agePrices) {
     if (p.ageFrom > p.ageTo) throw new ToolError("La o categorie, vârsta minimă e mai mare decât cea maximă.", "INVALID");
@@ -133,16 +149,15 @@ async function saveCamp(ctx: ToolContext, campId: string, slug: string, args: Ca
   const metadata: Record<string, unknown> = {
     title: args.title,
     slug,
-    description: args.description?.trim() ? args.description : null,
     ...(args.rules !== undefined ? { rules: args.rules?.trim() || null } : {}),
     period_start: args.periodStart,
     period_end: args.periodEnd,
-    location_id: args.locationId ?? null,
-    location_text: args.locationText?.trim() ? args.locationText : null,
-    capacity: args.capacity ?? null,
+    ...campDetails(args, current),
     ...campPaymentFields(args, [...args.agePrices.map((p) => sum(p.components)), sum(args.adultPrice)], current),
   };
   if (args.campRequirements) metadata.camp_requirements = args.campRequirements;
+  const sameRate = args.eurRonRateMicros === undefined && args.currency === current?.currency && current.eur_ron_rate_micros;
+  const rate = sameRate || await resolveRate(ctx, args.currency, args.eurRonRateMicros);
   const { error } = await ctx.db.rpc("save_camp_offer", {
     p_camp_id: campId,
     p_metadata: metadata,
@@ -267,30 +282,32 @@ export const campTools = [
     name: "save_camp",
     title: "Creează sau modifică o tabără",
     description:
-      "Fără id creează o tabără nouă (poza principală obligatorie, tabăra devine publică imediat). Cu id înlocuiește detaliile și prețurile taberei existente. " +
-      "Preia detaliile și tarifele din get_camp. Dacă nu schimbi plata în numerar, omite allowCash. " +
+      "Fără id creează o tabără nouă (poza principală obligatorie, tabăra devine publică imediat). Cu id modifică tabăra existentă: preia titlul, perioada și toate tarifele din get_camp. " +
+      "Celelalte câmpuri omise rămân neschimbate, iar null sau text gol le șterge. " +
       (CAMP_DEPOSIT_LAUNCHED ? "Dacă nu schimbi avansul, omite împreună depositMode și depositValue. " : "") +
       "Omite rules dacă utilizatorul nu cere modificarea regulamentului în format text. " +
       "Trimite null sau text gol, inclusiv doar spații, numai la cererea explicită de ștergere a textului. Fișierul și acceptările anterioare rămân neschimbate.",
     input: z.object({
       id: id("taberei, doar la modificare").optional(),
       ...campFields,
-      currency: currency.default("RON"),
+      currency: currency.optional().describe(
+        "Moneda tarifelor. La creare implicit RON, la editare omite-o pentru a o păstra. Dacă schimbi moneda, cere organizatorului sumele noi: nu se convertesc automat.",
+      ),
       heroImageUrl: heroUrl.optional().describe("Obligatorie la creare; la modificare schimbă poza."),
     }),
     kind: "write",
     roles: ["COACH", "CLUB"],
     run: async (args, ctx) => {
-      const rate = await resolveRate(ctx, args.currency, args.eurRonRateMicros);
       if (args.id) {
         const current = await readCamp(ctx, args.id);
-        await saveCamp(ctx, args.id, current.slug as string, args, rate, current);
+        const kept = args.currency ?? current.currency as "RON" | "EUR";
+        await saveCamp(ctx, args.id, current.slug as string, { ...args, currency: kept }, current);
         const hero = args.heroImageUrl ? await setHeroFromUrl(ctx, "camps", args.id, args.heroImageUrl) : null;
         return { id: args.id, created: false, ...(hero?.warning ? { warning: hero.warning } : {}) };
       }
       if (!args.heroImageUrl) throw new ToolError("Tabăra nouă are nevoie de poza principală (heroImageUrl).", "NO_HERO");
       const campId = crypto.randomUUID();
-      await saveCamp(ctx, campId, await uniqueSlug(ctx, args.title, campId), args, rate);
+      await saveCamp(ctx, campId, await uniqueSlug(ctx, args.title, campId), { ...args, currency: args.currency ?? "RON" });
       try {
         await setHeroFromUrl(ctx, "camps", campId, args.heroImageUrl);
       } catch (cause) {
