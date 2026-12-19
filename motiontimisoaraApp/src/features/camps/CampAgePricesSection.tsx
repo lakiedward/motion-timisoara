@@ -22,6 +22,8 @@ import { Input } from '@/components/ui/input'
 import { formSelectMenuClassName } from '@/components/ui/field-styles'
 import { SelectMenu } from '@/components/ui/select-menu'
 import { OfferCurrencyFields } from '@/components/OfferCurrencyFields'
+import { OfferLockAlert, OfferLockNote } from '@/components/offer-lock/OfferLockNotes'
+import type { OfferLock } from '@/components/offer-lock/useOfferLock'
 import { spreAdult, spreCamp, type Values } from './camp-form-schema'
 import {
   categorieNoua,
@@ -41,6 +43,8 @@ type Props = {
   proprietar: Proprietar
   campId?: string
   gata: boolean
+  lock: OfferLock
+  savedRate?: number | null
 }
 
 export default function CampAgePricesSection({
@@ -52,6 +56,8 @@ export default function CampAgePricesSection({
   proprietar,
   campId,
   gata,
+  lock,
+  savedRate,
 }: Props) {
   const varsteArr = useFieldArray({ control, name: 'varste' })
   const varsteVii = useWatch({ control, name: 'varste' })
@@ -94,7 +100,11 @@ export default function CampAgePricesSection({
           currency={currency}
           currencyField={register('currency')}
           setValue={setValue}
+          disabled={lock.locked}
+          savedRate={lock.locked ? (savedRate ?? null) : undefined}
         />
+        <OfferLockNote id="moneda-blocata" text={lock.failed ? undefined : lock.currencyNote} />
+        <OfferLockAlert lock={lock} effect="Moneda rămâne blocată." />
       </FormSection>
 
       <FormSection

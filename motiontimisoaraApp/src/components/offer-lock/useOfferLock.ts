@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
-const OFFERS = { course: 'cursul', activity: 'activitatea' }
+const OFFERS = { course: 'cursul', activity: 'activitatea', camp: 'tabăra' }
 
 export type OfferLock = ReturnType<typeof useOfferLock>
 
@@ -32,6 +32,7 @@ export function useOfferLock(
     retry: () => void check.refetch(),
     sportNote: note('Sportul rămâne cel salvat'),
     locationNote: note('Locația rămâne cea salvată'),
+    currencyNote: note('Moneda rămâne cea salvată'),
     priceNote: note('Prețul rămâne cel salvat'),
   }
 }
