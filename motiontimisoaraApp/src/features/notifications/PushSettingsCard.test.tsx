@@ -146,7 +146,7 @@ it('uses browser wording on the website and asks permission inside the click', a
   expect(screen.getByRole('alertdialog')).toHaveTextContent(/ecranul blocat/)
   expect(screen.getByRole('link', { name: 'Confidențialitate' })).toHaveAttribute(
     'href',
-    '/confidentialitate#alerte-browser',
+    '/confidentialitate#centru-notificari',
   )
   fireEvent.click(screen.getByRole('button', { name: 'Activează alertele' }))
   expect(mocks.prompt).toHaveBeenCalledOnce()
@@ -185,7 +185,7 @@ it('leaves the dashboard once notifications are on and confirms where to turn th
   expect(screen.getByRole('alertdialog')).toHaveTextContent(/ecranul blocat/)
   expect(screen.getByRole('link', { name: 'Confidențialitate' })).toHaveAttribute(
     'href',
-    '/confidentialitate#alerte-browser',
+    '/confidentialitate#centru-notificari',
   )
   fireEvent.click(screen.getByRole('button', { name: 'Activează alertele' }))
   await act(async () => undefined)
@@ -278,7 +278,7 @@ it.each(['COACH', 'CLUB', 'ADMIN', 'PARENT'])(
       expect(screen.getByRole('alertdialog')).toHaveTextContent(/ecranul blocat/)
       expect(screen.getByRole('link', { name: 'Confidențialitate' })).toHaveAttribute(
         'href',
-        '/confidentialitate#alerte-browser',
+        '/confidentialitate#centru-notificari',
       )
       fireEvent.click(screen.getByRole('button', { name: 'Activează alertele' }))
     })

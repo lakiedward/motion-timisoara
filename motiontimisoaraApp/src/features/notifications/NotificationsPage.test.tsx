@@ -124,6 +124,7 @@ test('retries history and opens the correct parent page', async () => {
 test.each([
   ['COACH', 'review', '/coach/pareri'],
   ['COACH', 'enrollment', '/coach'],
+  ['COACH', 'coach_change', '/coach'],
   ['CLUB', 'withdrawal', '/club'],
   ['CLUB', 'coach_change', '/club/coaches'],
   ['PARENT', 'low_sessions', '/account/enrollments'],
@@ -134,6 +135,7 @@ test.each([
   renderInbox()
   const history = await screen.findByRole('list', { name: 'Istoric' })
   expect(history.querySelector('a')).toHaveAttribute('href', path)
+  expect(history).not.toHaveTextContent('Notificare Motion')
 })
 
 test('keeps the extra row for the next page and returns to recent items', async () => {

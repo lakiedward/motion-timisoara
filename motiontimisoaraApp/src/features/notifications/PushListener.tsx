@@ -46,7 +46,14 @@ export function PushListener() {
   }, [user, loading])
 
   useEffect(() => {
-    if (!supportsPush() || loading) return
+    if (loading) return
+    if (!supportsPush()) {
+      if (!userId) return
+      const retry = () => void pushNotifications.retryPendingDisable(userId)
+      retry()
+      window.addEventListener('online', retry)
+      return () => window.removeEventListener('online', retry)
+    }
     if ((role === 'PARENT' || supportsWebPush()) && userId) void pushNotifications.restore(userId)
     else {
       pendingTaps.clear()
@@ -115,6 +122,7 @@ export function PushListener() {
     }
     const restore = () => {
       const current = auth.current
+      if (!current.user) pushNotifications.retryRevocations()
       if (
         active &&
         !current.loading &&
@@ -142,6 +150,19 @@ export function PushListener() {
         )
           invalidate()
       }
+      const checkPermission = () => {
+        if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') restore()
+      }
+      let permission: PermissionStatus | undefined
+      void navigator.permissions
+        ?.query({ name: 'notifications' })
+        .then((status) => {
+          if (!active) return
+          permission = status
+          status.addEventListener('change', checkPermission)
+        })
+        .catch(() => undefined)
+      window.addEventListener('focus', checkPermission)
       navigator.serviceWorker.addEventListener('message', onMessage)
       window.addEventListener('online', restore)
       flush()
@@ -149,6 +170,8 @@ export function PushListener() {
         active = false
         unsubscribeAuth()
         unsubscribeState()
+        window.removeEventListener('focus', checkPermission)
+        permission?.removeEventListener('change', checkPermission)
         navigator.serviceWorker.removeEventListener('message', onMessage)
         window.removeEventListener('online', restore)
       }

@@ -6,6 +6,7 @@ const destinations: Partial<Record<Role, Record<string, [string, string]>>> = {
     enrollment: ['Înscriere nouă', '/coach'],
     withdrawal: ['Retragere de la o ofertă', '/coach'],
     review: ['Părere nouă', '/coach/pareri'],
+    coach_change: ['Schimbare în echipa clubului', '/coach'],
   },
   CLUB: {
     enrollment: ['Înscriere nouă', '/club'],

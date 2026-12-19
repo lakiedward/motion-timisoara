@@ -351,7 +351,7 @@ function Activation({ busy, enable }: { busy: boolean; enable: () => void }) {
         }}
       >
         <a
-          href="/confidentialitate#alerte-browser"
+          href="/confidentialitate#centru-notificari"
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex min-h-touch-target items-center text-sm underline"
@@ -367,7 +367,7 @@ function WebNotice() {
   const { user } = useAuth()
   const webEvents = {
     ADMIN: 'cluburile care așteaptă aprobarea',
-    COACH: 'înscrieri, retrageri și păreri',
+    COACH: 'înscrieri, retrageri și păreri, iar dacă deții un club, și schimbări în echipa lui',
     CLUB: 'înscrieri, retrageri și schimbări în echipa de antrenori',
     PARENT: 'program, înscrieri, plăți, prezență, anunțuri și păreri',
   }

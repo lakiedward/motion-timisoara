@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   invalidate: vi.fn(),
   restore: vi.fn(),
+  retryStop: vi.fn(),
   clear: vi.fn(),
   refreshToken: vi.fn(),
   listeners: new Map<string, Set<Handler>>(),
@@ -49,6 +50,8 @@ vi.mock('@/api/notifications', () => ({
   observePushAuth: () => mocks.unsubscribeAuth,
   pushNotifications: {
     restore: mocks.restore,
+    retryPendingDisable: mocks.retryStop,
+    retryRevocations: vi.fn(),
     clearForSignOut: mocks.clear,
     refreshToken: mocks.refreshToken,
     getSnapshot: () => mocks.state,
@@ -169,6 +172,19 @@ it('leaves one listener per event after StrictMode mounts and removes all on unm
   )
 })
 
+it('retries only global stops online for the current unsupported browser account', () => {
+  mocks.supported = false
+  const view = render(<PushListener />)
+  window.dispatchEvent(new Event('online'))
+  mocks.auth = { user: { id: 'club-b', role: 'CLUB' }, loading: false }
+  view.rerender(<PushListener />)
+  window.dispatchEvent(new Event('online'))
+  view.unmount()
+  window.dispatchEvent(new Event('online'))
+  expect(mocks.retryStop.mock.calls).toEqual([['parent-a'], ['parent-a'], ['club-b'], ['club-b']])
+  expect(mocks.restore).not.toHaveBeenCalled()
+})
+
 it('does not attach native listeners or restore push preferences on web', () => {
   mocks.supported = false
   render(<PushListener />)
@@ -228,6 +244,23 @@ function webWorker() {
     })
   }
 }
+
+it('rechecks browser permission on focus only while mounted', async () => {
+  webWorker()
+  vi.stubGlobal('Notification', { permission: 'denied' })
+  try {
+    const view = render(<PushListener />)
+    await ready()
+    mocks.restore.mockClear()
+    window.dispatchEvent(new Event('focus'))
+    expect(mocks.restore).toHaveBeenCalledExactlyOnceWith('parent-a')
+    view.unmount()
+    window.dispatchEvent(new Event('focus'))
+    expect(mocks.restore).toHaveBeenCalledTimes(1)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
 
 it('opens a browser notification tap through the router once the binding is restored', async () => {
   const post = webWorker()
