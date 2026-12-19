@@ -13,7 +13,8 @@ import {
   looksSensitive,
   MOTI_QUESTION_MAX,
 } from '../../../../supabase/functions/_shared/moti/privacy'
-import { matchLocally } from './match'
+import { matchLocally, normalize } from './match'
+import { guidesOnSubject, withoutNotificationSource } from './notification-topic'
 import { coachInviteShare, resolveTopic } from './topics'
 
 export interface MotiContext {
@@ -38,6 +39,11 @@ function fallback(local: ReturnType<typeof matchLocally>, reason: ChoiceReason):
   return { kind: 'choices', guides: [], reason }
 }
 
+function matchOnSubject(question: string, guides: readonly MotiGuide[]) {
+  const q = withoutNotificationSource(normalize(question))
+  return matchLocally(q, guidesOnSubject(q, guides))
+}
+
 type Ask = (question: string, screen: MotiScreen, as?: 'club') => Promise<MotiReply>
 
 export async function answerWith(
@@ -55,8 +61,8 @@ export async function answerWith(
     return invite ?? { kind: 'none', missing: capability }
   }
   const topic = resolveTopic(question, guides)
-  if (topic) return topic
-  const local = matchLocally(question, guides)
+  if (topic && topic !== 'server') return topic
+  const local = topic ? ({ kind: 'none' } as const) : matchOnSubject(question, guides)
   if (local.kind === 'match') return { kind: 'guide', guide: local.guide }
   const reply = context.as
     ? await ask(question, context.screen, context.as)

@@ -705,11 +705,12 @@ function linksReadingToLostAlerts(text: string): boolean {
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\bnu (?:mai |se |le |iti )*(?:opr|anul|pierd|pierz|bloch|inceteaz|intrerup)\w*/g, " ")
     .split(/[.!?;]+/)
     .some((sentence) =>
       /\b(marc(?:h|a)\w*|citi(?:t|ta|te|ti|rea|re|m|nd)|citesti|citesc|citeste)\b/.test(sentence) &&
       /\balert\w*/.test(sentence) &&
-      /\b(opr\w*|anul\w*|dispar\w*|pierd\w*|blocheaz\w*|renunt\w*|netrimis\w*|nu (?:mai|vei|va|vor|se|pleaca|ajung\w*|prim\w*))\b/.test(sentence)
+      /\b(opr\w*|anul\w*|dispar\w*|pierd\w*|pierz\w*|incet\w*|intrerup\w*|suspend\w*|blocheaz\w*|renunt\w*|netrimis\w*|nu (?:mai|vei|va|vor|se|pleaca|ajung\w*|prim\w*|trimit\w*|apar\w*))\b/.test(sentence)
     );
 }
 
@@ -720,10 +721,17 @@ Deno.test("the reading and alert check catches the known wordings and allows pla
     "După marcare nu mai primești alerta pentru ele.",
     "Marcarea ca citită anulează alertele în așteptare.",
     "Dacă asistentul marchează notificări ca citite, alertele încă netrimise pentru ele se pot opri.",
+    "Pierzi alerta dacă o marchezi ca citită.",
+    "Alertele încetează după ce citești notificarea.",
+    "Marcarea ca citită întrerupe alertele.",
+    "Pentru cele marcate ca citite nu trimitem alerte.",
+    "Riști să rămâi fără alertă, pierzând-o prin marcare.",
     "Citirea unei notificări face ca alerta să dispară.",
   ]) assert(linksReadingToLostAlerts(text), text);
   for (const text of [
     "Alertele pot fi oprite oricând.",
+    "Marcarea ca citită nu oprește alertele.",
+    "Citirea nu anulează și nu întrerupe alertele.",
     "Apasă „Marchează toate ca citite”.",
     "Vezi istoricul, chiar dacă alertele din browser sunt oprite.",
     "Marchează notificarea ca citită. Alertele le oprești din setări.",

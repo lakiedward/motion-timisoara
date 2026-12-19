@@ -1,7 +1,11 @@
 import type { MotiGuide } from '../../../../supabase/functions/_shared/moti/catalog'
 import type { MotiAnswer } from './answer'
 import { normalize } from './match'
-import { notificationTopic } from './notification-topic'
+import {
+  routeAssistant,
+  routeNotification,
+  withoutNotificationSource,
+} from './notification-topic'
 
 function notice(text: string): MotiAnswer {
   return { kind: 'notice', text }
@@ -39,8 +43,12 @@ export function coachInviteShare(
   return coach || (invitation && !other) ? { kind: 'guide', guide } : undefined
 }
 
-export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAnswer | undefined {
-  const q = normalize(text)
+export function resolveTopic(
+  text: string,
+  guides: readonly MotiGuide[],
+): MotiAnswer | 'server' | undefined {
+  const asked = normalize(text)
+  const q = withoutNotificationSource(asked)
   const find = (key: string) => guides.find((g) => g.id.endsWith('.' + key))
   function open(key: string): MotiAnswer {
     const guide = find(key)
@@ -69,39 +77,16 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
   ) {
     return notice('Motion nu oferă apeluri video în aplicație.')
   }
-  const assistant = /\b(asistent\w*|mcp)\b/.test(q)
-  const teamAssistant =
-    assistant &&
-    /\b(echip\w*|tab[ae]r\w*|curs\w*|grup\w*|antrenor\w*)\b/.test(q) &&
-    /\b(elimin\w*|sterg\w*|scot|retrag\w*|deconect\w*)\b/.test(q) &&
-    !/\b(ai|mcp|conectat\w*|notificar\w*)\b/.test(q)
-  const unsupportedAssistantTask =
-    assistant &&
-    (/\b(conectez|conectam|conectare\w*|conecta)\b/.test(q) ||
-      (/\b(trimit\w*|expediez|scriu|(dau|fac) o (notificare|alerta))\b/.test(q) &&
-        /\b(notificar\w*|alert(a|e))\b/.test(q) &&
-        !/\b(parint\w*|famili\w*|cursant\w*)\b/.test(q)))
-  if (teamAssistant || unsupportedAssistantTask) return { kind: 'none' }
-  const revokeAccountAccess =
-    /\b(retrag\w*|revoc\w*|opresc)\b/.test(q) && /\bacces(ul)?\b/.test(q) && /\bla cont(ul)?\b/.test(q)
-  if (
-    assistant &&
-    (revokeAccountAccess ||
-      /\b(deconect\w*|(?:elimin\w*|sterg\w*|scot) (?:un |acest )?asistent\w*)\b/.test(q)) &&
-    !/\b(fara|nu|notificar\w*|alert[ae]\w*)\b/.test(q)
-  )
-    return open('assistant-disconnect')
-  if (
-    assistant &&
-    /\b(notificar\w*|acces (oprit|permis)|asistenti conectati)\b/.test(q) &&
-    !/\b(prezent\w*|absent\w*|sms|whatsapp)\b/.test(q) &&
-    (!/\bbrowser\w*\b/.test(q) || /\b(acces\w*|permi\w*|autoriz\w*|dau voie)\b/.test(q))
-  )
-    return open('assistant-inbox-access')
-  const notification = notificationTopic(q)
-  if (notification === 'payment-read') return clarify('cash-confirm', 'notifications')
-  if (notification === 'none') return { kind: 'none' }
-  if (notification && find(notification)) return open(notification)
+  if (q !== asked && /\bprezent\w*\b/.test(q)) return open('attendance-mark')
+  const assistant = routeAssistant(q)
+  if (assistant === 'server') return 'server'
+  if (assistant !== 'local') return find(assistant) ? open(assistant) : 'server'
+  const notification = routeNotification(q)
+  if (notification === 'server') return 'server'
+  if (notification === 'payment-read' && find('notifications'))
+    return clarify('cash-confirm', 'notifications')
+  if (typeof notification === 'object')
+    return find(notification.open) ? open(notification.open) : 'server'
   if (/\b(factur\w*|document\w* fiscal\w*)\b/.test(q)) {
     const family =
       /\b(famil\w*|parint\w*|copi[il]\w*|curs\w*|grup\w*|sedint\w*|lecti\w*|client\w*|participant\w*|tabar\w*)\b/.test(
