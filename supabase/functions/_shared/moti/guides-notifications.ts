@@ -45,4 +45,46 @@ export const NOTIFICATION_GUIDES: readonly MotiGuide[] = [
     path: "",
     label: "Deschide panoul",
   })),
+  ...bothPortals((portal) => ({
+    key: "assistant-disconnect",
+    category: "Profil",
+    screens: ["profile"],
+    webOnly: true,
+    title: "Cum deconectez un asistent?",
+    answer: "Deconectarea îi oprește imediat accesul la cont. Dacă vrei să oprești doar accesul la notificări, apasă „Acces permis” și alege „Oprește accesul la notificări”.",
+    phrases: ["deconectez un asistent", "elimin un asistent conectat", "scot asistentul din cont"],
+    steps: [
+      portal === "coach"
+        ? "Deschide „Profilul meu” și mergi la „Asistenți conectați”."
+        : "Deschide „Profil club” și mergi la „Asistenți conectați”.",
+      "Lângă asistentul dorit, apasă „Deconectează”. Pe ecrane mici apare doar pictograma cu lanțul rupt.",
+      "Verifică numele din fereastra de confirmare și apasă „Deconectează”. Îl poți conecta din nou din aplicația lui.",
+    ],
+    path: "/profile",
+    label: portal === "coach" ? "Profilul meu" : "Deschide Profil club",
+  })),
+  ...bothPortals((portal) => ({
+    key: "assistant-inbox-access",
+    category: "Notificări",
+    screens: ["profile"],
+    webOnly: true,
+    title: "Cum dau sau retrag accesul unui asistent la notificări?",
+    answer: "În profil, la „Asistenți conectați”, apasă starea de lângă asistentul dorit. Accesul e oprit implicit și se acordă separat pentru rolul activ.",
+    phrases: [
+      "dau asistentului acces la notificari",
+      "opresc accesul asistentului la notificari",
+      "retrag permisiunea asistentului",
+      "asistenti conectati",
+    ],
+    steps: [
+      portal === "coach"
+        ? "Deschide „Profilul meu” și mergi la „Asistenți conectați”."
+        : "Deschide „Profil club” și mergi la „Asistenți conectați”.",
+      "Pentru a acorda acces, apasă „Acces oprit”. În „Acces la notificări”, verifică numele și ce date primește asistentul, apoi alege „Permite accesul la notificări”.",
+      "Pentru a retrage accesul, apasă „Acces permis” lângă acel asistent, verifică numele și alege „Oprește accesul la notificări”. Asistentul rămâne conectat.",
+      "Verifică noua stare lângă nume. Dacă apare „Reverifică”, apasă butonul pentru a afla starea actuală.",
+    ],
+    path: "/profile",
+    label: portal === "coach" ? "Profilul meu" : "Deschide Profil club",
+  })),
 ];

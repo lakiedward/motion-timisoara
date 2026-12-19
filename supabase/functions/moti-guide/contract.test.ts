@@ -656,6 +656,32 @@ Deno.test("camp directions name Participanți and keep both search phrases in bo
   }
 });
 
+Deno.test("disconnecting an assistant has its own web guide and confirmation", () => {
+  for (const role of ["COACH", "CLUB"] as const) {
+    const portal = role.toLowerCase();
+    const guide = guidesForRole(role).find((g) => g.id === portal + ".assistant-disconnect");
+    assert(guide);
+    assertEquals(guide.platforms, ["web"]);
+    assertEquals(guide.destination.path, "/" + portal + "/profile");
+    assert(guide.steps[0].includes("Asistenți conectați"));
+    assert(guide.steps[1].includes("Deconectează") && guide.steps[2].includes("Deconectează"));
+  }
+});
+
+Deno.test("assistant notification access uses the active profile and both confirmation labels", () => {
+  for (const role of ["COACH", "CLUB"] as const) {
+    const portal = role.toLowerCase();
+    const access = guidesForRole(role).find((g) => g.id === portal + ".assistant-inbox-access");
+    assert(access);
+    assertEquals(access.platforms, ["web"]);
+    assertEquals(access.destination.path, "/" + portal + "/profile");
+    assert(access.steps[0].includes("Asistenți conectați"));
+    assert(access.steps[0].includes(role === "COACH" ? "Profilul meu" : "Profil club"));
+    assert(access.steps[1].includes("Acces oprit") && access.steps[1].includes("Permite accesul la notificări"));
+    assert(access.steps[2].includes("Acces permis") && access.steps[2].includes("Oprește accesul la notificări"));
+  }
+});
+
 Deno.test("web notifications keep history separate from optional browser alerts", () => {
   for (const role of ["COACH", "CLUB"] as const) {
     const guides = guidesForRole(role);
@@ -670,6 +696,18 @@ Deno.test("web notifications keep history separate from optional browser alerts"
     assert(alerts.answer.includes("Dacă activarea nu e disponibilă"));
     for (const label of ["Configurează alertele", "Activează alertele", "Dezactivează notificările"]) {
       assert(alerts.steps.some((step) => step.includes(label)));
+    }
+  }
+});
+
+Deno.test("no notification guide says that reading or an assistant stops browser alerts", () => {
+  for (const role of ["COACH", "CLUB"] as const) {
+    const guides = guidesForRole(role).filter((g) => g.category === "Notificări");
+    assertEquals(guides.length, 3);
+    for (const guide of guides) {
+      const text = [guide.answer, ...guide.steps].join(" ");
+      assert(!/netrimise|se pot opri|pot fi oprite/.test(text), guide.id);
+      if (guide.id.endsWith(".assistant-inbox-access")) assert(!/alert/i.test(text), guide.id);
     }
   }
 });

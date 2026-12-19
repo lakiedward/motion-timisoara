@@ -171,6 +171,39 @@ describe('acting as club', () => {
 
 describe.each([coach, club])('Web notifications for $role', (context) => {
   test.each([
+    'Cum dau asistentului acces la notificari?',
+    'Cum acord acces unui asistent la notificări în browser?',
+    'Cum permit unui asistent să citească notificările în browser?',
+    'Cum dau voie asistentului să vadă notificările în browser?',
+    'Cum opresc accesul la notificări fără să deconectez asistentul?',
+    'Cum opresc accesul asistentului la notificari?',
+    'Cum retrag accesul unui asistent la notificări?',
+    'Cum retrag accesul asistentului la notificări în browser?',
+    'Cum permit unui asistent să citească notificările?',
+    'Ce înseamnă Acces oprit lângă asistent?',
+  ])('%s opens the active profile with the service off', async (question) => {
+    const ask = vi.fn().mockResolvedValue({ status: 'unavailable' })
+    const answer = await answerWith(question, context, ask)
+    const portal = context.role.toLowerCase()
+    expect(answer).toMatchObject({
+      kind: 'guide',
+      guide: {
+        id: portal + '.assistant-inbox-access',
+        destination: { path: '/' + portal + '/profile' },
+      },
+    })
+    expect(ask).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['Cum deconectez un asistent?', 'assistant-disconnect'],
+    ['Cum retrag accesul unui asistent la cont?', 'assistant-disconnect'],
+    ['Cum revoc accesul asistentului la contul meu?', 'assistant-disconnect'],
+    ['Cum retrag accesul asistentului la notificările din cont?', 'assistant-inbox-access'],
+    ['Cum deconectez complet asistentul din browser?', 'assistant-disconnect'],
+    ['Cum elimin un asistent conectat?', 'assistant-disconnect'],
+    ['Cum opresc alertele în browser?', 'browser-alerts'],
+    ['Cum citesc notificările?', 'notifications'],
     ['Unde văd notificările?', 'notifications'],
     ['Unde găsesc lista de notificări?', 'notifications'],
     ['Ce înseamnă clopoțelul?', 'notifications'],
