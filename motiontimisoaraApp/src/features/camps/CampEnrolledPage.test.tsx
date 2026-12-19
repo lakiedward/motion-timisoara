@@ -450,7 +450,9 @@ test('a fully returned deposit leaves nothing to return, and a double cancellati
   })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Anulează înscrierea' }))
   await waitFor(() =>
-    expect(told).toHaveBeenCalledWith('Înscrierea era deja anulată. Este notată și anularea ta.'),
+    expect(told).toHaveBeenCalledWith(
+      'Înscrierea era deja anulată. Anularea organizatorului este notată.',
+    ),
   )
 })
 

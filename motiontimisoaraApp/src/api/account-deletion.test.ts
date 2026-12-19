@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   ACCOUNT_DELETION_ERROR,
   ACCOUNT_DELETION_PARENT_ONLY,
+  ACCOUNT_DELETION_UNCONFIRMED,
   AccountDeletionError,
   deleteMyAccount,
   signOutDeletedAccount,
@@ -84,8 +85,30 @@ test('un cont de club sau antrenor primește mesajul despre cerere', async () =>
   expect(signOut).not.toHaveBeenCalled()
 })
 
-test('o eroare de rețea nu deconectează și dă mesajul general', async () => {
-  rpc.mockResolvedValue({ data: null, error: { message: 'fetch failed' } } as never)
+test.each([
+  ['fără răspuns', { message: 'TypeError: Failed to fetch', code: '' }],
+  ['cu 502 fără cod', { message: '<html>502 Bad Gateway</html>' }],
+  ['cu sesiunea expirată', { message: 'JWT expired', code: 'PGRST303' }],
+  ['fără sesiune', { message: 'Autentificarea este necesară', code: '42501' }],
+])('ștergerea %s rămâne neconfirmată', async (_, error) => {
+  rpc.mockResolvedValue({ data: null, error } as never)
+  await expect(deleteMyAccount('u1')).rejects.toThrow(ACCOUNT_DELETION_UNCONFIRMED)
+  expect(storage.list).not.toHaveBeenCalled()
+  expect(signOut).not.toHaveBeenCalled()
+})
+
+test('un refuz clar al serverului păstrează mesajul general', async () => {
+  rpc.mockResolvedValue({ data: null, error: { message: 'timeout', code: '57014' } } as never)
   await expect(deleteMyAccount('u1')).rejects.toThrow(ACCOUNT_DELETION_ERROR)
   expect(signOut).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['deleted', { code: 'P0002', hint: 'account_already_deleted', message: 'x' }],
+  ['anonymized', { code: 'account_deleted', message: 'Contul a fost șters.' }],
+])('un cont deja șters (%s) este o reușită și curăță pozele', async (mode, error) => {
+  rpc.mockResolvedValue({ data: null, error } as never)
+  storage.list.mockResolvedValue({ data: [{ id: 'f1', name: 'ana.jpg' }], error: null })
+  await expect(deleteMyAccount('u1')).resolves.toBe(mode)
+  expect(storage.remove).toHaveBeenCalledWith(['u1/ana.jpg'])
 })

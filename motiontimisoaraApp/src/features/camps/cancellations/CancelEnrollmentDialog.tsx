@@ -6,6 +6,7 @@ import {
   CAMP_CANCELLATIONS_QUERY_KEY,
   CAMP_DEPOSITS_QUERY_KEY,
   cancelCampEnrollment,
+  UnconfirmedActionError,
 } from '@/api/payments/camp-cancellations'
 import { CASH_PAYMENTS_QUERY_KEY } from '@/api/payments/cash-payments'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -50,6 +51,9 @@ export function CancelEnrollmentDialog({
     onSuccess: (result) => {
       toast.success(result.changed ? 'Înscrierea este anulată.' : recordedMessage)
       onClose()
+    },
+    onError: (error) => {
+      if (error instanceof UnconfirmedActionError) toast.error(error.message)
     },
     onSettled: () => {
       for (const queryKey of [

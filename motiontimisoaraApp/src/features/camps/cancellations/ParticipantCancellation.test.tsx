@@ -7,6 +7,7 @@ import {
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { EnrollmentRow } from '@/api/account'
@@ -169,14 +170,14 @@ afterEach(() => {
   onlineManager.setOnline(true)
 })
 
-test('without internet the dialog says nothing was sent and reconnecting starts nothing', async () => {
+test('without internet the dialog says the request did not leave and reconnecting starts nothing', async () => {
   rpc.mockResolvedValue({ data: null, error: null } as never)
   const dialog = await openDialog(enrollment({}, { deposit_paid_at: null }))
   const connection = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
   onlineManager.setOnline(false)
   await userEvent.click(confirm(dialog))
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-    'Nu ai internet. Nu am trimis nimic. Conectează-te și încearcă din nou.',
+    'Nu ai internet, deci cererea nu a plecat acum. Conectează-te și încearcă din nou.',
   )
   expect(confirm(dialog)).toBeEnabled()
   connection.mockReturnValue(true)
@@ -187,10 +188,14 @@ test('without internet the dialog says nothing was sent and reconnecting starts 
 
 test('a cancellation pressed offline answers at once and never starts by itself', async () => {
   rpc.mockResolvedValue({ data: null, error: { code: '', message: 'Failed to fetch' } } as never)
+  const told = vi.spyOn(toast, 'error')
   const dialog = await openDialog(enrollment({}, { deposit_paid_at: null }))
   onlineManager.setOnline(false)
   await userEvent.click(confirm(dialog))
-  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Nu am putut anula')
+  const unconfirmed =
+    'Nu am putut verifica dacă înscrierea a fost anulată. Reîncarcă pagina și verifică înainte să încerci din nou.'
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(unconfirmed)
+  expect(told).toHaveBeenCalledExactlyOnceWith(unconfirmed)
   expect(within(dialog).getByRole('button', { name: 'Păstrează înscrierea' })).toBeEnabled()
   const sent = () => rpc.mock.calls.filter(([name]) => name === 'cancel_camp_enrollment').length
   expect(sent()).toBe(1)

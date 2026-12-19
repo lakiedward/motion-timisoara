@@ -94,6 +94,10 @@ function termsFrom(value: Json): string[] {
   return [text(value.cancellation), text(value.refund)].filter((term) => term !== null)
 }
 
+const CHECK_FIRST = 'Reîncarcă pagina și verifică înainte să încerci din nou.'
+
+export class UnconfirmedActionError extends Error {}
+
 function failure(error: { message: string; code?: string }, fallback: string) {
   const readable = error.code === '22023' || error.code === '42501'
   return new Error(readable && error.message ? error.message : fallback, { cause: error })
@@ -161,6 +165,11 @@ export async function cancelCampEnrollment(input: {
     p_reason: input.reason,
     p_withdrawn_by: input.withdrawnBy,
   })
+  if (error && !error.code)
+    throw new UnconfirmedActionError(
+      `Nu am putut verifica dacă înscrierea a fost anulată. ${CHECK_FIRST}`,
+      { cause: error },
+    )
   if (error) throw failure(error, 'Nu am putut anula înscrierea.')
   const result: JsonObject = isObject(data) ? data : {}
   return {
@@ -170,8 +179,9 @@ export async function cancelCampEnrollment(input: {
   }
 }
 
-async function refundAlreadyConfirmed(refundId: string): Promise<boolean> {
-  const rows = await getCampCancellations().catch(() => [])
+async function refundAlreadyConfirmed(refundId: string): Promise<boolean | null> {
+  const rows = await getCampCancellations().catch(() => null)
+  if (!rows) return null
   return rows.some((row) =>
     row.history.some((item) => item.event === 'refund_confirmed' && item.refundId === refundId),
   )
@@ -181,6 +191,12 @@ export async function confirmCampRefund(refundId: string): Promise<boolean> {
   if (isOffline()) throw new Error(OFFLINE_ERROR)
   const { data, error } = await supabase.rpc('confirm_camp_refund', { p_refund_id: refundId })
   if (!error) return data === true
-  if (!isOffline() && (await refundAlreadyConfirmed(refundId))) return false
+  const confirmed = isOffline() ? null : await refundAlreadyConfirmed(refundId)
+  if (confirmed) return false
+  if (confirmed === null && !error.code)
+    throw new UnconfirmedActionError(
+      `Nu am putut verifica dacă restituirea a fost confirmată. ${CHECK_FIRST}`,
+      { cause: error },
+    )
   throw failure(error, 'Nu am putut confirma restituirea.')
 }

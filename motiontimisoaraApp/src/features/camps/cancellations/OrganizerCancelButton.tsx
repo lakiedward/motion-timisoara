@@ -34,7 +34,7 @@ export function OrganizerCancelButton({
           enrollmentId={deposit.enrollmentId}
           title={`Anulezi înscrierea lui ${name}?`}
           reasonRequired
-          recordedMessage="Înscrierea era deja anulată. Este notată și anularea ta."
+          recordedMessage="Înscrierea era deja anulată. Anularea organizatorului este notată."
           onClose={() => setOpen(false)}
         >
           {deposit.collected > 0 ? (
