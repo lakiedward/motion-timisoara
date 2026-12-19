@@ -54,7 +54,7 @@ function fixture(role: "COACH" | "CLUB", denied = false) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
   const logs: { ok: boolean }[] = [];
   const camp = {
-    slug: "camp", allow_cash: true, deposit_mode: "FIXED", deposit_value: 100,
+    slug: "camp", currency: "RON", allow_cash: true, deposit_mode: "FIXED", deposit_value: 100,
     rules: "Regulament existent", rules_file_storage_path: "camp/test.pdf", rules_file_name: "test.pdf",
   };
   const query = {
