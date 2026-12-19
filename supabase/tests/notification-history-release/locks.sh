@@ -3,10 +3,12 @@ set -eu
 
 database="$1"
 sql() { psql -XAtq -v ON_ERROR_STOP=1 -U supabase_admin -d "$database" "$@"; }
-for i in 1 2 3 4 5 6 7 8; do
-  if [ "$i" -le 4 ]; then write=100ms; delete=20s; else write=20s; delete=4s; fi
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  case $i in 1|2|3|4|9|10) victim=write ;; *) victim=delete ;; esac
+  if [ "$i" -le 8 ]; then held="public.enrollments where id=public.test_id(200+$i)"; else held="public.payments where id=public.test_id(300+$i)"; fi
+  if [ $victim = write ]; then write=100ms; delete=20s; else write=20s; delete=4s; fi
   sql -c "begin; set local deadlock_timeout='$write';
-    select 1 from public.enrollments where id=public.test_id(200+$i) for update;
+    select 1 from $held for update;
     select pg_sleep(2); select public.test_write($i); commit" >/dev/null 2>/tmp/write &
   first=$!
   attempt=0
@@ -28,8 +30,9 @@ for i in 1 2 3 4 5 6 7 8; do
     from public.payments payment join public.enrollments enrollment on enrollment.id=payment.enrollment_id
     join public.children child on child.id=enrollment.child_id join public.profiles profile on profile.id=child.parent_id
     where payment.id=public.test_id(300+$i)")"
-  sessions=0
-  if [ $((i % 4)) = 0 ]; then sessions=2; fi
-  test "$state" = "SUCCEEDED:CANCELLED:$sessions:true:0" || { echo "Case $i: $state"; exit 1; }
+  paid=SUCCEEDED; sessions=0
+  if [ "$i" -gt 8 ]; then paid=REFUNDED; fi
+  if [ "$i" -le 8 ] && [ $((i % 4)) = 0 ]; then sessions=2; fi
+  test "$state" = "$paid:CANCELLED:$sessions:true:0" || { echo "Case $i: $state"; exit 1; }
 done
-echo 'Payments, cash confirmations and sessions survive a simultaneous account deletion'
+echo 'Payments, cash confirmations, refunds and sessions survive a simultaneous account deletion'

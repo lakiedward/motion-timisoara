@@ -23,10 +23,20 @@ SELECT public.test_id(300 + i), public.test_id(200 + i), CASE i % 4 WHEN 1 THEN 
         'childId', public.test_id(100 + i), 'sourceUnitAmount', 5000, 'sourceCurrency', 'RON', 'quantity', 1,
         'eurRonRateMicros', NULL, 'amount', 5000, 'currency', 'RON', 'priceVersion', repeat('a', 64)) END
 FROM generate_series(1, 8) i;
+INSERT INTO public.children(id, parent_id, name, birth_date)
+SELECT public.test_id(100 + i), public.test_id(i), 'Copil ' || i, DATE '2016-05-17' FROM generate_series(9, 12) i;
+INSERT INTO public.enrollments(id, kind, entity_id, child_id, status)
+SELECT public.test_id(200 + i), 'ACTIVITY', public.test_id(50), public.test_id(100 + i), 'ACTIVE' FROM generate_series(9, 12) i;
+INSERT INTO public.payments(id, enrollment_id, method, amount, currency, status, paid_at)
+SELECT public.test_id(300 + i), public.test_id(200 + i), 'CASH', 5000, 'RON', 'SUCCEEDED', now() FROM generate_series(9, 12) i;
 SET session_replication_role = origin;
 
 CREATE FUNCTION public.test_write(i INT) RETURNS VOID LANGUAGE plpgsql AS $$
 BEGIN
+    IF i > 8 THEN
+        PERFORM public.begin_payment_refund('PAYMENT', public.test_id(300 + i), 5000, 'Motiv test', public.test_id(20), i % 2 = 0);
+        RETURN;
+    END IF;
     CASE i % 4
     WHEN 0 THEN
         UPDATE public.enrollments SET remaining_sessions = remaining_sessions - 1 WHERE id = public.test_id(200 + i);
