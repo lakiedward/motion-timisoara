@@ -130,6 +130,8 @@ on:
       - 'supabase/tests/*parent-account-deletion*'
       - 'supabase/migrations/00229_account_deletion_attendance.sql'
       - 'supabase/tests/account-deletion-attendance/**'
+      - 'supabase/migrations/00230_account_deletion_writes.sql'
+      - 'supabase/tests/account-deletion-writes/**'
       - 'supabase/migrations/00107_subscriptions.sql'
       - 'supabase/tests/*subscriptions*'
       - 'supabase/migrations/00116_subscription_access_rules.sql'
@@ -380,6 +382,9 @@ jobs:
       - name: Verify attendance during account deletion
         shell: pwsh
         run: ./supabase/tests/account-deletion-attendance/run.ps1
+      - name: Verify enrollment, attendance and consent during account deletion
+        shell: pwsh
+        run: ./supabase/tests/account-deletion-writes/run.ps1
       - name: Verify subscription schema and access
         shell: pwsh
         run: ./supabase/tests/run-subscriptions.ps1
