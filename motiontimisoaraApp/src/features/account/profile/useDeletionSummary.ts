@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { getMyEnrollments } from '@/api/account'
+import { collectedAmount, depositPayment } from '@/features/camps/cancellations/cancellation-status'
+import { bucharestDate } from '@/lib/course-packages/package-days'
 import {
   CAMP_CANCELLATIONS_QUERY_KEY,
   getCampCancellations,
@@ -21,7 +23,14 @@ export function useDeletionSummary(userId: string, enabled: boolean) {
     enabled: enabled && cancelledDeposit,
     retry: false,
   })
+  const paidActiveDeposit = (enrollments.data ?? []).some((row) => {
+    if (!['ACTIVE', 'PENDING'].includes(row.status)) return false
+    const payment = depositPayment(row)
+    const ended = row.offer?.schedule?.type === 'period' && row.offer.schedule.end < bucharestDate()
+    return !ended && !!payment && collectedAmount(payment) > 0
+  })
   return {
+    paidActiveDeposit,
     loading: enrollments.isLoading || cancellations.isLoading,
     checkFailed: enrollments.isError || cancellations.isError,
     retry: () => {

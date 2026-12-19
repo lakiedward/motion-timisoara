@@ -774,6 +774,9 @@
         "list_camp_cancellations"
       ]
     },
+    "payments/camp-cancellations.ts#getCampDeposits": {
+      "excluded": "Site-only check for showing the cancel button; cancel_camp_enrollment validates the deposit and returns the owed amount."
+    },
     "payments/camp-cancellations.ts#cancelCampEnrollment": {
       "tools": [
         "cancel_camp_enrollment"

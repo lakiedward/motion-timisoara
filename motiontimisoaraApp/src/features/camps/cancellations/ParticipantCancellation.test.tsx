@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -215,6 +215,19 @@ test.each([
       '/contact',
     )
   }
+})
+
+test('an open page picks up a confirmed refund when the parent returns to it', async () => {
+  rpc
+    .mockResolvedValueOnce({ data: [row({ owed_amount: 30000 })], error: null } as never)
+    .mockResolvedValue({ data: [row({ returned_amount: 30000 })], error: null } as never)
+  show(enrollment({ status: 'CANCELLED' }))
+  expect(await screen.findByText(/De restituit/)).toBeInTheDocument()
+  focusManager.setFocused(false)
+  focusManager.setFocused(true)
+  expect(await screen.findByText(/^Restituit: 300,00 lei/)).toBeInTheDocument()
+  expect(screen.queryByText(/De restituit/)).not.toBeInTheDocument()
+  focusManager.setFocused(undefined)
 })
 
 test('a failed refund read keeps the paid amount and can be retried', async () => {

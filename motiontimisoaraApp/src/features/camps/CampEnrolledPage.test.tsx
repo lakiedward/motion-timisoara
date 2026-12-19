@@ -8,11 +8,11 @@ import {
   cancelCampEnrollment,
   confirmCampRefund,
   getCampCancellations,
+  getCampDeposits,
   type CampCancellation,
 } from '@/api/payments/camp-cancellations'
 import { getTabaraDeEditat } from '@/api/camps-admin'
 import { getCampParticipants, recordCampParticipation } from '@/api/live-location/discovery'
-import { getCashPayments, type CashPayment } from '@/api/payments/cash-payments'
 import CampEnrolledPage from './CampEnrolledPage'
 
 const auth = vi.hoisted(() => ({ role: 'CLUB' as string }))
@@ -35,11 +35,6 @@ vi.mock('@/api/live-location/discovery', () => ({
   recordCampParticipation: vi.fn(),
 }))
 
-vi.mock('@/api/payments/cash-payments', () => ({
-  CASH_PAYMENTS_QUERY_KEY: ['cash-payments'],
-  getCashPayments: vi.fn(),
-}))
-
 vi.mock('@/api/payments/camp-cancellations', async () => ({
   ...(await vi.importActual<typeof import('@/api/payments/camp-cancellations')>(
     '@/api/payments/camp-cancellations',
@@ -47,6 +42,7 @@ vi.mock('@/api/payments/camp-cancellations', async () => ({
   cancelCampEnrollment: vi.fn(),
   confirmCampRefund: vi.fn(),
   getCampCancellations: vi.fn(),
+  getCampDeposits: vi.fn(),
 }))
 
 const enrolled = vi.mocked(getInscrisiiTaberei)
@@ -103,7 +99,7 @@ function cardFor(name: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   auth.role = 'CLUB'
-  vi.mocked(getCashPayments).mockResolvedValue([])
+  vi.mocked(getCampDeposits).mockResolvedValue([])
   vi.mocked(getCampCancellations).mockResolvedValue([])
   camp.mockResolvedValue({
     title: 'Tabără audit 152',
@@ -370,23 +366,17 @@ test('dacă tabăra nu se poate citi, Reîncearcă repetă citirea', async () =>
   expect(await screen.findByText('Tabăra nu a fost găsită.')).toBeInTheDocument()
 })
 
-function withDeposit(clubId: string | null) {
+function withDeposit(clubId: string | null, patch: object = {}) {
   camp.mockResolvedValue({
     title: 'Tabără audit 152',
-    period_start: '2026-10-01',
-    period_end: '2026-10-08',
+    period_start: '2099-10-01',
+    period_end: '2099-10-08',
     club_id: clubId,
+    coach_id: clubId ? null : 'club-1',
+    ...patch,
   } as Awaited<ReturnType<typeof getTabaraDeEditat>>)
-  vi.mocked(getCashPayments).mockResolvedValue([
-    {
-      payment_id: 'p1',
-      enrollment_id: 'e-spec',
-      entity_id: 'camp-1',
-      kind: 'CAMP',
-      currency: 'RON',
-      deposit_amount: 30000,
-      collected_amount: 30000,
-    } as CashPayment,
+  vi.mocked(getCampDeposits).mockResolvedValue([
+    { enrollmentId: 'e-spec', currency: 'RON', collected: 30000 },
   ])
 }
 
@@ -447,6 +437,59 @@ test('a coach allocated to a club camp cannot cancel or see refunds', async () =
   expect(getCampCancellations).not.toHaveBeenCalled()
 })
 
+test.each([
+  ['a coach invited to another coach’s camp', '/coach/camps', { coach_id: 'other-coach' }],
+  ['an ended camp', '/club/camps', { club_id: 'club-1', period_end: '2020-01-01' }],
+] as const)('cancelling is not offered for %s', async (_case, baza, patch) => {
+  withDeposit(null, patch)
+  renderPage(baza)
+  await screen.findByText('Copil Spec 520')
+  await screen.findByText(/Tabără audit 152/)
+  expect(screen.queryByRole('button', { name: /Anulează înscrierea/ })).not.toBeInTheDocument()
+  expect(getCampDeposits).not.toHaveBeenCalled()
+})
+
+test('a failed deposit read is explained and the buttons return after a retry', async () => {
+  withDeposit('club-1')
+  vi.mocked(getCampDeposits).mockRejectedValueOnce(new Error('offline'))
+  renderPage()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Nu am putut verifica avansurile')
+  expect(screen.queryByRole('button', { name: /Anulează înscrierea/ })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Reîncearcă avansurile' }))
+  expect(
+    await screen.findByRole('button', { name: 'Anulează înscrierea pentru Copil Spec 520' }),
+  ).toBeInTheDocument()
+  expect(screen.queryByText(/Nu am putut verifica avansurile/)).not.toBeInTheDocument()
+})
+
+test('the open dialog follows a payment confirmed meanwhile', async () => {
+  withDeposit('club-1')
+  vi.mocked(getCampDeposits)
+    .mockResolvedValueOnce([{ enrollmentId: 'e-spec', currency: 'RON', collected: 30000 }])
+    .mockResolvedValue([{ enrollmentId: 'e-spec', currency: 'RON', collected: 120000 }])
+  renderPage()
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Anulează înscrierea pentru Copil Spec 520' }),
+  )
+  expect(await screen.findByText('1.200,00 lei')).toBeInTheDocument()
+})
+
+test('a long refund list starts with three rows and opens fully', async () => {
+  vi.mocked(getCampCancellations).mockResolvedValue(
+    Array.from({ length: 12 }, (_, index) => ({
+      ...owed,
+      enrollmentId: `e-${index}`,
+      participantName: `Copil ${index}`,
+    })),
+  )
+  renderPage()
+  expect(await screen.findByText('De restituit · 12')).toBeInTheDocument()
+  expect(screen.getAllByRole('button', { name: /^Am restituit banii/ })).toHaveLength(3)
+  fireEvent.click(screen.getByRole('button', { name: 'Vezi tot (12)' }))
+  expect(screen.getAllByRole('button', { name: /^Am restituit banii/ })).toHaveLength(12)
+  expect(screen.queryByRole('button', { name: /Vezi tot/ })).not.toBeInTheDocument()
+})
+
 test('a decided retention is shown to the organizer with its reason', async () => {
   vi.mocked(getCampCancellations).mockResolvedValue([
     { ...owed, owed: 0, owedRefundId: null, retained: 30000, retainedReason: 'Transport plătit' },
@@ -494,11 +537,12 @@ test('money is confirmed as returned only after a second confirmation', async ()
   ])
   vi.mocked(confirmCampRefund).mockResolvedValue(true)
   renderPage()
-  expect(await screen.findByText('De restituit: 300,00 lei din 300,00 lei.')).toBeInTheDocument()
+  expect(await screen.findByText('300,00 lei')).toBeInTheDocument()
   expect(screen.queryByText('Alt Copil')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Am restituit banii' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Am restituit banii, pentru Mara Spec' }))
   const dialog = await screen.findByRole('alertdialog')
   expect(dialog).toHaveTextContent('Confirm că am restituit 300,00 lei.')
+  expect(dialog).toHaveTextContent('Motivul anulării: Grup prea mic')
   expect(confirmCampRefund).not.toHaveBeenCalled()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm restituirea' }))
   await waitFor(() => expect(confirmCampRefund).toHaveBeenCalledWith('r1'))

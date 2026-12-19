@@ -122,6 +122,8 @@ export function ParticipantRefund({ e }: { e: EnrollmentRow }) {
     queryKey: CAMP_CANCELLATIONS_QUERY_KEY,
     queryFn: getCampCancellations,
     enabled: collected > 0,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   })
   if (!payment) return null
   if (collected === 0)

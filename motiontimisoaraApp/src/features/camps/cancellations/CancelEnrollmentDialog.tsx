@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 
 import {
   CAMP_CANCELLATIONS_QUERY_KEY,
+  CAMP_DEPOSITS_QUERY_KEY,
   cancelCampEnrollment,
 } from '@/api/payments/camp-cancellations'
 import { CASH_PAYMENTS_QUERY_KEY } from '@/api/payments/cash-payments'
@@ -52,6 +53,7 @@ export function CancelEnrollmentDialog({
     onSettled: () => {
       for (const queryKey of [
         CAMP_CANCELLATIONS_QUERY_KEY,
+        CAMP_DEPOSITS_QUERY_KEY,
         CASH_PAYMENTS_QUERY_KEY,
         ['enrollments'],
         ['inscrisii-taberei'],

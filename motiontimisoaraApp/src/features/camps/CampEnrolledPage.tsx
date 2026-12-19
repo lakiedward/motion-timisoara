@@ -7,7 +7,9 @@ import { getInscrisiiTaberei } from '@/api/camp-enrolled'
 import { campRulesFileAfisabil } from '@/api/camp-rules-file'
 import { getTabaraDeEditat } from '@/api/camps-admin'
 import { formatZi } from '@/api/camps'
-import { CASH_PAYMENTS_QUERY_KEY, getCashPayments } from '@/api/payments/cash-payments'
+import { CAMP_DEPOSITS_QUERY_KEY, getCampDeposits } from '@/api/payments/camp-cancellations'
+import { useAuth } from '@/lib/auth-context'
+import { bucharestDate } from '@/lib/course-packages/package-days'
 import { plural } from '@/lib/plural'
 import { Button } from '@/components/ui/button'
 import { StatusView } from '@/components/ui/status-view'
@@ -35,6 +37,7 @@ import {
 export default function CampEnrolledPage({ baza }: { baza: CampPortalBaza }) {
   const { id } = useParams()
   const campId = id as string
+  const { user } = useAuth()
   const [filters, setFilters] = useState<ParticipantFilters>(NO_PARTICIPANT_FILTERS)
 
   const {
@@ -58,17 +61,22 @@ export default function CampEnrolledPage({ baza }: { baza: CampPortalBaza }) {
   })
 
   const organizer =
-    !!tabara && (baza === '/club/camps' || (baza === '/coach/camps' && !tabara.club_id))
-  const cash = useQuery({
-    queryKey: CASH_PAYMENTS_QUERY_KEY,
-    queryFn: getCashPayments,
-    enabled: organizer && inscrisi.length > 0,
+    !!tabara &&
+    (baza === '/club/camps' ||
+      (baza === '/coach/camps' && !tabara.club_id && tabara.coach_id === user?.id))
+  const canCancel = organizer && inscrisi.length > 0 && tabara.period_end >= bucharestDate()
+  const depositList = useQuery({
+    queryKey: [...CAMP_DEPOSITS_QUERY_KEY, campId],
+    queryFn: () => getCampDeposits(campId),
+    enabled: canCancel,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   })
   const deposits = new Map(
-    (cash.data ?? [])
-      .filter((row) => row.kind === 'CAMP' && row.entity_id === campId && row.deposit_amount)
-      .map((row) => [row.enrollment_id, row]),
+    canCancel ? depositList.data?.map((row) => [row.enrollmentId, row]) : undefined,
   )
+  const depositsFailed =
+    canCancel && !depositList.data && (depositList.isError || depositList.isPaused)
   const sosire = useCampStaffParticipation(campId)
   const participanti = sosire.participants.data
   const poateConfirma = (participanti?.participants.length ?? 0) > 0
@@ -211,6 +219,22 @@ export default function CampEnrolledPage({ baza }: { baza: CampPortalBaza }) {
                 {sosire.mutation.error.message}
               </p>
             )}
+            {depositsFailed && (
+              <div role="alert" className="mb-4 space-y-2">
+                <p className="text-destructive text-sm">
+                  Nu am putut verifica avansurile, deci nu poți anula înscrieri acum.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-touch-target"
+                  disabled={depositList.isFetching}
+                  onClick={() => void depositList.refetch()}
+                >
+                  Reîncearcă avansurile
+                </Button>
+              </div>
+            )}
             <ParticipantFilterBar
               filters={filters}
               alertCounts={alertCounts(inscrisi)}
@@ -246,7 +270,8 @@ export default function CampEnrolledPage({ baza }: { baza: CampPortalBaza }) {
                     {deposits.has(c.enrollmentId) && (
                       <OrganizerCancelButton
                         name={c.nume}
-                        payment={deposits.get(c.enrollmentId)!}
+                        deposit={deposits.get(c.enrollmentId)!}
+                        onOpen={() => void depositList.refetch()}
                       />
                     )}
                   </>

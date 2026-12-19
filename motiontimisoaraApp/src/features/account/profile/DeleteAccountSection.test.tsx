@@ -127,6 +127,35 @@ test.each([
   },
 )
 
+test.each([
+  ['avans plătit, în așteptare', 'PENDING', '2026-12-01T10:00:00Z', '2099-07-08', true],
+  ['avans neplătit', 'PENDING', null, '2099-07-08', false],
+  ['tabără încheiată', 'PENDING', '2020-01-01T10:00:00Z', '2020-07-08', false],
+])('o înscriere încă valabilă la tabără: %s', async (_case, status, paidAt, end, warns) => {
+  api.getMyEnrollments.mockResolvedValue([
+    {
+      id: 'e1',
+      kind: 'CAMP',
+      status,
+      offer: { schedule: { type: 'period', start: end, end } },
+      payments: [
+        { amount: 120000, status: 'PENDING', deposit_amount: 30000, deposit_paid_at: paidAt },
+      ],
+    },
+  ])
+  renderSection()
+  await userEvent.click(screen.getByRole('button', { name: 'Șterge contul' }))
+  await userEvent.click(await screen.findByRole('checkbox'))
+  await waitFor(() =>
+    expect(screen.getAllByRole('button', { name: 'Șterge contul' }).at(-1)).toBeEnabled(),
+  )
+  if (warns)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Ai plătit pentru o înscriere la tabără. Odată cu contul se anulează și înscrierea, iar banii nu se restituie automat. După ștergerea contului nu mai avem numele',
+    )
+  else expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
 test('o verificare eșuată a banilor se vede și se poate relua, iar ștergerea rămâne posibilă', async () => {
   api.getMyEnrollments.mockResolvedValue([
     { id: 'e1', status: 'CANCELLED', payments: [{ deposit_amount: 30000 }] },

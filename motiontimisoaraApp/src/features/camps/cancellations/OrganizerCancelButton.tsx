@@ -1,13 +1,20 @@
 import { useState } from 'react'
 
-import type { CashPayment } from '@/api/payments/cash-payments'
+import type { CampDeposit } from '@/api/payments/camp-cancellations'
 import { Button } from '@/components/ui/button'
 import { formatMoney } from '@/lib/money'
 import { CancelEnrollmentDialog } from './CancelEnrollmentDialog'
 
-export function OrganizerCancelButton({ name, payment }: { name: string; payment: CashPayment }) {
+export function OrganizerCancelButton({
+  name,
+  deposit,
+  onOpen,
+}: {
+  name: string
+  deposit: CampDeposit
+  onOpen: () => void
+}) {
   const [open, setOpen] = useState(false)
-  const collected = payment.collected_amount ?? 0
   return (
     <>
       <Button
@@ -15,21 +22,24 @@ export function OrganizerCancelButton({ name, payment }: { name: string; payment
         variant="ghost"
         className="text-destructive min-h-touch-target"
         aria-label={`Anulează înscrierea pentru ${name}`}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          onOpen()
+          setOpen(true)
+        }}
       >
         Anulează înscrierea
       </Button>
       {open ? (
         <CancelEnrollmentDialog
-          enrollmentId={payment.enrollment_id}
+          enrollmentId={deposit.enrollmentId}
           title={`Anulezi înscrierea lui ${name}?`}
           reasonRequired
           onClose={() => setOpen(false)}
         >
-          {collected > 0 ? (
+          {deposit.collected > 0 ? (
             <p>
               Trebuie să îi restitui tot ce a plătit:{' '}
-              <strong>{formatMoney(collected, payment.currency)}</strong>.
+              <strong>{formatMoney(deposit.collected, deposit.currency)}</strong>.
             </p>
           ) : (
             <p>Nu a plătit nimic, deci nu ai ce să restitui.</p>

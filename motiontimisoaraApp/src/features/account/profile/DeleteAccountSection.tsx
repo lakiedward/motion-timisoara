@@ -84,11 +84,13 @@ export function DeleteAccountSection({ userId }: { userId: string }) {
             , iar ședințele plătite nu se rambursează automat. Vorbește cu clubul înainte.
           </p>
         ) : null}
-        {summary.moneyToRecover ? (
+        {summary.moneyToRecover || summary.paidActiveDeposit ? (
           <p role="alert" className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
-            Ai de recuperat bani pentru o înscriere la tabără. După ștergerea contului nu mai avem
-            numele, emailul și telefonul din cont ca să te contactăm. Stabilește restituirea cu
-            organizatorul înainte să ștergi contul.
+            {summary.paidActiveDeposit
+              ? 'Ai plătit pentru o înscriere la tabără. Odată cu contul se anulează și înscrierea, iar banii nu se restituie automat. '
+              : 'Ai de recuperat bani pentru o înscriere la tabără. '}
+            După ștergerea contului nu mai avem numele, emailul și telefonul din cont ca să te
+            contactăm. Stabilește restituirea cu organizatorul înainte să ștergi contul.
           </p>
         ) : null}
         {summary.checkFailed ? (

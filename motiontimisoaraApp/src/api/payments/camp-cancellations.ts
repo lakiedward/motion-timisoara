@@ -2,6 +2,7 @@ import type { Json } from '@/lib/database.types'
 import { supabase } from '@/lib/supabase'
 
 export const CAMP_CANCELLATIONS_QUERY_KEY = ['camp-cancellations'] as const
+export const CAMP_DEPOSITS_QUERY_KEY = ['camp-deposits'] as const
 
 export type WithdrawnBy = 'PARTICIPANT' | 'ORGANIZER'
 export type CancellationRole = WithdrawnBy | 'ADMIN' | 'STRIPE'
@@ -49,7 +50,13 @@ export type CancellationResult = { changed: boolean; owed: number; undecided: nu
 
 type JsonObject = { [key: string]: Json | undefined }
 
-const EVENTS = new Set(['cancelled', 'organizer_cancelled', 'refund', 'refund_confirmed', 'retained'])
+const EVENTS = new Set([
+  'cancelled',
+  'organizer_cancelled',
+  'refund',
+  'refund_confirmed',
+  'retained',
+])
 const ROLES = new Set(['PARTICIPANT', 'ORGANIZER', 'ADMIN', 'STRIPE'])
 
 const isObject = (value: Json | undefined): value is JsonObject =>
@@ -117,6 +124,18 @@ export async function getCampCancellations(): Promise<CampCancellation[]> {
     retainedReason: row.retained_reason || null,
     terms: termsFrom(row.deposit_terms),
     history: eventsFrom(row.history),
+  }))
+}
+
+export type CampDeposit = { enrollmentId: string; currency: string; collected: number }
+
+export async function getCampDeposits(campId: string): Promise<CampDeposit[]> {
+  const { data, error } = await supabase.rpc('get_camp_deposits', { p_camp_id: campId })
+  if (error) throw new Error('Nu am putut încărca avansurile taberei.', { cause: error })
+  return (data ?? []).map((row) => ({
+    enrollmentId: row.enrollment_id,
+    currency: row.currency,
+    collected: row.collected_amount,
   }))
 }
 
