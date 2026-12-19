@@ -91,3 +91,55 @@ Deno.test("a short correction fills one field", async () => {
   eq(await read("zi-i Șoimii", draft), { ...draft, name: "Șoimii" });
   eq(await read("de luni pe joi", draft), { ...draft, weekday: 4 });
 });
+
+Deno.test("a title is whole or stays empty", async () => {
+  for (
+    const [message, name] of [
+      [
+        "Curs „Înot pentru începători”, lunea, la Bazin Olimpic",
+        "Înot pentru începători",
+      ],
+      ["Curs numit Înot pentru începători, luni", "Înot pentru începători"],
+      [
+        "Activitate cu numele Alergare pentru adulți, joi",
+        "Alergare pentru adulți",
+      ],
+      ["Curs Cros în pădure, joi, la Sala Nova", "Cros în pădure"],
+      ["Cursul Patinaj de seară, joi", "Patinaj de seară"],
+      ["Cursul se numește Dans și joacă și e la Sala Nova", "Dans și joacă"],
+      ["Curs Acrobații Sala Nova joi 18:00", "Acrobații"],
+      ["Curs numit Baschet 3 la 3, joi", undefined],
+      ["Curs numit Mișcare fără griji, joi", undefined],
+      ["Curs Delfinii nivel 2, joi", undefined],
+      ["Nume: de ales. Curs joi", undefined],
+      ["Cursul meu Delfinii joi", undefined],
+    ]
+  ) eq((await read(String(message)))?.name, name, message);
+});
+
+Deno.test("labelled details after a description stay separate", async () => {
+  eq(
+    await read(
+      "Curs „Înot pentru începători”. Descriere: Lecții în apă mică. Locul: Bazin Olimpic. Ziua: luni",
+    ),
+    {
+      kind: "course",
+      name: "Înot pentru începători",
+      description: "Lecții în apă mică",
+      location: "Bazin Olimpic",
+      weekday: 1,
+    },
+  );
+});
+
+Deno.test("an unclear place stays empty", async () => {
+  for (
+    const message of [
+      "Curs joi la Sala Nova 18",
+      "Curs joi, locația o aleg eu",
+      "Locația: de stabilit. Curs joi",
+      "Curs de înot la bazin, joi",
+      "Curs la Școala Nr 5 Giroc, joi",
+    ]
+  ) eq((await read(message))?.location, undefined, message);
+});

@@ -1,13 +1,11 @@
 import { createOfflineLunaPlan } from "./luna-offline.ts";
 import { outgoing } from "./outgoing.ts";
+import { readFields } from "./request/fields.ts";
 import {
-  cleanName,
-  cleanPlace,
+  isCommon,
   isTitle,
-  localParts,
   modelName,
   modelPlace,
-  placeAfter,
   uncertain,
 } from "./request/parts.ts";
 import { described, fold, negatedAt } from "./request/text.ts";
@@ -79,30 +77,34 @@ const keepGoing = /\bnu\s+(?:mai\s+)?(?:anul|renun)|\bnu[- ](?:mi |o |l )?anul/;
 
 export function createStrictLunaPlan(send: Send | null, known?: Kind) {
   return createOfflineLunaPlan(async ({ message, tool, fields }) => {
-    const { text, restore } = outgoing(message, false, true);
+    const { text, marks, restore } = outgoing(message, false, true);
     const plain = fold(message);
     const given = (Object.keys(tools) as Kind[]).find((k) =>
       tools[k] === tool
     ) ?? known;
     const about = described(message);
-    const local = localParts(text, (part) => String(restore(part)));
-    const inText = about
-      ? outgoing(message.slice(about.start, about.end), false, true)
-      : undefined;
-    const left = local.left.filter((mark) =>
-      !(inText && about && message.slice(about.start, about.end) ===
-          restore(mark))
+    const found = readFields(message);
+    const read = [found.name, found.location, about].filter((s) => !!s);
+    const left = marks.filter((mark, i) =>
+      text.includes(`[T${i + 1}]`) &&
+      !read.some((s) =>
+        mark.start < s.end && mark.start + mark.text.length > s.start
+      ) && !isCommon(mark.text)
     );
-    let { name, location } = local;
-    const after = name && !location && !local.exact
-      ? placeAfter(String(restore(name)))
-      : undefined;
-    let kind = given, day = onlyDay(message, !tool);
-    const unsure = uncertain.test(fold(text));
+    const taken = (span?: { start: number; end: number }) =>
+      span && message.slice(span.start, span.end);
+    let name = taken(found.name), location = taken(found.location);
+    const untitled = found.name
+      ? message.slice(0, found.name.start) +
+        "x".repeat(found.name.end - found.name.start) +
+        message.slice(found.name.end)
+      : message;
+    let kind = given, day = onlyDay(untitled, !tool);
+    const unsure = uncertain.test(plain);
     const filled = [
       ...fields,
       ...(name ? ["name"] : []),
-      ...(location || after ? ["location"] : []),
+      ...(location ? ["location"] : []),
       ...(day ? ["day"] : []),
     ];
     if (giveUp.test(plain) && !keepGoing.test(plain) && !left.length) {
@@ -126,12 +128,14 @@ export function createStrictLunaPlan(send: Send | null, known?: Kind) {
       }
       if (answer.status !== "offer" && answer.status !== "unclear") return;
       if (!kind && isKind(answer.kind)) kind = answer.kind;
+      const original = (value?: string) =>
+        value === undefined ? undefined : String(restore(value));
       if (typeof answer.name === "string") {
-        const found = modelName(text, answer.name);
-        if (found && isTitle(String(restore(found)))) name ??= found;
+        const title = original(modelName(text, answer.name));
+        if (title && isTitle(title)) name ??= title;
       }
-      if (typeof answer.location === "string" && !after) {
-        location ??= modelPlace(text, answer.location);
+      if (typeof answer.location === "string") {
+        location ??= original(modelPlace(text, answer.location));
       }
       if (
         !day && typeof answer.day === "string" && unsure &&
@@ -150,23 +154,12 @@ export function createStrictLunaPlan(send: Send | null, known?: Kind) {
       changes[key] = value;
       evidence[key] = quote;
     };
-    if (!either) {
-      for (const [key, value] of Object.entries({ name, location })) {
-        if (!value) continue;
-        const full = restore(value);
-        const original = typeof full === "string"
-          ? key === "name"
-            ? local.exact ? full.trim() : cleanName(full, local.bare)
-            : cleanPlace(full)
-          : "";
-        if (original && original.length <= 120) {
-          put(key, original, original);
-        }
-      }
-      if (after) put("location", after, after);
-      const quote = day && dayQuote(message, day, !tool);
-      if (day && quote) put("day", day, quote);
+    for (const [key, value] of Object.entries({ name, location })) {
+      if (value && value.length <= 120) put(key, value, value);
     }
+    const quote = day && chosenDay(message, day, !tool) &&
+      dayQuote(untitled, day, !tool);
+    if (!either && day && quote) put("day", day, quote);
     if (about) put("description", about.value, about.value);
     return Object.keys(changes).length
       ? { kind: "patch", tool: tools[kind], changes, evidence }

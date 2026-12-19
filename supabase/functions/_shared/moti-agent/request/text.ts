@@ -45,17 +45,21 @@ function quoted(message: string, start: number, nested = false) {
   return trimmed(message, start + 1, end);
 }
 
+const nextLabel =
+  /[.,;!?\n]\s*(?:loc|locul|locatia|locatie|zi|ziua|zile|zilele|nume|numele|titlu|titlul|denumire|denumirea|pret|pretul|ora|orele|program|programul|locuri|sport|sportul|varsta|avans|avansul|tip|tipul|data|perioada|durata)\s*:\s*\S/;
 export function described(message: string): Local | undefined {
   const found = heading.exec(fold(message));
   if (!found) return;
   const start = found.index + found[0].length;
   const inner = quoted(message, start, true);
+  const next = fold(message).slice(start).search(nextLabel);
+  const end = next < 0 ? message.length : start + next;
   const rest = inner ? fold(message.slice(inner.end + 1)) : "";
   return inner &&
       !/^\s+(?!(?:si|iar|dar|la|cu|pune|fa|de la|pret\w*|avans\w*|locuri)\b)[a-z]/
         .test(rest)
     ? inner
-    : trimmed(message, start, message.length);
+    : trimmed(message, start, end);
 }
 
 export function titled(message: string): Local | undefined {
