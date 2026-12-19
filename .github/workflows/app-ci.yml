@@ -22,6 +22,7 @@ on:
       - 'supabase/functions/admin-set-user-enabled/**'
       - 'supabase/functions/moti-guide/**'
       - 'supabase/functions/_shared/moti/**'
+      - 'supabase/functions/_shared/camp-deposit-launch.ts'
       - 'supabase/functions/mcp/**'
       - 'supabase/migrations/00161_moti_guide_budget.sql'
       - 'supabase/migrations/00162_moti_unconfirmed_calls.sql'

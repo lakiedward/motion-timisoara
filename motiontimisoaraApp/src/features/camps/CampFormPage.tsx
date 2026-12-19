@@ -1,4 +1,5 @@
-import { compactTerms, readTerms } from './terms/deposit-terms'
+import { readTerms } from './terms/deposit-terms'
+import { useDepositTermsEdit } from './terms/useDepositTermsEdit'
 import {
   schema,
   GOL,
@@ -21,6 +22,7 @@ import { toast } from 'sonner'
 
 import {
   CampDeletedError,
+  CampDepositTermsConflictError,
   getCategoriile,
   getPretulAdult,
   getPreturilePeVarsta,
@@ -92,6 +94,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
     queryFn: () => getTabaraDeEditat(id as string),
     enabled: eEditare,
   })
+  const depositTerms = useDepositTermsEdit(tabara)
   const { data: categorii, isSuccess: categoriiGata } = useQuery({
     queryKey: ['categoriile-taberei', id],
     queryFn: () => getCategoriile(id as string),
@@ -277,9 +280,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
           capacity: num(v.capacity),
           allow_cash: depositFields(v).deposit_mode !== 'OFF' || v.allow_cash,
           ...depositFields(v),
-          ...(v.depositMode && v.depositMode !== 'OFF' && v.depositTerms
-            ? { deposit_terms: compactTerms(v.depositTerms) }
-            : {}),
+          ...depositTerms.metadata(v),
           camp_requirements: campRequirementsForSave(v.necesar),
         },
         proprietar,
@@ -330,6 +331,10 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
         setNewCampId(crypto.randomUUID())
         toast.error('Salvarea anterioară a fost anulată. Apasă din nou pe „Salvează”.')
         return
+      }
+      if (e instanceof CampDepositTermsConflictError) {
+        await depositTerms.readConflict(id ?? newCampId)
+        setStep(1)
       }
       const mesaj = e instanceof Error ? e.message : ''
       toast.error(mesaj || 'Nu am putut salva tabăra.')
@@ -499,6 +504,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
             proprietar={proprietar}
             campId={id}
             gata={gata}
+            termsConflict={depositTerms.conflict}
           />
         )}
         {step === 2 && (

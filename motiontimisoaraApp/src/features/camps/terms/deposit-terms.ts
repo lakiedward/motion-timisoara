@@ -14,11 +14,31 @@ export const termsSchema = z.object(
     keys.map((k) => [k, z.string().trim().max(2000, 'Maximum 2.000 de caractere.').optional()]),
   ) as Record<keyof typeof questions, z.ZodOptional<z.ZodString>>,
 )
+export const moneyKeys = ['cancellation', 'refund'] as const
+export const MONEY_ANSWER_LIMIT = 600
+export const isMoneyKey = (k: string) => (moneyKeys as readonly string[]).includes(k)
+export function longAnswers(terms?: DepositTerms) {
+  return moneyKeys.flatMap((k) => {
+    const length = terms?.[k]?.trim().length ?? 0
+    return length > MONEY_ANSWER_LIMIT
+      ? [
+          {
+            key: k,
+            message: `Scurtează textul la cel mult ${MONEY_ANSWER_LIMIT} de caractere. Acum are ${length}.`,
+          },
+        ]
+      : []
+  })
+}
 export type DepositTerms = z.infer<typeof termsSchema>
 export function compactTerms(terms?: DepositTerms) {
   return Object.fromEntries(
     keys.flatMap((k) => (terms?.[k]?.trim() ? [[k, terms[k]!.trim()]] : [])),
   ) as DepositTerms
+}
+export function acceptedTerms(value: unknown) {
+  const parsed = termsSchema.safeParse(value ?? {})
+  return parsed.success ? compactTerms(parsed.data) : {}
 }
 export function readTerms(c: object) {
   const { deposit_terms, deposit_terms_version } = c as {

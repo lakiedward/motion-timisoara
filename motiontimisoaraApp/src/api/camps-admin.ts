@@ -21,6 +21,12 @@ export class CampDeletedError extends Error {
   }
 }
 
+export class CampDepositTermsConflictError extends Error {
+  constructor() {
+    super('Condițiile avansului au fost schimbate de altcineva între timp. Am păstrat ce ai scris.')
+  }
+}
+
 export async function saveCampOffer(
   campId: string,
   amount: number,
@@ -48,6 +54,7 @@ export async function saveCampOffer(
   if (error?.code === 'P0001' && error.message === 'CAMP_DELETED') {
     throw new CampDeletedError()
   }
+  if (error?.message === 'CAMP_DEPOSIT_TERMS_CONFLICT') throw new CampDepositTermsConflictError()
   if (error) throw error
 }
 

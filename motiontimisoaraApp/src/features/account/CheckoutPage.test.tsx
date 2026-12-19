@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 
 import CheckoutPage from './CheckoutPage'
+import { EnrollmentRequestError } from '@/api/checkout'
 import { getActivity, getCourse } from '@/api/public'
 
 vi.mock('@/api/public', async (importOriginal) => ({
@@ -54,7 +55,11 @@ test('o cădere de rețea la citirea cursului arată eroare cu reîncercare, nu 
   expect(await screen.findByText(/Nu am găsit acest program/)).toBeInTheDocument()
 })
 
-const api = vi.hoisted(() => ({ getCheckoutCamp: vi.fn(), validateEnrollment: vi.fn() }))
+const api = vi.hoisted(() => ({
+  getCheckoutCamp: vi.fn(),
+  validateEnrollment: vi.fn(),
+  createEnrollment: vi.fn(),
+}))
 vi.mock('@/api/checkout', async (original) => ({
   ...(await original<typeof import('@/api/checkout')>()),
   ...api,
@@ -140,7 +145,7 @@ test.each(['success', 'offer', 'validation'])(
       expect(screen.getByRole('checkbox', { name })).toBeChecked()
     expect(api.validateEnrollment.mock.calls.length).toBeGreaterThan(calls)
     fireEvent.click(next())
-    fireEvent.click(screen.getByText('Condițiile avansului'))
+    fireEvent.click(screen.getByText('Termene și neplată'))
     expect(screen.getByText('v2')).toBeVisible()
     expect(consent()).not.toBeChecked()
     expect(terms()).not.toBeChecked()
@@ -148,5 +153,77 @@ test.each(['success', 'offer', 'validation'])(
     expect(next()).toBeDisabled()
     fireEvent.click(terms())
     expect(next()).toBeEnabled()
+  },
+)
+
+test.each(['PRICE_CHANGED', 'DEPOSIT_TERMS_CHANGED'])(
+  'serverul refuză cu %s: prețul și condițiile se recitesc, bifele se golesc, participanții rămân',
+  async (code) => {
+    vi.clearAllMocks()
+    utilizator = { id: 'p', role: 'PARENT' }
+    let version = 'v1'
+    api.getCheckoutCamp.mockImplementation(async () => ({
+      id: 'c',
+      title: 'Tabără',
+      deposit_mode: 'PERCENT',
+      deposit_value: 25,
+      deposit_terms: {
+        nonpayment: 'Locul se eliberează.',
+        cancellation: version === 'v1' ? 'Se rețin 20 lei.' : 'Se rețin 90 lei.',
+        refund: 'În 5 zile.',
+      },
+      deposit_terms_version: version,
+    }))
+    api.validateEnrollment.mockImplementation(async () => ({
+      allowCash: true,
+      capacity: { available: 10 },
+      results: [
+        {
+          eligible: true,
+          childId: 'a',
+          amount: version === 'v1' ? 10000 : 12000,
+          depositAmount: 2500,
+          currency: 'RON',
+          priceVersion: version.repeat(32),
+          depositTermsVersion: version,
+        },
+      ],
+    }))
+    api.createEnrollment.mockImplementation(async () => {
+      version = 'v2'
+      throw new EnrollmentRequestError('S-a schimbat. Verifică din nou.', code)
+    })
+    deseneaza('/account/checkout?kind=CAMP&id=c')
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Ana/ }))
+    const next = () => screen.getByRole('button', { name: 'Continuă' })
+    await waitFor(() => expect(next()).toBeEnabled())
+    fireEvent.click(next())
+    expect(screen.getByText('Se rețin 20 lei.')).toBeVisible()
+    expect(screen.getByText('În 5 zile.')).toBeVisible()
+    expect(screen.getByText('Locul se eliberează.')).not.toBeVisible()
+    const consent = () => screen.getByRole('checkbox', { name: /Confirm suma/ })
+    const terms = () => screen.getByRole('checkbox', { name: /accept condițiile avansului/ })
+    fireEvent.click(consent())
+    fireEvent.click(terms())
+    fireEvent.click(next())
+    fireEvent.click(screen.getByRole('button', { name: 'Înscriere cu obligație de plată' }))
+
+    expect(await screen.findByText('Se rețin 90 lei.')).toBeVisible()
+    expect(screen.queryByText('Se rețin 20 lei.')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText(/120,00 lei/).length).toBeGreaterThan(0))
+    expect(consent()).not.toBeChecked()
+    expect(terms()).not.toBeChecked()
+    expect(next()).toBeDisabled()
+    expect(screen.getAllByText(/Ana/).length).toBeGreaterThan(0)
+
+    fireEvent.click(consent())
+    fireEvent.click(terms())
+    fireEvent.click(next())
+    fireEvent.click(screen.getByRole('button', { name: 'Înscriere cu obligație de plată' }))
+    await waitFor(() => expect(api.createEnrollment).toHaveBeenCalledTimes(2))
+    expect(api.createEnrollment.mock.calls[1][0]).toMatchObject({
+      childIds: ['a'],
+      acceptance: { depositTermsAccepted: true, depositTermsVersion: 'v2' },
+    })
   },
 )

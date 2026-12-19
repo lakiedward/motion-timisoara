@@ -1,5 +1,6 @@
 import { CampDepositFields } from './CampDepositFields'
 import { CAMP_DEPOSIT_LAUNCHED } from './deposit'
+import type { DepositTerms } from './terms/deposit-terms'
 import { CircleAlert, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -44,6 +45,7 @@ type Props = {
   proprietar: Proprietar
   campId?: string
   gata: boolean
+  termsConflict?: DepositTerms
 }
 
 export default function CampAgePricesSection({
@@ -55,6 +57,7 @@ export default function CampAgePricesSection({
   proprietar,
   campId,
   gata,
+  termsConflict,
 }: Props) {
   const sectionRef = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -107,7 +110,9 @@ export default function CampAgePricesSection({
         setValue={setValue}
       />
 
-      {CAMP_DEPOSIT_LAUNCHED && <CampDepositFields {...{ control, register, errors }} />}
+      {CAMP_DEPOSIT_LAUNCHED && (
+        <CampDepositFields {...{ control, register, errors, termsConflict }} />
+      )}
       <FormSection
         title="Prețul pe categorie de vârstă"
         description="Ani împliniți la începutul taberei, limite incluse."

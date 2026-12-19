@@ -21,6 +21,11 @@ import {
   renderForm,
 } from './camp-form-page-helpers'
 
+vi.mock('../deposit', async (original) => ({
+  ...(await original<typeof import('../deposit')>()),
+  CAMP_DEPOSIT_LAUNCHED: false,
+}))
+
 beforeEach(configureCampFormMocks)
 
 async function salveazaFaraAvans(user: ReturnType<typeof userEvent.setup>) {
