@@ -209,7 +209,7 @@ describe('PrivacyPage v1.4', () => {
     expect(providers).toHaveTextContent(
       'Dacă ești antrenor și deții un club, lista include și notificările despre înscrierile și retragerile de la ofertele clubului și despre schimbările din echipa lui.',
     )
-    expect(providers).not.toHaveTextContent(/alertele pentru ele|alertelor din browser/)
+    expect(providers).not.toHaveTextContent(/alerte(le|lor)?\b/i)
     expect(providers).toHaveTextContent('fără textul notificărilor sau datele dispozitivului')
     expect(document.body).toHaveTextContent('jurnalul nu păstrează identificatorul notificării')
     expect(document.getElementById('cookie-uri')).toHaveTextContent(
