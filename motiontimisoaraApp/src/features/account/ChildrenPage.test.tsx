@@ -95,7 +95,7 @@ test('deleting asks in an app dialog that warns about active enrollments', async
     /^Ana Spec are înscrieri active: Înot\.$/,
   )
   expect(dialog).toHaveAccessibleDescription(
-    'Dacă nu are plăți, prezență sau rezultate, ștergem profilul, toate datele copilului și înscrierile lui. Acțiunea nu se poate anula.',
+    'Dacă nu are plăți, plăți cu cardul începute sau eșuate, prezență sau rezultate, ștergem profilul, toate datele copilului și înscrierile lui. Acțiunea nu se poate anula.',
   )
   expect(within(dialog).getByRole('button', { name: 'Anulează' })).toHaveFocus()
   expect(deleteChild).not.toHaveBeenCalled()
@@ -124,13 +124,14 @@ test('a child with history stays and the refusal remains in the dialog', async (
   const confirm = within(dialog).getByRole('button', { name: 'Șterge' })
   await userEvent.click(confirm)
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-    'Profilul lui Ana Spec nu se poate șterge de aici, pentru că are plăți, prezență sau rezultate. Nu am șters nimic. Datele de sănătate le poți șterge acum, retrăgând acordul din profilul copilului. Pentru celelalte date personale, scrie-ne din pagina de contact.',
+    'Profilul lui Ana Spec nu se poate șterge de aici, pentru că are o plată, o plată cu cardul începută sau eșuată, prezență sau rezultate. Nu am șters nimic. Datele de sănătate le poți șterge acum, retrăgând acordul din profilul copilului. Pentru celelalte date personale, scrie-ne din pagina de contact.',
   )
   expect(within(dialog).getByRole('link', { name: 'pagina de contact' })).toHaveAttribute(
     'href',
     '/contact',
   )
   expect(confirm).toBeDisabled()
+  expect(within(dialog).getByRole('button', { name: 'Închide' })).toHaveFocus()
   expect(toast.error).not.toHaveBeenCalled()
   await userEvent.click(within(dialog).getByRole('button', { name: 'Închide' }))
   await userEvent.click(screen.getByRole('button', { name: 'Șterge' }))
