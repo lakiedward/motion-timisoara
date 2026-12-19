@@ -88,6 +88,12 @@
         "update_activity"
       ]
     },
+    "coach.ts#tabaraAreInscrieri": {
+      "tools": [
+        "get_camp",
+        "save_camp"
+      ]
+    },
     "coach.ts#createCourse": {
       "tools": [
         "create_course"

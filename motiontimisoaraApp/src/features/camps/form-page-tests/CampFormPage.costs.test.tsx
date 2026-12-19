@@ -136,7 +136,7 @@ test('EUR citește cursul BNR, iar verificarea arată componentele și totalul',
   ])
   await user.click(screen.getByRole('button', { name: 'Continuă' }))
   await screen.findByRole('heading', { name: 'Verificare' })
-  expect(screen.getByText('EUR, curs BNR 5,123456 lei')).toBeInTheDocument()
+  expect(screen.getByText('EUR, curs 5,123456 lei')).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Adult' })).toBeInTheDocument()
   expect(screen.getByText('6–12 ani')).toBeInTheDocument()
   expect(screen.getAllByText('Cazare').length).toBeGreaterThan(0)
