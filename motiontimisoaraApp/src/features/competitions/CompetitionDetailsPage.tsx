@@ -42,11 +42,7 @@ export default function CompetitionDetailsPage() {
 
   if (isLoading) {
     return (
-      <div
-        className="mx-auto max-w-6xl px-6 py-12"
-        role="status"
-        aria-label="Se încarcă concursul"
-      >
+      <div className="mx-auto max-w-6xl px-6 py-12" role="status" aria-label="Se încarcă concursul">
         <Skeleton className="h-64 w-full rounded-xl" />
       </div>
     )
@@ -153,13 +149,7 @@ export default function CompetitionDetailsPage() {
               enrollSlug={enrollOpen ? data.slug : null}
             />
 
-            {ended && (
-              <CompetitionResultsSection
-                competitionId={data.id}
-                categories={offers.data?.categories ?? []}
-                categoriesLoading={offers.isLoading}
-              />
-            )}
+            {ended && <CompetitionResultsSection competitionId={data.id} offers={offers} />}
 
             <OrganizerCoaches
               sectionKey="manual:section:organizat-de:f3632f7e-dcde-4ec3-a32e-b40dc38b03c2"
