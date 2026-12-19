@@ -47,7 +47,16 @@ nu merge la ora 18
 e trist dupa curs
 12 locuri 9 ani
 ora 18 4455
-A slabit 5 kg`.split("\n");
+A slabit 5 kg
+Tabara la Sinaia pentru participanti intre 8 si 12 ani cu sindrom Down
+Curs pentru copii cu sindromul Down
+Curs joi pentru un copil surd
+Grupa pentru surzi, joi
+Curs pentru o fată surdă
+Tabără pentru nevăzători
+Curs pentru o persoană nevăzătoare
+Curs pentru copii nevazatori
+Activitate pentru orbi`.split("\n");
 const offers = `Vreau să fac o tabără de înot la Eforie, 20 de locuri, 1200 lei
 Crește prețul la 75 lei
 Scade capacitatea la 8
@@ -80,7 +89,10 @@ Redenumește tabăra Aventura Verii
 Schimbă numele cursului în Pitici la bazin
 Fă o activitate de drumeție duminică la 8 la Semenic
 Pune termen de înscriere 1 iunie
-vreau 3 antrenamente pe saptamana, 250 lei luna`.split("\n");
+vreau 3 antrenamente pe saptamana, 250 lei luna
+Curs de orientare, joi
+Curs de surf la Costinești, sâmbătă
+Tabără la Lacul Surduc`.split("\n");
 Deno.test("unseen personal messages stop before any request", () => {
   eq(personal.filter((m) => !stopReason(m) && !formOnly(m)), []);
 });
