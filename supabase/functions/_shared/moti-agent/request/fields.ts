@@ -126,7 +126,6 @@ export function readFields(message: string): Fields {
   const loosely = (span: Span) => {
     const value = shown(span);
     if (!/\s/.test(value)) return false;
-    if (/^\s*[,.;:!?]/.test(plain.slice(span.end))) return false;
     return !/(?:^|\s)\p{Ll}/u.test(message) || value === value.toUpperCase() ||
       value.split(/\s+/).slice(1).some((word, index, words) =>
         /^\p{Ll}/u.test(word) &&
