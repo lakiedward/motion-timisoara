@@ -60,6 +60,7 @@ const spoken = new RegExp(
 const muddled = new RegExp(
   `\\d|\\s(?:de|la|in|pe|cu|din|si|iar|dar|pentru|a|al|ale|ca|prin)$|\\sgrupa\\b|\\b(?:ca|in\\s+loc|ce|ok|okay|bine|rapid|repede|urgent|pls|plz|merci|super|perfect|weekend|anul|afara|interior|exterior|aer\\s+liber|parter|etaj|maine|poimaine|restul|gata|plata|antrenor\\w*|lunar|anual|altfel|perioada|tinut[a]?|max|lei|ron|avans\\w*|locuri|o\\s+data|ori)\\b|\\s(?:vara|iarna|toamna|primavara)\\b|\\sde\\s+${day}\\b|\\s${sport}$|\\spentru\\s.*\\spentru\\s`,
 );
+const joining = /^(?:de|la|in|pe|din|si|pentru|spre|prin|sub)$/;
 const open =
   /^(?:de|o|il|ii|nu|inca|vedem|stabil\w*|aleg\w*|urmeaza|la|al|alta|alt|eu|voi|vreau|mai|n-am|tbd|acelasi|aceeasi)\b/;
 const owned = /\b(?:nostru|noastra|meu|mea|tau|ta|acela|aceea|asta|acesta)\b/;
@@ -122,9 +123,16 @@ export function readFields(message: string): Fields {
   }
   const vague = (span: Span) =>
     open.test(fold(shown(span))) || !small && !capital(span);
-  const loosely = (span: Span) =>
-    !small && /\s\p{Ll}\S*$/u.test(shown(span)) &&
-    !plain.slice(span.end).trim();
+  const loosely = (span: Span) => {
+    const value = shown(span);
+    if (!/\s/.test(value)) return false;
+    if (/^\s*[,.;:!?]/.test(plain.slice(span.end))) return false;
+    return !/(?:^|\s)\p{Ll}/u.test(message) || value === value.toUpperCase() ||
+      value.split(/\s+/).slice(1).some((word, index, words) =>
+        /^\p{Ll}/u.test(word) &&
+        (index === words.length - 1 || !joining.test(fold(word)))
+      );
+  };
   function placeInside({ start, end }: Span) {
     let guess: { at: number; sure: boolean } | undefined;
     for (const match of plain.slice(start, end).matchAll(link)) {
@@ -214,8 +222,10 @@ export function readFields(message: string): Fields {
           /\bde$/.test(value) ||
           /^\s*(?:nu|fara|nici|sau|ori)\b/.test(next);
         const lead = crowd ? value.slice(0, crowd.index) : value;
+        const alone = crowd && !/\s/.test(lead) &&
+          !new RegExp(`\\b${sport}\\b`).test(lead);
         if (
-          torn || cut || !/:\s*$/.test(other[0]) && loosely(span) ||
+          torn || cut || !alone && loosely(span) ||
           isTown(value.split(" ").at(-1)!) ||
           spoken.test(value) || muddled.test(value) ||
           crowd && /\s/.test(lead) ||
@@ -245,10 +255,9 @@ export function readFields(message: string): Fields {
               small && direct && !/(?:ul|ea)$/.test(other[1] ?? "")
             )
         ) doubtful = true;
-        else if (
-          crowd && !new RegExp(`\\b${sport}\\b`).test(lead) && !/\s/.test(lead)
-        ) name = { start: span.start, end: span.start + lead.length };
-        else name = span;
+        else if (alone) {
+          name = { start: span.start, end: span.start + lead.length };
+        } else name = span;
         if (name) {
           const tail = new RegExp(
             `\\s+(?:la|in|pe)\\s+[a-z]+$`,

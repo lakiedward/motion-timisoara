@@ -106,7 +106,17 @@ Deno.test("a title is whole or stays empty", async () => {
       ],
       ["Curs Cros în pădure, joi, la Sala Nova", "Cros în pădure"],
       ["Cursul Patinaj de seară, joi", "Patinaj de seară"],
-      ["Cursul se numește Dans și joacă și e la Sala Nova", "Dans și joacă"],
+      ["Cursul se numește Dans și joacă și e la Sala Nova", undefined],
+      ["Cursul se numește Dans și joacă, e la Sala Nova", "Dans și joacă"],
+      ["Curs numit Foci Juniori joi", "Foci Juniori"],
+      ["Curs numit Delfinii mici, joi", "Delfinii mici"],
+      ["Curs numit „Delfinii mici” joi", "Delfinii mici"],
+      ["Curs numit Delfinii mici joi", undefined],
+      ["curs numit foci joi", "foci"],
+      ["curs numit delfinii mici, joi", "delfinii mici"],
+      ["curs numit delfinii mici joi", undefined],
+      ["Curs Numit Foci Ne Vedem Joi", undefined],
+      ["CURS NUMIT FOCI NE VEDEM JOI", undefined],
       ["Curs Acrobații Sala Nova joi 18:00", "Acrobații"],
       ["Curs numit Baschet 3 la 3, joi", undefined],
       ["Curs numit Mișcare fără griji, joi", undefined],
@@ -115,6 +125,39 @@ Deno.test("a title is whole or stays empty", async () => {
       ["Cursul meu Delfinii joi", undefined],
     ]
   ) eq((await read(String(message)))?.name, name, message);
+});
+
+Deno.test("words after an unquoted title never fill it", async () => {
+  for (
+    const rest of [
+      "ne vedem joi la Sala Olimpia",
+      "ținem joi",
+      "fiecare joi",
+      "la ora cinci",
+      "cu începere de joi",
+      "ne antrenăm joi",
+      "antrenează Maria joi",
+      "jucăm afară joi",
+    ]
+  ) {
+    for (
+      const start of ["Vreau un curs numit", "Cursul", "Numele e", "Titlu:"]
+    ) {
+      for (const title of ["Foci", "Foci Juniori"]) {
+        const message = `${start} ${title} ${rest}`;
+        for (
+          const [text, whole] of [
+            [message, title],
+            [message.toLowerCase(), title.toLowerCase()],
+            [message.toUpperCase(), title.toUpperCase()],
+          ]
+        ) {
+          const name = (await read(text, { kind: "course" }))?.name;
+          ok(name === undefined || name === whole, `${text}: ${name}`);
+        }
+      }
+    }
+  }
 });
 
 Deno.test("a title keeps its own la, in or pe", async () => {
