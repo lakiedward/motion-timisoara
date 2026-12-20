@@ -1,4 +1,4 @@
-import { fold } from "./text.ts";
+import { described, fold } from "./text.ts";
 
 const forms: Record<string, RegExp> = {
   luni: /\blun(?:i|ea|ile)\b/,
@@ -10,7 +10,32 @@ const forms: Record<string, RegExp> = {
   duminica: /\bduminic(?:a|i|ile|ii)\b/,
 };
 const before =
-  /(?:\b(?:din|de|de pe|in loc de|in locul zilei de|era|e acum|acum e)|\b(?:nu|fara|nici)(?:\s+(?:mai|pe|in|e|este))*)\s+$/;
+  /(?:\b(?:din|de|de pe|in loc de|in locul zilei de|pana|pana la|pana pe|era|e acum|acum e)|\b(?:nu|fara|nici)(?:\s+(?:mai|pe|in|e|este|vreau|vrem|doar|numai|de))*)\s+$/;
+
+const months =
+  /(?<![:.\d])(?<!\b(?:la|ora|orele)\s)\b(?:\d{1,2}|doua|trei|patru|cinci|sase|sapte|opt|zece|cateva|multe|primele)\s+(?:de\s+)?$/;
+const anyForm = `(?:${
+  Object.values(forms).map((form) => form.source).join("|")
+})`;
+const range = new RegExp(
+  `${anyForm}\\s*(?:[-–—]|(?:si\\s+)?pana\\s+(?:(?:la|pe|in)\\s+)?)\\s*${anyForm}`,
+  "g",
+);
+const starting = /\bincep(?:e|em|and|ut|erea|ere)?\s+(?:de\s+|pe\s+|din\s+)?$/;
+const asides =
+  /[^,.;:!?\n]*\b(?:inscri\w*|plat(?:a|esc|esti|iti|ile)|rezerv\w*|termen\w*|inchis\w*|liber\w*|pauza|excep\w*|afara\s+de|odihn\w*|raspund\w*|sunati?|suna)\b[^,.;!?\n]*/g;
+function dayText(message: string) {
+  let text = fold(message);
+  const about = described(message);
+  if (about) {
+    text = text.slice(0, about.start) + ".".repeat(about.end - about.start) +
+      text.slice(about.end);
+  }
+  return [asides, range].reduce(
+    (rest, pattern) => rest.replace(pattern, (part) => ".".repeat(part.length)),
+    text,
+  );
+}
 
 export const mentionsDay = (text: string, day: string) =>
   forms[fold(day)]?.test(fold(text)) ?? false;
@@ -18,9 +43,12 @@ export const mentionsAnyDay = (text: string) =>
   Object.values(forms).some((form) => form.test(text));
 
 function daysIn(message: string) {
-  const text = fold(message);
+  const text = dayText(message);
   return Object.entries(forms).flatMap(([name, form]) =>
-    [...text.matchAll(new RegExp(form, "g"))].map((match) => ({
+    [...text.matchAll(new RegExp(form, "g"))].filter((match) => {
+      const lead = text.slice(0, match.index);
+      return !starting.test(lead) && !(name === "luni" && months.test(lead));
+    }).map((match) => ({
       name,
       kept: !before.test(text.slice(0, match.index)),
       ofOffer: ofDay.test(text.slice(0, match.index)),
@@ -62,7 +90,7 @@ export function dayQuote(
   day: string,
   creating = false,
 ): string | undefined {
-  const text = fold(message);
+  const text = dayText(message);
   for (const match of text.matchAll(new RegExp(forms[fold(day)], "g"))) {
     const lead = text.slice(0, match.index);
     if (!before.test(lead) || creating && ofDay.test(lead)) {

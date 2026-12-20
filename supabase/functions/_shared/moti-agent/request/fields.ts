@@ -12,16 +12,23 @@ export const people =
 export const offer =
   "(?:curs(?:u|ul)?|grupa|grupe|tabar[a]|activitat(?:e|ea)|antrenament(?:ul)?)";
 export const venue =
-  "(?:sala|salii|sali|bazin(?:ul|u)?|teren(?:ul|u)?|stadion(?:ul)?|parc(?:ul|u)?|padurea|cabana|pensiunea|hotel(?:ul)?|baza|arena|scoala|liceul|colegiul|club(?:ul)?|complex(?:ul)?|strand(?:ul)?|lacul|casa|centrul|patinoar(?:ul)?|velodrom(?:ul)?|studio(?:ul)?|biblioteca|piata|palatul|academia|poiana|muntii|muntele|valea|plaja|strada)";
+  "(?:sala|salii|sali|bazin(?:ul|u)?|piscina|teren(?:ul|u)?|stadion(?:ul)?|parc(?:ul|u)?|padurea|cabana|pensiunea|hotel(?:ul)?|baza|arena|scoala|liceul|colegiul|club(?:ul)?|complex(?:ul)?|strand(?:ul)?|lacul|casa|centrul|patinoar(?:ul)?|velodrom(?:ul)?|studio(?:ul)?|biblioteca|piata|palatul|academia|poiana|muntii|muntele|valea|plaja|strada)";
 const detail =
-  `(?:care|unde|cand|ora|orele|maxim|max|minim|incep(?:e|em|and)?|cost\\w*|pret\\w*|avans(?:ul)?|locuri|locul|locatia|locatie|vreau|se|e|este|are|va|sa|ii|numit[a]?|intitulat[a]?|descrier\\w*|din\\s+(?:${day}|\\d)|dimineata|seara|dupa|intre|pana|langa|vizavi|aproape|provizoriu|temporar|zilnic|saptamanal|in\\s+fiecare|(?:in\\s+|pe\\s+)?${day}|in\\s+(?:ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie))\\b`;
+  `(?:zi(?:ua|lele)?\\s+(?:de\\s+)?(?:e|este|sa|${day})|(?:doar|numai|chiar|exact|probabil|poate|eventual|cam)\\s+(?:${day}|la|in|pe|de|\\d)|care|unde|cand|ora|orele|maxim|max|minim|incep(?:e|em|and)?|cost\\w*|pret\\w*|avans(?:ul)?|locuri|locul|locatia|locatie|vreau|se|e|este|are|va|sa|ii|numit[a]?|intitulat[a]?|descrier\\w*|din\\s+(?:${day}|\\d)|dimineata|seara|dupa|intre|pana|langa|vizavi|aproape|provizoriu|temporar|zilnic|saptamanal|in\\s+fiecare|(?:in\\s+|pe\\s+)?${day}|in\\s+(?:ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie))\\b`;
 const boundary = new RegExp(
-  `[,.;:!?\\n¤§"„”“«»()]|\\s[-–—]\\s|(?<!\\sde)\\s+(?=${detail}|\\d|(?:si|iar|dar)\\s+(?:(?:la|in|pe|cu|pune|punem|fa|adauga|tine)\\b|${detail}|\\d)|la\\s+(?:mine|noi|sala|bazin)\\b|cu\\s+(?:\\d|pret|loc|plata|avans|descrier|nume))`,
+  `[,.;:!?\\n¤§"„”“«»()]|\\s[-–—]\\s|(?<!\\sde)\\s+(?=${detail}|\\d|(?:si|iar|dar)\\s+(?:(?:la|in|pe|cu|pune|punem|fa|facem|adauga|tine|tinem|plecam|plec|mergem|merg|mutam|muta|stam|avem|vreau|vrem|schimba|lasa|cazam|incepem|jucam|invatam)\\b(?!\\s+(?:si|impreuna)\\b)|${detail}|\\d)|la\\s+(?:mine|noi|sala|bazin|ora|orele)\\b|de\\s+la\\s+(?:ora\\s+)?\\d|cu\\s+(?:\\d|pret|loc|plata|avans|descrier|nume))`,
+);
+const months =
+  "(?:ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie)";
+const nameDetail =
+  `(?:zi(?:ua|lele)?\\s+(?:de\\s+)?(?:e\\s|este\\s|${day})|(?:doar|numai|chiar|exact|probabil|poate|eventual|cam)\\s+(?:${day}|la\\s|in\\s|pe\\s|de\\s+la|\\d)|(?:ora|orele|maxim|max|minim|intre|pana\\s+la)\\s+\\d|incep(?:e|em|and)\\s+(?:de|pe|la|din|in|${day}|\\d)|(?:cost\\w*|pret\\w*|avansul|locul|locatia|locatie|locuri|descrier\\w*|numit[a]?|intitulat[a]?)\\b|se\\s+(?:tine|face|desfasoara|va)|(?:e|este|va\\s+fi)\\s+(?:la|in|pe|de|${day})\\b|are\\s+(?:loc|\\d)|din\\s+(?:${day}|\\d)|in\\s+fiecare\\s+${day}|(?:in\\s+|pe\\s+)?${day}\\b|(?:in|din|prin)\\s+${months}\\b)`;
+const nameEnd = new RegExp(
+  `[,.;:!?\\n¤§"„”“«»()]|\\s[-–—]\\s|(?<!\\sde)\\s+(?=${nameDetail}|\\d|(?:si|iar|dar)\\s+(?:(?:la|in|pe|cu|pune|punem|fa|facem|adauga|tine|tinem|plecam|plec|mergem|merg|mutam|muta|stam|avem|vreau|vrem|schimba|lasa|cazam|incepem)\\b(?!\\s+(?:si|impreuna)\\b)|${nameDetail}|\\d)|la\\s+(?:mine|noi|sala|bazin)\\b|cu\\s+(?:\\d|pret|loc|plata|avans|descrier|nume))`,
 );
 const units =
   /^\s+\d+(?:[.,:]\d+)?\s*(?:[-–—]\s*\d+\s*)?(?:de\s+)?(?:lei|ron|euro|loc|zile|nopti|ore|min|ani|copii|persoane|sedinte|saptamani)/;
 const nameBoundary = new RegExp(
-  `${boundary.source}|(?<!\\b(?:de|din|la|in|pe|si|${venue}))\\s+(?=${venue}\\s+[a-z])`,
+  `${nameEnd.source}|(?<!\\b(?:de|din|la|in|pe|si|${venue}))\\s+(?=${venue}\\s+[a-z])`,
 );
 const bareBoundary = new RegExp(`${nameBoundary.source}|\\s+de\\s+${day}\\b`);
 const generic = new RegExp(
@@ -42,11 +49,17 @@ const bare = new RegExp(
   `\\b(${offer})\\s+(?:nou[a]?\\s+)?(?!(?:de|pentru|cu|la|in|pe|din|ca|nou[a]?|se|e|este|sa|care|are|va|si|sau|nu|dar|mai|${day})\\b)(?=[a-z])`,
 );
 const rejected =
-  /\b(?:nu|fara|nici|niciodata|deloc|decat|cazare|cazarea|plecare|plecarea|intalnire|intalnirea|transport|transportul)\b[^,.;!?¤]*/g;
+  /\b(?:nu|fara|nici|niciodata|deloc|decat|cazare|cazarea|echipament\w*|parcare|parcam|parcarea|cumpar\w*|inscri\w*|detalii|informatii|plecare|plecarea|intalnire|intalnirea|transport|transportul)\b[^,.;!?¤]*/g;
 const either = /\b(?:sau|ori)\b/;
 const link = /(?<!\bde\s)(?<![a-z\d])(?:la|in|pe)\s+/g;
 const seasons =
   /^(?:craciun|paste|revelion|rusalii|facebook|instagram|aer|natura|romania|vacanta|weekend|ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie)\b/;
+const spoken = new RegExp(
+  `(?<!\\sde)\\s+(?:(?:si|iar|dar)\\s+[a-z]+(?:am|em|im|esc|eaza|ez)|sa|care|unde|cand|e|este|are|va|ii|se|dupa|langa|vizavi|aproape|seara|dimineata|zilnic|saptamanal|provizoriu|temporar|in\\s+fiecare|maxim|minim|pana|[a-z]+-(?:l|o|i|le)|ziua|zilele|${day}|tine|dureaza|trece|costa|repeta|as|ar|mereu|gratuit[a]?|online|nivel\\w*|devine|merge|vine|pleaca|urmeaza|ramane|exista|contine|include|cere|necesita|ofera|primeste|organizat[a]?|sustinut[a]?|predat[a]?|disponibil[a]?|valabil[a]?|destinat[a]?|dedicat[a]?|adresat[a]?|obligatoriu|program\\w*|sedinte|doar|numai|azi|acum|deja|inca|eventual|probabil|cam|poate|pot|trebuie|vreau|vrem|vom|vor|voi|sunt|avem|daca|fiindca|deoarece|pentru\\s+ca|te\\s+rog|mersi|multumesc|saptamana|luna|viitoare)(?![a-z-])`,
+);
+const muddled = new RegExp(
+  `\\d|\\s(?:de|la|in|pe|cu|din|si|iar|dar|pentru|a|al|ale|ca|prin)$|\\sgrupa\\b|\\b(?:ca|in\\s+loc|ce|ok|okay|bine|rapid|repede|urgent|pls|plz|merci|super|perfect|weekend|anul|afara|interior|exterior|aer\\s+liber|parter|etaj|maine|poimaine|restul|gata|plata|antrenor\\w*|lunar|anual|altfel|perioada|tinut[a]?|max|lei|ron|avans\\w*|locuri|o\\s+data|ori)\\b|\\s(?:vara|iarna|toamna|primavara)\\b|\\sde\\s+${day}\\b|\\s${sport}$|\\spentru\\s.*\\spentru\\s`,
+);
 const open =
   /^(?:de|o|il|ii|nu|inca|vedem|stabil\w*|aleg\w*|urmeaza|la|al|alta|alt|eu|voi|vreau|mai|n-am|tbd|acelasi|aceeasi)\b/;
 const owned = /\b(?:nostru|noastra|meu|mea|tau|ta|acela|aceea|asta|acesta)\b/;
@@ -96,7 +109,10 @@ export function readFields(message: string): Fields {
     if (
       partial ||
       new RegExp(`^${day}\\b`).test(value) ||
-      open.test(value) || seasons.test(value) || owned.test(value)
+      open.test(value) || seasons.test(value) || owned.test(value) ||
+      spoken.test(value) ||
+      new RegExp(`^${venue}\\s+de\\s+(?!la\\b)[a-z]+$`).test(value) &&
+        !/\p{Lu}/u.test(shown(span).slice(1))
     ) return;
     return isVenue.test(value) || isTown(value) ||
         (sure && small || !small && capital(span)) && !generic.test(value) &&
@@ -106,6 +122,9 @@ export function readFields(message: string): Fields {
   }
   const vague = (span: Span) =>
     open.test(fold(shown(span))) || !small && !capital(span);
+  const loosely = (span: Span) =>
+    !small && /\s\p{Ll}\S*$/u.test(shown(span)) &&
+    !plain.slice(span.end).trim();
   function placeInside({ start, end }: Span) {
     let guess: { at: number; sure: boolean } | undefined;
     for (const match of plain.slice(start, end).matchAll(link)) {
@@ -121,7 +140,7 @@ export function readFields(message: string): Fields {
     return guess;
   }
   const direct = new RegExp(
-    `(?<![a-z¤§])(?<!\\b(?:din|de|de la|la|cu|pentru|lui|spre|a|al)\\s)${venue}\\s`,
+    `(?<![a-z¤§])(?<!\\b(?:din|de|de la|la|langa|vizavi de|aproape de|spatele|fata|fosta|fostul|cu|pentru|lui|spre|a|al)\\s)${venue}\\s`,
     "g",
   );
   function placesNow() {
@@ -166,21 +185,9 @@ export function readFields(message: string): Fields {
     ) name = tidy(at + 1, at + quotes[0][0].length - 1);
   }
   let doubtful = quotes.length > 1;
-  const label = labelled.exec(plain);
-  if (!name && !doubtful && label) {
-    name = until(label.index + label[0].length, /[.,;!?\n¤]/);
-    const inside = name && placeInside(name);
-    if (
-      name &&
-      (inside && (inside.sure || outdoors.test(plain.slice(inside.at))) ||
-        vague(name))
-    ) {
-      name = undefined;
-      doubtful = true;
-    }
-  }
   if (!name && !doubtful) {
-    const cue = naming.map((pattern) => pattern.exec(plain)).find(Boolean);
+    const cue = labelled.exec(plain) ??
+      naming.map((pattern) => pattern.exec(plain)).find(Boolean);
     const other = cue ?? listed.exec(plain) ?? bare.exec(plain);
     const loose = !cue && !!other;
     const direct = loose && !/:\s*$/.test(other![0]);
@@ -208,7 +215,14 @@ export function readFields(message: string): Fields {
           /^\s*(?:nu|fara|nici|sau|ori)\b/.test(next);
         const lead = crowd ? value.slice(0, crowd.index) : value;
         if (
-          torn || cut || value.search(rejected) >= 0 || either.test(value) ||
+          torn || cut || !/:\s*$/.test(other[0]) && loosely(span) ||
+          isTown(value.split(" ").at(-1)!) ||
+          spoken.test(value) || muddled.test(value) ||
+          crowd && /\s/.test(lead) ||
+          crowd && new RegExp(`\\b${sport}\\b`).test(lead) &&
+            /^\s+(?:de\s+|intre\s+|peste\s+)?\d/.test(next) ||
+          value.search(rejected) >= 0 ||
+          either.test(value) ||
           new RegExp(`^${day}\\b`).test(value) ||
           generic.test(value) && (loose || value.startsWith("de ")) ||
           vague(span) ||

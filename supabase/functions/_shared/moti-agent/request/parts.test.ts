@@ -21,7 +21,7 @@ Deno.test("titles are cut where the next detail starts", async () => {
       ["Curs numit Șoimii și descriere: Învățăm jocul.", "Șoimii"],
       ["Cursul Micii Campioni de marți la Sala Nova", "Micii Campioni"],
       ["Activitate nouă: Alergăm în parc, vineri", "Alergăm în parc"],
-      ["Activitate numită Alergarea de duminică", "Alergarea de duminică"],
+      ["Activitate numită „Alergarea de duminică”", "Alergarea de duminică"],
       [
         "tabara numita Exploratorii la Muntele Mic pentru copii intre 7 si 11 ani",
         "Exploratorii",
@@ -172,6 +172,118 @@ Deno.test("an unclear place stays empty", async () => {
       "Locația: de stabilit. Curs joi",
       "Curs de înot la bazin, joi",
       "Curs la Școala Nr 5 Giroc, joi",
+    ]
+  ) eq((await read(message))?.location, undefined, message);
+});
+
+Deno.test("loose words after a title never become part of it", async () => {
+  for (
+    const title of [
+      "Foci",
+      "Tigrii și Leii",
+      "Dansăm la Soare",
+      "Cros în pădure",
+    ]
+  ) {
+    for (
+      const rest of [
+        "de joi",
+        "de mâine",
+        "din ianuarie",
+        "la 50 lei",
+        "la prețul de 50 lei",
+        "la ora 17 joi",
+        "pentru 10 copii",
+        "pentru fete",
+        "ținut la Sala Olimpia",
+        "și ziua joi",
+        "doar joi",
+        "și restul cum era",
+        "în loc de Pinguinii",
+        "de înot",
+        "lunar",
+        "ok",
+        "toată vara",
+        "cât mai repede",
+        "în aer liber",
+        "la piscina Delta joi",
+        "grupa mică",
+        "plata cash",
+        "antrenor principal",
+        "perioada 5-10 iulie",
+      ]
+    ) {
+      for (const start of ["Curs numit", "Cursul", "Curs. Titlu:"]) {
+        const message = `${start} ${title} ${rest}`;
+        const name = (await read(message))?.name;
+        ok(name === undefined || name === title, `${message}: ${name}`);
+      }
+    }
+  }
+  eq((await read("Curs numit Tigrii și Leii, joi"))?.name, "Tigrii și Leii");
+});
+
+Deno.test("a day comes only from the schedule", async () => {
+  for (
+    const [message, weekday] of [
+      ["Curs numit Foci. Descriere: ne vedem joi la joacă", undefined],
+      ["Curs numit Foci. Înscrieri până vineri", undefined],
+      ["Curs numit Foci, timp de 3 luni", undefined],
+      ["Curs numit Foci, sâmbăta și duminica", undefined],
+      ["Curs numit Foci, de luni până vineri", undefined],
+      ["Curs numit Foci, luni-vineri", undefined],
+      ["Curs numit Foci, joi. Înscrieri până vineri", 4],
+    ]
+  ) eq((await read(String(message)))?.weekday, weekday, String(message));
+});
+
+const talk = (message: string, kind: "course" | "camp" = "course") =>
+  prepareOffer(
+    message,
+    "COACH",
+    { kind, name: "Foci", location: "Sala Olimpia", weekday: 4 },
+    null,
+  );
+
+Deno.test("a new offer does not inherit the previous one", async () => {
+  for (
+    const [message, kind, name] of [
+      ["Vreau o tabără numită Pirații", "camp", "Pirații"],
+      ["Încă un curs numit Delfinii", "course", "Delfinii"],
+      ["Curs numit Delfinii", "course", "Delfinii"],
+    ]
+  ) {
+    const answer = await talk(message);
+    eq("draft" in answer ? answer.draft : null, { kind, name }, message);
+  }
+  eq((await talk("altă ofertă")).status, "cancelled");
+});
+
+Deno.test("a correction keeps the rest of the draft", async () => {
+  const kept = { name: "Foci", location: "Sala Olimpia" };
+  for (
+    const [message, draft] of [
+      ["nu mai vreau joi, vreau marți", {
+        kind: "course",
+        ...kept,
+        weekday: 2,
+      }],
+      ["e tabără, nu curs", { kind: "camp", ...kept, weekday: 4 }],
+      ["schimbă cursul în tabără", { kind: "camp", ...kept, weekday: 4 }],
+    ] as const
+  ) {
+    const answer = await talk(message);
+    eq(answer.status, "proposal", message);
+    eq("draft" in answer ? answer.draft : null, draft, message);
+  }
+});
+
+Deno.test("a place near the offer is not its place", async () => {
+  for (
+    const message of [
+      "Curs numit Foci, lângă Sala Dacia",
+      "Curs numit Foci, vizavi de Sala Dacia",
+      "Curs numit Foci, la sala de festivități",
     ]
   ) eq((await read(message))?.location, undefined, message);
 });

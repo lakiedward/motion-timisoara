@@ -72,7 +72,7 @@ export type Kind = keyof typeof tools;
 const isKind = (v: unknown): v is Kind =>
   typeof v === "string" && Object.hasOwn(tools, v);
 const giveUp =
-  /\b(?:renunt\w*|las-o\s+balta|nu\s+mai\s+vreau|anul(?:eaza|am))\b/;
+  /^\W*(?:(?:gata|ok|bine|mai\s+bine|te\s+rog|nu|de\s+fapt|stai)\W+)*(?:renunt\w*|las-o(?:\s+balta)?|nu\s+mai\s+vreau|anul(?:eaza|ez|am)(?:-l|-o)?)(?:\W+(?:la|tot|toate|nimic|renunt\w*|gata|nu|o|oferta\s+asta|oferta|asta|aceasta|acest|curs|cursul|tabara|activitatea|activitate|grupa|sa|fac|adaug|balta|acum|azi|momentan|te|rog|multumesc|mersi|mai|bine))*\W*$/;
 const keepGoing = /\bnu\s+(?:mai\s+)?(?:anul|renun)|\bnu[- ](?:mi |o |l )?anul/;
 
 export function createStrictLunaPlan(send: Send | null, known?: Kind) {
@@ -107,7 +107,7 @@ export function createStrictLunaPlan(send: Send | null, known?: Kind) {
       ...(location ? ["location"] : []),
       ...(day ? ["day"] : []),
     ];
-    if (giveUp.test(plain) && !keepGoing.test(plain) && !left.length) {
+    if (giveUp.test(plain) && !keepGoing.test(plain)) {
       return { kind: "cancel" };
     }
     if (send && (!kind || left.length)) {

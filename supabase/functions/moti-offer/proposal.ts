@@ -121,6 +121,76 @@ export function namedKind(message: string): OfferKind | undefined {
   return found.length === 1 ? found[0] : undefined;
 }
 
+const word: Record<OfferKind, string> = {
+  course: "(?:curs(?:ul|uri)?|grupa|antrenament(?:ul)?)",
+  activity: "(?:activitat(?:e|ea)|cursa)",
+  camp: "(?:tabara|tabere)",
+};
+const anyWord = `(?:${Object.values(word).join("|")})`;
+const refusedKind = new RegExp(
+  `\\bnu\\s+(?:(?:mai|e|este|vreau|un|o|de)\\s+)*${anyWord}\\b`,
+  "g",
+);
+const onlyKind = new RegExp(
+  `^\\W*(?:(?:nu|ci|de fapt|ba|scuze|pardon|mai bine|defapt)\\W+)*(?:(?:e|este|era|vreau|voiam|vreau sa fie|sa fie|fa-o|fa-l|e vorba de|schimba in|schimba-l in|schimba-o in)\\s+)?(?:(?:un|o|de)\\s+)?${anyWord}\\W*(?:ci|iar|si)?\\W*$`,
+);
+const another = new RegExp(
+  `\\b(?:inca\\s+(?:un|o)|alt|alta|un\\s+al\\s+doilea|o\\s+a\\s+doua|urmatorul|urmatoarea|(?<!\\b(?:e|este|fie)\\s)(?:un|o)|nou[a]?|noul)\\s+(?:nou[a]?\\s+)?${anyWord}\\b|\\b${anyWord}\\s+(?:nou[a]?|diferit[a]?)\\b|^\\W*(?:(?:vreau|fa|creeaza|adauga|pune|acum|apoi|si)\\s+)*(?:curs|tabara|activitate|grupa|antrenament)\\b(?!\\s+(?:sa|se|e|este)\\b)`,
+);
+const oneMore =
+  /\b(?:inca\s+(?:unul|una)|altul|alta)\b(?!\s+(?:zi|data|locatie|sala|ora|denumire|descriere)\b)/;
+const anotherOffer = /\b(?:alta|noua|inca\s+o)\s+oferta\b|\boferta\s+noua\b/;
+const ofKind = /\b(?:cursului|taberei|activitatii|grupei|antrenamentului)\b/;
+
+const turned = new RegExp(
+  `^\\W*(?:te rog\\s+)?(?:schimba|transforma|muta|fa)\\S*\\s+(?:[a-z]+\\s+)?in\\s+(?:un\\s+|o\\s+)?(${anyWord})\\W*$`,
+);
+
+type Start = {
+  restart?: true;
+  kind?: OfferKind;
+  draft?: OfferDraft;
+  ask?: true;
+};
+function startFrom(source: string, previous?: OfferDraft): Start {
+  const text = blanked(source);
+  const positive = text.replace(refusedKind, (part) => "¤".repeat(part.length));
+  const left = (Object.keys(kinds) as OfferKind[]).filter((kind) =>
+    kinds[kind].test(positive)
+  );
+  const kind = left.length === 1 ? left[0] : undefined;
+  if (!previous) return { kind };
+  const target = turned.exec(text)?.[1];
+  const turnedTo = (Object.keys(kinds) as OfferKind[]).find((kind) =>
+    target && kinds[kind].test(target)
+  );
+  if (turnedTo) {
+    return { kind: turnedTo, draft: { ...previous, kind: turnedTo } };
+  }
+  if (!left.length && anotherOffer.test(text)) return { restart: true };
+  if (!kind) {
+    return oneMore.test(positive)
+      ? { kind: previous.kind }
+      : left.length > 1
+      ? { draft: previous, ask: true }
+      : { kind: previous.kind, draft: previous };
+  }
+  if (kind !== previous.kind) {
+    if (onlyKind.test(positive.replace(/¤+/g, " "))) {
+      return { kind, draft: { ...previous, kind } };
+    }
+    return ofKind.test(text) || editing.test(text)
+      ? { draft: previous, ask: true }
+      : { kind };
+  }
+  if (onlyKind.test(positive.replace(/¤+/g, " "))) {
+    return { kind, draft: previous };
+  }
+  return another.test(positive) || oneMore.test(positive)
+    ? { kind }
+    : { kind, draft: previous };
+}
+
 const making =
   /\b(?:cree\w*|creez|creem|adaug\w*|nou|noua|vreau\s+(?:un|o|sa\s+(?:fac|fiu|am|deschid|pun|organizez))|fac|facem|fa|deschid\w*|organiz\w*|pornesc|pornim|incepem)\b/;
 const editing =
@@ -141,6 +211,8 @@ const onlyNumbers = (message: string) =>
 const choose = "Ce vrei să adaugi: un curs, o activitate sau o tabără?";
 const unread =
   "Nu am înțeles detaliile. Deschide formularul și completează-le acolo.";
+const retypedNote =
+  "Am schimbat tipul ofertei. Verifică ce e completat și adaugă restul în formular.";
 const labels = {
   name: ["numele", "Verifică-l"],
   description: ["descrierea", "Verific-o"],
@@ -164,10 +236,13 @@ const join = (...parts: (string | undefined)[]) =>
 export async function prepareOffer(
   source: string,
   role: "CLUB" | "COACH",
-  previous: OfferDraft | undefined,
+  given: OfferDraft | undefined | null,
   send: Send | null,
 ): Promise<OfferAnswer> {
-  const guess = namedKind(source);
+  const start = startFrom(source, given ?? undefined);
+  const guess = start.kind;
+  const previous = start.draft;
+  const retyped = !!given && !!previous && given.kind !== previous.kind;
   const kept = previous ?? (guess ? { kind: guess } : undefined);
   const shown = kept ? { draft: kept } : {};
   const request = offerRequest(source);
@@ -193,6 +268,11 @@ export async function prepareOffer(
       ...shown,
       reply: join(numbersNote, kept ? undefined : choose),
     };
+  }
+  if (start.ask) return { status: "clarify", ...shown, reply: choose };
+  if (start.restart) return { status: "cancelled" };
+  if (retyped) {
+    return { status: "proposal", draft: previous, note: retypedNote };
   }
   if (!previous && changesExisting(source)) {
     return { status: "clarify", reply: existingReply };
@@ -245,6 +325,10 @@ export async function prepareOffer(
   const changed = draft.description !== previous?.description
     ? descriptionNote(draft.description ?? "")
     : [];
-  const note = join(filledNote(draft, previous) ?? unread, ...changed);
+  const filled = filledNote(draft, previous);
+  if (!filled) {
+    return { status: "clarify", draft: previous ?? draft, reply: unread };
+  }
+  const note = join(filled, ...changed);
   return { status: "proposal", draft, note };
 }
