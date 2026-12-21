@@ -52,7 +52,7 @@ export default function OrganizerFeedbackRow({
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
             <span className="text-foreground truncate text-sm font-medium">
-              {answer.parentName}
+              {answer.parentName ?? 'Părinte'}
             </span>
             {answer.hiddenAt && <Badge variant="outline">Ascunsă</Badge>}
           </span>

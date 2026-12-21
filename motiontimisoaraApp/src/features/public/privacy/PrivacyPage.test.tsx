@@ -31,7 +31,7 @@ describe('PrivacyPage', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Confidențialitate' })).toBeInTheDocument()
     expect(
-      screen.getByText(/Versiunea 1\.4 · ultima actualizare: 16 decembrie 2026/),
+      screen.getByText(/Versiunea 1\.4\.3 · ultima actualizare: 21 decembrie 2026/),
     ).toBeInTheDocument()
   })
 
@@ -155,6 +155,25 @@ describe('PrivacyPage', () => {
 })
 
 describe('PrivacyPage v1.4', () => {
+  it('lists everything the browser keeps and for how long', () => {
+    renderPage()
+    expect(document.getElementById('cookie-uri')).toHaveTextContent(
+      'În browser păstrăm doar ce e necesar ca site-ul să funcționeze: sesiunea de autentificare, tema aleasă (luminoasă sau întunecată), identificatorul pentru notificări, dacă le-ai permis, iar pentru antrenori și ecranul ales, codul de invitație, valabil 10 minute, și scanările de prezență. Scanările netrimise rămân până se trimit. Cele confirmate se șterg la ieșirea din cont sau la prima deschidere în altă zi, iar cele respinse după cel mult 30 de zile, la prima deschidere. De aceea',
+    )
+  })
+
+  it('says when a child profile can be deleted from the account', () => {
+    renderPage()
+    const kept = document.getElementById('durata-pastrarii')!
+    expect(kept).toHaveTextContent(
+      'Un profil de copil îl poți șterge din cont dacă nu are plăți, plăți cu cardul începute, restituiri, prezență, sosire la tabără sau rezultate la concursuri. Dacă are, scrie-ne din pagina de contact ca să îi ștergem datele personale; îți răspundem în cel mult o lună. Contul întreg îl ștergi din Profilul meu, cu pașii de pe pagina de ștergere a contului.',
+    )
+    expect(kept).toHaveTextContent(
+      'cât timp e valabil acordul tău. Îl poți retrage oricând din profilul copilului, iar atunci le ștergem imediat. Le ștergem și când se șterge profilul copilului sau contul.',
+    )
+    expect(kept).not.toHaveTextContent('șterge oricând')
+  })
+
   it('describes the separate health consent, AI assistants and cookies', () => {
     renderPage()
     const purposes = document.getElementById('scop-si-temei')!
@@ -162,7 +181,12 @@ describe('PrivacyPage v1.4', () => {
     const children = document.getElementById('datele-copiilor')!
     expect(children).toHaveTextContent('Nu vede datele de sănătate, contactele de urgență')
     const providers = document.getElementById('furnizori-si-control')!
-    expect(providers).toHaveTextContent('OpenAI:')
+    expect(providers).toHaveTextContent(
+      'OpenAI: este furnizorul funcțiilor cu inteligență artificială ale asistentului Moti. Acum aceste funcții sunt oprite: mesajele scrise în Moti sunt prelucrate de Motion și nu ajung la OpenAI. Dacă le pornim din nou, actualizăm înainte această politică. Întrebările trimise înainte de oprire pot fi păstrate de OpenAI pentru securitate, de regulă cel mult 30 de zile, sau mai mult dacă legea o cere ori pentru a preveni un abuz.',
+    )
+    expect(document.getElementById('date-colectate')).toHaveTextContent(
+      'Asistentul Moti (pentru antrenori și cluburi): mesajul scris, ecranul pe care ești și, când pregătești o ofertă, detaliile ei. Nu păstrăm textul mesajelor. Pentru cererile trimise către inteligența artificială, când este pornită, păstrăm doar numărul și costul lor, ca să limităm folosirea.',
+    )
     expect(providers).toHaveTextContent('Asistentul AI ales de tine:')
     expect(document.body).toHaveTextContent(
       'Dacă legătura cu asistentul încetează sau este înlocuită, permisiunea veche nu mai funcționează.',
