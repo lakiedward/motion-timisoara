@@ -253,3 +253,25 @@ Accepted on 2026-12-15: Titi's existing offers stay on his coach account and
 move to the club manually, one by one; invitation links have 1 use and expire
 after 14 days; admin approval stays mandatory; the club needs its own CUI
 verified with ANAF, like any club.
+
+## Implementation notes (master c7988506, 2026-12-21)
+
+These notes describe the implementation at this revision. The decisions above
+are unchanged.
+
+- **CUI and ANAF.** An unknown, deregistered or inactive company stops creation.
+  As in the [signup specification](2026-11-02-club-signup-cui.md), an ANAF
+  outage allows a pending club with an unverified CUI. The admin sees the
+  verification status. Admin approval remains mandatory. The approval
+  function checks the admin role and pending state without requiring an ANAF
+  timestamp. See create-own-club-contract.test.ts, migrations 00171 and
+  00176, and PendingClubsCard.tsx.
+- **Existing offers.** In migration 00171, create_own_club inserts the club,
+  its sports and the owner's membership. It leaves existing offers and their
+  payment recipients untouched. The per-offer decision above does not specify
+  who performs a later move or which interface they use.
+- **Request context.** In supabase/functions/mark-cash-paid/handler.ts,
+  authorization follows the offer and its club owner. In
+  supabase/functions/location-reverse/handler.ts, enabled COACH, CLUB and
+  ADMIN accounts can request a lookup. Neither operation needs an explicit
+  coach/club selector.
