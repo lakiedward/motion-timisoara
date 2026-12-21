@@ -58,6 +58,7 @@ on:
       - 'supabase/migrations/00061_free_enrollment_fulfillment.sql'
       - 'supabase/migrations/00068_camp_adult_enrollment.sql'
       - 'supabase/functions/create-enrollment/**'
+      - 'supabase/functions/release-deleted-payments/**'
       - 'supabase/functions/validate-enrollment/**'
       - 'supabase/functions/create-payment-intent/**'
       - 'supabase/functions/_shared/payment-*.ts'
@@ -146,6 +147,8 @@ on:
       - 'supabase/migrations/00228_account_deletion_reasons.sql'
       - 'supabase/tests/account-deletion-reasons/**'
       - 'supabase/tests/account-deletion-competition/**'
+      - 'supabase/migrations/00219_deleted_account_card_payments.sql'
+      - 'supabase/tests/account-deletion-card/**'
       - 'supabase/migrations/00107_subscriptions.sql'
       - 'supabase/tests/*subscriptions*'
       - 'supabase/migrations/00116_subscription_access_rules.sql'
@@ -422,6 +425,13 @@ jobs:
       - name: Verify reasons keep no names after account deletion
         shell: pwsh
         run: ./supabase/tests/account-deletion-reasons/run.ps1
+      - name: Verify account deletion keeps started card payments
+        shell: pwsh
+        run: ./supabase/tests/account-deletion-card/run.ps1
+      - name: Verify Stripe closing for deleted accounts
+        run: deno test --no-lock --node-modules-dir=none supabase/functions/release-deleted-payments/
+      - name: Type-check Stripe closing function
+        run: deno check --no-lock --node-modules-dir=none supabase/functions/release-deleted-payments/index.ts
       - name: Verify subscription schema and access
         shell: pwsh
         run: ./supabase/tests/run-subscriptions.ps1
