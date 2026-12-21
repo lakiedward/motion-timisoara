@@ -4796,6 +4796,10 @@ enrollment_monthly_packages: {
         Args: { p_as_of: string; p_expected_user_id: string }
         Returns: undefined
       }
+      moti_create_offer: {
+        Args: { p_actor: string; p_offer: Json; p_prepare?: boolean; p_request: string; p_role: string }
+        Returns: string
+      }
       moti_keep_call: { Args: { p_call_id: string }; Returns: boolean }
       moti_reconcile_call: {
         Args: { p_actual_micro_usd: number; p_call_id: string }

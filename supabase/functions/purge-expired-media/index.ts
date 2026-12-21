@@ -51,6 +51,15 @@ serve(
       });
     }
 
+    // Run even when no training videos expired. Storage remains the retry queue on failure.
+    const { data: covers, error: expiryError } = await supabaseAdmin.rpc("expire_moti_uploads");
+    if (expiryError) console.error("Could not expire Moti reservations");
+    else if (covers?.length) {
+      const paths = covers.map((row: { path: string }) => row.path);
+      const { error } = await supabaseAdmin.storage.from("moti-covers").remove(paths);
+      if (error) console.error("Could not remove expired Moti covers");
+    }
+
     const acum = new Date().toISOString();
     const { data: expirate, error: eroareCitire } = await supabaseAdmin
       .from("announcement_attachments")

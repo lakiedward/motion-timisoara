@@ -1,12 +1,27 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
-import { askMotiOffer, type OfferDraft, type OfferKind, type OfferReply } from '@/api/moti-offer'
-import { looksSensitive } from '../../../../../supabase/functions/_shared/moti/privacy'
+import { type OfferDraft, type OfferKind, type OfferReply } from '@/api/moti-offer'
+import { MotiSaveError, saveMotiOffer } from '@/api/moti-save'
+import { answerLocally, type MotiAnswer, type MotiContext } from '../answer'
+import {
+  help,
+  confirmText,
+  publishText,
+  cancelText,
+  privateMessage,
+  unsafeOffer,
+  interpret,
+  review,
+  type Step,
+} from './dialogue'
 
 export interface OfferTurn {
   id: number
   message: string
   reply: OfferReply | null
+  answer?: MotiAnswer
+  text?: string
+  path?: string
 }
 
 export interface OfferDelivery {
@@ -25,10 +40,21 @@ interface Session {
   turns: OfferTurn[]
   draft?: OfferDraft
   delivery?: OfferDelivery
+  step?: Step
+  request?: string
+  uncertain: boolean
+  pending: boolean
 }
 
 export interface OfferChatState extends Omit<Session, 'key'> {
-  pending: boolean
+  canConfirm: boolean
+  canCancel: boolean
+  wantsPhoto: boolean
+  photo?: File
+  attach: (file: File | null) => void
+  confirm: () => void
+  cancel: () => void
+  show: (message: string, answer: MotiAnswer) => void
   setActive: (active: boolean) => void
   send: (message: string) => void
   deliver: (kind: OfferKind, path: string, at?: string) => string
@@ -37,7 +63,17 @@ export interface OfferChatState extends Omit<Session, 'key'> {
   restart: () => void
 }
 
-const emptySession = (key: string | null): Session => ({ key, active: false, turns: [] })
+const emptySession = (key: string | null): Session => ({
+  key,
+  active: false,
+  request: undefined,
+  step: undefined,
+  draft: undefined,
+  delivery: undefined,
+  turns: [],
+  pending: false,
+  uncertain: false,
+})
 let nextTurnId = 1
 
 function currentMessages(turns: OfferTurn[]) {
@@ -48,50 +84,123 @@ function currentMessages(turns: OfferTurn[]) {
     .map((turn) => turn.message)
 }
 
-function nextDraft(reply: OfferReply, draft: OfferDraft | undefined) {
-  if (reply.status === 'cancelled') return undefined
-  if (reply.status === 'unavailable') return draft
-  if (reply.status === 'stopped') return reply.draft ?? draft
-  return reply.draft
+function turn(message: string, text?: string): OfferTurn {
+  return { id: nextTurnId++, message, text, reply: null }
+}
+// UUIDv7 embeds the issue time in the key itself so expired requests cannot be replayed.
+function requestKey() {
+  const ms = Date.now().toString(16).padStart(12, '0')
+  return ms.slice(0, 8) + '-' + ms.slice(8) + '-7' + crypto.randomUUID().slice(15)
 }
 
-export function useOfferChat(key: string | null, as: 'club' | undefined): OfferChatState {
+export function useOfferChat(key: string | null, context: MotiContext | null): OfferChatState {
   const [stored, setSession] = useState<Session>(() => emptySession(key))
   if (stored.key !== key) setSession(emptySession(key))
-  const { active, turns, draft, delivery } = stored.key === key ? stored : emptySession(key)
-  const pending = turns.some((turn) => turn.reply === null)
-
+  const state = stored.key === key ? stored : emptySession(key)
+  const { pending, step, request, uncertain, draft, turns } = state
+  const club = context?.role === 'CLUB'
+  const current = useRef<Session | null>(null)
+  useLayoutEffect(() => {
+    current.current = state
+    return () => {
+      current.current = null
+    }
+  }, [state])
+  const accept = () => !!key && !pending && current.current === state
+  function update(next: Session) {
+    current.current = next
+    setSession(next)
+  }
+  function append(item: OfferTurn, fields: Partial<Session> = {}) {
+    update({ ...state, ...fields, turns: [...turns, item].slice(-30) })
+  }
+  function respond(message: string, next: Step) {
+    const { kind, name, description, weekday, location } = next.data
+    append(turn(message, next.text), {
+      step: next,
+      request: next.ready ? requestKey() : undefined,
+      draft: kind ? { kind, name, description, weekday, location } : undefined,
+    })
+  }
+  function withSummary(message: string, answer: MotiAnswer) {
+    return { ...turn(message, request ? step?.text : undefined), answer }
+  }
+  function show(message: string, answer: MotiAnswer) {
+    if (accept() && !uncertain) append(withSummary(message, answer))
+  }
+  function cancel() {
+    if (accept() && step && !uncertain)
+      append(turn('Anulează', 'Am oprit pregătirea ofertei.'), emptySession(key))
+  }
+  function attach(file: File | null) {
+    if (!accept() || uncertain || step?.data.kind !== 'camp') return
+    respond(
+      file ? 'Am ales coperta.' : 'Am scos coperta.',
+      review({ ...step.data, hero: file ?? undefined }, club),
+    )
+  }
+  async function confirm(message = 'Creează') {
+    if (!accept() || !key || !step?.ready || !request) return
+    const input = step.ready
+    const item = turn(uncertain ? 'Reîncearcă aceeași cerere' : message)
+    append(item, { pending: true })
+    try {
+      const result = await saveMotiOffer(input, request, key)
+      if (current.current?.request !== request) return
+      const text =
+        input.kind === 'camp'
+          ? 'Am creat tabăra „' + input.name + '”. Este publică.'
+          : 'Am creat ciorna „' + input.name + '”. Nu este publicată.'
+      append({ ...item, text, path: result.path }, emptySession(key))
+    } catch (error) {
+      if (current.current?.request !== request) return
+      const unknown = !(error instanceof MotiSaveError) || error.uncertain
+      const text = unknown
+        ? (input.kind === 'camp'
+            ? 'Tabăra poate fi deja publică.'
+            : 'Nu am confirmarea salvării.') +
+          ' Poți relua aceeași cerere în această filă timp de 24 de ore de la emiterea codului. Dacă închizi fila, verifică lista ofertelor înainte de a începe din nou.'
+        : error.message
+      append(
+        { ...item, text },
+        { pending: false, uncertain: unknown, request: unknown ? request : undefined },
+      )
+    }
+  }
+  async function send(raw: string) {
+    const message = raw.trim()
+    if (!accept() || uncertain || !context || !message) return
+    if (confirmText(message) || publishText(message)) {
+      if (request && step?.ready) {
+        if ((step.ready.kind === 'camp') === publishText(message)) return confirm(message)
+        append(turn(message, step.text))
+        return
+      }
+      append(turn(message, 'Am nevoie de un rezumat complet înainte să creez oferta.'))
+      return
+    }
+    if (cancelText(message) && step) return cancel()
+    const guide = help(message, !!step)
+    if (privateMessage(message) || (!guide && unsafeOffer(message))) {
+      append(turn('Mesaj oprit', 'Nu am folosit mesajul. Scrie pe scurt, fără date personale.'), {
+        request: undefined,
+      })
+      return
+    }
+    if (guide) {
+      const item = turn(message)
+      append(item, { pending: true })
+      const answer = await answerLocally(message, context).catch(() => ({ kind: 'none' }) as const)
+      if (current.current?.turns.at(-1)?.id === item.id)
+        append({ ...item, answer, text: request ? step?.text : undefined }, { pending: false })
+      return
+    }
+    respond(message, interpret(message, step?.data ?? {}, club, step?.waiting))
+  }
   const setActive = useCallback(
-    (next: boolean) => setSession((current) => ({ ...current, active: next })),
+    (active: boolean) => setSession((prev) => ({ ...prev, active })),
     [],
   )
-
-  const send = useCallback(
-    (message: string) => {
-      if (pending) return
-      const id = nextTurnId++
-      setSession((current) => ({
-        ...current,
-        turns: [...current.turns, { id, message, reply: null }],
-      }))
-      const answer: Promise<OfferReply> = looksSensitive(message)
-        ? Promise.resolve({ status: 'stopped' })
-        : askMotiOffer(message, draft, as)
-      void answer.then((reply) =>
-        setSession((current) =>
-          current.turns.some((turn) => turn.id === id)
-            ? {
-                ...current,
-                draft: nextDraft(reply, current.draft),
-                turns: current.turns.map((turn) => (turn.id === id ? { ...turn, reply } : turn)),
-              }
-            : current,
-        ),
-      )
-    },
-    [as, draft, pending],
-  )
-
   const deliver = useCallback(
     (kind: OfferKind, path: string, at?: string) => {
       const next: OfferDelivery = {
@@ -129,25 +238,24 @@ export function useOfferChat(key: string | null, as: 'club' | undefined): OfferC
     [],
   )
 
-  const restart = useCallback(
-    () => setSession((current) => ({ ...emptySession(current.key), active: true })),
-    [],
-  )
-
-  return useMemo(
-    () => ({
-      active,
-      turns,
-      draft,
-      delivery,
-      pending,
-      setActive,
-      send,
-      deliver,
-      consume,
-      finish,
-      restart,
-    }),
-    [active, turns, draft, delivery, pending, setActive, send, deliver, consume, finish, restart],
-  )
+  function restart() {
+    if (accept() && !uncertain) update(emptySession(key))
+  }
+  return {
+    ...state,
+    canConfirm: Boolean(request && !pending),
+    canCancel: Boolean(step && !pending && !uncertain),
+    wantsPhoto: step?.data.kind === 'camp' && !uncertain,
+    photo: step?.data.hero,
+    attach,
+    send,
+    show,
+    cancel,
+    confirm: () => void confirm(step?.ready?.kind === 'camp' ? 'Creează și publică' : 'Creează'),
+    setActive,
+    deliver,
+    consume,
+    finish,
+    restart,
+  }
 }

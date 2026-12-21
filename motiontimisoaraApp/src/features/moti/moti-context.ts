@@ -19,6 +19,7 @@ export interface MotiState {
   ask: (question: string) => void
   pick: (guide: MotiGuide) => void
   browse: (category: MotiCategory) => void
+  visitPath: (path: string) => void
   go: (guide: MotiGuide) => void
   offer: OfferChatState | null
   openForm: (kind: OfferKind) => void

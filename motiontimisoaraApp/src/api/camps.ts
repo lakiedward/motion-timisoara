@@ -1,3 +1,4 @@
+import { motiCoverUrl } from './moti-cover'
 import { supabase } from '@/lib/supabase'
 import type { Tables } from '@/lib/database.types'
 import { publicUrl } from '@/api/public'
@@ -156,8 +157,9 @@ export async function getTaberePublice(
       pricingMode: c.pricing_mode,
       allow_cash: c.allow_cash,
       heroUrl: c.hero_photo_storage_path
-        ? supabase.storage.from('camp-photos').getPublicUrl(c.hero_photo_storage_path).data
-            .publicUrl
+        ? (motiCoverUrl(c.hero_photo_storage_path) ??
+          supabase.storage.from('camp-photos').getPublicUrl(c.hero_photo_storage_path).data
+            .publicUrl)
         : null,
       organizator: club
         ? { fel: 'club', nume: club.name, link: `/cluburi/${club.id}` }
@@ -199,7 +201,9 @@ export async function getTabaraDetaliu(slug: string): Promise<TabaraDetaliu | nu
       .order('display_order'),
     supabase
       .from('camp_coaches')
-      .select('coach_profile:coach_profiles(id, user_id, photo_storage_path, profile:profiles(name))')
+      .select(
+        'coach_profile:coach_profiles(id, user_id, photo_storage_path, profile:profiles(name))',
+      )
       .eq('camp_id', tabara.id)
       .eq('status', 'accepted'),
     supabase
