@@ -1,5 +1,7 @@
 # Migrations
 
+00233_course_capacity_nonnegative.sql (pending). Independent of 00222. Before applying, run `SELECT count(*) FROM public.courses WHERE capacity < 0;`. If nonzero, stop and resolve with the owners. No backfill. NULL and zero remain valid. No API type changes. Verify locally with `pwsh -File supabase/tests/course-capacity/run.ps1`.
+
 00199_mcp_inbox_access.sql (pending, #585). Apply right after 00194 to 00198 with 00223, in the same window as the inbox UI and before the `mcp` function. Full order under 00193.
 Requires Supabase Auth oauth_consents (id, user_id, client_id, granted_at, revoked_at).
 Existing and new assistants have no inbox access by default. After disclosure in Connected assistants,
