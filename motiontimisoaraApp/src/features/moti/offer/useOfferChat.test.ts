@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useOfferChat } from './useOfferChat'
+import { askMotiOfferChat, type ChatOfferReply } from '@/api/moti-offer'
 import { MotiSaveError, saveMotiOffer } from '@/api/moti-save'
 vi.mock('@/api/moti-save', () => ({
   saveMotiOffer: vi.fn(),
@@ -8,7 +9,12 @@ vi.mock('@/api/moti-save', () => ({
     uncertain = false
   },
 }))
+vi.mock('@/api/moti-offer', async () => {
+  const actual = await vi.importActual<typeof import('@/api/moti-offer')>('@/api/moti-offer')
+  return { ...actual, askMotiOfferChat: vi.fn() }
+})
 const save = vi.mocked(saveMotiOffer)
+const remoteOffer = vi.mocked(askMotiOfferChat)
 const request =
   'Creează un curs de înot „Delfinii”, la Sala Mare, joi 17:00-18:00, 12 locuri, 50 lei, descriere: Lecții în apă'
 function start(role: 'COACH' | 'CLUB' = 'COACH') {
@@ -25,6 +31,11 @@ function start(role: 'COACH' | 'CLUB' = 'COACH') {
 beforeEach(() => {
   save.mockReset()
   save.mockResolvedValue({ id: '123', path: '/coach/courses/123' })
+  remoteOffer.mockReset()
+  remoteOffer.mockResolvedValue({ status: 'unavailable', reason: 'off' })
+})
+afterEach(() => {
+  vi.unstubAllEnvs()
 })
 it('keeps help local and never saves on incomplete, negated or stale instructions', async () => {
   const { result, send } = start()
@@ -210,4 +221,139 @@ it('keeps multiline description separate from numeric fields', async () => {
   await send(request.split('descriere:')[0] + 'descriere: ' + description)
   await send('Creează')
   expect(save.mock.calls[0][0]).toMatchObject({ description, capacity: 12, price: 50 })
+})
+it.each(['da, creează-l', 'hai, fă-l', 'salvează', 'salvează-l'])(
+  'accepts natural draft confirmation %s',
+  async (phrase) => {
+    const { send } = start()
+    await send(request)
+    await send(phrase)
+    expect(save).toHaveBeenCalledOnce()
+  },
+)
+it.each(['publică', 'Creează și publică', 'ok', 'da', 'da, dar schimbă prețul', 'creează?'])(
+  'does not save draft on ambiguous or mismatched %s',
+  async (phrase) => {
+    const { send, result } = start()
+    await send(request)
+    await send(phrase)
+    expect(save).not.toHaveBeenCalled()
+    expect(result.current.turns.at(-1)?.text).toBeTruthy()
+  },
+)
+it('rejects draft publication with explicit explanation and accepts explicit camp publication', async () => {
+  const draft = start()
+  await draft.send(request)
+  await draft.send('publică')
+  expect(save).not.toHaveBeenCalled()
+  expect(draft.result.current.turns.at(-1)?.text).toContain('ciornă inactivă')
+  expect(draft.result.current.canConfirm).toBe(true)
+  await draft.send('Creează')
+  expect(save).toHaveBeenCalledOnce()
+
+  save.mockClear()
+  const camp = start()
+  await camp.send(
+    'Creează o tabără „Delfinii”, la Sala Mare, 10.08.2030 - 15.08.2030, 20 locuri, 500 lei',
+  )
+  act(() => camp.result.current.attach(new File(['x'], 'x.png', { type: 'image/png' })))
+  for (const word of ['ok', 'da', 'bine', 'salvează', 'creează', 'creează?']) {
+    await camp.send(word)
+    expect(save).not.toHaveBeenCalled()
+    expect(camp.result.current.canConfirm).toBe(true)
+  }
+  await camp.send('Publică tabăra')
+  expect(save).toHaveBeenCalledOnce()
+})
+it.each(['renunț', 'nu mai vreau', 'lasă așa'])(
+  'cancels naturally on %s and blocks subsequent confirmation',
+  async (phrase) => {
+    const { send, result } = start()
+    await send(request)
+    await send(phrase)
+    expect(result.current.turns.at(-1)?.text).toBe('Am oprit pregătirea ofertei.')
+    await send('Creează')
+    expect(save).not.toHaveBeenCalled()
+  },
+)
+it.each([
+  'descriere: Andrei are autism',
+  'curs numit Delfinii Maria Popescu are HIV',
+])('blocks medical regression %s before remote call', async (text) => {
+  vi.stubEnv('VITE_MOTI_OFFER', '1')
+  const { send, result } = start()
+  await send(text)
+  expect(result.current.turns.at(-1)?.message).toBe('Mesaj oprit')
+  expect(JSON.stringify(result.current.turns)).not.toContain('autism')
+  expect(JSON.stringify(result.current.turns)).not.toContain('HIV')
+  expect(remoteOffer).not.toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
+})
+it('integrates GPT-6 Luna proposal, confirm, stopped, help, cancel and fallback cleanly', async () => {
+  vi.stubEnv('VITE_MOTI_OFFER', '1')
+  const { send, result, rerender } = start()
+  const hero = new File(['x'], 'camp.png', { type: 'image/png' })
+  const proposal: ChatOfferReply = {
+    status: 'proposal',
+    draft: {
+      kind: 'camp',
+      name: 'Delfinii',
+      location: 'Sala Mare',
+      startDate: '2030-08-10',
+      endDate: '2030-08-15',
+      capacity: 20,
+      price: 29.9,
+    },
+  }
+  remoteOffer.mockResolvedValueOnce(proposal)
+  await send('aș vrea o tabără faină')
+  expect(remoteOffer).toHaveBeenCalledWith(
+    expect.objectContaining({ phase: 'collecting', message: 'aș vrea o tabără faină' }),
+  )
+  expect(result.current.turns.at(-1)?.text).toContain('Adaugă poza de copertă')
+  expect(result.current.wantsPhoto).toBe(true)
+  act(() => result.current.attach(hero))
+  expect(result.current.turns.at(-1)?.text).toContain('29,90 lei')
+  remoteOffer.mockResolvedValueOnce({ status: 'confirm', action: 'create' })
+  await send('cred că e pregătită')
+  expect(save).not.toHaveBeenCalled()
+  expect(result.current.turns.at(-1)?.text).toContain('publică imediat')
+  remoteOffer.mockResolvedValueOnce({ status: 'stopped' })
+  await send('tabără cu ceva ascuns')
+  expect(result.current.turns.at(-1)?.message).toBe('Mesaj oprit')
+  expect(JSON.stringify(result.current.turns)).not.toContain('ceva ascuns')
+  expect(result.current.canConfirm).toBe(false)
+  remoteOffer.mockResolvedValueOnce({ status: 'proposal', draft: proposal.draft })
+  await send('tabăra Delfinii')
+  expect(result.current.photo).toBe(hero)
+  expect(result.current.canConfirm).toBe(true)
+  remoteOffer.mockResolvedValueOnce({ status: 'help' })
+  await send('găsesc greu ofertele')
+  expect(result.current.turns.at(-1)?.answer).toBeDefined()
+  remoteOffer.mockResolvedValueOnce({ status: 'cancelled' })
+  await send('lasă pe altă dată')
+  expect(result.current.turns.at(-1)?.text).toBe('Am oprit pregătirea ofertei.')
+  expect(remoteOffer).toHaveBeenCalledTimes(6)
+
+  let finishLate!: (reply: ChatOfferReply) => void
+  remoteOffer.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finishLate = resolve
+    }),
+  )
+  act(() => {
+    void result.current.send('curs tardiv')
+  })
+  rerender('other:COACH')
+  await act(async () => finishLate({ status: 'proposal', draft: { kind: 'course', name: 'X' } }))
+  expect(result.current.turns).toEqual([])
+})
+it('falls back to local parsing when moti-offer returns unavailable', async () => {
+  vi.stubEnv('VITE_MOTI_OFFER', '1')
+  remoteOffer.mockResolvedValue({ status: 'unavailable', reason: 'failed' })
+  const { send, result } = start()
+  await send(request)
+  expect(remoteOffer).toHaveBeenCalledOnce()
+  expect(result.current.canConfirm).toBe(true)
+  expect(result.current.turns.at(-1)?.text).toContain('Ciornă inactivă')
 })

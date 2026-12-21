@@ -129,3 +129,33 @@ it.each([false, true])('isolates free text and adult price for club=%s', (club) 
   expect(interpret('12,5 locuri', prev, club).ready).toBeUndefined()
   expect(interpret(camp.replace('500 lei', '1 200 lei'), { hero }, club).ready).toBeUndefined()
 })
+it('accepts description starting with Fără when waiting for description and keeps refusals', () => {
+  const withoutDesc = interpret(
+    'Creează un curs de înot „Delfinii”, la Sala Mare, joi 17:00-18:00, 12 locuri, 50 lei',
+    {},
+    false,
+  )
+  expect(withoutDesc.waiting).toBe('description')
+  const accepted = interpret(
+    'Fără telefoane, echipament propriu.',
+    withoutDesc.data,
+    false,
+    withoutDesc.waiting,
+  )
+  expect(accepted.ready?.description).toBe('Fără telefoane, echipament propriu.')
+  expect(
+    interpret('Fără modificări', withoutDesc.data, false, withoutDesc.waiting).ready,
+  ).toBeUndefined()
+  expect(interpret('Nu', withoutDesc.data, false, withoutDesc.waiting).ready).toBeUndefined()
+})
+it('formats decimal prices with Romanian comma in summaries', () => {
+  const base = interpret(course, {}, false).data
+  const updated = interpret('Preț: 29,90 lei', base, false)
+  expect(updated.text).toContain('29,90 lei')
+  expect(updated.text).not.toContain('29.9 lei')
+  const hero = new File(['photo'], 'camp.jpg', { type: 'image/jpeg' })
+  const campStep = interpret('Preț: 29,90 lei', { ...interpret(camp, {}, false).data, hero }, false)
+  expect(campStep.text).toContain('copii 29,90 lei')
+  expect(campStep.text).toContain('adulți 29,90 lei')
+  expect(campStep.text).toContain('Scrie „Creează și publică” sau „Anulează”.')
+})

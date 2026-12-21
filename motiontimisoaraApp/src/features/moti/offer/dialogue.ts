@@ -4,7 +4,16 @@ import { weekdayLabel } from '@/lib/course-program/recurrence'
 import { sport } from '../../../../../supabase/functions/_shared/moti-agent/request/neutral'
 import { stopReason } from '../../../../../supabase/functions/_shared/moti-agent/offer-guard'
 import { looksSensitive } from '../../../../../supabase/functions/_shared/moti/privacy'
+import { formatRon, ronToBani } from '@/lib/money'
+import {
+  confirmReplyFor,
+  isConfirmOrCancelQuestion,
+  isStrictCancel,
+  isStrictConfirm,
+} from '../../../../../supabase/functions/_shared/moti-agent/chat-intents'
 import { KIND_LABEL } from './offer-text'
+
+export { confirmReplyFor, isConfirmOrCancelQuestion, isStrictCancel, isStrictConfirm }
 
 export type Details = Partial<MotiOfferInput>
 export type Field = keyof Details
@@ -14,7 +23,8 @@ const days = ['luni', 'marti', 'miercuri', 'joi', 'vineri', 'sambata', 'duminica
 export const confirmText = (q: string) => /^creeaz(?:a|a?[- ](?:l|o))[.!]?$/.test(fold(q))
 export const publishText = (q: string) => /^creeaza si publica[.!]?$/.test(fold(q))
 export const cancelText = (q: string) =>
-  /^(?:anuleaza|renunt|stop|nu (?:o |il |l )?(?:mai )?(?:salva|crea)|sterge ciorna)[.!]?$/.test(
+  isStrictCancel(q) ||
+  /^(?:anuleaza|renunt|stop|nu (?:o |il |l )?(?:mai )?(?:salva|crea|publica)|sterge ciorna)[.!]?$/.test(
     fold(q),
   )
 export function help(text: string, editing: boolean) {
@@ -59,6 +69,8 @@ const range =
   /\b([01]?\d|2[0-3])(?::([0-5]\d))?\s*(?:-|–|pana la|la|si)\s*([01]?\d|2[0-3])(?::([0-5]\d))?\b/
 const clock = (h: string, m = '00') => h.padStart(2, '0') + ':' + m
 const displayDate = (date: string) => date.split('-').reverse().join('.')
+const displayLei = (value: number) =>
+  Number.isInteger(value) ? value + ' lei' : formatRon(ronToBani(value))
 const datePattern = /\b(?:\d{4}-\d\d-\d\d|\d{1,2}[./-]\d{1,2}[./-]\d{4})\b/g
 const title = /[„“"«]([^"”»“]+)[”"»“]/
 const kinds = {
@@ -88,9 +100,7 @@ export function interpret(message: string, prev: Details, club: boolean, waiting
   const data = { ...prev }
   const issue = (text: string): Step => ({ data: prev, text, waiting })
   const source = message.trim().normalize('NFC')
-  if (/^(nu|fara)\b/.test(fold(source)))
-    return issue('Nu am schimbat oferta. Scrie valoarea nouă sau „Anulează”.')
-  // Free text owns the rest of the message, including punctuation and line breaks.
+  const plain = fold(source)
   const label =
     /\b(descrierea?|regulament(?:ul)?)(?:\s*[:=]\s*|\s+(?:(?:este|e|in|în)\s+)?|$)/iu.exec(
       source.replace(title, (m) => ' '.repeat(m.length)),
@@ -98,11 +108,12 @@ export function interpret(message: string, prev: Details, club: boolean, waiting
   if (
     waiting === 'description' &&
     !label &&
-    !/^(?:schimb|modific|corect|pret|locuri|ora|sport|antrenor|titlu|nume|locatie)/.test(
-      fold(source),
-    )
+    !/^(?:nu\b|fara(?:[.!]?$|\s+(?:modific\w*|schimb\w*)\b))/.test(plain) &&
+    !/^(?:schimb|modific|corect|pret|locuri|ora|sport|antrenor|titlu|nume|locatie)/.test(plain)
   )
     return review({ ...prev, description: source }, club)
+  if (/^(nu|fara)\b/.test(plain))
+    return issue('Nu am schimbat oferta. Scrie valoarea nouă sau „anulează”.')
   if (label) {
     const key = /^d/i.test(label[1]) ? 'description' : 'rules'
     const value = source.slice(label.index + label[0].length).trim()
@@ -349,8 +360,7 @@ export function review(data: Details, club: boolean): Step {
     capacity +
       ' locuri · ' +
       (kind === 'camp' ? 'copii ' : '') +
-      price +
-      ' lei' +
+      displayLei(price) +
       (kind === 'course' ? ' pe ședință' : ''),
   )
   if (description) lines.push(description)
@@ -374,7 +384,10 @@ export function review(data: Details, club: boolean): Step {
   }
   if (kind === 'camp') {
     if (!hero || !hero.size || !/^image\/(jpeg|png|webp)$/i.test(hero.type))
-      return ask('hero', 'Adaugă poza de copertă pentru tabără.')
+      return ask(
+        'hero',
+        'Adaugă poza de copertă din pictograma de jos.\nCoperta va fi publică: folosește o poză cu drept de publicare, fără copii identificabili. Pozele nefolosite fără rezervare pot fi șterse zilnic după peste 25 h; coperțile asociate rămân.',
+      )
     ready.hero = hero
     ready.endDate = endDate
     ready.ageFrom = data.ageFrom ?? 0
@@ -387,9 +400,9 @@ export function review(data: Details, club: boolean): Step {
         '–' +
         ready.ageTo +
         ' ani · adulți ' +
-        ready.adultPrice +
-        ' lei · fără avans · card',
-      'Tabăra devine publică imediat după salvare. Verifică detaliile și poza. Apasă sau scrie „Creează și publică”.',
+        displayLei(ready.adultPrice) +
+        ' · fără avans · card',
+      'Tabăra devine publică imediat după salvare. Verifică detaliile și poza. Scrie „Creează și publică” sau „Anulează”.',
     )
   } else
     lines.push('Ciornă inactivă. Oferta nu este publicată. Adaugă o poză înainte de publicare.')

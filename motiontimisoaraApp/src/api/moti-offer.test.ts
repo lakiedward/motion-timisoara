@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 
-import { askMotiOffer, parseOfferReply } from './moti-offer'
+import { askMotiOffer, askMotiOfferChat, parseChatOfferReply, parseOfferReply } from './moti-offer'
 
 const invoke = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/supabase', () => ({ supabase: { functions: { invoke } } }))
@@ -71,4 +71,115 @@ test.each([
   { status: 'unavailable', reason: 'alt' },
 ])('an answer outside the contract is a failure: %j', (data) => {
   expect(parseOfferReply(data)).toEqual(failed)
+})
+
+test('chat mode sends mode, phase, hasPhoto, draft and club view to moti-offer', async () => {
+  invoke.mockResolvedValue({ data: { status: 'confirm', action: 'publish' }, error: null })
+  const res = await askMotiOfferChat({
+    message: 'Creează și publică',
+    phase: 'ready_camp',
+    draft: { kind: 'camp', name: 'Delfinii', price: 500, adultPrice: 0 },
+    hasPhoto: true,
+    as: 'club',
+  })
+  expect(res).toEqual({ status: 'confirm', action: 'publish' })
+  expect(invoke).toHaveBeenCalledWith('moti-offer', {
+    body: {
+      mode: 'chat',
+      message: 'Creează și publică',
+      phase: 'ready_camp',
+      draft: { kind: 'camp', name: 'Delfinii', price: 500, adultPrice: 0 },
+      hasPhoto: true,
+      as: 'club',
+    },
+    timeout: 12_000,
+  })
+})
+
+test('chat mode parses all 17 offer fields and strips unknown keys', () => {
+  expect(
+    parseChatOfferReply({
+      status: 'proposal',
+      draft: {
+        kind: 'camp',
+        name: ' Delfinii ',
+        description: 'Tabără de vară',
+        sport: 'Înot',
+        coach: 'Alex Test',
+        location: 'Sala Mare',
+        capacity: 20,
+        price: 500.5,
+        adultPrice: 0,
+        ageFrom: 7,
+        ageTo: 14,
+        startDate: '2030-08-10',
+        endDate: '2030-08-15',
+        weekday: 4,
+        startTime: '17:00',
+        endTime: '18:30',
+        rules: 'Fără telefoane.',
+        hero: 'bad',
+        id: 'ignored',
+      },
+      note: 'Am actualizat.',
+    }),
+  ).toEqual({
+    status: 'proposal',
+    draft: {
+      kind: 'camp',
+      name: 'Delfinii',
+      description: 'Tabără de vară',
+      sport: 'Înot',
+      coach: 'Alex Test',
+      location: 'Sala Mare',
+      capacity: 20,
+      price: 500.5,
+      adultPrice: 0,
+      ageFrom: 7,
+      ageTo: 14,
+      startDate: '2030-08-10',
+      endDate: '2030-08-15',
+      weekday: 4,
+      startTime: '17:00',
+      endTime: '18:30',
+      rules: 'Fără telefoane.',
+    },
+    note: 'Am actualizat.',
+  })
+})
+
+test('chat mode accepts help, cancelled, confirm, and rejects invalid replies', () => {
+  expect(parseChatOfferReply({ status: 'help', draft: { kind: 'course' } })).toEqual({
+    status: 'help',
+    draft: { kind: 'course' },
+  })
+  expect(parseChatOfferReply({ status: 'cancelled' })).toEqual({ status: 'cancelled' })
+  expect(parseChatOfferReply({ status: 'confirm', action: 'create' })).toEqual({
+    status: 'confirm',
+    action: 'create',
+  })
+  for (const invalid of [
+    { status: 'confirm' },
+    { status: 'confirm', action: 'save' },
+    { status: 'proposal', draft: {} },
+    { status: 'proposal', draft: { price: -5 } },
+    { status: 'proposal', draft: { price: 12.345 } },
+    { status: 'proposal', draft: { capacity: 12.5 } },
+    { status: 'proposal', draft: { ageFrom: 14, ageTo: 7 } },
+    { status: 'proposal', draft: { startDate: '2030-02-31' } },
+    { status: 'proposal', draft: { startTime: '18:00', endTime: '17:00' } },
+    { status: 'proposal', draft: { rules: 'a'.repeat(8001) } },
+    { status: 'saved' },
+  ]) {
+    expect(parseChatOfferReply(invalid)).toEqual(failed)
+  }
+})
+
+test('chat mode switch off sends nothing', async () => {
+  vi.stubEnv('VITE_MOTI_OFFER', '0')
+  expect(await askMotiOfferChat({ message: 'curs', phase: 'collecting' })).toEqual({
+    status: 'unavailable',
+    reason: 'off',
+  })
+  expect(invoke).not.toHaveBeenCalled()
 })

@@ -38,23 +38,31 @@ describe.each(['COACH', 'CLUB'])('%s', (role) => {
     await write(text)
     const camp = kind === 'camp'
     if (camp) {
-      expect(screen.queryByText('Creează și publică')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Creează și publică' })).toBeNull()
+      expect(screen.getAllByText(/peste 25 h/)).toHaveLength(1)
       fireEvent.change(screen.getByLabelText('Poza ofertei'), {
         target: { files: [imageFile('test.jpg')] },
       })
       await screen.findByText(/Tabăra devine publică/)
+      expect(screen.getByRole('button', { name: 'Elimină poza' })).toBeVisible()
     } else if (role === 'CLUB') await write('Antrenor: Luca')
     await write('25 locuri')
     const label = camp ? 'Creează și publică' : 'Creează'
     expect(screen.getByRole('log')).toHaveTextContent(
       camp ? 'Tabăra devine publică' : 'Ciornă inactivă',
     )
+    if (camp) expect(screen.getAllByText(/peste 25 h/)).toHaveLength(1)
     expect(save).not.toHaveBeenCalled()
-    expect(screen.getAllByRole('button', { name: label })).toHaveLength(1)
-    await user.click(screen.getByRole('button', { name: label }))
+    expect(screen.queryByRole('button', { name: label })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Anulează' })).toBeNull()
+    await write(label)
     expect(save).toHaveBeenCalledOnce()
     expect(save.mock.calls[0][0]).toMatchObject({ kind, capacity: 25, name: 'Delfinii' })
-    expect(server.invoke).not.toHaveBeenCalled()
+    expect(server.invoke).toHaveBeenCalled()
+    for (const call of server.invoke.mock.calls) {
+      expect(call[0]).toBe('moti-offer')
+      expect(JSON.stringify(call[1])).not.toContain('hero')
+    }
     expect(server.writes).toEqual([])
     await user.click(await screen.findByRole('link', { name: 'Deschide oferta' }))
     await waitFor(() => expect(router.state.location.pathname).toBe(path))

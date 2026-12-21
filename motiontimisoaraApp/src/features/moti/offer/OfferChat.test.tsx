@@ -1,11 +1,20 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { OfferChat } from './OfferChat'
 import type { OfferChatState } from './useOfferChat'
 import { imageFile } from '@/test/image-files'
 import { MotiStateContext, type MotiState } from '../moti-context'
 import { MotiPanel } from '../MotiPanel'
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
+
+beforeAll(() => {
+  URL.createObjectURL = vi.fn(() => 'blob:mock-cover')
+  URL.revokeObjectURL = vi.fn()
+})
 
 function panel(role = 'CLUB') {
   const actions = {
@@ -34,6 +43,7 @@ function panel(role = 'CLUB') {
   const { rerender } = render(view({}))
   return { ...actions, update: (props: Record<string, unknown>) => rerender(view(props)) }
 }
+
 const button = (name: string) => screen.getByRole('button', { name })
 const input = () => screen.getByRole('textbox')
 const type = (value: string) => fireEvent.change(input(), { target: { value } })
@@ -43,10 +53,25 @@ const turns = [
   { id: 2, message: '25 locuri', reply: null, text: 'Înot, 25 locuri. Ciornă inactivă.' },
 ]
 
+function expectNoActionButtons() {
+  for (const name of [
+    'Creează',
+    'Creează și publică',
+    'Anulează',
+    'Alege o poză',
+    'Schimbă poza',
+  ]) {
+    expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(screen.queryByText(name, { selector: 'label' })).toBeNull()
+  }
+}
+
 it.each(['COACH', 'CLUB'])('un singur câmp și ajutor în conversație pentru %s', (role) => {
   const p = panel(role)
   expect(screen.getByRole('dialog', { name: 'Moti' })).toBeVisible()
   expect(screen.queryByText(/Sugestii|Creează o ofertă/)).toBeNull()
+  expect(screen.queryByLabelText('Poza ofertei')).toBeNull()
+  expectNoActionButtons()
   expect(button('Trimite')).toBeDisabled()
   expect(input()).toHaveAccessibleDescription(/Nu scrie date personale/)
   type('Cum adaug o activitate?')
@@ -64,11 +89,12 @@ it.each(['COACH', 'CLUB'])('un singur câmp și ajutor în conversație pentru %
     ],
   })
   expect(screen.getByRole('log')).toHaveTextContent('Deschide Activități.')
-  expect(screen.queryByText('Creează')).toBeNull()
+  expectNoActionButtons()
   fireEvent.click(button('Închide'))
   expect(p.setOpen).toHaveBeenCalledWith(false)
 })
-it('ascunde mesajul oprit, limitează textul și permite anularea', () => {
+
+it('ascunde mesajul oprit, limitează textul și permite anularea doar în scris', () => {
   const p = panel()
   p.update({
     turns: [
@@ -77,62 +103,113 @@ it('ascunde mesajul oprit, limitează textul și permite anularea', () => {
     canCancel: true,
   })
   expect(screen.getByRole('log')).not.toHaveTextContent('0722123456')
+  expectNoActionButtons()
   type('a'.repeat(2001))
   expect(screen.getByRole('alert')).toHaveTextContent('2000')
   expect(button('Trimite')).toBeDisabled()
-  fireEvent.click(button('Anulează'))
-  expect(p.cancel).toHaveBeenCalledOnce()
+  type('Anulează')
+  fireEvent.click(button('Trimite'))
+  expect(p.send).toHaveBeenCalledWith('Anulează')
   expect(input()).toHaveValue('')
 })
-it('blochează rezumatul vechi la corecție și confirmă o singură dată', () => {
+
+it('nu afișează butoane de creare sau anulare deasupra câmpului', () => {
   const p = panel()
-  p.update({ turns: [first], canCancel: true })
-  expect(screen.queryByText('Creează')).toBeNull()
-  p.update({ turns, canConfirm: true })
+  p.update({ turns, canConfirm: true, canCancel: true })
+  expectNoActionButtons()
   type('26 locuri')
-  expect(button('Creează')).toBeDisabled()
   fireEvent.click(button('Trimite'))
-  p.update({ turns, pending: true, canConfirm: true })
-  expect(screen.queryByText('Creează')).toBeNull()
+  expect(p.send).toHaveBeenCalledWith('26 locuri')
+  expect(p.confirm).not.toHaveBeenCalled()
+  p.update({ turns, pending: true, canConfirm: true, canCancel: true })
+  expectNoActionButtons()
   expect(button('Trimite')).toBeDisabled()
-  p.update({
-    turns: [...turns, { id: 3, message: '26 locuri', text: 'Înot, 26 locuri.' }],
-    canConfirm: true,
-  })
-  fireEvent.click(button('Creează'))
-  fireEvent.click(button('Creează'))
-  expect(p.confirm).toHaveBeenCalledOnce()
 })
+
 it('la rezultat incert permite doar reluarea, apoi deschide oferta', () => {
   const p = panel()
-  p.update({ turns, uncertain: true, canConfirm: true, canCancel: true })
+  const file = imageFile('mare.jpg')
+  p.update({
+    turns,
+    uncertain: true,
+    canConfirm: true,
+    canCancel: true,
+    wantsPhoto: true,
+    photo: file,
+  })
   expect(input()).toBeDisabled()
-  expect(screen.queryByText('Anulează')).toBeNull()
+  expectNoActionButtons()
+  expect(screen.queryByLabelText('Poza ofertei')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Elimină poza' })).toBeNull()
+  fireEvent.click(button('Reîncearcă aceeași cerere'))
   fireEvent.click(button('Reîncearcă aceeași cerere'))
   expect(p.confirm).toHaveBeenCalledOnce()
   const path = '/club/cursuri/123'
   p.update({ turns: [...turns, { id: 3, text: 'Am creat ciorna.', path }] })
+  expect(screen.queryByRole('button', { name: 'Reîncearcă aceeași cerere' })).toBeNull()
   fireEvent.click(screen.getByRole('link', { name: 'Deschide oferta' }))
   expect(p.visitPath).toHaveBeenCalledWith(path)
-  expect(screen.queryByText('Creează')).toBeNull()
 })
-it('tabără: respinge o poză falsă și acceptă un JPEG', async () => {
+
+it('tabără: alege poza în bara de jos, validează și afișează nota o singură dată', async () => {
   const p = panel()
-  p.update({
-    turns: [{ ...first, message: 'Tabără Delfinii', text: 'Adaugă poza.' }],
-    wantsPhoto: true,
-  })
-  const photo = screen.getByLabelText('Poza ofertei')
+  const askPhoto = {
+    ...first,
+    message: 'Tabără Delfinii',
+    text: 'Adaugă poza de copertă pentru tabără.',
+  }
+  p.update({ turns: [askPhoto], wantsPhoto: true, canCancel: true })
+  expectNoActionButtons()
+  const log = screen.getByRole('log')
+  const composer = input().closest('form')!
+  expect(within(log).queryByLabelText('Poza ofertei')).toBeNull()
+  expect(within(log).getAllByText(/peste 25 h/)).toHaveLength(1)
+  const photo = within(composer).getByLabelText('Poza ofertei')
   fireEvent.change(photo, {
     target: { files: [new File(['fake'], 'x.jpg', { type: 'image/jpeg' })] },
   })
-  expect(await screen.findByRole('alert')).toHaveTextContent('JPG')
+  expect(await within(composer).findByRole('alert')).toHaveTextContent('JPG')
   expect(p.attach).toHaveBeenCalledWith(null)
   const file = imageFile('mare.jpg')
   fireEvent.change(photo, { target: { files: [file] } })
   await waitFor(() => expect(p.attach).toHaveBeenCalledWith(file))
-  expect(screen.queryByRole('alert')).toBeNull()
+  expect(within(composer).queryByRole('alert')).toBeNull()
+  p.update({
+    turns: [
+      askPhoto,
+      { id: 2, message: 'Am scos coperta.', reply: null, text: 'Adaugă poza de copertă pentru tabără.' },
+    ],
+    wantsPhoto: true,
+    photo: file,
+    canConfirm: true,
+    canCancel: true,
+  })
+  expectNoActionButtons()
+  expect(within(log).getAllByText(/peste 25 h/)).toHaveLength(1)
+  expect(within(composer).getByAltText('Poza aleasă')).toBeVisible()
+  fireEvent.click(within(composer).getByRole('button', { name: 'Elimină poza' }))
+  expect(p.attach).toHaveBeenLastCalledWith(null)
+  p.update({ turns: [askPhoto], wantsPhoto: true, photo: file, pending: true, canConfirm: true })
+  expect(screen.queryByAltText('Poza aleasă')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Elimină poza' })).toBeNull()
+  expect(screen.queryByLabelText('Poza ofertei')).toBeNull()
 })
+
+it('nu dublează nota de copertă dacă mesajul din conversație o include deja', () => {
+  const p = panel()
+  p.update({
+    turns: [
+      {
+        ...first,
+        message: 'Tabără Delfinii',
+        text: 'Adaugă poza. Coperta va fi publică și se șterge după 25 de ore dacă rămâne nefolosită.',
+      },
+    ],
+    wantsPhoto: true,
+  })
+  expect(within(screen.getByRole('log')).getAllByText(/25 de ore/)).toHaveLength(1)
+})
+
 function conversation(wide = true, overrides = {}) {
   const confirm = vi.fn()
   const send = vi.fn()
@@ -150,12 +227,10 @@ function conversation(wide = true, overrides = {}) {
   return { confirm, send, field: screen.getByRole('textbox') }
 }
 
-it('unsent correction blocks the old confirmation and Enter sends only the edit', () => {
+it('Enter trimite doar corecția și nu există buton de creare', () => {
   const { field, confirm, send } = conversation()
+  expectNoActionButtons()
   fireEvent.change(field, { target: { value: 'mai bine vineri' } })
-  const create = screen.getByRole('button', { name: 'Creează' })
-  expect(create).toBeDisabled()
-  fireEvent.click(create)
   fireEvent.keyDown(field, { key: 'Enter' })
   expect(send).toHaveBeenCalledExactlyOnceWith('mai bine vineri')
   expect(confirm).not.toHaveBeenCalled()
@@ -167,4 +242,60 @@ it.each([false, true])('multiline and repeated keydown do not submit, wide=%s', 
   fireEvent.keyDown(field, { key: 'Enter', shiftKey: wide })
   fireEvent.keyDown(field, { key: 'Enter', repeat: true })
   expect(send).not.toHaveBeenCalled()
+})
+
+it('afișează textul automat fără AI în modul de ajutor (non-unificat)', () => {
+  vi.stubEnv('VITE_MOTI_AI', '0')
+  render(
+    <MemoryRouter>
+      <MotiStateContext.Provider
+        value={
+          {
+            open: true,
+            setOpen: vi.fn(),
+            ask: vi.fn(),
+            pick: vi.fn(),
+            browse: vi.fn(),
+            go: vi.fn(),
+            visitPath: vi.fn(),
+            exchanges: [],
+            offer: null,
+            context: { role: 'CLUB', platform: 'native', screen: 'dashboard' },
+          } as unknown as MotiState
+        }
+      >
+        <MotiPanel />
+      </MotiStateContext.Provider>
+    </MemoryRouter>,
+  )
+  const notice = document.getElementById('moti-privacy')
+  expect(notice).toHaveTextContent(
+    'Moti e un asistent automat și poate greși. Nu scrie date personale.',
+  )
+  expect(notice).not.toHaveTextContent('GPT-6 Luna')
+  expect(screen.getByRole('link', { name: 'Detalii' })).toHaveAttribute(
+    'href',
+    '/confidentialitate#furnizori-si-control',
+  )
+})
+
+it('afișează nota GPT-6 Luna doar înainte de primul mesaj când AI e activ', () => {
+  vi.stubEnv('VITE_MOTI_AI', '1')
+  const active = panel()
+  const notice = document.getElementById('moti-privacy')
+  expect(notice).toHaveTextContent(
+    'Moti e un asistent AI (OpenAI) și poate greși. Nu scrie date personale.',
+  )
+  expect(notice).toHaveTextContent(
+    'Mesajul poate ajunge la OpenAI (GPT-6 Luna) după filtrare automată, care poate scăpa unele date. Nu scrie nume de copii sau părinți, telefoane, adrese ori date de sănătate.',
+  )
+  expect(screen.getByRole('link', { name: 'Detalii' })).toHaveAttribute(
+    'href',
+    '/confidentialitate#furnizori-si-control',
+  )
+  active.update({ turns })
+  expect(document.getElementById('moti-privacy')).toHaveTextContent(
+    'Moti e un asistent AI (OpenAI) și poate greși. Nu scrie date personale.',
+  )
+  expect(document.getElementById('moti-privacy')).not.toHaveTextContent('GPT-6 Luna')
 })

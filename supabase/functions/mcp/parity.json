@@ -47,6 +47,7 @@
     "live-location/transport.ts",
     "moti.ts",
     "moti-offer.ts",
+    "moti-save.ts",
     "feedback/organizer.ts",
     "feedback/parent.ts",
     "notifications/inbox.ts",
@@ -1043,13 +1044,22 @@
       "excluded": "Error class of the live-location flow; live location is excluded (phone GPS, Mihai 2026-12-09)."
     },
     "moti-offer.ts#askMotiOffer": {
-      "excluded": "Moti turns the person's own words into a prefilled form of the app; an assistant connected through MCP creates offers with its own tools."
+      "excluded": "Legacy in-app Moti offer extraction backend (form prefill contract). An assistant connected through MCP interprets the user's words itself and creates offers with create_course, create_activity and save_camp."
+    },
+    "moti-offer.ts#askMotiOfferChat": {
+      "excluded": "In-app Moti offer chat backend (GPT-6 Luna intent and offer-field extraction for Moti web, which confirms and saves directly via saveMotiOffer). An assistant connected through MCP interprets the user's words itself and creates offers with create_course, create_activity and save_camp."
+    },
+    "moti-save.ts#saveMotiOffer": {
+      "excluded": "Internal save path for the in-app Moti web chat (calls RPC moti_create_offer with a UUIDv7 receipt and stages camp covers in the private moti-covers bucket). An assistant connected through MCP creates offers via create_course, create_activity and save_camp."
     },
     "moti-offer.ts#motiOfferEnabled": {
       "excluded": "Build-time switch for the Moti offer chat; it reads no data."
     },
     "moti-offer.ts#parseOfferReply": {
-      "excluded": "Checks the answer of the Moti offer chat; it reads no data."
+      "excluded": "Checks the answer of the legacy Moti offer contract; it reads no data."
+    },
+    "moti-offer.ts#parseChatOfferReply": {
+      "excluded": "Checks the answer of the Moti offer chat mode; it reads no data."
     },
     "moti.ts#askMoti": {
       "excluded": "Moti is in-app help that opens the app's own screens; an assistant connected through MCP works on the data with its own tools and has no screens to open."

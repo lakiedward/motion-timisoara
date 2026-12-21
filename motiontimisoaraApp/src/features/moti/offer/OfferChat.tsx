@@ -4,10 +4,17 @@ import { ArrowRight, ArrowUp } from 'lucide-react'
 import { OFFER_MESSAGE_MAX } from '@/api/moti-offer'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { OfferPhoto } from './OfferPhoto'
+import { MESAJ_NU_E_POZA } from '@/lib/image-signature'
 import { MotiAnswerView } from '../MotiAnswerView'
 import type { MotiState } from '../moti-context'
+import { OfferPhotoPicker, OfferPhotoPreview } from './OfferPhoto'
 import type { OfferChatState } from './useOfferChat'
+
+const COVER_PHOTO_NOTICE =
+  'Coperta va fi publică: folosește o poză cu drept de publicare, fără copii identificabili. Pozele nefolosite fără rezervare pot fi șterse zilnic după peste 25 h; coperțile asociate rămân.'
+
+const COVER_NOTICE_PATTERN = /copert[aă].*public|25\s*(?:de\s*)?(?:ore|h)\b/i
+const PHOTO_ASK_PATTERN = /adaugă poza/i
 
 export function OfferChat({
   moti,
@@ -20,27 +27,44 @@ export function OfferChat({
 }) {
   const [text, setText] = useState('')
   const [checking, setChecking] = useState(false)
+  const [photoError, setPhotoError] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
   const log = useRef<HTMLDivElement>(null)
-  const { turns, pending, canConfirm, canCancel, uncertain } = offer
+  const { turns, pending, canConfirm, uncertain } = offer
   const last = turns.at(-1)
   const message = text.trim()
   const tooLong = text.length > OFFER_MESSAGE_MAX
-  const blocked = checking || pending || uncertain || !message || tooLong
+  const showPhoto = offer.wantsPhoto && !pending && !uncertain
+  const busy = checking && showPhoto
+  const visiblePhotoError = showPhoto && photoError
+  const blocked = busy || pending || uncertain || !message || tooLong
   const submitted = useRef<number | null>(null)
+  const alreadyNoticed = turns.some((item) => COVER_NOTICE_PATTERN.test(item.text ?? ''))
+  const photoAskTurn =
+    alreadyNoticed
+      ? undefined
+      : turns.find((item) => PHOTO_ASK_PATTERN.test(item.text ?? '')) ??
+        (offer.wantsPhoto && !offer.photo ? last : undefined)
+  const describedBy = [
+    tooLong ? 'moti-limit' : null,
+    visiblePhotoError ? 'moti-photo-error' : null,
+    'moti-privacy',
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   useLayoutEffect(() => {
     const input = field.current
     if (!input) return
-    input.style.height = 'auto'
-    input.style.height = input.scrollHeight + 2 + 'px'
-  }, [text])
+    input.style.height = text ? 'auto' : ''
+    if (text) input.style.height = input.scrollHeight + 2 + 'px'
+  }, [text, showPhoto])
 
   useLayoutEffect(() => {
     if (pending) submitted.current = null
     const area = log.current
     if (area) area.scrollTop = area.scrollHeight
-  }, [turns, pending, canConfirm, canCancel, checking, offer.photo])
+  }, [turns, pending, canConfirm, uncertain, busy, offer.photo])
 
   const focus = () =>
     (wide && !uncertain ? field.current : log.current)?.focus({ preventScroll: true })
@@ -51,12 +75,18 @@ export function OfferChat({
     focus()
   }
   const confirm = () => {
-    if (!last || !canConfirm || checking || pending || message || submitted.current === last.id)
+    if (!last || !canConfirm || !uncertain || busy || pending || submitted.current === last.id)
       return
     submitted.current = last.id
     offer.confirm()
     focus()
   }
+  const removePhoto = () => {
+    setPhotoError(false)
+    offer.attach(null)
+    focus()
+  }
+
   return (
     <>
       <div
@@ -84,6 +114,9 @@ export function OfferChat({
                 {turn.text}
               </p>
             )}
+            {photoAskTurn?.id === turn.id && (
+              <p className="text-muted-foreground text-sm">{COVER_PHOTO_NOTICE}</p>
+            )}
             {turn.path && /^\/(coach|club)\//.test(turn.path) && (
               <a
                 href={turn.path}
@@ -99,37 +132,14 @@ export function OfferChat({
           </div>
         ))}
         {pending && <p className="text-muted-foreground">Moti lucrează…</p>}
-        {(offer.wantsPhoto || offer.photo) && !pending && !uncertain && (
-          <OfferPhoto offer={offer} checking={checking} setChecking={setChecking} />
-        )}
-        {last && !pending && !checking && (canConfirm || canCancel) && (
-          <div className="flex flex-wrap gap-2">
-            {canConfirm && (!offer.wantsPhoto || offer.photo || uncertain) && (
-              <Button disabled={!!message} onClick={confirm}>
-                {uncertain
-                  ? 'Reîncearcă aceeași cerere'
-                  : offer.wantsPhoto
-                    ? 'Creează și publică'
-                    : 'Creează'}
-              </Button>
-            )}
-            {canCancel && !uncertain && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  offer.cancel()
-                  setText('')
-                  focus()
-                }}
-              >
-                Anulează
-              </Button>
-            )}
+        {last && !pending && !busy && uncertain && canConfirm && (
+          <div>
+            <Button onClick={confirm}>Reîncearcă aceeași cerere</Button>
           </div>
         )}
       </div>
       <form
-        className="shrink-0 px-3 pb-2"
+        className="shrink-0 px-3 pt-2 pb-1"
         onSubmit={(event) => {
           event.preventDefault()
           send()
@@ -140,41 +150,66 @@ export function OfferChat({
             Scurtează mesajul la {OFFER_MESSAGE_MAX} de caractere.
           </p>
         )}
-        <div className="border-input bg-muted/40 focus-within:ring-ring flex items-end gap-1 rounded-3xl border p-1 focus-within:ring-2">
-          <Textarea
-            ref={field}
-            rows={1}
-            aria-label="Mesaj pentru Moti"
-            aria-describedby={tooLong ? 'moti-limit moti-privacy' : 'moti-privacy'}
-            aria-invalid={tooLong}
-            placeholder="Întreabă sau descrie o ofertă…"
-            autoComplete="off"
-            disabled={uncertain}
-            readOnly={pending || checking}
-            className="min-h-touch-target max-h-[min(8rem,24dvh)] resize-none rounded-3xl border-0 py-2.5 shadow-none focus-visible:ring-0 md:text-base dark:bg-transparent"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={(event) => {
-              if (
-                wide &&
-                event.key === 'Enter' &&
-                !event.shiftKey &&
-                !event.nativeEvent.isComposing
-              ) {
-                event.preventDefault()
-                if (!event.repeat) send()
-              }
-            }}
-          />
-          <Button
-            type="submit"
-            size="icon"
-            className="rounded-full"
-            disabled={blocked}
-            aria-label="Trimite"
-          >
-            <ArrowUp aria-hidden="true" className="size-5" />
-          </Button>
+        {visiblePhotoError && (
+          <p role="alert" id="moti-photo-error" className="text-destructive px-2 py-1 text-sm">
+            {MESAJ_NU_E_POZA} Alege un fișier JPG, PNG sau WebP.
+          </p>
+        )}
+        {busy && (
+          <p role="status" className="text-muted-foreground px-2 py-1 text-sm">
+            Verific poza…
+          </p>
+        )}
+        <div className="border-input bg-muted/40 focus-within:ring-ring flex flex-col gap-1 rounded-3xl border p-1 focus-within:ring-2">
+          {showPhoto && offer.photo && (
+            <OfferPhotoPreview photo={offer.photo} disabled={busy} onRemove={removePhoto} />
+          )}
+          <div className="flex items-end gap-1">
+            {showPhoto && (
+              <OfferPhotoPicker
+                hasPhoto={Boolean(offer.photo)}
+                checking={busy}
+                onChecking={setChecking}
+                onError={setPhotoError}
+                onAttach={offer.attach}
+              />
+            )}
+            <Textarea
+              ref={field}
+              rows={1}
+              aria-label="Mesaj pentru Moti"
+              aria-describedby={describedBy}
+              aria-invalid={tooLong}
+              placeholder="Întreabă sau creează…"
+              autoComplete="off"
+              disabled={uncertain}
+              readOnly={pending || busy}
+              className="min-h-touch-target max-h-[min(8rem,24dvh)] min-w-0 flex-1 resize-none rounded-3xl border-0 py-2.5 shadow-none focus-visible:ring-0 focus-visible:outline-none md:text-base dark:bg-transparent"
+              style={text ? undefined : { overflowY: 'hidden' }}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              onKeyDown={(event) => {
+                if (
+                  wide &&
+                  event.key === 'Enter' &&
+                  !event.shiftKey &&
+                  !event.nativeEvent.isComposing
+                ) {
+                  event.preventDefault()
+                  if (!event.repeat) send()
+                }
+              }}
+            />
+            <Button
+              type="submit"
+              size="icon"
+              className="rounded-full"
+              disabled={blocked}
+              aria-label="Trimite"
+            >
+              <ArrowUp aria-hidden="true" className="size-5" />
+            </Button>
+          </div>
         </div>
       </form>
     </>

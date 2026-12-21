@@ -138,6 +138,7 @@ export function MotiPanel() {
   const wide = moti.open && !!window.matchMedia?.('(min-width: 1024px)').matches
   const { offer } = moti
   const unified = offer && moti.context.platform === 'web'
+  const aiActive = Boolean(unified || import.meta.env.VITE_MOTI_AI === '1')
 
   return (
     <Sheet open={moti.open} onOpenChange={moti.setOpen}>
@@ -163,32 +164,31 @@ export function MotiPanel() {
         ) : (
           <GuideChat moti={moti} />
         )}
-        <p
+        <div
           id="moti-privacy"
-          className="text-muted-foreground shrink-0 px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-sm leading-5"
+          className="text-muted-foreground flex shrink-0 items-center justify-between gap-2 px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-sm leading-5"
         >
-          Moti e un asistent automat și poate greși. Nu scrie date personale.
-          {unified && !offer.turns.length && (
-            <>
-              {' '}
-              Evită numele copiilor și părinților, contactele private, adresele de acasă și datele
-              de sănătate.{' '}
-              {moti.context.role === 'CLUB' && 'Folosește doar numele antrenorului din listă. '}La
-              confirmare, Motion salvează oferta.
-            </>
-          )}{' '}
+          <p className="min-w-0">
+            {unified && aiActive
+              ? 'Moti e un asistent AI (OpenAI) și poate greși. Nu scrie date personale.'
+              : 'Moti e un asistent automat și poate greși. Nu scrie date personale.'}
+            {unified && aiActive && !offer.turns.length && (
+              <>
+                {' '}
+                Mesajul poate ajunge la OpenAI (GPT-6 Luna) după filtrare automată, care poate scăpa
+                unele date. Nu scrie nume de copii sau părinți, telefoane, adrese ori date de
+                sănătate.
+              </>
+            )}
+          </p>
           <Link
-            to={
-              unified
-                ? '/confidentialitate#date-colectate'
-                : '/confidentialitate#furnizori-si-control'
-            }
-            className="text-primary min-h-touch-target inline-flex items-center underline underline-offset-4"
+            to="/confidentialitate#furnizori-si-control"
+            className="text-primary min-h-touch-target min-w-touch-target inline-flex shrink-0 items-center justify-center underline underline-offset-4"
             onClick={() => moti.setOpen(false)}
           >
             Detalii
           </Link>
-        </p>
+        </div>
       </SheetContent>
     </Sheet>
   )
