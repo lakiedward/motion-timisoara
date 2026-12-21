@@ -243,7 +243,7 @@ export function PaymentDetailSheet({
     setCancelling(false)
     onClose()
   }
-  const left = payment ? refundableAmount(payment) : 0
+  const refundable = payment ? refundableAmount(payment) : 0
   // Anularea și lista plăților se reîncarcă separat. Comparăm doar restituiri confirmate.
   const newerRefund =
     payment?.deposit_amount && cancellation && cancellation.returned > payment.amount_refunded
@@ -251,6 +251,7 @@ export function PaymentDetailSheet({
       : null
   const returned = newerRefund?.returned ?? payment?.amount_refunded ?? 0
   const net = newerRefund ? newerRefund.collected - newerRefund.returned : payment?.collected_amount
+  const left = newerRefund && net != null ? Math.max(0, Math.min(refundable, net)) : refundable
   const canCancelCamp =
     !!payment?.deposit_amount &&
     payment.kind === 'CAMP' &&
@@ -368,7 +369,7 @@ export function PaymentDetailSheet({
               {left > 0 &&
                 (refunding ? (
                   <RefundForm
-                    key={payment.id}
+                    key={payment.deposit_amount ? `${payment.id}:${left}` : payment.id}
                     target={{
                       source: payment.source,
                       id: payment.id,

@@ -232,14 +232,15 @@ test('anularea se oprește dacă avansul a fost confirmat între timp', async ()
 })
 
 test.each([
-  [0, 800, '12,00'],
-  [800, 1500, '5,00'],
-  [800, 2000, '0,00'],
-  [800, 800, '12,00'],
-  [800, 0, '12,00'],
+  [0, 800, '12,00', 0],
+  [0, 800, '12,00', 2000],
+  [800, 1500, '5,00', 0],
+  [800, 2000, '0,00', 0],
+  [800, 800, '12,00', 0],
+  [800, 0, '12,00', 0],
 ] as const)(
-  'încasat net la avans de 20 lei: lista are %i bani restituiți, anularea are %i',
-  async (previous, returned, expected) => {
+  'încasat net la avans de 20 lei: lista are %i bani restituiți, anularea are %i, net %s lei, în curs %i',
+  async (previous, returned, expected, pending) => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const record = (value: number) =>
       cancellation({ collected: 2000, returned: value, undecided: 2000 - value })
@@ -249,6 +250,7 @@ test.each([
         enrollment_status: 'CANCELLED',
         deposit_amount: 2000,
         balance_amount: 0,
+        refunds: pending ? [{ ...REFUND, amount: pending }] : [],
         amount_refunded: previous,
         collected_amount: 2000 - previous,
       }),
@@ -261,6 +263,13 @@ test.each([
     await userEvent.click(await screen.findByRole('button', { name: /Detalii plată Andreea/ }))
     const sheet = within(await screen.findByRole('dialog'))
     await sheet.findByText('Încasat net')
+    if (previous === 0 && !pending) {
+      await userEvent.click(sheet.getByRole('button', { name: 'Rambursează' }))
+      expect(sheet.getByRole('button', { name: 'Tot (20,00 lei)' })).toBeInTheDocument()
+      await userEvent.type(sheet.getByLabelText('Motiv (apare în istoric)'), 'Restituire')
+      await userEvent.click(sheet.getByRole('button', { name: 'Rambursează 20,00 lei' }))
+      expect(await screen.findByText(/Rambursezi 20,00 lei către/)).toBeInTheDocument()
+    }
     act(() => {
       client.setQueryData(['camp-cancellations'], [record(returned)])
     })
@@ -269,6 +278,16 @@ test.each([
         new RegExp('^' + expected + ' lei$'),
       ),
     )
+    expect(screen.queryByText(/Rambursezi 20,00 lei către/)).toBeNull()
+    if (expected === '0,00' || pending) {
+      expect(sheet.queryByRole('button', { name: /Rambursează/ })).toBeNull()
+    } else {
+      if (previous !== 0) await userEvent.click(sheet.getByRole('button', { name: 'Rambursează' }))
+      expect(sheet.getByRole('button', { name: 'Tot (' + expected + ' lei)' })).toBeInTheDocument()
+      expect(
+        sheet.getByRole('button', { name: 'Rambursează ' + expected + ' lei' }),
+      ).toBeInTheDocument()
+    }
     expect(refundPayment).not.toHaveBeenCalled()
     expect(retainCampDeposit).not.toHaveBeenCalled()
   },
