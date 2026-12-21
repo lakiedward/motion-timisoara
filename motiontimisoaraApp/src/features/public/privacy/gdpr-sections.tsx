@@ -76,7 +76,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
         </li>
         <li>
           <strong>Plăți:</strong> suma, metoda, starea plății și datele de facturare (nume, email,
-          adresă). Datele cardului ajung doar la Stripe, nu la noi.
+          adresă). La plata cu cardul păstrăm marca și ultimele patru cifre ale cardului, ca să
+          recunoaștem plata. Nu păstrăm numărul complet, data expirării sau codul CVC.
         </li>
         <li>
           <strong>Cluburi și antrenori:</strong> profilul public, datele firmei, contul bancar
@@ -85,7 +86,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
         <li>
           <strong>Facturare pentru cluburi și antrenori:</strong> numele sau denumirea, CUI dacă ai
           firmă sau PFA, adresa de facturare, planul ales, perioadele și starea plății, facturile
-          emise și versiunea termenilor acceptată. Datele cardului ajung doar la Stripe.
+          emise și versiunea termenilor acceptată. La plata cu cardul păstrăm marca și ultimele
+          patru cifre ale cardului. Nu păstrăm numărul complet, data expirării sau codul CVC.
         </li>
         <li>
           <strong>Mesaje, recenzii și păreri:</strong> ce trimiți prin formularul de contact,
@@ -243,7 +245,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Stripe:</strong> plățile cu cardul, inclusiv plata clubului sau a antrenorului
-            către platformă. Datele cardului ajung doar la Stripe.
+            către platformă. Numărul complet al cardului ajunge doar la Stripe. Stripe păstrează
+            datele scrise în pagina lui de plată, de exemplu emailul, după regulile lui.
           </li>
           <li>
             <strong>Programul de facturare al operatorului și ANAF:</strong> primesc datele de pe
