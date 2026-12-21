@@ -169,7 +169,7 @@ export function MotiPanel() {
           className="text-muted-foreground flex shrink-0 items-center justify-between gap-2 px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-sm leading-5"
         >
           <p className="min-w-0">
-            {unified && aiActive
+            {aiActive
               ? 'Moti e un asistent AI (OpenAI) și poate greși. Nu scrie date personale.'
               : 'Moti e un asistent automat și poate greși. Nu scrie date personale.'}
             {unified && aiActive && !offer.turns.length && (

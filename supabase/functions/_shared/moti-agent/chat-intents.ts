@@ -20,14 +20,11 @@ const SIMPLE_NEGATION_RE =
 
 const CONFIRM_BLOCKERS_RE =
   /[?\d]|\b(?:nu|fara|nici|niciodata|inca|stai|dar|insa|totusi|daca|doar|numai|poate|probabil|inainte|dupa|apoi|schimb\w*|modific\w*|mut\w*|corect\w*|adaug\w*|pun\w*|scot\w*|sterg\w*|anul\w*|renunt\w*|stop|lasa|alta|alt|altceva|mai\s+bine|lei|ron|locuri)\b/;
-const PUBLISH_WORD_RE = /\bpublic(?:a|am|area|i|-o|o)\b|\bse\s+publice\b/;
+const PUBLISH_WORD_RE = /\bpublic(?:a|am|i|-o|o)\b|\bse\s+publice\b/;
 const DRAFT_CONFIRM_RE =
   /^\W*(?:(?:da|ok|bine|hai|perfect|gata|te rog|sunt de acord|confirm(?:a)?|e bine|totul e ok|poti sa)\W+)*(?:creeaz(?:a|a?[- ](?:l|o))|creez|creem|salveaz(?:a|a?[- ](?:l|o))|salvez|fa[- ](?:l|o)|o\s+creezi|il\s+creezi|o\s+salvezi|il\s+salvezi|creezi|salvezi|crearea)(?:\W+(?:ciorna|oferta|cursul|curs|activitatea|activitate|acum|te|rog|multumesc|mersi|inactiv[a]?|ca\s+ciorna|l|o))*\W*$/;
 const PUBLISH_CONFIRM_RE =
-  /^\W*(?:(?:da|ok|bine|hai|perfect|gata|te rog|sunt de acord|confirm(?:a)?|e bine|totul e ok|poti sa|creeaz(?:a|a?[- ](?:l|o))|salveaz(?:a|a?[- ](?:l|o))|si)\W+)*(?:public(?:a|a?[- ](?:o|l)|area|i)|o\s+publici|il\s+publici|se\s+publice)(?:\W+(?:tabara|oferta|acum|imediat|te|rog|multumesc|mersi|o|l))*\W*$/;
-
-const CREATE_VERB_RE =
-  /\b(?:creeaz\w*|creez\w*|creem|crearea|salveaz\w*|salvez\w*|fa[- ](?:l|o)|o\s+creezi|il\s+creezi|o\s+salvezi|il\s+salvezi)\b/;
+  /^\W*(?:(?:da|ok|bine|hai|perfect|gata|te rog|sunt de acord|confirm(?:a)?|e bine|totul e ok|poti sa|creeaz(?:a|a?[- ](?:l|o))|salveaz(?:a|a?[- ](?:l|o))|si)\W+)*(?:public(?:a|a?[- ](?:o|l)|i)|o\s+publici|il\s+publici|se\s+publice)(?:\W+(?:tabara|oferta|acum|imediat|te|rog|multumesc|mersi|o|l))*\W*$/;
 
 export type ConfirmDecision =
   | { ok: true; action: OfferConfirmAction }
@@ -143,7 +140,11 @@ export function allowModelConfirm(
   if (phase === "collecting") return { ok: false, reason: "not_ready" };
   if (CONFIRM_BLOCKERS_RE.test(plain)) return { ok: false, reason: "ambiguous" };
   if (phase === "ready_camp") {
-    if (modelAction !== "publish" || !PUBLISH_WORD_RE.test(plain)) {
+    if (
+      modelAction !== "publish" ||
+      !PUBLISH_WORD_RE.test(plain) ||
+      !PUBLISH_CONFIRM_RE.test(plain)
+    ) {
       return { ok: false, reason: "needs_publish" };
     }
     if (hasPhoto === false) return { ok: false, reason: "no_photo" };
@@ -152,7 +153,7 @@ export function allowModelConfirm(
   if (PUBLISH_WORD_RE.test(plain) || modelAction === "publish") {
     return { ok: false, reason: "is_draft" };
   }
-  if (modelAction !== "create" || !CREATE_VERB_RE.test(plain)) {
+  if (modelAction !== "create" || !DRAFT_CONFIRM_RE.test(plain)) {
     return { ok: false, reason: "ambiguous" };
   }
   return { ok: true, action: "create" };

@@ -22,11 +22,7 @@ export const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toL
 const days = ['luni', 'marti', 'miercuri', 'joi', 'vineri', 'sambata', 'duminica']
 export const confirmText = (q: string) => /^creeaz(?:a|a?[- ](?:l|o))[.!]?$/.test(fold(q))
 export const publishText = (q: string) => /^creeaza si publica[.!]?$/.test(fold(q))
-export const cancelText = (q: string) =>
-  isStrictCancel(q) ||
-  /^(?:anuleaza|renunt|stop|nu (?:o |il |l )?(?:mai )?(?:salva|crea|publica)|sterge ciorna)[.!]?$/.test(
-    fold(q),
-  )
+export const cancelText = (q: string) => isStrictCancel(q)
 export function help(text: string, editing: boolean) {
   const q = fold(text)
   if (

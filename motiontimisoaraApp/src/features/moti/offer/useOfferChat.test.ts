@@ -53,10 +53,14 @@ it('keeps help local and never saves on incomplete, negated or stale instruction
   expect(save).not.toHaveBeenCalled()
   expect(result.current.turns.at(-1)?.text).toContain('25 locuri')
   await send('nu crea')
-  expect(result.current.turns.at(-1)?.text).toBe('Am oprit pregătirea ofertei.')
+  expect(result.current.turns.at(-1)?.text).toBe(
+    'Nu am creat oferta. Scrie ce vrei să modifici sau „Anulează”.',
+  )
   await send('creează')
   expect(save).not.toHaveBeenCalled()
   expect(result.current.canConfirm).toBe(false)
+  await send('Anulează')
+  expect(result.current.turns.at(-1)?.text).toBe('Am oprit pregătirea ofertei.')
 })
 it('blocks repeat within one tick, clears after success and changes identity', async () => {
   const { result, send, rerender } = start()
@@ -357,3 +361,56 @@ it('falls back to local parsing when moti-offer returns unavailable', async () =
   expect(result.current.canConfirm).toBe(true)
   expect(result.current.turns.at(-1)?.text).toContain('Ciornă inactivă')
 })
+it('keeps canConfirm when backend clarify echoes the same draft and clears it if draft differs', async () => {
+  vi.stubEnv('VITE_MOTI_OFFER', '1')
+  const { send, result } = start()
+  await send(
+    'Creează o tabără „Delfinii”, la Sala Mare, 10.08.2030 - 15.08.2030, 20 locuri, 500 lei',
+  )
+  act(() => result.current.attach(new File(['x'], 'camp.png', { type: 'image/png' })))
+  const echoedDraft = {
+    kind: 'camp' as const,
+    name: 'Delfinii',
+    location: 'Sala Mare',
+    startDate: '2030-08-10',
+    endDate: '2030-08-15',
+    capacity: 20,
+    price: 500,
+  }
+  remoteOffer.mockResolvedValueOnce({
+    status: 'clarify',
+    draft: echoedDraft,
+    reply:
+      'Tabăra devine publică imediat după salvare. Scrie explicit „Creează și publică” sau „Publică tabăra” dacă ești de acord.',
+  })
+  await send('mergem mai departe')
+  expect(result.current.canConfirm).toBe(true)
+  await send('Creează și publică')
+  expect(save).toHaveBeenCalledOnce()
+
+  save.mockClear()
+  await send(request)
+  remoteOffer.mockResolvedValueOnce({
+    status: 'clarify',
+    draft: { ...echoedDraft, kind: 'course', capacity: 99 },
+    reply:
+      'Cursurile și activitățile se salvează ca ciornă inactivă, nu se publică direct. Scrie „Creează” sau „Salvează” dacă vrei să creez ciorna.',
+  })
+  await send('mergem mai departe')
+  expect(result.current.canConfirm).toBe(false)
+})
+it.each(['nu publica', 'nu salva'])(
+  'keeps draft without saving or cancelling on %s',
+  async (phrase) => {
+    const { send, result } = start()
+    await send(request)
+    await send(phrase)
+    expect(result.current.turns.at(-1)?.text).toBe(
+      'Nu am creat oferta. Scrie ce vrei să modifici sau „Anulează”.',
+    )
+    expect(result.current.canConfirm).toBe(false)
+    expect(result.current.canCancel).toBe(true)
+    await send('Creează')
+    expect(save).not.toHaveBeenCalled()
+  },
+)

@@ -279,6 +279,37 @@ it('afișează textul automat fără AI în modul de ajutor (non-unificat)', () 
   )
 })
 
+it('afișează notificarea AI Act (OpenAI) în modul non-unificat când VITE_MOTI_AI=1', () => {
+  vi.stubEnv('VITE_MOTI_AI', '1')
+  render(
+    <MemoryRouter>
+      <MotiStateContext.Provider
+        value={
+          {
+            open: true,
+            setOpen: vi.fn(),
+            ask: vi.fn(),
+            pick: vi.fn(),
+            browse: vi.fn(),
+            go: vi.fn(),
+            visitPath: vi.fn(),
+            exchanges: [],
+            offer: null,
+            context: { role: 'CLUB', platform: 'native', screen: 'dashboard' },
+          } as unknown as MotiState
+        }
+      >
+        <MotiPanel />
+      </MotiStateContext.Provider>
+    </MemoryRouter>,
+  )
+  const notice = document.getElementById('moti-privacy')
+  expect(notice).toHaveTextContent(
+    'Moti e un asistent AI (OpenAI) și poate greși. Nu scrie date personale.',
+  )
+  expect(notice).not.toHaveTextContent('GPT-6 Luna')
+})
+
 it('afișează nota GPT-6 Luna doar înainte de primul mesaj când AI e activ', () => {
   vi.stubEnv('VITE_MOTI_AI', '1')
   const active = panel()

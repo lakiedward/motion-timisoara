@@ -145,6 +145,15 @@ function phaseOf(step?: Step, request?: string): OfferPhase {
   return step.ready.kind === 'camp' ? 'ready_camp' : 'ready_draft'
 }
 
+function sameChatDraft(a?: ChatOfferDraft, b?: ChatOfferDraft): boolean {
+  const left = a ?? {}
+  const right = b ?? {}
+  const keys = Array.from(new Set([...Object.keys(left), ...Object.keys(right)])) as Array<
+    keyof ChatOfferDraft
+  >
+  return keys.every((key) => left[key] === right[key])
+}
+
 export function useOfferChat(key: string | null, context: MotiContext | null): OfferChatState {
   const [stored, setSession] = useState<Session>(() => emptySession(key))
   if (stored.key !== key) setSession(emptySession(key))
@@ -352,7 +361,10 @@ export function useOfferChat(key: string | null, context: MotiContext | null): O
       return
     }
     const text = remote.reply ?? UNKNOWN_EDIT_TEXT
-    const keepReady = phase !== 'collecting' && !remote.draft && KEEP_READY_REPLIES.has(text)
+    const keepReady =
+      phase !== 'collecting' &&
+      KEEP_READY_REPLIES.has(text) &&
+      (!remote.draft || sameChatDraft(remote.draft, toChatDraft(step?.data)))
     replaceLast(
       { ...item, text },
       {

@@ -7,6 +7,7 @@ import {
   CHAT_MAX_OUTPUT_TOKENS,
   CHAT_MAX_REQUEST_BYTES,
 } from "../_shared/moti-agent/luna-chat.ts";
+import { allowModelConfirm } from "../_shared/moti-agent/chat-intents.ts";
 import { MAX_RESERVATION_MICRO_USD } from "../moti-guide/model.ts";
 
 type Row = Record<string, unknown>;
@@ -294,4 +295,31 @@ Deno.test("chat mode respects off switch, budget limits, provider failures, and 
   );
   eq(offRes.body.status, "proposal");
   eq([offline.sent, offline.money], [[], []]);
+});
+
+Deno.test("model confirmation rejects noun publicarea and non-confirming create phrases", async () => {
+  for (
+    const [action, phase, msg] of [
+      ["publish", "ready_camp", "am citit despre publicarea taberei"],
+      ["publish", "ready_camp", "hai sa vedem publicarea"],
+      ["create", "ready_draft", "creeaza o copie"],
+    ] as const
+  ) {
+    eq(allowModelConfirm(msg, phase, true, action).ok, false, msg);
+    const blocked = setup(() =>
+      reply(modelChat({ intent: "confirm", confirmAction: action }))
+    );
+    const res = await blocked.chat(msg, {
+      phase,
+      draft: {
+        kind: phase === "ready_camp" ? "camp" : "course",
+        name: "Delfinii",
+      },
+      ...(phase === "ready_camp" ? { hasPhoto: true } : {}),
+    });
+    ok(res.body.status !== "confirm", msg);
+    if (msg !== "am citit despre publicarea taberei") {
+      eq(res.body.status, "clarify", msg);
+    }
+  }
 });
