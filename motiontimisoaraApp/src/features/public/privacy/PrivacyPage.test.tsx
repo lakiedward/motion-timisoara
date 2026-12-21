@@ -31,7 +31,7 @@ describe('PrivacyPage', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Confidențialitate' })).toBeInTheDocument()
     expect(
-      screen.getByText(/Versiunea 1\.4 · ultima actualizare: 16 decembrie 2026/),
+      screen.getByText(/Versiunea 1\.4\.4 · ultima actualizare: data publicării de stabilit/),
     ).toBeInTheDocument()
   })
 
@@ -187,4 +187,19 @@ it('distinge data nașterii colectată pe site de vârsta transmisă asistentulu
   expect(document.getElementById('date-colectate')).toHaveTextContent('nume, data nașterii')
   expect(document.body).not.toHaveTextContent('vârsta sau data nașterii')
   expect(document.body).toHaveTextContent('numele, vârsta și prezența')
+})
+
+it('spune ce date ale cardului păstrăm și ce ajunge doar la Stripe', () => {
+  renderPage()
+  const kept = 'La plata cu cardul păstrăm marca și ultimele patru cifre ale cardului'
+  expect(document.body).toHaveTextContent(
+    `${kept}, ca să recunoaștem plata. Nu păstrăm numărul complet, data expirării sau codul CVC.`,
+  )
+  expect(document.body).toHaveTextContent(
+    `${kept}. Nu păstrăm numărul complet, data expirării sau codul CVC.`,
+  )
+  expect(document.body).toHaveTextContent(
+    'Numărul complet al cardului ajunge doar la Stripe. Stripe păstrează datele scrise în pagina lui de plată, de exemplu emailul, după regulile lui.',
+  )
+  expect(document.body).not.toHaveTextContent('Datele cardului ajung doar la Stripe')
 })
