@@ -52,7 +52,7 @@ export function confirmReplyFor(
     case "is_draft":
       return "Cursurile și activitățile se salvează ca ciornă inactivă, nu se publică direct. Scrie „Creează” sau „Salvează” dacă vrei să creez ciorna.";
     case "negated":
-      return "Nu am creat oferta. Scrie ce vrei să modifici sau „Anulează”.";
+      return "Nu am creat oferta; detaliile au rămas pregătite. Scrie ce vrei să modifici, confirmă din nou sau scrie „Anulează” ca să o oprești.";
     default:
       return "Confirmă explicit dacă vrei să continui: „Creează” pentru ciornă sau „Creează și publică” pentru tabără.";
   }

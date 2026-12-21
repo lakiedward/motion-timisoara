@@ -152,7 +152,7 @@ export function OfferChat({
         )}
         {visiblePhotoError && (
           <p role="alert" id="moti-photo-error" className="text-destructive px-2 py-1 text-sm">
-            {MESAJ_NU_E_POZA} Alege un fișier JPG, PNG sau WebP.
+            {MESAJ_NU_E_POZA}
           </p>
         )}
         {busy && (

@@ -401,6 +401,8 @@ export function review(data: Details, club: boolean): Step {
       'Tabăra devine publică imediat după salvare. Verifică detaliile și poza. Scrie „Creează și publică” sau „Anulează”.',
     )
   } else
-    lines.push('Ciornă inactivă. Oferta nu este publicată. Adaugă o poză înainte de publicare.')
+    lines.push(
+      'Ciornă inactivă. Oferta nu este publicată. Adaugă o poză înainte de publicare. Scrie „Creează” sau „Anulează”.',
+    )
   return { data, text: lines.join('\n'), ready }
 }

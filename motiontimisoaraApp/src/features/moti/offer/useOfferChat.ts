@@ -262,6 +262,14 @@ export function useOfferChat(key: string | null, context: MotiContext | null): O
     const decision = isStrictConfirm(message, phase, hasPhoto)
     if (decision.ok) return confirm(message)
     if (decision.reason) {
+      if (decision.reason === 'not_ready' && step?.ready && !request) {
+        const prompt =
+          step.ready.kind === 'camp'
+            ? 'Oferta este încă pregătită. Verifică detaliile și poza, apoi scrie din nou „Creează și publică” ca să confirmi sau „Anulează” ca să o oprești.'
+            : 'Oferta este încă pregătită. Verifică detaliile de mai sus, apoi scrie din nou „Creează” ca să confirmi sau „Anulează” ca să o oprești.'
+        append(turn(message, step.text + '\n' + prompt), { request: requestKey() })
+        return
+      }
       append(
         turn(message, confirmReplyFor(decision.reason)),
         decision.reason === 'negated' ? { request: undefined } : {},

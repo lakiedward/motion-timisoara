@@ -168,8 +168,10 @@ it('tabără: alege poza în bara de jos, validează și afișează nota o singu
   fireEvent.change(photo, {
     target: { files: [new File(['fake'], 'x.jpg', { type: 'image/jpeg' })] },
   })
-  expect(await within(composer).findByRole('alert')).toHaveTextContent('JPG')
-  expect(p.attach).toHaveBeenCalledWith(null)
+  const alert = await within(composer).findByRole('alert')
+  expect(alert).toHaveTextContent('Fișierul nu e o poză. Alege o poză JPG, PNG sau WebP.')
+  expect(alert.textContent?.match(/JPG, PNG sau WebP/g)).toHaveLength(1)
+  expect(p.attach).not.toHaveBeenCalled()
   const file = imageFile('mare.jpg')
   fireEvent.change(photo, { target: { files: [file] } })
   await waitFor(() => expect(p.attach).toHaveBeenCalledWith(file))

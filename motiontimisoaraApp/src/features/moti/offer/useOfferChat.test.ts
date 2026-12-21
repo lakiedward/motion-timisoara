@@ -54,11 +54,13 @@ it('keeps help local and never saves on incomplete, negated or stale instruction
   expect(result.current.turns.at(-1)?.text).toContain('25 locuri')
   await send('nu crea')
   expect(result.current.turns.at(-1)?.text).toBe(
-    'Nu am creat oferta. Scrie ce vrei să modifici sau „Anulează”.',
+    'Nu am creat oferta; detaliile au rămas pregătite. Scrie ce vrei să modifici, confirmă din nou sau scrie „Anulează” ca să o oprești.',
   )
+  expect(result.current.canConfirm).toBe(false)
   await send('creează')
   expect(save).not.toHaveBeenCalled()
-  expect(result.current.canConfirm).toBe(false)
+  expect(result.current.turns.at(-1)?.text).toContain('Oferta este încă pregătită.')
+  expect(result.current.canConfirm).toBe(true)
   await send('Anulează')
   expect(result.current.turns.at(-1)?.text).toBe('Am oprit pregătirea ofertei.')
 })
@@ -406,11 +408,21 @@ it.each(['nu publica', 'nu salva'])(
     await send(request)
     await send(phrase)
     expect(result.current.turns.at(-1)?.text).toBe(
-      'Nu am creat oferta. Scrie ce vrei să modifici sau „Anulează”.',
+      'Nu am creat oferta; detaliile au rămas pregătite. Scrie ce vrei să modifici, confirmă din nou sau scrie „Anulează” ca să o oprești.',
     )
     expect(result.current.canConfirm).toBe(false)
     expect(result.current.canCancel).toBe(true)
     await send('Creează')
     expect(save).not.toHaveBeenCalled()
+    expect(result.current.turns.at(-1)?.text).toContain('Oferta este încă pregătită.')
+    expect(result.current.turns.at(-1)?.text).not.toContain('rezumat complet')
+    expect(result.current.canConfirm).toBe(true)
+    await send('Creează')
+    expect(save).toHaveBeenCalledOnce()
   },
 )
+it('includes explicit save/cancel prompt on ready course and activity summaries', async () => {
+  const { send, result } = start()
+  await send(request)
+  expect(result.current.turns.at(-1)?.text).toContain('Scrie „Creează” sau „Anulează”.')
+})

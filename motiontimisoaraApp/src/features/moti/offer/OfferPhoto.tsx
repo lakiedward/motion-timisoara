@@ -32,7 +32,7 @@ export function OfferPhotoPicker({
     if (!input.isConnected) return
     onChecking(false)
     onError(!valid)
-    onAttach(valid ? file : null)
+    if (valid) onAttach(file)
   }
 
   return (
