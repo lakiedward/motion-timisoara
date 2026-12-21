@@ -21,6 +21,9 @@ import { StatusView } from '@/components/ui/status-view'
 import { activeOffersByChild } from './child-offers'
 import { HealthConsentPending } from './HealthConsent'
 
+const refusedForHistory = (error: unknown) =>
+  (error as { hint?: string } | null)?.hint === 'child_has_history'
+
 export default function ChildrenPage() {
   const qc = useQueryClient()
   const { user } = useAuth()
@@ -52,9 +55,12 @@ export default function ChildrenPage() {
       qc.invalidateQueries({ queryKey: ['enrollments'] })
       toast.success('Copilul a fost șters.')
     },
-    onError: () => toast.error('Nu am putut șterge copilul.'),
+    onError: (error) => {
+      if (!refusedForHistory(error)) toast.error('Nu am putut șterge copilul.')
+    },
   })
 
+  const refused = refusedForHistory(del.error)
   const pendingOffers = pendingDelete ? (offers.get(pendingDelete.id) ?? []) : []
 
   return (
@@ -81,7 +87,10 @@ export default function ChildrenPage() {
               offers={offers.get(c.id) ?? []}
               healthPending={pendingIds.has(c.id)}
               deleting={del.isPending}
-              onDelete={() => setPendingDelete(c)}
+              onDelete={() => {
+                del.reset()
+                setPendingDelete(c)
+              }}
             />
           ))}
         </div>
@@ -104,20 +113,39 @@ export default function ChildrenPage() {
         open={pendingDelete !== null}
         onOpenChange={(open) => !open && setPendingDelete(null)}
         title={pendingDelete ? `Ștergi copilul ${pendingDelete.name}?` : ''}
-        description="Acțiunea este ireversibilă."
+        description={
+          refused
+            ? undefined
+            : 'Dacă nu are plăți, plăți cu cardul începute sau eșuate, prezență sau rezultate, ștergem profilul, toate datele copilului și înscrierile lui. Acțiunea nu se poate anula.'
+        }
         confirmLabel="Șterge"
+        cancelLabel={refused ? 'Închide' : undefined}
+        confirmDisabled={refused}
         destructive
         pending={del.isPending}
         onConfirm={() => pendingDelete && del.mutate(pendingDelete.id)}
       >
-        {pendingOffers.length ? (
+        {refused ? (
           <p role="alert" className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
-            {pendingDelete?.name} are înscrieri active: {pendingOffers.join(', ')}. Dacă îl ștergi,
-            se șterg și înscrierile și prezența lui.
+            Profilul lui {pendingDelete?.name} nu se poate șterge de aici, pentru că are o plată, o
+            plată cu cardul începută sau eșuată, prezență sau rezultate. Nu am șters nimic. Datele
+            de sănătate le poți șterge acum, retrăgând acordul din profilul copilului. Pentru
+            celelalte date personale, scrie-ne din{' '}
+            <Link className="font-medium underline underline-offset-4" to="/contact">
+              pagina de contact
+            </Link>
+            .
+          </p>
+        ) : pendingOffers.length ? (
+          <p
+            role="alert"
+            className="max-h-[35dvh] overflow-y-auto bg-destructive/10 text-destructive rounded-md p-3 text-sm"
+          >
+            {pendingDelete?.name} are înscrieri active: {pendingOffers.join(', ')}.
           </p>
         ) : enrollments.isError ? (
           <p role="alert" className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
-            Nu am putut verifica înscrierile copilului. Dacă are înscrieri, se șterg și ele.
+            Nu am putut verifica înscrierile copilului.
           </p>
         ) : null}
       </ConfirmDialog>

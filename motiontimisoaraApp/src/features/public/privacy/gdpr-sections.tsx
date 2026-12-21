@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 
 import type { LegalSection } from '../legal/LegalPage'
+import { REJECTED_SCAN_DAYS } from '@/features/coach/attendance/stored/scan-retention'
 import { PRIVACY_EMAIL } from '../legal/operator'
 import { OperatorDetails } from './OperatorDetails'
 import { linkClass, listClass } from './privacy-styles'
@@ -93,9 +94,10 @@ export const GDPR_SECTIONS: LegalSection[] = [
           organizatorul și administratorii, nu sunt publice și nu conțin numele copilului.
         </li>
         <li>
-          <strong>Asistentul Moti (pentru antrenori și cluburi):</strong> întrebarea scrisă și
-          ecranul pe care ești. Nu păstrăm textul întrebărilor; păstrăm doar câte întrebări ai pus,
-          ca să limităm folosirea.
+          <strong>Asistentul Moti (pentru antrenori și cluburi):</strong> mesajul scris, ecranul pe
+          care ești și, când pregătești o ofertă, detaliile ei. Nu păstrăm textul mesajelor. Pentru
+          cererile trimise către inteligența artificială, când este pornită, păstrăm doar numărul și
+          costul lor, ca să limităm folosirea.
         </li>
         <li>
           <strong>Asistenți AI conectați (pentru antrenori și cluburi):</strong> ce asistent ai
@@ -243,11 +245,12 @@ export const GDPR_SECTIONS: LegalSection[] = [
             căutat.
           </li>
           <li>
-            <strong>OpenAI:</strong> răspunde la întrebările puse asistentului Moti de antrenori și
-            cluburi. Primește doar întrebarea, ecranul și ghidurile panoului, nu datele din cont.
-            Cererea nu e salvată pentru antrenarea modelelor; furnizorul o poate păstra temporar
-            pentru securitate, după regulile lui. Moti refuză întrebările care par să conțină date
-            personale (CNP, telefon, email, card, numele copiilor).
+            <strong>OpenAI:</strong> este furnizorul funcțiilor cu inteligență artificială ale
+            asistentului Moti. Acum aceste funcții sunt oprite: mesajele scrise în Moti sunt
+            prelucrate de Motion și nu ajung la OpenAI. Dacă le pornim din nou, actualizăm înainte
+            această politică. Întrebările trimise înainte de oprire pot fi păstrate de OpenAI pentru
+            securitate, de regulă cel mult 30 de zile, sau mai mult dacă legea o cere ori pentru a
+            preveni un abuz.
           </li>
           <li>
             <strong>Asistentul AI ales de tine:</strong> dacă un antrenor sau club își conectează un
@@ -286,7 +289,13 @@ export const GDPR_SECTIONS: LegalSection[] = [
         <ul className={listClass}>
           <li>
             <strong>Contul și profilurile copiilor:</strong> cât timp ai cont. Un profil de copil îl
-            poți șterge oricând din cont, iar contul întreg din Profilul meu, cu pașii de pe{' '}
+            poți șterge din cont dacă nu are plăți, plăți cu cardul începute, restituiri, prezență,
+            sosire la tabără sau rezultate la concursuri. Dacă are, scrie-ne din{' '}
+            <Link className={linkClass} to="/contact">
+              pagina de contact
+            </Link>{' '}
+            ca să îi ștergem datele personale; îți răspundem în cel mult o lună. Contul întreg îl
+            ștergi din Profilul meu, cu pașii de pe{' '}
             <Link className={linkClass} to="/stergere-cont">
               pagina de ștergere a contului
             </Link>
@@ -304,8 +313,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
             <strong>Fișierele temporare din anunțuri:</strong> se șterg automat la expirarea lor.
           </li>
           <li>
-            <strong>Datele de sănătate ale copilului:</strong> cât timp e valabil acordul tău. Le
-            ștergem imediat când îl retragi sau ștergi profilul copilului ori contul.
+            <strong>Datele de sănătate ale copilului:</strong> cât timp e valabil acordul tău. Îl
+            poți retrage oricând din profilul copilului, iar atunci le ștergem imediat. Le ștergem
+            și când se șterge profilul copilului sau contul.
           </li>
           <li>
             <strong>Datele de sănătate salvate înainte de 16 decembrie 2026:</strong> dacă nu ți-ai
@@ -390,9 +400,13 @@ export const GDPR_SECTIONS: LegalSection[] = [
     body: (
       <p>
         Nu folosim cookie-uri de reclamă sau de statistică. În browser păstrăm doar ce e necesar ca
-        site-ul să funcționeze: sesiunea de autentificare, tema aleasă (luminoasă sau întunecată) și
-        identificatorul pentru notificări, dacă le-ai permis. De aceea nu îți cerem acordul pentru
-        ele. Harta încarcă imagini de la CARTO, care primește adresa IP.
+        site-ul să funcționeze: sesiunea de autentificare, tema aleasă (luminoasă sau întunecată),
+        identificatorul pentru notificări, dacă le-ai permis, iar pentru antrenori și ecranul ales,
+        codul de invitație, valabil 10 minute, și scanările de prezență. Scanările netrimise rămân
+        până se trimit. Cele confirmate se șterg la ieșirea din cont sau la prima deschidere în altă
+        zi, iar cele respinse după cel mult {REJECTED_SCAN_DAYS} de zile, la prima deschidere. De
+        aceea nu îți cerem acordul pentru ele. Harta încarcă imagini de la CARTO, care primește
+        adresa IP.
       </p>
     ),
   },

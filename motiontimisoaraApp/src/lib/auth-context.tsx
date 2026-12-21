@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { App } from '@capacitor/app'
 import { toast } from 'sonner'
+import { forgetAccountData } from '@/lib/account-cache'
 import { isNative } from '@/lib/platform'
 import { supabase } from '@/lib/supabase'
 import {
@@ -31,6 +32,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const sessionUserId = React.useRef<string | null | undefined>(undefined)
   const requestVersion = React.useRef({ value: 0 })
   const mounted = React.useRef(false)
+  const reloadVisible = React.useRef<(() => void) | null>(null)
+  const [accountChanges, setAccountChanges] = React.useState(0)
+
+  const forgetAccount = React.useCallback(() => {
+    reloadVisible.current = forgetAccountData()
+    setAccountChanges((count) => count + 1)
+  }, [])
+
+  React.useEffect(() => {
+    reloadVisible.current?.()
+    reloadVisible.current = null
+  }, [accountChanges])
 
   const applyResult = React.useCallback(async (): Promise<AppUser | null> => {
     if (!mounted.current) return null
@@ -53,6 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       sessionUserId.current !== undefined &&
       resultUserId !== sessionUserId.current
     ) {
+      forgetAccount()
       verifiedUser.current = null
       setUser(null)
       setProfileError(PROFILE_LOAD_ERROR)
@@ -67,6 +81,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setProfileError(null)
       setNeedsRecovery(false)
     } else if (result.status === 'signed_out') {
+      if (sessionUserId.current) forgetAccount()
       verifiedUser.current = null
       sessionUserId.current = null
       setUser(null)
@@ -91,7 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     setLoading(false)
     return result.status === 'ok' ? result.user : null
-  }, [])
+  }, [forgetAccount])
 
   React.useEffect(() => {
     if (!needsRecovery) return
@@ -142,6 +157,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } = supabase.auth.onAuthStateChange((event, session) => {
       const nextUserId = event === 'SIGNED_OUT' ? null : (session?.user.id ?? null)
       if (nextUserId !== sessionUserId.current) {
+        if (sessionUserId.current !== undefined) forgetAccount()
         requestVersion.current.value++
         verifiedUser.current = null
         sessionUserId.current = nextUserId
@@ -158,7 +174,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       requests.value++
       subscription.unsubscribe()
     }
-  }, [applyResult])
+  }, [applyResult, forgetAccount])
 
   return (
     <AuthContext.Provider value={{ user, loading, profileError, refresh: applyResult }}>
