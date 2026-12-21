@@ -149,6 +149,9 @@ verify_jwt = true
 [functions.moti-guide]
 verify_jwt = true
 
+[functions.moti-offer]
+verify_jwt = true
+
 [functions.stripe-connect]
 verify_jwt = true
 

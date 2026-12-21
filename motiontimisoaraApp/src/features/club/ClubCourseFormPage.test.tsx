@@ -7,6 +7,7 @@ import { vi } from 'vitest'
 import ClubCourseFormPage from './ClubCourseFormPage'
 import {
   createClubCourse,
+  updateClubCourse,
   getClubCourseById,
   getClubRosterForSelect,
   getClubSelectableLocations,
@@ -37,6 +38,7 @@ vi.mock('@/api/club', () => ({
   setClubCourseActive: vi.fn(),
   updateClubCourse: vi.fn(),
 }))
+vi.mock('@/api/coach', () => ({ cursulAreInscrieri: vi.fn(async () => false) }))
 vi.mock('@/api/sports', () => ({ fetchSports: vi.fn() }))
 vi.mock('@/api/bnr-rate', async () => {
   const real = await vi.importActual<typeof import('@/api/bnr-rate')>('@/api/bnr-rate')
@@ -395,4 +397,66 @@ test('clubul definește pachete la cursul nou', async () => {
     'c-nou',
     [{ sessions: '4', price: '300', validity: 'NONE' }],
   ])
+})
+
+const CAPACITATE_REFUZATA = {
+  code: '23514',
+  hint: 'capacity_below_enrolled',
+  details: '{"enrolled": 12}',
+  message:
+    'Sunt deja 12 înscriși, cu tot cu plățile în așteptare. Numărul total de locuri nu poate fi mai mic de 12.',
+}
+
+test('sub numărul de înscriși, mesajul serverului apare la locuri și datele rămân', async () => {
+  const user = userEvent.setup()
+  vi.mocked(createClubCourse).mockRejectedValue(CAPACITATE_REFUZATA)
+  renderForm()
+  await user.type(await screen.findByLabelText(/^Nume curs/), 'Curs de seară')
+  await pickSelectMenuValue(screen.getByLabelText(/^Antrenor/), ANTRENOR)
+  await pickSelectMenuValue(screen.getByLabelText(/^Sport/), SPORT)
+  await pickSelectMenuValue(screen.getByLabelText(/^Locație/), LOC_COMUNA)
+  await user.type(screen.getByLabelText(/^Preț \/ ședință \(lei\)/), '80')
+  await user.type(screen.getByLabelText(/^Capacitate/), '5')
+  await completeazaProgram(user)
+  await punePozaHero()
+  await user.type(screen.getByLabelText(/^Descriere/), 'Înot pentru începători.')
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  const locuri = screen.getByLabelText(/^Capacitate/)
+  await waitFor(() => expect(locuri).toHaveAccessibleDescription(/Sunt deja 12 înscriși/))
+  expect(locuri).toHaveAttribute('aria-invalid', 'true')
+  expect(locuri).toHaveFocus()
+  expect(locuri).toHaveValue(5)
+  const { toast } = await import('sonner')
+  expect(toast.error).not.toHaveBeenCalled()
+  expect(screen.getByLabelText(/^Nume curs/)).toHaveValue('Curs de seară')
+})
+
+test.each(['new', 'c1/edit'])('respinge capacitatea negativă la %s', async (route) => {
+  const user = userEvent.setup()
+  if (route === 'c1/edit') {
+    mockedExisting.mockResolvedValue({
+      id: 'c1',
+      club_id: 'club-1',
+      name: 'Înot',
+      coach_id: ANTRENOR,
+      sport_id: SPORT,
+      location_id: LOC_COMUNA,
+      capacity: 14,
+    } as never)
+  }
+  renderForm('/club/courses/' + route)
+  const field = await screen.findByLabelText(/^Capacitate/)
+  if (route === 'c1/edit') await waitFor(() => expect(field).toHaveValue(14))
+  await user.clear(field)
+  await user.type(field, '-3')
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  expect(await screen.findByText('Capacitatea nu poate fi negativă.')).toBeVisible()
+  expect(field).toHaveAccessibleDescription(/Capacitatea nu poate fi negativă/)
+  expect(createClubCourse).not.toHaveBeenCalled()
+  expect(updateClubCourse).not.toHaveBeenCalled()
+  await user.clear(field)
+  await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'false'))
+  await user.type(field, '0')
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  expect(field).toHaveAttribute('aria-invalid', 'false')
 })
