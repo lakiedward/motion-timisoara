@@ -44,6 +44,7 @@ export function createCompetitionRegistration(input: {
   paymentMethod: PaymentMethod
   priceVersions: Record<string, string>
   billingDetails?: BillingDetails
+  acceptance: { termsVersion: string }
 }): Promise<CreateEnrollmentResponse> {
   return invokeCheckoutFunction('create-competition-registration', input)
 }

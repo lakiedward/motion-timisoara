@@ -26,6 +26,7 @@ import { CheckoutPaymentMethods, CheckoutPaymentStep } from '@/features/account/
 import { CheckoutOrderSummary } from '@/features/account/checkout/CheckoutOrderSummary'
 import { CheckoutSteps } from '@/features/account/checkout/CheckoutSteps'
 import { STEP_COPY, billingIsValid, checkoutStepLabels } from '@/features/account/checkout/checkout-flow'
+import { TERMS_VERSION, acceptanceResetCode } from '@/features/account/checkout/checkout-acceptance'
 import { usePaymentAdapter } from '@/features/account/checkout/usePaymentAdapter'
 import { useCompetitionClock } from '../useCompetitionClock'
 import { CompetitionParticipantsStep } from './CompetitionParticipantsStep'
@@ -214,6 +215,7 @@ export function CompetitionRegistrationForm({ competition, categories, routes }:
         paymentMethod,
         priceVersions: versions,
         billingDetails: free || paymentMethod !== 'CARD' ? undefined : billing,
+        acceptance: { termsVersion: TERMS_VERSION },
       })
       createdIds.current = created.enrollmentIds
       if (created.enrollmentIds.length === 0)
@@ -252,9 +254,10 @@ export function CompetitionRegistrationForm({ competition, categories, routes }:
     },
     onError: (error: Error) => {
       setProgress(null)
-      if (error instanceof EnrollmentRequestError && error.code === 'PRICE_CHANGED') {
+      if (error instanceof EnrollmentRequestError && acceptanceResetCode(error.code)) {
         setAcceptedKey(null)
-        void validation.refetch()
+        setStep(1)
+        if (error.code === 'PRICE_CHANGED') void validation.refetch()
       }
       toast.error(error.message)
       if (createdIds.current.length) navigate('/account/enrollments')

@@ -5107,6 +5107,17 @@ enrollment_monthly_packages: {
         }
         Returns: Json
       }
+      save_competition_registration_with_acceptance: {
+        Args: {
+          p_acceptance: Json
+          p_billing: Json
+          p_competition_id: string
+          p_method: string
+          p_parent_id: string
+          p_quotes: Json
+        }
+        Returns: Json
+      }
       save_course_packages: {
         Args: { p_course_id: string; p_packages: Json }
         Returns: {
