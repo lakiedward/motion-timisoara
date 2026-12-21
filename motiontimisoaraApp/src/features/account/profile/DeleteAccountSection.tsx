@@ -68,7 +68,14 @@ export function DeleteAccountSection({ userId }: { userId: string }) {
         confirmDisabled={!understood || summary.loading}
         onConfirm={() => void onDelete()}
       >
-        <DeletionLists />
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Ce se șterge și ce păstrăm"
+          className="focus-visible:outline-ring max-h-[40dvh] overflow-y-auto rounded-md focus-visible:outline-2"
+        >
+          <DeletionLists />
+        </div>
         {summary.activeCount ? (
           <p role="alert" className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
             {summary.activeCount === 1
