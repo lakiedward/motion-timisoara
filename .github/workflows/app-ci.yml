@@ -22,6 +22,8 @@ on:
       - 'supabase/functions/admin-set-user-enabled/**'
       - 'supabase/functions/moti-guide/**'
       - 'supabase/functions/_shared/moti/**'
+      - 'supabase/functions/moti-offer/**'
+      - 'supabase/functions/_shared/moti-agent/**'
       - 'supabase/functions/mcp/**'
       - 'supabase/migrations/00161_moti_guide_budget.sql'
       - 'supabase/migrations/00162_moti_unconfirmed_calls.sql'
@@ -209,6 +211,10 @@ jobs:
         run: deno test --no-lock --node-modules-dir=none supabase/functions/moti-guide/contract.test.ts
       - name: Type-check Moti guide function
         run: deno check --no-lock --node-modules-dir=none supabase/functions/moti-guide/index.ts
+      - name: Verify Moti offer drafts
+        run: deno test --no-lock --node-modules-dir=none --allow-read supabase/functions/moti-offer supabase/functions/_shared/moti-agent
+      - name: Type-check Moti offer function
+        run: deno check --no-lock --node-modules-dir=none supabase/functions/moti-offer/index.ts
       - name: Verify Moti budget reservations and rate limit
         shell: pwsh
         run: ./supabase/tests/run-moti-guide-budget.ps1

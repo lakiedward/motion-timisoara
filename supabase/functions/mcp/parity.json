@@ -44,6 +44,7 @@
     "live-location/target.ts",
     "live-location/transport.ts",
     "moti.ts",
+    "moti-offer.ts",
     "feedback/organizer.ts",
     "feedback/parent.ts"
   ],
@@ -1017,6 +1018,15 @@
     },
     "live-location/index.ts#LocationError": {
       "excluded": "Error class of the live-location flow; live location is excluded (phone GPS, Mihai 2026-12-09)."
+    },
+    "moti-offer.ts#askMotiOffer": {
+      "excluded": "Moti turns the person's own words into a prefilled form of the app; an assistant connected through MCP creates offers with its own tools."
+    },
+    "moti-offer.ts#motiOfferEnabled": {
+      "excluded": "Build-time switch for the Moti offer chat; it reads no data."
+    },
+    "moti-offer.ts#parseOfferReply": {
+      "excluded": "Checks the answer of the Moti offer chat; it reads no data."
     },
     "moti.ts#askMoti": {
       "excluded": "Moti is in-app help that opens the app's own screens; an assistant connected through MCP works on the data with its own tools and has no screens to open."

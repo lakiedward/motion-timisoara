@@ -31,7 +31,7 @@ describe('PrivacyPage', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Confidențialitate' })).toBeInTheDocument()
     expect(
-      screen.getByText(/Versiunea 1\.4\.2 · ultima actualizare: 19 decembrie 2026/),
+      screen.getByText(/Versiunea 1\.4\.3 · ultima actualizare: 21 decembrie 2026/),
     ).toBeInTheDocument()
   })
 
@@ -181,7 +181,12 @@ describe('PrivacyPage v1.4', () => {
     const children = document.getElementById('datele-copiilor')!
     expect(children).toHaveTextContent('Nu vede datele de sănătate, contactele de urgență')
     const providers = document.getElementById('furnizori-si-control')!
-    expect(providers).toHaveTextContent('OpenAI:')
+    expect(providers).toHaveTextContent(
+      'OpenAI: este furnizorul funcțiilor cu inteligență artificială ale asistentului Moti. Acum aceste funcții sunt oprite: mesajele scrise în Moti sunt prelucrate de Motion și nu ajung la OpenAI. Dacă le pornim din nou, actualizăm înainte această politică. Întrebările trimise înainte de oprire pot fi păstrate de OpenAI pentru securitate, de regulă cel mult 30 de zile, sau mai mult dacă legea o cere ori pentru a preveni un abuz.',
+    )
+    expect(document.getElementById('date-colectate')).toHaveTextContent(
+      'Asistentul Moti (pentru antrenori și cluburi): mesajul scris, ecranul pe care ești și, când pregătești o ofertă, detaliile ei. Nu păstrăm textul mesajelor. Pentru cererile trimise către inteligența artificială, când este pornită, păstrăm doar numărul și costul lor, ca să limităm folosirea.',
+    )
     expect(providers).toHaveTextContent('Asistentul AI ales de tine:')
     expect(document.getElementById('cookie-uri')).toHaveTextContent(
       'Nu folosim cookie-uri de reclamă sau de statistică.',

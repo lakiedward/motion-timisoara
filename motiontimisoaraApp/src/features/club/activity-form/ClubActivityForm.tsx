@@ -27,6 +27,8 @@ import {
   getMyClub,
   updateClubActivity,
 } from '@/api/club'
+import { OfferPrefillNote } from '@/features/moti/offer/OfferPrefillNote'
+import { useOfferPrefill } from '@/features/moti/offer/useOfferPrefill'
 import { incarcaRegulamentActivitate, stergeRegulamentActivitate } from '@/api/camp-rules-file'
 import { renuntaLaOfertaFaraHero, schimbaPozaOferta } from '@/api/offer-hero'
 import { publicUrl } from '@/api/public'
@@ -151,6 +153,7 @@ export function ClubActivityForm() {
     handleSubmit,
     reset,
     setValue,
+    getValues,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -170,6 +173,13 @@ export function ClubActivityForm() {
       age_to: '',
       description: '',
     },
+  })
+  const prefill = useOfferPrefill({
+    kind: 'activity',
+    active: !isEdit,
+    locations: locationsReady || locationsError ? locations : null,
+    getValues,
+    setValue,
   })
   const [fisierLocal, setFisierLocal] = useState<File | null>(null)
   const [pozaHero, setPozaHero] = useState<File | null>(null)
@@ -245,6 +255,7 @@ export function ClubActivityForm() {
           toast.error('Fără poza din capul paginii activitatea nu se salvează.')
           return
         }
+        prefill?.saved()
         if (fisierLocal) {
           try {
             await incarcaRegulamentActivitate(creata.id, fisierLocal)
@@ -330,6 +341,7 @@ export function ClubActivityForm() {
       <h1 className="font-display mt-4 text-2xl font-bold">
         {isEdit ? 'Editează activitatea' : 'Activitate nouă'}
       </h1>
+      <OfferPrefillNote prefill={prefill} />
       <RequiredFieldsNote />
       <OfferLockAlert lock={lock} />
       <form
