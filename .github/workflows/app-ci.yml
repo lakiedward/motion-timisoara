@@ -141,6 +141,11 @@ on:
       - 'supabase/tests/account-deletion-attendance/**'
       - 'supabase/migrations/00230_account_deletion_writes.sql'
       - 'supabase/tests/account-deletion-writes/**'
+      - 'supabase/migrations/00213_competition_account_deletion.sql'
+      - 'supabase/migrations/00226_settle_refund_lock_order.sql'
+      - 'supabase/migrations/00228_account_deletion_reasons.sql'
+      - 'supabase/tests/account-deletion-reasons/**'
+      - 'supabase/tests/account-deletion-competition/**'
       - 'supabase/migrations/00107_subscriptions.sql'
       - 'supabase/tests/*subscriptions*'
       - 'supabase/migrations/00116_subscription_access_rules.sql'
@@ -411,6 +416,12 @@ jobs:
       - name: Verify enrollment, attendance and consent during account deletion
         shell: pwsh
         run: ./supabase/tests/account-deletion-writes/run.ps1
+      - name: Verify account deletion with competition registrations
+        shell: pwsh
+        run: ./supabase/tests/account-deletion-competition/run.ps1
+      - name: Verify reasons keep no names after account deletion
+        shell: pwsh
+        run: ./supabase/tests/account-deletion-reasons/run.ps1
       - name: Verify subscription schema and access
         shell: pwsh
         run: ./supabase/tests/run-subscriptions.ps1
