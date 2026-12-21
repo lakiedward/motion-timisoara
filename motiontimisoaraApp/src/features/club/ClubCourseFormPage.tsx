@@ -3,26 +3,20 @@ import { OfferPriceSection } from '@/components/offer-lock/OfferPriceSection'
 import { useOfferLock } from '@/components/offer-lock/useOfferLock'
 import CourseProgramFields from '@/components/CourseProgramFields'
 import {
-  offerAmountSchema,
-  offerCurrencyShape,
-  validateOfferCurrency,
   offerCurrencyInput,
   offerCurrencyValues,
   parseScaledDecimal,
   eurFaraCurs,
 } from '@/lib/pricing/offer-currency'
 import {
-  courseProgramSchema,
   emptyCourseProgram,
   parseRecurrenceRule,
   requireSerializedProgram,
-  validateCourseProgramFields,
 } from '@/lib/course-program/recurrence'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
@@ -49,7 +43,7 @@ import { BackLink } from '@/components/page-header/PageHeader'
 import { Button } from '@/components/ui/button'
 import { OfferDeleteAction } from '@/components/OfferDeleteAction'
 import { FieldMessage, fieldDescription } from '@/components/ui/field'
-import { AGE_RANGE_HINT, MAX_AGE, validateAgeRangeFields } from '@/lib/age-range/age-range'
+import { AGE_RANGE_HINT, MAX_AGE } from '@/lib/age-range/age-range'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -63,34 +57,15 @@ import {
   refreshPublicCourses,
   storeCoursePackages,
 } from '@/components/course-packages/store-course-packages'
-import { coursePackagesSchema, packagesToForm } from '@/lib/course-packages/course-packages'
+import { packagesToForm } from '@/lib/course-packages/course-packages'
 import { CapacityField } from '@/components/CapacityField'
 import { FormSection, RequiredFieldsNote, RequiredMark } from '@/components/FormSection'
+import { OfferPrefillNote } from '@/features/moti/offer/OfferPrefillNote'
+import { useOfferPrefill } from '@/features/moti/offer/useOfferPrefill'
+import { schema, type Values } from './course-form/club-course-schema'
 import { CourseOwnerField } from './course-form/CourseOwnerField'
 import { useCourseFormOwner, type CourseFormPortal } from './course-form/useCourseFormOwner'
 
-const schema = z
-  .object({
-    ...offerCurrencyShape,
-    name: z.string().min(3, 'Minim 3 caractere'),
-    sport_id: z.string().min(1, 'Alege un sport'),
-    location_id: z.string().min(1, 'Alege o locație'),
-    coach_id: z.string().min(1, 'Alege un antrenor'),
-    level: z.string().optional(),
-    age_from: z.string().optional(),
-    age_to: z.string().optional(),
-    capacity: z.string().optional(),
-    price_per_session_lei: offerAmountSchema,
-    description: z.string().trim().min(1, 'Descrierea este obligatorie.'),
-    program: courseProgramSchema,
-    packages: coursePackagesSchema,
-  })
-  .superRefine((value, ctx) => {
-    validateOfferCurrency(value, ctx)
-    validateAgeRangeFields(value, ctx)
-    validateCourseProgramFields(value, ctx)
-  })
-type Values = z.infer<typeof schema>
 const num = (s: string | undefined) => (s && s.trim() ? Number(s) : null)
 export default function ClubCourseFormPage({ portal = 'club' }: { portal?: CourseFormPortal }) {
   const { id } = useParams()
@@ -130,6 +105,7 @@ export default function ClubCourseFormPage({ portal = 'club' }: { portal?: Cours
     coachesReady,
     locations,
     locationsReady,
+    locationsError,
     listPath,
     listQueryKey,
   } = useCourseFormOwner(portal, existing, isEdit)
@@ -142,6 +118,7 @@ export default function ClubCourseFormPage({ portal = 'club' }: { portal?: Cours
     setError,
     reset,
     setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -153,6 +130,13 @@ export default function ClubCourseFormPage({ portal = 'club' }: { portal?: Cours
       program: emptyCourseProgram(),
       packages: [],
     },
+  })
+  const prefill = useOfferPrefill({
+    kind: 'course',
+    active: !isEdit && !isAdmin,
+    locations: locationsReady || locationsError ? locations : null,
+    getValues,
+    setValue,
   })
   const [fisierLocal, setFisierLocal] = useState<File | null>(null)
   const [pozaHero, setPozaHero] = useState<File | null>(null)
@@ -248,6 +232,7 @@ export default function ClubCourseFormPage({ portal = 'club' }: { portal?: Cours
           packages: v.packages,
         })
         if (!courseId) return
+        prefill?.saved()
         if (fisierLocal) {
           try {
             await incarcaRegulamentCurs(courseId, fisierLocal)
@@ -336,6 +321,7 @@ export default function ClubCourseFormPage({ portal = 'club' }: { portal?: Cours
       <h1 className="font-display mt-4 text-2xl font-bold">
         {isEdit ? 'Editează cursul' : 'Curs nou'}
       </h1>
+      <OfferPrefillNote prefill={prefill} />
       <RequiredFieldsNote />
       <OfferLockAlert lock={lock} />
 

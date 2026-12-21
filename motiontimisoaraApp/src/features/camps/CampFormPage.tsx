@@ -44,6 +44,8 @@ import {
   formatCampRulesFileSize,
 } from '@/lib/camp-rules'
 import { incarcaRegulamentFisier } from '@/api/camp-rules-file'
+import { OfferPrefillNote } from '@/features/moti/offer/OfferPrefillNote'
+import { useOfferPrefill } from '@/features/moti/offer/useOfferPrefill'
 import { BackLink } from '@/components/page-header/PageHeader'
 import { Button } from '@/components/ui/button'
 import { useOfferLock } from '@/components/offer-lock/useOfferLock'
@@ -136,6 +138,13 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
     subscribe,
     formState: { errors, isSubmitting },
   } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: GOL })
+  const prefill = useOfferPrefill({
+    kind: 'camp',
+    active: !eEditare,
+    locations: gata && locatiiGata ? (locatii ?? []) : null,
+    getValues,
+    setValue,
+  })
   const [campuriVerificate, setCampuriVerificate] = useState<readonly string[] | null>(null)
 
   useEffect(() => {
@@ -299,6 +308,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
           return
         }
       }
+      prefill?.saved()
       if (!eEditare && fisierLocal) {
         try {
           await incarcaRegulamentFisier(campId, fisierLocal)
@@ -406,6 +416,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
       <h1 className="font-display mt-2 text-2xl font-bold">
         {eEditare ? 'Editează tabăra' : 'Tabără nouă'}
       </h1>
+      <OfferPrefillNote prefill={prefill} />
       {eEditare ? (
         <div className="mt-6">
           <CampTemplateSave

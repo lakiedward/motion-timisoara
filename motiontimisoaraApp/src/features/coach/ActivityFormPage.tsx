@@ -27,6 +27,8 @@ import {
   updateActivity,
 } from '@/api/coach'
 import { createAdminActivity, updateAdminActivity } from '@/api/activities/admin-activities'
+import { OfferPrefillNote } from '@/features/moti/offer/OfferPrefillNote'
+import { useOfferPrefill } from '@/features/moti/offer/useOfferPrefill'
 import { HeroPhotoField } from '@/components/HeroPhotoField'
 import GalleryPhotosSection from '@/features/photo-gallery/GalleryPhotosSection'
 import { capacityRefusal } from '@/lib/capacity-refusal'
@@ -129,6 +131,7 @@ export default function ActivityFormPage({ portal = 'coach' }: { portal?: Activi
     reset,
     setValue,
     setError,
+    getValues,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -139,6 +142,13 @@ export default function ActivityFormPage({ portal = 'coach' }: { portal?: Activi
       start_time: '',
       end_time: '',
     },
+  })
+  const prefill = useOfferPrefill({
+    kind: 'activity',
+    active: !isEdit && !isAdmin,
+    locations: form.locationsReady || form.locationsError ? locations : null,
+    getValues,
+    setValue,
   })
   const [fisierLocal, setFisierLocal] = useState<File | null>(null)
   const [pozaHero, setPozaHero] = useState<File | null>(null)
@@ -242,6 +252,7 @@ export default function ActivityFormPage({ portal = 'coach' }: { portal?: Activi
           toast.error('Fără poza din capul paginii activitatea nu se salvează.')
           return
         }
+        prefill?.saved()
         if (fisierLocal) {
           try {
             await incarcaRegulamentActivitate(creata.id, fisierLocal)
@@ -319,6 +330,7 @@ export default function ActivityFormPage({ portal = 'coach' }: { portal?: Activi
       <h1 className="font-display mt-4 text-2xl font-bold">
         {isEdit ? 'Editează activitatea' : 'Activitate nouă'}
       </h1>
+      <OfferPrefillNote prefill={prefill} />
       <RequiredFieldsNote />
       <OfferLockAlert lock={lock} />
 
