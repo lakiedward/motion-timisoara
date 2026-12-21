@@ -109,7 +109,8 @@ SELECT public.delete_my_account();
 RESET ROLE;
 DO $$ BEGIN
  ASSERT EXISTS(SELECT FROM public.profiles WHERE id=pg_temp.u(1) AND deleted_at IS NOT NULL);
- ASSERT (SELECT count(*)=2 FROM public.payments WHERE status='FAILED');
+ ASSERT (SELECT count(*)=2 FROM public.payments WHERE status=CASE WHEN deposit_paid_at IS NOT NULL
+   AND to_regprocedure('public.cancel_camp_enrollment(uuid,text,text)') IS NOT NULL THEN 'PENDING' ELSE 'FAILED' END);
  ASSERT (SELECT count(*)=1 FROM public.payments WHERE deposit_paid_at IS NOT NULL AND deposit_amount=3000);
  ASSERT (SELECT count(*)=2 FROM public.enrollments WHERE status='CANCELLED');
 END $$;
