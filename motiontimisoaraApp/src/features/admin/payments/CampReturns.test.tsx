@@ -231,6 +231,49 @@ test('anularea se oprește dacă avansul a fost confirmat între timp', async ()
   expect(await within(sheet).findByText(/100,00 lei, trece la „De restituit”/)).toBeInTheDocument()
 })
 
+test.each([
+  [0, 800, '12,00'],
+  [800, 1500, '5,00'],
+  [800, 2000, '0,00'],
+  [800, 800, '12,00'],
+  [800, 0, '12,00'],
+] as const)(
+  'încasat net la avans de 20 lei: lista are %i bani restituiți, anularea are %i',
+  async (previous, returned, expected) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const record = (value: number) =>
+      cancellation({ collected: 2000, returned: value, undecided: 2000 - value })
+    vi.mocked(getCampCancellations).mockResolvedValue([record(previous)])
+    vi.mocked(getAdminPayments).mockResolvedValue([
+      deposit({
+        enrollment_status: 'CANCELLED',
+        deposit_amount: 2000,
+        balance_amount: 0,
+        amount_refunded: previous,
+        collected_amount: 2000 - previous,
+      }),
+    ])
+    render(
+      <QueryClientProvider client={client}>
+        <AdminPaymentsPage />
+      </QueryClientProvider>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /Detalii plată Andreea/ }))
+    const sheet = within(await screen.findByRole('dialog'))
+    await sheet.findByText('Încasat net')
+    act(() => {
+      client.setQueryData(['camp-cancellations'], [record(returned)])
+    })
+    await waitFor(() =>
+      expect(sheet.getByText('Încasat net').nextElementSibling).toHaveTextContent(
+        new RegExp('^' + expected + ' lei$'),
+      ),
+    )
+    expect(refundPayment).not.toHaveBeenCalled()
+    expect(retainCampDeposit).not.toHaveBeenCalled()
+  },
+)
+
 test('reținerea se oprește dacă organizatorul a anulat între timp', async () => {
   vi.mocked(getCampCancellations)
     .mockResolvedValueOnce([cancellation()])

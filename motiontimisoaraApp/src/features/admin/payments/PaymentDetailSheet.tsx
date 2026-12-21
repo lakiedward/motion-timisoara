@@ -244,6 +244,13 @@ export function PaymentDetailSheet({
     onClose()
   }
   const left = payment ? refundableAmount(payment) : 0
+  // Anularea și lista plăților se reîncarcă separat. Comparăm doar restituiri confirmate.
+  const newerRefund =
+    payment?.deposit_amount && cancellation && cancellation.returned > payment.amount_refunded
+      ? cancellation
+      : null
+  const returned = newerRefund?.returned ?? payment?.amount_refunded ?? 0
+  const net = newerRefund ? newerRefund.collected - newerRefund.returned : payment?.collected_amount
   const canCancelCamp =
     !!payment?.deposit_amount &&
     payment.kind === 'CAMP' &&
@@ -257,9 +264,7 @@ export function PaymentDetailSheet({
         ['Avans primit la', payment.deposit_paid_at ? whenLabel(payment.deposit_paid_at) : null],
         [
           'Încasat net',
-          payment.deposit_amount && payment.collected_amount != null
-            ? formatMoney(payment.collected_amount, payment.currency)
-            : null,
+          payment.deposit_amount && net != null ? formatMoney(net, payment.currency) : null,
         ],
         [
           'Rest de plată',
@@ -321,13 +326,10 @@ export function PaymentDetailSheet({
                 <p className="font-display text-3xl font-extrabold tabular-nums">
                   {formatMoney(listAmount(payment), payment.currency)}
                 </p>
-                {payment.amount_refunded > 0 && (
+                {returned > 0 && (
                   <p className="text-muted-foreground text-sm">
-                    Rambursat {formatMoney(payment.amount_refunded, payment.currency)} · rămas{' '}
-                    {formatMoney(
-                      payment.collected_amount ?? payment.amount - payment.amount_refunded,
-                      payment.currency,
-                    )}
+                    Rambursat {formatMoney(returned, payment.currency)} · rămas{' '}
+                    {formatMoney(net ?? payment.amount - returned, payment.currency)}
                   </p>
                 )}
               </div>

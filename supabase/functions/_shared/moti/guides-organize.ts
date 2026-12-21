@@ -1,3 +1,5 @@
+import { CAMP_DEPOSIT_LAUNCHED } from "../camp-deposit-launch.ts";
+import { campInstallmentGuides, cashConfirmGuides } from "./guides-deposit.ts";
 import { bothPortals, portalGuide, type MotiGuide } from "./types.ts";
 
 export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
@@ -174,50 +176,8 @@ export const ORGANIZE_GUIDES: readonly MotiGuide[] = [
     path: "/attendance",
     label: "Deschide Prezență",
   }),
-  ...bothPortals(() => ({
-    key: "camp-installments",
-    webOnly: true,
-    category: "Plăți",
-    screens: ["payments", "camps"],
-    title: "Cum confirm avansul și restul la tabără?",
-    answer: "În „Încasări cash” → „De confirmat” apasă „Confirmă avansul”, apoi, când primești diferența, „Confirmă restul”. Confirmă doar banii primiți.",
-    phrases: ["confirm avansul", "confirm restul de plata", "cat a ramas de achitat la tabara"],
-    steps: [
-      "Verifică participantul și sumele „Total”, „Avans”, „Achitat” și „Rest după avans”. După confirmarea avansului, sumarul de încasat scade cu suma primită.",
-      "După ce primești avansul cash, verifică suma și apasă „Confirmă avansul · [sumă]”, apoi „Da, am primit banii”.",
-      "Locul se rezervă la înscriere. După avans apare „Avans confirmat. Locul rămâne rezervat. Confirmă restul după ce îl primești.”",
-      "Când primești suma de la „Rest”, revino la „De confirmat”. Verifică suma și apasă „Confirmă restul · [sumă]”, apoi „Da, am primit banii”.",
-      "Înscrierea devine activă după confirmarea plății integrale. Avansul singur nu activează înscrierea.",
-    ],
-    path: "/payments",
-    label: "Deschide Încasări cash",
-  })),
-  ...bothPortals(() => ({
-    key: "cash-confirm",
-    category: "Plăți",
-    screens: ["dashboard", "payments"],
-    title: "Cum confirm că am primit banii cash?",
-    answer:
-      "În „Încasări cash” → „De confirmat” apasă „Confirmă încasarea” pentru plata integrală. La taberele cu avans confirmi separat avansul și restul.",
-    phrases: [
-      "confirm plata cash",
-      "am primit banii",
-      "plata numerar",
-      "sume primite la intalnire",
-      "incasez in numerar",
-      "incasari cash",
-      "parintele a platit cash",
-      "mi a dat banii in mana",
-    ],
-    steps: [
-      "Deschide „Încasări cash” din meniu.",
-      "La „Încasate” verifici plățile confirmate. Pentru o plată nouă, caut-o la „De confirmat”.",
-      "Pentru plata integrală apasă „Confirmă încasarea”. La taberele cu avans apasă „Confirmă avansul” sau „Confirmă restul”, după caz.",
-      "Verifică suma și apasă „Da, am primit banii” doar după ce ai primit suma afișată.",
-    ],
-    path: "/payments",
-    label: "Deschide Încasări cash",
-  })),
+  ...campInstallmentGuides(CAMP_DEPOSIT_LAUNCHED),
+  ...cashConfirmGuides(CAMP_DEPOSIT_LAUNCHED),
   ...bothPortals((portal) => ({
     key: "card-payments",
     category: "Plăți",
