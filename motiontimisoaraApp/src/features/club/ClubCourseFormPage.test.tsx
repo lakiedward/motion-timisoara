@@ -7,6 +7,7 @@ import { vi } from 'vitest'
 import ClubCourseFormPage from './ClubCourseFormPage'
 import {
   createClubCourse,
+  updateClubCourse,
   getClubCourseById,
   getClubRosterForSelect,
   getClubSelectableLocations,
@@ -428,4 +429,34 @@ test('sub numărul de înscriși, mesajul serverului apare la locuri și datele 
   const { toast } = await import('sonner')
   expect(toast.error).not.toHaveBeenCalled()
   expect(screen.getByLabelText(/^Nume curs/)).toHaveValue('Curs de seară')
+})
+
+test.each(['new', 'c1/edit'])('respinge capacitatea negativă la %s', async (route) => {
+  const user = userEvent.setup()
+  if (route === 'c1/edit') {
+    mockedExisting.mockResolvedValue({
+      id: 'c1',
+      club_id: 'club-1',
+      name: 'Înot',
+      coach_id: ANTRENOR,
+      sport_id: SPORT,
+      location_id: LOC_COMUNA,
+      capacity: 14,
+    } as never)
+  }
+  renderForm('/club/courses/' + route)
+  const field = await screen.findByLabelText(/^Capacitate/)
+  if (route === 'c1/edit') await waitFor(() => expect(field).toHaveValue(14))
+  await user.clear(field)
+  await user.type(field, '-3')
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  expect(await screen.findByText('Capacitatea nu poate fi negativă.')).toBeVisible()
+  expect(field).toHaveAccessibleDescription(/Capacitatea nu poate fi negativă/)
+  expect(createClubCourse).not.toHaveBeenCalled()
+  expect(updateClubCourse).not.toHaveBeenCalled()
+  await user.clear(field)
+  await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'false'))
+  await user.type(field, '0')
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  expect(field).toHaveAttribute('aria-invalid', 'false')
 })

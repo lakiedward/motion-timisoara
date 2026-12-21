@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { courseCapacitySchema } from '@/lib/course-capacity'
 import { validateAgeRangeFields } from '@/lib/age-range/age-range'
 import { coursePackagesSchema } from '@/lib/course-packages/course-packages'
 import { courseProgramSchema, validateCourseProgramFields } from '@/lib/course-program/recurrence'
@@ -19,7 +20,7 @@ export const schema = z
     level: z.string().optional(),
     age_from: z.string().optional(),
     age_to: z.string().optional(),
-    capacity: z.string().optional(),
+    capacity: courseCapacitySchema,
     price_per_session_lei: offerAmountSchema,
     description: z.string().trim().min(1, 'Descrierea este obligatorie.'),
     program: courseProgramSchema,

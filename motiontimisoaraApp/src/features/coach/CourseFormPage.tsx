@@ -43,6 +43,7 @@ import {
 import { publicUrl } from '@/api/public'
 import { HeroPhotoField } from '@/components/HeroPhotoField'
 import GalleryPhotosSection from '@/features/photo-gallery/GalleryPhotosSection'
+import { courseCapacitySchema } from '@/lib/course-capacity'
 import { capacityRefusal } from '@/lib/capacity-refusal'
 import { mesajHeroLipsa } from '@/lib/hero-photo'
 import { fetchSports } from '@/api/sports'
@@ -81,7 +82,7 @@ const schema = z
     level: z.string().optional(),
     age_from: z.string().optional(),
     age_to: z.string().optional(),
-    capacity: z.string().optional(),
+    capacity: courseCapacitySchema,
     price_per_session_lei: offerAmountSchema,
     description: z.string().trim().min(1, 'Descrierea este obligatorie.'),
     program: courseProgramSchema,
