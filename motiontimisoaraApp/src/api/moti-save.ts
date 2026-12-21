@@ -184,7 +184,7 @@ export async function saveMotiOffer(
     const image = await micsoreazaPoza(photo).catch(() => null)
     if (!image || image.size > 10 * 1024 * 1024 || !TIPURI_POZA.some((type) => type === image.type))
       throw new MotiSaveError('Verifică poza de copertă.')
-    const bytes = await crypto.subtle.digest('SHA-256', await photo.arrayBuffer())
+    const bytes = await crypto.subtle.digest('SHA-256', new Uint8Array(await photo.arrayBuffer()))
     offer.photo = Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
     const reservation = await submit(true)
     const path = reservation + '/moti/cover.jpg'
