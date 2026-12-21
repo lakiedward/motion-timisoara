@@ -51,14 +51,38 @@ serve(
       });
     }
 
-    // Run even when no training videos expired. Storage remains the retry queue on failure.
-    const { data: covers, error: expiryError } = await supabaseAdmin.rpc("expire_moti_uploads");
-    if (expiryError) console.error("Could not expire Moti reservations");
-    else if (covers?.length) {
-      const paths = covers.map((row: { path: string }) => row.path);
-      const { error } = await supabaseAdmin.storage.from("moti-covers").remove(paths);
-      if (error) console.error("Could not remove expired Moti covers");
+    // Drain bounded batches independently of training media. On failure,
+    // leave the remaining objects for the next run and report the failure.
+    let motiRemoved = 0;
+    let motiFailed = false;
+    let motiMore = false;
+    try {
+      for (let batch = 0; batch < 5; batch++) {
+        const { data: covers, error: expiryError } = await supabaseAdmin.rpc("expire_moti_uploads");
+        if (expiryError || !Array.isArray(covers)) {
+          motiFailed = true;
+          break;
+        }
+        motiMore = covers.length === BUCATA;
+        if (!covers.length) break;
+        const paths = covers.map((row: { path: string }) => row.path);
+        const { data, error } = await supabaseAdmin.storage.from("moti-covers").remove(paths);
+        motiRemoved += data?.length ?? 0;
+        if (error || data?.length !== paths.length) {
+          motiFailed = true;
+          break;
+        }
+        if (!motiMore) break;
+      }
+    } catch {
+      motiFailed = true;
     }
+    if (motiFailed) console.error("Moti cover cleanup incomplete");
+    const moti = {
+      moti_sterse: motiRemoved,
+      moti_lot_plin: motiMore,
+      ...(motiFailed ? { error: "moti_cleanup_incomplete" } : {}),
+    };
 
     const acum = new Date().toISOString();
     const { data: expirate, error: eroareCitire } = await supabaseAdmin
@@ -79,8 +103,8 @@ serve(
     const randuri = expirate ?? [];
     if (randuri.length === 0) {
       return new Response(
-        JSON.stringify({ verificate: 0, fisiere_sterse: 0, randuri_sterse: 0 }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
+        JSON.stringify({ ...moti, verificate: 0, fisiere_sterse: 0, randuri_sterse: 0 }),
+        { status: motiFailed ? 503 : 200, headers: { "Content-Type": "application/json" } },
       );
     }
 
@@ -132,6 +156,7 @@ serve(
 
     return new Response(
       JSON.stringify({
+        ...moti,
         verificate: randuri.length,
         fisiere_sterse: fisiereSterse,
         randuri_sterse: randuriSterse,
@@ -140,7 +165,7 @@ serve(
         // Când lotul e plin, mai sunt de făcut: rularea următoare le ia.
         mai_sunt: randuri.length === LOT,
       }),
-      { status: 200, headers: { "Content-Type": "application/json" } },
+      { status: motiFailed ? 503 : 200, headers: { "Content-Type": "application/json" } },
     );
   }),
 );

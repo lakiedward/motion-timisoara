@@ -70,8 +70,7 @@ const fields = {
   name: 'nume(?:le)?|titlu(?:l)?|numit[ae]?|se cheama',
   location: 'locati[ae]|locul|sala este',
   coach: 'antrenor(?:ul)?',
-  description: 'descrierea?',
-  rules: 'regulament(?:ul)?',
+
   sport: 'sport(?:ul)?',
 }
 function readLabel(s: string, key: keyof typeof fields) {
@@ -81,7 +80,7 @@ function readLabel(s: string, key: keyof typeof fields) {
   return m
     ? s
         .slice(m.index + m[0].length)
-        .split(key === 'description' || key === 'rules' ? /[;\n]/ : /[,;\n]/)[0]
+        .split(/[,;\n]/)[0]
         .trim()
     : undefined
 }
@@ -91,7 +90,27 @@ export function interpret(message: string, prev: Details, club: boolean, waiting
   const source = message.trim().normalize('NFC')
   if (/^(nu|fara)\b/.test(fold(source)))
     return issue('Nu am schimbat oferta. Scrie valoarea nouă sau „Anulează”.')
-  const structured = source.replace(/\b(?:descrierea?|regulament(?:ul)?)\s*[:=][^;\n]*/giu, ' ')
+  // Free text owns the rest of the message, including punctuation and line breaks.
+  const label =
+    /\b(descrierea?|regulament(?:ul)?)(?:\s*[:=]\s*|\s+(?:(?:este|e|in|în)\s+)?|$)/iu.exec(
+      source.replace(title, (m) => ' '.repeat(m.length)),
+    )
+  if (
+    waiting === 'description' &&
+    !label &&
+    !/^(?:schimb|modific|corect|pret|locuri|ora|sport|antrenor|titlu|nume|locatie)/.test(
+      fold(source),
+    )
+  )
+    return review({ ...prev, description: source }, club)
+  if (label) {
+    const key = /^d/i.test(label[1]) ? 'description' : 'rules'
+    const value = source.slice(label.index + label[0].length).trim()
+    if (!value) return issue('Scrie textul complet după denumirea câmpului.')
+    data[key] = value
+    if (!source.slice(0, label.index).trim()) return review(data, club)
+  }
+  const structured = label ? source.slice(0, label.index) : source
   const q = fold(structured.replace(title, ' '))
   if (
     /\b(?:aproximativ|vreo|circa|sau|poate|cam|euro?|usd|avans|pachete?|cash|numerar)\b|[%€$]/.test(
@@ -122,15 +141,15 @@ export function interpret(message: string, prev: Details, club: boolean, waiting
     !/^\d/.test(structured.slice(parsed.location.start, parsed.location.end))
   )
     data.location = structured.slice(parsed.location.start, parsed.location.end)
-  for (const key of ['coach', 'description', 'rules', 'sport'] as const) {
-    const value = readLabel(key === 'description' || key === 'rules' ? source : structured, key)
+  for (const key of ['coach', 'sport'] as const) {
+    const value = readLabel(structured, key)
     if (value) data[key] = value
   }
   if (data.kind !== 'camp') {
     const match = new RegExp('\\b' + sport + '\\b').exec(
       fold(structured.replace(title, (m) => ' '.repeat(m.length))),
     )
-    if (match && !readLabel(source, 'sport'))
+    if (match && !readLabel(structured, 'sport'))
       data.sport = structured.slice(match.index, match.index + match[0].length)
   }
   const dates = q.match(datePattern) ?? []
@@ -182,6 +201,15 @@ export function interpret(message: string, prev: Details, club: boolean, waiting
       else data.startTime = clock(single[1], single[2])
     }
   }
+  // Reject partial matches before either the unit or the prefix parser can use them.
+  if (
+    /\b\d+\s+\d+\b(?!:)|\b\d+\s*[.,]\s*\d+\s*(?:de\s+)?(?:locuri|participanti|persoane)\b|\b(?:locuri\w*|capacitate\w*)\s*(?:la|:|=|in)?\s*\d+\s*[.,]\s*\d/.test(
+      rest.replace(/\b\d{1,2}:\d{2}\b/g, ' '),
+    )
+  )
+    return issue(
+      'Scrie locurile ca număr întreg și sumele fără spații între cifre, de exemplu 12 locuri, 1200 lei.',
+    )
   const seats = [
     ...rest.matchAll(/(?<![-\d.,])\b(\d+)\s*(?:de )?(?:locuri|participanti|persoane)\b/g),
   ]
@@ -194,19 +222,25 @@ export function interpret(message: string, prev: Details, club: boolean, waiting
   const amount =
     amounts[0]?.[1] ??
     rest.match(/\bpret\w*\s*(?:la|:|=|in)?\s*(\d+(?:[.,]\d{1,2})?)(?![\d.,])/)?.[1]
-  if (amount) {
-    const value = Number(amount.replace(',', '.'))
-    if (/\badult\w*/.test(rest)) data.adultPrice = value
+  const free = rest.match(/\b(?:gratis|gratuit\w*)\b/g) ?? []
+  const adults = /\badult\w*/.test(rest)
+  if ((free.length && amount) || free.length > 1 || (adults && /\bcopii\w*/.test(rest)))
+    return issue(
+      'Scrie separat tariful copiilor și pe cel al adulților, câte un mesaj pentru fiecare.',
+    )
+  if (amount || free.length) {
+    const value = amount ? Number(amount.replace(',', '.')) : 0
+    if (adults) data.adultPrice = value
     else data.price = value
-  } else if (/\b(?:gratis|gratuit\w*)\b/.test(rest)) data.price = 0
+  }
   if (
     before === JSON.stringify(data) &&
     !types.length &&
     !named &&
-    !(['coach', 'description', 'rules', 'sport', 'location'] as const).some((k) =>
-      readLabel(source, k),
-    ) &&
+    !label &&
+    !(['coach', 'sport', 'location'] as const).some((k) => readLabel(structured, k)) &&
     !amount &&
+    !free.length &&
     !count &&
     !times &&
     !dates.length &&
@@ -308,7 +342,14 @@ export function review(data: Details, club: boolean): Step {
       'price',
       kind === 'course' ? 'Cât costă o ședință în lei?' : 'Cât costă participarea în lei?',
     )
-  lines.push(capacity + ' locuri · ' + price + ' lei' + (kind === 'course' ? ' pe ședință' : ''))
+  lines.push(
+    capacity +
+      ' locuri · ' +
+      (kind === 'camp' ? 'copii ' : '') +
+      price +
+      ' lei' +
+      (kind === 'course' ? ' pe ședință' : ''),
+  )
   if (description) lines.push(description)
   if (rules) lines.push('Regulament: ' + rules)
   const ready: MotiOfferInput = {

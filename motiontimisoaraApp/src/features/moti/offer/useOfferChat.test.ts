@@ -60,6 +60,26 @@ it('blocks repeat within one tick, clears after success and changes identity', a
   rerender('other:COACH')
   expect(result.current.turns).toEqual([])
 })
+it('drops an uncertain operation on tab teardown and requires a fresh review after reopening', async () => {
+  const first = start()
+  save.mockRejectedValueOnce(new Error('timeout'))
+  await first.send(request)
+  await first.send('creează-l')
+  expect(first.result.current.uncertain).toBe(true)
+  expect(first.result.current.turns.at(-1)?.text).toContain('verifică lista ofertelor')
+  const original = save.mock.calls[0][1]
+  first.unmount()
+  const next = start()
+  expect(next.result.current.turns).toEqual([])
+  expect(next.result.current.canConfirm).toBe(false)
+  expect(next.result.current.photo).toBeUndefined()
+  await next.send('creează-l')
+  expect(save).toHaveBeenCalledTimes(1)
+  await next.send(request)
+  await next.send('creează-l')
+  expect(save).toHaveBeenCalledTimes(2)
+  expect(save.mock.calls[1][1]).not.toBe(original)
+})
 it('retries only the exact uncertain operation', async () => {
   const { result, send } = start()
   save.mockRejectedValueOnce(new Error('timeout'))
@@ -125,4 +145,45 @@ it('shows publication again after help and requires explicit camp publication', 
   expect(save).not.toHaveBeenCalled()
   await send('Creează și publică')
   expect(save).toHaveBeenCalledOnce()
+})
+it.each([
+  '1 200 lei',
+  'Preț:1 200 lei',
+  'preț 1 200 lei',
+  '12,5 locuri',
+  'locuri: 12.5',
+  '12,5 de locuri',
+  '1 200 locuri',
+  '500 lei copii, adulți gratis',
+])('does not save ambiguous %s', async (value) => {
+  const { send, result } = start()
+  await send(request)
+  expect(result.current.canConfirm).toBe(true)
+  await send(value)
+  expect(result.current.canConfirm).toBe(false)
+  await send('Creează')
+  expect(save).not.toHaveBeenCalled()
+  await send('1200 lei')
+  await send('Creează')
+  expect(save.mock.calls[0][0]).toMatchObject({ capacity: 12, price: 1200 })
+})
+it('sends independent camp rates and intact rules', async () => {
+  const { send, result } = start()
+  await send(
+    'Creează o tabără „Delfinii”, la Sala Mare, 10.08.2030 - 15.08.2030, 20 locuri, 500 lei',
+  )
+  act(() => result.current.attach(new File(['x'], 'x.png', { type: 'image/png' })))
+  const rules = 'Intrarea e gratis; amenda este 50 lei.\nSunt 15 locuri.'
+  await send('Regulamentul este ' + rules)
+  await send('Adulți gratis')
+  expect(result.current.turns.at(-1)?.text).toContain('copii 500 lei')
+  await send('Creează și publică')
+  expect(save.mock.calls[0][0]).toMatchObject({ rules, price: 500, adultPrice: 0, capacity: 20 })
+})
+it('keeps multiline description separate from numeric fields', async () => {
+  const { send } = start()
+  const description = 'Înot; echipament 200 lei\nTransport gratis, 2 locuri.'
+  await send(request.split('descriere:')[0] + 'descriere: ' + description)
+  await send('Creează')
+  expect(save.mock.calls[0][0]).toMatchObject({ description, capacity: 12, price: 50 })
 })

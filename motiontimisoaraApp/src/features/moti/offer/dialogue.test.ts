@@ -110,3 +110,22 @@ it('preserves prose including commas without changing the course details', () =>
       .data.rules,
   ).toBe('Fără telefoane, fără căști.')
 })
+it.each([false, true])('isolates free text and adult price for club=%s', (club) => {
+  const hero = new File(['photo'], 'camp.jpg', { type: 'image/jpeg' })
+  const prev = { ...interpret(camp, {}, club).data, hero }
+  const description = 'Transport gratis; 2 locuri.\nEchipament 100 lei'
+  const next = interpret('Descrierea este ' + description, prev, club)
+  expect(next.ready).toMatchObject({ description, capacity: 20, price: 500, adultPrice: 500 })
+  const adult = interpret('Adulți gratis', next.data, club)
+  expect(adult.ready).toMatchObject({ price: 500, adultPrice: 0 })
+  expect(interpret('Copii 300 lei', adult.data, club).ready).toMatchObject({
+    price: 300,
+    adultPrice: 0,
+  })
+  expect(interpret('Adulți 120 lei', adult.data, club).ready).toMatchObject({
+    price: 500,
+    adultPrice: 120,
+  })
+  expect(interpret('12,5 locuri', prev, club).ready).toBeUndefined()
+  expect(interpret(camp.replace('500 lei', '1 200 lei'), { hero }, club).ready).toBeUndefined()
+})
