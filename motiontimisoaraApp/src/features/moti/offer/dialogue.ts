@@ -202,9 +202,12 @@ export function interpret(message: string, prev: Details, club: boolean, waiting
     }
   }
   // Reject partial matches before either the unit or the prefix parser can use them.
+  const numbers = rest.replace(/\b\d{1,2}:\d{2}\b/g, ' ')
+  if (/\d(?:\s+[.,]\s*|[.,]\s+)\d/.test(numbers))
+    return issue('Scrie suma fără spații lângă separatorul zecimal, de exemplu 29,90 lei.')
   if (
     /\b\d+\s+\d+\b(?!:)|\b\d+\s*[.,]\s*\d+\s*(?:de\s+)?(?:locuri|participanti|persoane)\b|\b(?:locuri\w*|capacitate\w*)\s*(?:la|:|=|in)?\s*\d+\s*[.,]\s*\d/.test(
-      rest.replace(/\b\d{1,2}:\d{2}\b/g, ' '),
+      numbers,
     )
   )
     return issue(

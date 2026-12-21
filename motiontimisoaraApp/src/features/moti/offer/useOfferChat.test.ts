@@ -11,10 +11,10 @@ vi.mock('@/api/moti-save', () => ({
 const save = vi.mocked(saveMotiOffer)
 const request =
   'Creează un curs de înot „Delfinii”, la Sala Mare, joi 17:00-18:00, 12 locuri, 50 lei, descriere: Lecții în apă'
-function start() {
+function start(role: 'COACH' | 'CLUB' = 'COACH') {
   const hook = renderHook(
-    (key: string) => useOfferChat(key, { role: 'COACH', platform: 'web', screen: 'dashboard' }),
-    { initialProps: 'fake:COACH' },
+    (key: string) => useOfferChat(key, { role, platform: 'web', screen: 'dashboard' }),
+    { initialProps: 'fake:' + role },
   )
   const send = (s: string) =>
     act(async () => {
@@ -148,6 +148,10 @@ it('shows publication again after help and requires explicit camp publication', 
 })
 it.each([
   '1 200 lei',
+  'Preț: 29, 90 lei',
+  '29 .90 RON',
+  'Preț 29 , 90',
+  '29, 90 lei',
   'Preț:1 200 lei',
   'preț 1 200 lei',
   '12,5 locuri',
@@ -167,6 +171,26 @@ it.each([
   await send('Creează')
   expect(save.mock.calls[0][0]).toMatchObject({ capacity: 12, price: 1200 })
 })
+it.each(['COACH', 'CLUB'] as const)(
+  'blocks publication until the price is clarified for %s',
+  async (role) => {
+    const { send, result } = start(role)
+    await send(
+      'Creează o tabără „Delfinii”, la Sala Mare, 10.08.2030 - 15.08.2030, 20 locuri, 500 lei',
+    )
+    act(() => result.current.attach(new File(['x'], 'x.png', { type: 'image/png' })))
+    expect(result.current.canConfirm).toBe(true)
+    await send('Preț: 29, 90 lei')
+    expect(result.current.canConfirm).toBe(false)
+    expect(result.current.turns.at(-1)?.text).toContain('29,90 lei')
+    await send('Creează și publică')
+    expect(save).not.toHaveBeenCalled()
+    await send('Preț: 29,90 lei')
+    await send('Creează și publică')
+    expect(save).toHaveBeenCalledOnce()
+    expect(save.mock.calls[0][0].price).toBe(29.9)
+  },
+)
 it('sends independent camp rates and intact rules', async () => {
   const { send, result } = start()
   await send(
