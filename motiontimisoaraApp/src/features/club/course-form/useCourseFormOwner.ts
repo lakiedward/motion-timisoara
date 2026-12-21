@@ -41,7 +41,11 @@ export function useCourseFormOwner(
     queryFn: () => (independent ? getCoachesForSelect() : getClubRosterForSelect(owner)),
     enabled: enabled && !!owner,
   })
-  const { data: locations = [], isSuccess: locationsReady } = useQuery({
+  const {
+    data: locations = [],
+    isSuccess: locationsReady,
+    isError: locationsError,
+  } = useQuery({
     queryKey: isAdmin
       ? ['admin-course-locations', owner, keepLocationId]
       : ['club-selectable-locations', owner, keepLocationId],
@@ -62,6 +66,7 @@ export function useCourseFormOwner(
     coachesReady,
     locations,
     locationsReady,
+    locationsError,
     listPath: isAdmin ? '/admin/courses' : '/club/courses',
     listQueryKey: isAdmin ? 'admin-courses' : 'club-courses',
   }

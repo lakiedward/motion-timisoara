@@ -94,9 +94,10 @@ export const GDPR_SECTIONS: LegalSection[] = [
           organizatorul și administratorii, nu sunt publice și nu conțin numele copilului.
         </li>
         <li>
-          <strong>Asistentul Moti (pentru antrenori și cluburi):</strong> întrebarea scrisă și
-          ecranul pe care ești. Nu păstrăm textul întrebărilor; păstrăm doar câte întrebări ai pus,
-          ca să limităm folosirea.
+          <strong>Asistentul Moti (pentru antrenori și cluburi):</strong> mesajul scris, ecranul pe
+          care ești și, când pregătești o ofertă, detaliile ei. Nu păstrăm textul mesajelor. Pentru
+          cererile trimise către inteligența artificială, când este pornită, păstrăm doar numărul și
+          costul lor, ca să limităm folosirea.
         </li>
         <li>
           <strong>Asistenți AI conectați (pentru antrenori și cluburi):</strong> ce asistent ai
@@ -244,11 +245,12 @@ export const GDPR_SECTIONS: LegalSection[] = [
             căutat.
           </li>
           <li>
-            <strong>OpenAI:</strong> răspunde la întrebările puse asistentului Moti de antrenori și
-            cluburi. Primește doar întrebarea, ecranul și ghidurile panoului, nu datele din cont.
-            Cererea nu e salvată pentru antrenarea modelelor; furnizorul o poate păstra temporar
-            pentru securitate, după regulile lui. Moti refuză întrebările care par să conțină date
-            personale (CNP, telefon, email, card, numele copiilor).
+            <strong>OpenAI:</strong> este furnizorul funcțiilor cu inteligență artificială ale
+            asistentului Moti. Acum aceste funcții sunt oprite: mesajele scrise în Moti sunt
+            prelucrate de Motion și nu ajung la OpenAI. Dacă le pornim din nou, actualizăm înainte
+            această politică. Întrebările trimise înainte de oprire pot fi păstrate de OpenAI pentru
+            securitate, de regulă cel mult 30 de zile, sau mai mult dacă legea o cere ori pentru a
+            preveni un abuz.
           </li>
           <li>
             <strong>Asistentul AI ales de tine:</strong> dacă un antrenor sau club își conectează un

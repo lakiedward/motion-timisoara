@@ -27,6 +27,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
 import { LeaveFormDialog } from '@/components/leave-form/LeaveFormDialog'
+import { OfferPrefillNote } from '@/features/moti/offer/OfferPrefillNote'
+import { useOfferPrefill } from '@/features/moti/offer/useOfferPrefill'
 import { incarcaRegulamentCurs, stergeRegulamentCurs } from '@/api/camp-rules-file'
 import { schimbaPozaOferta } from '@/api/offer-hero'
 import { useCourseCreation } from '@/components/course-packages/use-course-creation'
@@ -100,7 +102,11 @@ export default function CourseFormPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const { data: sports = [] } = useQuery({ queryKey: ['sports'], queryFn: fetchSports })
-  const { data: locations = [] } = useQuery({
+  const {
+    data: locations = [],
+    isSuccess: locationsReady,
+    isError: locationsError,
+  } = useQuery({
     queryKey: ['sel-locations'],
     queryFn: getSelectableLocations,
   })
@@ -129,6 +135,7 @@ export default function CourseFormPage() {
     setError,
     reset,
     setValue,
+    getValues,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -140,6 +147,13 @@ export default function CourseFormPage() {
       program: emptyCourseProgram(),
       packages: [],
     },
+  })
+  const prefill = useOfferPrefill({
+    kind: 'course',
+    active: !isEdit,
+    locations: locationsReady || locationsError ? locations : null,
+    getValues,
+    setValue,
   })
   const [fisierLocal, setFisierLocal] = useState<File | null>(null)
   const [pozaHero, setPozaHero] = useState<File | null>(null)
@@ -234,6 +248,7 @@ export default function CourseFormPage() {
           packages: v.packages,
         })
         if (!courseId) return
+        prefill?.saved()
         if (fisierLocal) {
           try {
             await incarcaRegulamentCurs(courseId, fisierLocal)
@@ -311,6 +326,7 @@ export default function CourseFormPage() {
         {isEdit ? 'Editează cursul' : 'Curs nou'}
       </h1>
 
+      <OfferPrefillNote prefill={prefill} />
       <RequiredFieldsNote />
       <OfferLockAlert lock={lock} />
 
