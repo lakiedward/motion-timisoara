@@ -73,6 +73,10 @@ export async function answerWith(
   return fallback(local, reply.status === 'clarify' ? 'vague' : 'unsure')
 }
 
+export function answerLocally(text: string, context: MotiContext): Promise<MotiAnswer> {
+  return answerWith(text, context, () => Promise.resolve({ status: 'unavailable' }))
+}
+
 export function answerQuestion(text: string, context: MotiContext): Promise<MotiAnswer> {
   return answerWith(text, context, askMoti)
 }
