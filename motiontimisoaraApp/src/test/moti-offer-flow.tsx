@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router-dom'
@@ -51,18 +51,13 @@ export const user = userEvent.setup()
 
 export async function openOffer() {
   await user.click(screen.getByRole('button', { name: 'Ajutor' }))
-  await user.click(await screen.findByRole('button', { name: 'Creează o ofertă' }))
+  await screen.findByRole('textbox', { name: 'Mesaj pentru Moti' })
 }
 export async function write(text: string) {
-  await user.type(screen.getByRole('textbox', { name: 'Ce vrei să oferi' }), text)
+  fireEvent.change(screen.getByRole('textbox', { name: 'Mesaj pentru Moti' }), {
+    target: { value: text },
+  })
   await user.click(screen.getByRole('button', { name: 'Trimite' }))
 }
-export const openForm = async () =>
-  user.click(await screen.findByRole('button', { name: 'Deschide formularul' }))
-export const note = () => screen.findByRole('region', { name: 'Ajutor de la Moti' })
-
-export const KINDS = [
-  { kind: 'course', path: 'courses', name: /^Nume curs/ },
-  { kind: 'activity', path: 'activities', name: /^Nume/ },
-  { kind: 'camp', path: 'camps', name: /^Titlu/ },
-] as const
+export const course =
+  'Creează un curs de înot „Delfinii”, la Sala Mare, joi 17:00-18:00, 12 locuri, 50 lei, descriere: Lecții în apă'

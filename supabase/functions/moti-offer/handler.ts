@@ -4,6 +4,7 @@ import type {
   Reservation,
 } from "../moti-guide/handler.ts";
 import {
+  MAX_RESERVATION_MICRO_USD,
   MAX_SETTLEMENT_MICRO_USD,
   usageMicroUsd,
 } from "../moti-guide/model.ts";
@@ -13,12 +14,23 @@ import {
   actingSubject,
   readActingAs,
 } from "../_shared/acting-as.ts";
-import type { LunaRequest } from "../_shared/moti-agent/luna-strict.ts";
-import { callModel, reservationMicroUsd } from "./model.ts";
+import {
+  type ChatOfferDraft,
+  type OfferPhase,
+  readChatDraft,
+  readOfferPhase,
+} from "../_shared/moti-agent/chat-draft.ts";
+import { prepareChatOffer } from "./chat.ts";
+import {
+  callModel,
+  type OfferModelRequest,
+  reservationMicroUsd,
+} from "./model.ts";
 import { type OfferDraft, prepareOffer, readDraft } from "./proposal.ts";
 
 export const MAX_MESSAGE_LENGTH = 2_000;
 export const MAX_BODY_BYTES = 20_000;
+export const MAX_CHAT_BODY_BYTES = 32_000;
 export const MODEL_TIMEOUT_MS = 8_000;
 
 export type OfferDeps =
@@ -53,12 +65,27 @@ const json = (status: number, body: Record<string, unknown>) =>
     headers: { "Content-Type": "application/json" },
   });
 
-type Input = { message: string; draft?: OfferDraft; as?: ActingAs };
+type LegacyInput = {
+  mode: "legacy";
+  message: string;
+  draft?: OfferDraft;
+  as?: ActingAs;
+};
+type ChatInput = {
+  mode: "chat";
+  message: string;
+  phase: OfferPhase;
+  draft?: ChatOfferDraft;
+  hasPhoto?: boolean;
+  as?: ActingAs;
+};
+type Input = LegacyInput | ChatInput;
+
 async function readInput(req: Request): Promise<Input | null> {
   const raw = await req.text().catch(() => null);
-  if (raw === null || new TextEncoder().encode(raw).length > MAX_BODY_BYTES) {
-    return null;
-  }
+  if (raw === null) return null;
+  const byteLength = new TextEncoder().encode(raw).length;
+  if (byteLength > MAX_CHAT_BODY_BYTES) return null;
   let body: unknown;
   try {
     body = JSON.parse(raw);
@@ -66,10 +93,31 @@ async function readInput(req: Request): Promise<Input | null> {
     return null;
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
-  const { message, draft: given, as: subject, ...rest } = body as Record<
-    string,
-    unknown
-  >;
+  const record = body as Record<string, unknown>;
+  if (record.mode === "chat") {
+    const { message, mode: _mode, phase: givenPhase, draft: given, hasPhoto, as: subject, ...rest } =
+      record;
+    const as = readActingAs(subject);
+    const phase = readOfferPhase(givenPhase);
+    const draft = given === undefined ? undefined : readChatDraft(given);
+    if (
+      Object.keys(rest).length || as === null || phase === null ||
+      draft === null ||
+      (hasPhoto !== undefined && typeof hasPhoto !== "boolean") ||
+      typeof message !== "string" || !message.trim() ||
+      message.length > MAX_MESSAGE_LENGTH
+    ) return null;
+    return {
+      mode: "chat",
+      message: message.trim(),
+      phase,
+      ...(draft ? { draft } : {}),
+      ...(hasPhoto !== undefined ? { hasPhoto } : {}),
+      ...(as ? { as } : {}),
+    };
+  }
+  if (record.mode !== undefined || byteLength > MAX_BODY_BYTES) return null;
+  const { message, draft: given, as: subject, ...rest } = record;
   const as = readActingAs(subject);
   const draft = given === undefined ? undefined : readDraft(given);
   if (
@@ -78,6 +126,7 @@ async function readInput(req: Request): Promise<Input | null> {
     message.length > MAX_MESSAGE_LENGTH
   ) return null;
   return {
+    mode: "legacy",
     message: message.trim(),
     ...(draft ? { draft } : {}),
     ...(as ? { as } : {}),
@@ -112,8 +161,15 @@ export function createOfferHandler(deps: OfferDeps) {
     await deps.stopMonth(month).catch(() => failed("stop_failed"));
   }
 
-  async function ask(userId: string, config: MotiConfig, body: LunaRequest) {
+  async function ask(
+    userId: string,
+    config: MotiConfig,
+    body: OfferModelRequest,
+  ) {
     const reserved = reservationMicroUsd(body);
+    if (reserved <= 0 || reserved > MAX_RESERVATION_MICRO_USD) {
+      return { reason: "failed" as const };
+    }
     const reservation = await deps.reserve(userId, reserved).catch(() => null);
     if (!reservation) return { reason: "failed" as const };
     if (reservation.status !== "ok") {
@@ -192,18 +248,28 @@ export function createOfferHandler(deps: OfferDeps) {
     if (config.model && stoppedByOverrun) return unavailable("limit");
 
     let reason: Reason | undefined;
-    const answer = await prepareOffer(
-      input.message,
-      role,
-      input.draft,
-      config.model
-        ? async (body) => {
-          const result = await ask(userId, config, body);
-          if ("value" in result) return result.value;
-          reason = result.reason;
-        }
-        : null,
-    );
+    const sender = config.model
+      ? async (body: OfferModelRequest) => {
+        const result = await ask(userId, config, body);
+        if ("value" in result) return result.value;
+        reason = result.reason;
+      }
+      : null;
+    const answer = input.mode === "chat"
+      ? await prepareChatOffer(
+        input.message,
+        role,
+        input.phase,
+        input.draft,
+        input.hasPhoto,
+        sender,
+      )
+      : await prepareOffer(
+        input.message,
+        role,
+        input.draft,
+        sender,
+      );
     if (reason) return unavailable(reason);
     deps.log({ event: "moti_offer", outcome: answer.status, role });
     return json(200, answer);
