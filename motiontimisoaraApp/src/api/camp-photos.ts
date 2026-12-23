@@ -1,10 +1,11 @@
+import { motiCoverUrl } from './moti-cover'
 import { supabase } from '@/lib/supabase'
 import { esteImagine, micsoreazaPoza } from '@/lib/media'
 
 const BUCKET = 'camp-photos'
 
 export function urlPublic(cale: string): string {
-  return supabase.storage.from(BUCKET).getPublicUrl(cale).data.publicUrl
+  return motiCoverUrl(cale) ?? supabase.storage.from(BUCKET).getPublicUrl(cale).data.publicUrl
 }
 
 function caleNoua(campId: string, sub: 'hero'): string {

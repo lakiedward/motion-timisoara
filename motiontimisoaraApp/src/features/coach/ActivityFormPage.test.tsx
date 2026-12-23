@@ -356,3 +356,36 @@ test('fără modificări, Anulează pleacă direct', async () => {
   await user.click(screen.getByRole('link', { name: 'Anulează' }))
   expect(await screen.findByText('Lista activități')).toBeInTheDocument()
 })
+
+const CAPACITATE_REFUZATA = {
+  code: '23514',
+  hint: 'capacity_below_enrolled',
+  details: '{"enrolled": 12}',
+  message:
+    'Sunt deja 12 înscriși, cu tot cu plățile în așteptare. Numărul total de locuri nu poate fi mai mic de 12.',
+}
+
+test('sub numărul de înscriși, mesajul serverului apare la locuri și datele rămân', async () => {
+  const user = userEvent.setup()
+  vi.mocked(getActivityById).mockResolvedValue({ ...SALVATA, capacity: 20 } as never)
+  mockedUpdate.mockRejectedValueOnce(CAPACITATE_REFUZATA)
+  renderEdit()
+  await screen.findByDisplayValue('Activitate salvată')
+  await user.clear(screen.getByLabelText('Capacitate'))
+  await user.type(screen.getByLabelText('Capacitate'), '5')
+  await user.type(screen.getByLabelText(/^Nume/), ' nouă')
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  const locuri = screen.getByLabelText(/^Capacitate/)
+  await waitFor(() => expect(locuri).toHaveAccessibleDescription(/Sunt deja 12 înscriși/))
+  expect(locuri).toHaveAttribute('aria-invalid', 'true')
+  expect(locuri).toHaveFocus()
+  expect(locuri).toHaveValue(5)
+  const { toast } = await import('sonner')
+  expect(toast.error).not.toHaveBeenCalled()
+  expect(screen.getByLabelText(/^Nume/)).toHaveValue('Activitate salvată nouă')
+  await user.clear(locuri)
+  await user.type(locuri, '12')
+  expect(locuri).toHaveAttribute('aria-invalid', 'false')
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  expect(await screen.findByText('Lista activități')).toBeInTheDocument()
+})

@@ -1,6 +1,8 @@
 import { createContext, useContext } from 'react'
 
 import type { MotiCategory, MotiGuide } from '../../../../supabase/functions/_shared/moti/catalog'
+import type { OfferKind } from '@/api/moti-offer'
+import type { OfferChatState } from './offer/useOfferChat'
 import type { MotiAnswer, MotiContext } from './answer'
 
 export interface MotiExchange {
@@ -17,7 +19,10 @@ export interface MotiState {
   ask: (question: string) => void
   pick: (guide: MotiGuide) => void
   browse: (category: MotiCategory) => void
+  visitPath: (path: string) => void
   go: (guide: MotiGuide) => void
+  offer: OfferChatState | null
+  openForm: (kind: OfferKind) => void
 }
 
 export const MotiStateContext = createContext<MotiState | null>(null)

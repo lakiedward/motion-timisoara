@@ -7,8 +7,8 @@ export default function PrivacyPage() {
     <LegalPage
       title="Confidențialitate"
       intro="Ce date folosește Motion România, de ce, cine le vede, cât timp le păstrăm și ce drepturi ai, inclusiv pentru funcția „Locația antrenorului”."
-      version="1.4"
-      updated="16 decembrie 2026"
+      version="1.4.5"
+      updated="21 decembrie 2026"
       sections={[...GDPR_SECTIONS, ...LOCATION_SECTIONS]}
       introSurfaceKey="manual:section:titlu:c4dd45e2-2ea9-411d-b99a-ab791e595ab7"
     />
