@@ -67,6 +67,7 @@ function usePushControls({ confirmOnEnable }: { confirmOnEnable: boolean }) {
   const { user } = useAuth()
   const state = useSyncExternalStore(pushNotifications.subscribe, pushNotifications.getSnapshot)
   const action = useMutation({
+    meta: { offline: true },
     mutationFn: async (kind: 'enable' | 'disable' | 'retry') => {
       if (!user || user.role !== 'PARENT') return
       if (kind === 'enable') await pushNotifications.enable(user.id)

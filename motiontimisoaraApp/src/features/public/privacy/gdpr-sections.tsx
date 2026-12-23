@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 
 import type { LegalSection } from '../legal/LegalPage'
+import { REJECTED_SCAN_DAYS } from '@/features/coach/attendance/stored/scan-retention'
 import { PRIVACY_EMAIL } from '../legal/operator'
 import { OperatorDetails } from './OperatorDetails'
 import { linkClass, listClass } from './privacy-styles'
@@ -95,9 +96,23 @@ export const GDPR_SECTIONS: LegalSection[] = [
           organizatorul și administratorii, nu sunt publice și nu conțin numele copilului.
         </li>
         <li>
-          <strong>Asistentul Moti (pentru antrenori și cluburi):</strong> întrebarea scrisă și
-          ecranul pe care ești. Nu păstrăm textul întrebărilor; păstrăm doar câte întrebări ai pus,
-          ca să limităm folosirea.
+          <strong>Asistentul Moti (pentru antrenori și cluburi):</strong> mesajul scris, ecranul pe
+          care ești și, când pregătești o ofertă, detaliile ei. Nu includem intenționat textul
+          conversației în baza de date sau în jurnalele aplicației; el stă în memoria paginii cât
+          folosești panoul. Nu scrie nume de copii sau părinți, date de contact private, adrese de
+          acasă ori date de sănătate. Pentru funcționarea și limitarea apelurilor AI către OpenAI
+          păstrăm în baza de date: un total lunar agregat (lună, plafon, cost și număr de cereri),
+          o evidență a apelurilor fără ID de cont și fără text (lună, sumă rezervată și efectivă,
+          stare, ore) și un contor temporar per cont pentru limita zilnică și pe minut. Când
+          confirmi crearea unei oferte, trimitem la server datele din rezumat, identificatorul
+          contului, rolul și un cod al cererii (titlu, descriere, locație, sport, antrenorul ales,
+          program, locuri, prețuri, interval de vârstă și regulament, după ofertă). Pentru tabără
+          trimitem și coperta aleasă și o amprentă digitală a fișierului; folosește o poză pe care
+          ai dreptul să o publici, fără copii identificabili. Cererea de salvare nu conține
+          istoricul conversației. Ce scrii în descriere sau în regulament poate apărea în ofertă.
+          Pentru a recunoaște o cerere repetată, păstrăm separat codurile contului, cererii și
+          ofertei, o amprentă digitală calculată din rol și datele trimise și un marcaj despre
+          pregătirea copertei (fără textul conversației).
         </li>
         <li>
           <strong>Asistenți AI conectați (pentru antrenori și cluburi):</strong> ce asistent ai
@@ -158,8 +173,15 @@ export const GDPR_SECTIONS: LegalSection[] = [
           acum”.
         </li>
         <li>
-          <strong>Asistentul Moti și asistenții AI conectați:</strong> ca să te ajute în panou, doar
-          când îi folosești sau îi conectezi tu (contract, art. 6 alin. 1 lit. b).
+          <strong>Moti:</strong> folosim datele ca să răspundem la întrebările tale despre
+          aplicație și ca să pregătim, salvăm sau publicăm oferta la cererea ta (executarea
+          contractului, art. 6 alin. 1 lit. b din GDPR). Limitarea apelurilor, controlul bugetului
+          AI și recunoașterea cererilor repetate au scopul de a preveni abuzurile, costurile
+          necontrolate și dublurile (interes legitim, art. 6 alin. 1 lit. f din GDPR).
+        </li>
+        <li>
+          <strong>Asistenții AI conectați:</strong> îi folosim ca să te ajute în panou, doar când
+          îi conectezi și îi folosești tu (contract, art. 6 alin. 1 lit. b din GDPR).
         </li>
         <li>
           <strong>Jurnalul acțiunilor administratorilor:</strong> ca să putem arăta cine a schimbat
@@ -216,7 +238,10 @@ export const GDPR_SECTIONS: LegalSection[] = [
           <li>
             <strong>Supabase:</strong> contul, datele aplicației și actualizările live.
             Actualizările live nu conțin coordonate; infrastructura poate păstra temporar
-            identificatorul canalului și ora evenimentului.
+            identificatorul canalului și ora evenimentului. Folosim Supabase și pentru a prelucra
+            cererea de salvare, a păstra ofertele, copertele și evidențele de buget/limită și a
+            recunoaște cererile repetate. Până la publicarea taberei, coperta încărcată prin Moti
+            stă în stocare privată (moti-covers) și nu este accesibilă publicului.
           </li>
           <li>
             <strong>Stripe:</strong> plățile cu cardul, inclusiv plata clubului sau a antrenorului
@@ -246,11 +271,26 @@ export const GDPR_SECTIONS: LegalSection[] = [
             căutat.
           </li>
           <li>
-            <strong>OpenAI:</strong> răspunde la întrebările puse asistentului Moti de antrenori și
-            cluburi. Primește doar întrebarea, ecranul și ghidurile panoului, nu datele din cont.
-            Cererea nu e salvată pentru antrenarea modelelor; furnizorul o poate păstra temporar
-            pentru securitate, după regulile lui. Moti refuză întrebările care par să conțină date
-            personale (CNP, telefon, email, card, numele copiilor).
+            <strong>OpenAI:</strong> este furnizorul modelului AI GPT-6 Luna folosit de asistentul
+            Moti pentru antrenori și cluburi, atunci când funcția AI este activată. La pregătirea
+            unei oferte, multe mesaje sunt tratate direct de Motion; când apelăm OpenAI
+            (/responses, store: false), trimitem doar mesajul curent după filtrarea locală (blocăm
+            tipare sensibile și înlocuim cu etichete cuvintele necunoscute, adresele, datele
+            calendaristice, șirurile de numere și titlul/descrierea detectate local), împreună cu
+            tipul ofertei și denumirile câmpurilor deja completate, fără conținutul lor. Nu trimitem
+            istoricul conversației, datele contului, liste de copii sau părinți ori poza de copertă.
+            La întrebările de ajutor, dacă funcția AI de ghidare este activată, trimitem întrebarea
+            (după blocarea tiparelor sensibile și a numelor recunoscute, fără etichetare
+            integrală), ecranul pe care ești și lista ghidurilor permise pentru rolul tău, fără
+            ID-ul contului sau date din baza de date. Filtrarea automată reduce riscul, dar nu este
+            infailibilă, așa că nu scrie date personale. Când modulul AI este oprit, indisponibil
+            sau atinge limita de buget, Motion folosește regulile locale și nu trimite mesajul la
+            OpenAI. Trimitem fiecare cerere cu store: false, ceea ce dezactivează salvarea
+            răspunsului ca stare a aplicației în API-ul Responses. Implicit, OpenAI nu folosește
+            datele din API pentru antrenarea modelelor. Însă store: false nu elimină singur
+            jurnalele de securitate și prevenire a abuzurilor ale OpenAI: acestea pot fi păstrate de
+            regulă cel mult 30 de zile, sau mai mult dacă legea o cere ori pentru a preveni un
+            abuz, cu excepția unui acord aprobat de tip Zero Data Retention (ZDR).
           </li>
           <li>
             <strong>Asistentul AI ales de tine:</strong> dacă un antrenor sau club își conectează un
@@ -266,15 +306,26 @@ export const GDPR_SECTIONS: LegalSection[] = [
           </li>
         </ul>
         <p>
+          <strong>Ce vede publicul.</strong> La curs sau activitate, confirmarea „Creează” salvează
+          o ciornă inactivă, care nu apare în lista publică. O pot vedea antrenorul indicat,
+          proprietarul activ al clubului asociat și administratorii Motion (iar pentru cursuri, și
+          părintele unui copil înscris în curs). La tabără, confirmarea „Creează și publică” face
+          tabăra publică imediat după salvare, împreună cu coperta și detaliile ei. Verifică
+          rezumatul și poza înainte de confirmare.
+        </p>
+        <p>
           Clubul sau antrenorul la care înscrii copilul primește datele înscrierii și ale copilului
           de care are nevoie la activitate. Administratorii platformei le văd doar pentru suport și
           siguranță. Nu vindem date și nu le folosim pentru reclame.
         </p>
         <p>
           Unii furnizori pot prelucra date în afara Uniunii Europene, de exemplu în SUA. Printre ei
-          sunt OpenAI, Resend și, dacă îi conectezi, furnizorul asistentului AI ales. Atunci
-          transferul se face cu garanțiile cerute de GDPR: decizia de adecvare pentru cadrul UE–SUA
-          privind protecția datelor sau clauzele contractuale standard ale Comisiei Europene.
+          sunt OpenAI (pentru clienții din SEE entitatea contractuală indicată în acordul OpenAI
+          este OpenAI Ireland Ltd., cu posibile transferuri către SUA), Resend și, dacă îi
+          conectezi, furnizorul asistentului AI ales. Atunci transferul se face cu garanțiile cerute
+          de GDPR: clauzele contractuale standard ale Comisiei Europene sau, acolo unde este
+          aplicabilă și verificată, decizia de adecvare pentru cadrul UE–SUA privind protecția
+          datelor.
         </p>
       </>
     ),
@@ -289,7 +340,13 @@ export const GDPR_SECTIONS: LegalSection[] = [
         <ul className={listClass}>
           <li>
             <strong>Contul și profilurile copiilor:</strong> cât timp ai cont. Un profil de copil îl
-            poți șterge oricând din cont, iar contul întreg din Profilul meu, cu pașii de pe{' '}
+            poți șterge din cont dacă nu are plăți, plăți cu cardul începute, restituiri, prezență,
+            sosire la tabără sau rezultate la concursuri. Dacă are, scrie-ne din{' '}
+            <Link className={linkClass} to="/contact">
+              pagina de contact
+            </Link>{' '}
+            ca să îi ștergem datele personale; îți răspundem în cel mult o lună. Contul întreg îl
+            ștergi din Profilul meu, cu pașii de pe{' '}
             <Link className={linkClass} to="/stergere-cont">
               pagina de ștergere a contului
             </Link>
@@ -307,8 +364,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
             <strong>Fișierele temporare din anunțuri:</strong> se șterg automat la expirarea lor.
           </li>
           <li>
-            <strong>Datele de sănătate ale copilului:</strong> cât timp e valabil acordul tău. Le
-            ștergem imediat când îl retragi sau ștergi profilul copilului ori contul.
+            <strong>Datele de sănătate ale copilului:</strong> cât timp e valabil acordul tău. Îl
+            poți retrage oricând din profilul copilului, iar atunci le ștergem imediat. Le ștergem
+            și când se șterge profilul copilului sau contul.
           </li>
           <li>
             <strong>Datele de sănătate salvate înainte de 16 decembrie 2026:</strong> dacă nu ți-ai
@@ -331,6 +389,44 @@ export const GDPR_SECTIONS: LegalSection[] = [
           <li>
             <strong>Jurnalul asistenților AI conectați și jurnalul administratorilor:</strong> cât
             timp există contul, ca dovadă a modificărilor și pentru securitate.
+          </li>
+          <li>
+            <strong>Conversația cu Moti:</strong> pe site, conversația rămâne în memoria paginii
+            până la reîncărcarea aplicației ori schimbarea contului sau a rolului activ. Cel mult 30
+            de schimburi din fluxul de creare rămân vizibile și după închiderea panoului ori
+            anularea pregătirii ofertei. Datele din oferta salvată se păstrează separat de
+            conversație.
+          </li>
+          <li>
+            <strong>Cererile către OpenAI (GPT-6 Luna):</strong> fiecare cerere folosește store:
+            false, deci răspunsul nu se păstrează ca stare a aplicației în API-ul Responses.
+            Jurnalele de securitate ale OpenAI se păstrează de regulă cel mult 30 de zile (sau mai
+            mult dacă legea o cere ori pentru a preveni un abuz), dacă nu există un acord aprobat
+            Zero Data Retention.
+          </li>
+          <li>
+            <strong>Contoare de limită și cost AI:</strong> totalul lunar agregat rămâne ca evidență
+            lunară de buget, fără ID de cont sau mesaje. Evidența apelurilor individuale, fără ID de
+            cont și fără text, se șterge oportunist la o rezervare ulterioară după 100 de zile de la
+            închidere, nu la o oră zilnică garantată. Contorul per cont pentru limita zilnică și pe
+            minut se șterge oportunist la o rezervare ulterioară după ce ziua a expirat și imediat
+            la ștergerea contului.
+          </li>
+          <li>
+            <strong>Oferte și coperte Moti:</strong> coperțile asociate taberelor rămân cât timp
+            sunt legate de tabără. O poză nefolosită, fără rezervare activă, devine eligibilă pentru
+            curățarea zilnică (cel mult 5 loturi a câte 100 de fișiere per rulare) după mai mult de
+            25 de ore de la încărcare, fără oră garantată. Aceleași reguli se aplică și pentru
+            conturi dezactivate.
+          </li>
+          <li>
+            <strong>Reluarea salvării și evidențele cererii:</strong> codul cererii este valabil 24
+            de ore de la emiterea rezumatului complet. Dacă opțiunea de reîncercare apare, poți
+            relua aceeași cerere în acest interval; dacă închizi fila, este posibil să pierzi
+            opțiunea, așa că verifică lista ofertelor înainte de a începe alta. După expirarea celor
+            24 de ore, chitanța cererii și rezervarea temporară a pozei intră la curățarea zilnică,
+            inclusiv pentru conturi dezactivate. Expirarea codului nu șterge oferta salvată sau
+            coperta asociată.
           </li>
           <li>
             <strong>Linkurile de încărcare a pozelor:</strong> expiră după 30 de minute.
@@ -393,9 +489,13 @@ export const GDPR_SECTIONS: LegalSection[] = [
     body: (
       <p>
         Nu folosim cookie-uri de reclamă sau de statistică. În browser păstrăm doar ce e necesar ca
-        site-ul să funcționeze: sesiunea de autentificare, tema aleasă (luminoasă sau întunecată) și
-        identificatorul pentru notificări, dacă le-ai permis. De aceea nu îți cerem acordul pentru
-        ele. Harta încarcă imagini de la CARTO, care primește adresa IP.
+        site-ul să funcționeze: sesiunea de autentificare, tema aleasă (luminoasă sau întunecată),
+        identificatorul pentru notificări, dacă le-ai permis, iar pentru antrenori și ecranul ales,
+        codul de invitație, valabil 10 minute, și scanările de prezență. Scanările netrimise rămân
+        până se trimit. Cele confirmate se șterg la ieșirea din cont sau la prima deschidere în altă
+        zi, iar cele respinse după cel mult {REJECTED_SCAN_DAYS} de zile, la prima deschidere. De
+        aceea nu îți cerem acordul pentru ele. Harta încarcă imagini de la CARTO, care primește
+        adresa IP.
       </p>
     ),
   },

@@ -60,9 +60,9 @@ export function MotiButton({
     )
   }
   return (
-    <Button variant="ghost" className="px-3" onClick={open}>
+    <Button variant="ghost" className="min-w-touch-target px-3" onClick={open}>
       <CircleHelp aria-hidden="true" />
-      Ajutor
+      <span className="sr-only sm:not-sr-only">Ajutor</span>
     </Button>
   )
 }
