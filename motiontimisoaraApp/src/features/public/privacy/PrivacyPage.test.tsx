@@ -31,7 +31,7 @@ describe('PrivacyPage', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Confidențialitate' })).toBeInTheDocument()
     expect(
-      screen.getByText(/Versiunea 1\.4\.5 · ultima actualizare: 21 decembrie 2026/),
+      screen.getByText(/Versiunea 1\.4\.6 · ultima actualizare: 24 decembrie 2026/),
     ).toBeInTheDocument()
   })
 
@@ -182,10 +182,12 @@ describe('PrivacyPage v1.4', () => {
     expect(children).toHaveTextContent('Nu vede datele de sănătate, contactele de urgență')
     const providers = document.getElementById('furnizori-si-control')!
     expect(providers).toHaveTextContent(
-      'OpenAI: este furnizorul modelului AI GPT-6 Luna folosit de asistentul Moti pentru antrenori și cluburi, atunci când funcția AI este activată.',
+      'OpenAI: este furnizorul funcțiilor cu inteligență artificială ale asistentului Moti. Acum aceste funcții sunt oprite: mesajele scrise în Moti sunt prelucrate de Motion și nu ajung la OpenAI. Dacă le pornim din nou, actualizăm înainte această politică. Întrebările trimise înainte de oprire pot fi păstrate de OpenAI pentru securitate, de regulă cel mult 30 de zile, sau mai mult dacă legea o cere ori pentru a preveni un abuz.',
     )
-    expect(providers).toHaveTextContent('store: false')
-    expect(providers).toHaveTextContent('Zero Data Retention (ZDR)')
+    expect(providers).toHaveTextContent(
+      'Printre ei sunt OpenAI, Resend și, dacă îi conectezi, furnizorul asistentului AI ales.',
+    )
+    expect(document.body).not.toHaveTextContent(/GPT-6 Luna|store: false|Zero Data Retention/)
     expect(providers).toHaveTextContent('moti-covers')
     expect(providers).toHaveTextContent('Ce vede publicul.')
     expect(document.getElementById('date-colectate')).toHaveTextContent(
@@ -199,18 +201,12 @@ describe('PrivacyPage v1.4', () => {
     )
     expect(document.getElementById('durata-pastrarii')).toHaveTextContent('100 de zile')
     expect(providers).toHaveTextContent('Asistentul AI ales de tine:')
-    expect(document.body).toHaveTextContent(
-      'Dacă legătura cu asistentul încetează sau este înlocuită, permisiunea veche nu mai funcționează.',
-    )
-    expect(document.body).toHaveTextContent(
-      'Ștergem permisiunile rămase fără o conectare valabilă la următoarea curățare, programată din oră în oră.',
-    )
-    expect(providers).toHaveTextContent('lista notificărilor din ultimele 30 de zile')
     expect(providers).toHaveTextContent(
-      'alertele pentru ele care încă nu au fost trimise pot fi oprite',
+      'Acum asistenții conectați nu pot vedea sau modifica notificările tale. Dacă pornim această funcție, actualizăm înainte această politică.',
     )
-    expect(providers).toHaveTextContent('fără textul notificărilor sau datele dispozitivului')
-    expect(document.body).toHaveTextContent('jurnalul nu păstrează identificatorul notificării')
+    expect(document.body).not.toHaveTextContent(
+      /Accesul asistenților AI la notificări|Accesul la notificări|identificatorul notificării/,
+    )
     expect(document.getElementById('cookie-uri')).toHaveTextContent(
       'Nu folosim cookie-uri de reclamă sau de statistică.',
     )

@@ -7,6 +7,17 @@ import { imageFile } from '@/test/image-files'
 import { MotiStateContext, type MotiState } from '../moti-context'
 import { MotiPanel } from '../MotiPanel'
 
+const launch = vi.hoisted(() => ({ model: false }))
+vi.mock('../moti-context', async (original) => ({
+  ...(await original<typeof import('../moti-context')>()),
+  get MOTI_MODEL_LAUNCHED() {
+    return launch.model
+  },
+}))
+afterEach(() => {
+  launch.model = false
+})
+
 afterEach(() => {
   vi.unstubAllEnvs()
 })
@@ -179,7 +190,12 @@ it('tabără: alege poza în bara de jos, validează și afișează nota o singu
   p.update({
     turns: [
       askPhoto,
-      { id: 2, message: 'Am scos coperta.', reply: null, text: 'Adaugă poza de copertă pentru tabără.' },
+      {
+        id: 2,
+        message: 'Am scos coperta.',
+        reply: null,
+        text: 'Adaugă poza de copertă pentru tabără.',
+      },
     ],
     wantsPhoto: true,
     photo: file,
@@ -282,6 +298,7 @@ it('afișează textul automat fără AI în modul de ajutor (non-unificat)', () 
 })
 
 it('afișează notificarea AI Act (OpenAI) în modul non-unificat când VITE_MOTI_AI=1', () => {
+  launch.model = true
   vi.stubEnv('VITE_MOTI_AI', '1')
   render(
     <MemoryRouter>
@@ -313,6 +330,7 @@ it('afișează notificarea AI Act (OpenAI) în modul non-unificat când VITE_MOT
 })
 
 it('afișează nota GPT-6 Luna doar înainte de primul mesaj când AI e activ', () => {
+  launch.model = true
   vi.stubEnv('VITE_MOTI_AI', '1')
   const active = panel()
   const notice = document.getElementById('moti-privacy')
@@ -331,4 +349,17 @@ it('afișează nota GPT-6 Luna doar înainte de primul mesaj când AI e activ', 
     'Moti e un asistent AI (OpenAI) și poate greși. Nu scrie date personale.',
   )
   expect(document.getElementById('moti-privacy')).not.toHaveTextContent('GPT-6 Luna')
+})
+
+it('cât modelul e oprit afișează doar nota scurtă, chiar dacă VITE_MOTI_AI=1', () => {
+  vi.stubEnv('VITE_MOTI_AI', '1')
+  const active = panel()
+  const notice = document.getElementById('moti-privacy')!
+  expect(notice.querySelector('p')!.textContent).toBe(
+    'Moti e un asistent automat și poate greși. Nu scrie date personale.',
+  )
+  active.update({ turns })
+  expect(document.getElementById('moti-privacy')!.querySelector('p')!.textContent).toBe(
+    'Moti e un asistent automat și poate greși. Nu scrie date personale.',
+  )
 })

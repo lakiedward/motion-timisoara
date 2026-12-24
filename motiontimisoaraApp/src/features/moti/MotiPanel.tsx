@@ -14,7 +14,7 @@ import {
 import { cn } from '@/lib/utils'
 import { suggestionsFor, type MotiGuide } from '../../../../supabase/functions/_shared/moti/catalog'
 import { MOTI_QUESTION_MAX } from '../../../../supabase/functions/_shared/moti/privacy'
-import { useMoti, type MotiState } from './moti-context'
+import { MOTI_MODEL_LAUNCHED, useMoti, type MotiState } from './moti-context'
 import { MotiAnswerView } from './MotiAnswerView'
 import { OfferChat } from './offer/OfferChat'
 
@@ -138,7 +138,7 @@ export function MotiPanel() {
   const wide = moti.open && !!window.matchMedia?.('(min-width: 1024px)').matches
   const { offer } = moti
   const unified = offer && moti.context.platform === 'web'
-  const aiActive = Boolean(unified || import.meta.env.VITE_MOTI_AI === '1')
+  const aiActive = MOTI_MODEL_LAUNCHED && Boolean(unified || import.meta.env.VITE_MOTI_AI === '1')
 
   return (
     <Sheet open={moti.open} onOpenChange={moti.setOpen}>

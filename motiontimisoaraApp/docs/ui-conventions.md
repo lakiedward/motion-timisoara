@@ -16,7 +16,7 @@ moștenește, nu se re-decide. Ce nu e mai jos e chiar nou și merită o întreb
     nu poate fi cum arată o rețea căzută.
 
     canonic  src/features/camps/CampsListPage.tsx
-    plafon   0 ecrane fără ramură de eroare, din 113 — poate doar scădea
+    plafon   0 ecrane fără ramură de eroare, din 114 — poate doar scădea
 
 ## Țintă tactilă  [RESPECTATĂ]
 
