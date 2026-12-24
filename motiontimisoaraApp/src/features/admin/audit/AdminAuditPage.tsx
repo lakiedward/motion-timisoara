@@ -17,6 +17,7 @@ import {
   ENTITY_FILTER_OPTIONS,
   actionLabel,
   actorLabel,
+  cancellationLine,
   entityLabel,
   entityLink,
   formatAuditTime,
@@ -29,7 +30,7 @@ const TOUCH = 'h-touch-target min-h-touch-target lg:h-9 lg:min-h-9'
 function AuditRow({ entry }: { entry: AdminAuditEntry }) {
   const link = entityLink(entry)
   const fields = fieldList(entry.columns)
-  const payment = paymentLine(entry)
+  const payment = paymentLine(entry) ?? cancellationLine(entry)
   return (
     <li className="flex min-w-0 items-start gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">

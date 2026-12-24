@@ -55,7 +55,7 @@ export const inboxTools = [
   defineTool({
     name: "mark_notification_read",
     title: "Marchează o notificare ca citită",
-    description: `Marchează notificarea indicată ca citită dacă există în lista ta. Marcarea poate opri alerta web dacă nu a fost trimisă încă. ${scope}`,
+    description: `Marchează notificarea indicată ca citită dacă există în lista ta. ${scope}`,
     input: z.strictObject({ notificationId: id("notificării din list_notifications") }),
     kind: "write",
     requiresInboxAccess: true,
@@ -65,7 +65,7 @@ export const inboxTools = [
   defineTool({
     name: "mark_all_notifications_read",
     title: "Marchează toate notificările ca citite",
-    description: `Marchează ca citite toate notificările din ultimele 30 de zile, inclusiv cele din afara paginii curente. Marcarea poate opri alertele web care nu au fost trimise încă. Cere confirmarea înainte. ${scope}`,
+    description: `Marchează ca citite toate notificările din ultimele 30 de zile, inclusiv cele din afara paginii curente. Cere confirmarea înainte. ${scope}`,
     input: z.strictObject({}),
     kind: "destructive",
     requiresInboxAccess: true,
