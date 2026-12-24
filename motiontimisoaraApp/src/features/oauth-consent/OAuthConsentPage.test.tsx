@@ -18,6 +18,13 @@ import {
 
 const auth = vi.hoisted(() => ({ user: { id: 'u-1' } as { id: string } | null }))
 
+const launch = vi.hoisted(() => ({ inbox: false }))
+vi.mock('@/components/connected-assistants/inbox-notice', async (original) => ({
+  ...(await original<typeof import('@/components/connected-assistants/inbox-notice')>()),
+  get ASSISTANT_INBOX_LAUNCHED() {
+    return launch.inbox
+  },
+}))
 vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({ user: auth.user, loading: false, profileError: null, refresh: vi.fn() }),
 }))
@@ -66,6 +73,7 @@ function renderPage(url = '/oauth/consent?authorization_id=auth-1') {
 }
 
 beforeEach(() => {
+  launch.inbox = false
   auth.user = { id: 'u-1' }
   vi.stubGlobal('location', { ...window.location, assign })
 })
@@ -97,8 +105,7 @@ test('shows the assistant, the account and what it can do, then approves', async
     screen.getByRole('heading', { level: 1, name: 'Conectezi un asistent AI' }),
   ).toBeInTheDocument()
   expect(screen.getAllByText('claude.ai')).toHaveLength(2)
-  expect(screen.getByText(/Accesul la notificări este oprit implicit/)).toBeVisible()
-  expect(screen.getByText(/Dacă îi permiți accesul/)).toHaveTextContent('ultimele 30 de zile')
+  expect(document.body).not.toHaveTextContent(/notificări/i)
   expect(screen.getByText('antrenor@example.com')).toBeInTheDocument()
   expect(
     screen.getByText(
@@ -116,6 +123,14 @@ test('shows the assistant, the account and what it can do, then approves', async
     expect(assign).toHaveBeenCalledWith('https://claude.ai/api/mcp/auth_callback?code=abc'),
   )
   expect(screen.getByRole('button', { name: 'Refuz' })).toBeDisabled()
+})
+
+test('explains notification access once it is launched', async () => {
+  launch.inbox = true
+  getRequest.mockResolvedValue(consent)
+  renderPage()
+  expect(await screen.findByText(/Accesul la notificări este oprit implicit/)).toBeVisible()
+  expect(screen.getByText(/Dacă îi permiți accesul/)).toHaveTextContent('ultimele 30 de zile')
 })
 
 test('names the club account and denies on Refuz', async () => {

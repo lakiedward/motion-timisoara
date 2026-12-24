@@ -1,4 +1,8 @@
-import { separateAccess, inboxScope } from '@/components/connected-assistants/inbox-notice'
+import {
+  ASSISTANT_INBOX_LAUNCHED,
+  separateAccess,
+  inboxScope,
+} from '@/components/connected-assistants/inbox-notice'
 import { useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -79,7 +83,7 @@ function ConsentView({ request }: { request: Consent }) {
             opri accesul oricând din profilul tău, la „Asistenți conectați”.
           </p>
         )}
-        {request.allowed && (
+        {ASSISTANT_INBOX_LAUNCHED && request.allowed && (
           <div className="text-sm">
             <p>{separateAccess}</p>
             <details>

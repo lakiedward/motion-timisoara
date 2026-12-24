@@ -1,8 +1,9 @@
 import { useSyncExternalStore, type ReactNode } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, BellOff } from 'lucide-react'
 import { toast } from 'sonner'
 import {
+  isWebPushEnabled,
   needsHomeScreenForPush,
   promptWebPushPermission,
   pushNotifications,
@@ -39,11 +40,69 @@ const webCopy = {
 
 const TITLE_ID = 'push-settings-title'
 const LOADING_LABEL = 'Se încarcă setările notificărilor'
+const UNAVAILABLE = 'Activarea notificărilor nu este disponibilă acum.'
 const IPHONE_TITLE = 'Notificări pe iPhone'
 const IPHONE_STEPS =
   'Pe iPhone, notificările merg din Motion adăugat pe ecranul principal. În Safari apasă Distribuie → „Adaugă pe ecranul principal”, deschide Motion de acolo și activează notificările.'
 
+function webGateKey(userId: string) {
+  return ['web-push-enabled', userId]
+}
+
 export function PushSettingsCard({ hideWhenEnabled = false }: { hideWhenEnabled?: boolean }) {
+  const { user } = useAuth()
+  if (!supportsWebPush() && !needsHomeScreenForPush())
+    return <SettingsContent hideWhenEnabled={hideWhenEnabled} />
+  if (!user) return null
+  return <WebSettings key={user.id} userId={user.id} dashboard={hideWhenEnabled} />
+}
+
+function WebSettings({ userId, dashboard }: { userId: string; dashboard: boolean }) {
+  const gate = useQuery({
+    queryKey: webGateKey(userId),
+    queryFn: isWebPushEnabled,
+    retry: false,
+    refetchOnMount: 'always',
+    gcTime: 0,
+  })
+  if (!gate.isError && gate.data === true && gate.isFetchedAfterMount)
+    return <SettingsContent hideWhenEnabled={dashboard} />
+  if (dashboard) return null
+  return <WebPushUnavailable checking={gate.isPending} />
+}
+
+function WebPushUnavailable({ checking }: { checking: boolean }) {
+  const { state, busy, stopped, disable } = usePushControls({ confirmOnEnable: false })
+  return (
+    <PushCard
+      icon={<BellOff className="text-muted-foreground size-5" aria-hidden="true" />}
+      title={webCopy.title}
+    >
+      {checking ? (
+        <SettingsSkeleton />
+      ) : (
+        <>
+          <p role="status" className="text-sm font-medium">
+            {stopped ? 'Notificările sunt oprite pentru cont.' : UNAVAILABLE}
+          </p>
+          {!stopped && <p className="text-muted-foreground text-sm">{webCopy.disableHint}</p>}
+          {state.pendingDisable && state.error && (
+            <p role="alert" className="text-destructive text-sm">
+              {state.error}
+            </p>
+          )}
+          {!stopped && (
+            <Button variant="outline" disabled={busy} onClick={disable}>
+              {busy ? 'Se dezactivează…' : 'Dezactivează notificările'}
+            </Button>
+          )}
+        </>
+      )}
+    </PushCard>
+  )
+}
+
+function SettingsContent({ hideWhenEnabled }: { hideWhenEnabled: boolean }) {
   if (supportsPush()) return hideWhenEnabled ? <DashboardPushPrompt /> : <PushSettings />
   if (!needsHomeScreenForPush()) return null
   return hideWhenEnabled ? (
@@ -65,6 +124,7 @@ export function PushSettingsCard({ hideWhenEnabled = false }: { hideWhenEnabled?
 function usePushControls({ confirmOnEnable }: { confirmOnEnable: boolean }) {
   const copy = supportsWebPush() ? webCopy : nativeCopy
   const { user } = useAuth()
+  const client = useQueryClient()
   const state = useSyncExternalStore(pushNotifications.subscribe, pushNotifications.getSnapshot)
   const action = useMutation({
     meta: { offline: true },
@@ -86,6 +146,10 @@ function usePushControls({ confirmOnEnable }: { confirmOnEnable: boolean }) {
     },
   })
   const enable = () => {
+    if (supportsWebPush()) {
+      const gate = user && client.getQueryState(webGateKey(user.id))
+      if (gate?.data !== true || gate.status !== 'success' || gate.fetchStatus !== 'idle') return
+    }
     promptWebPushPermission()
     action.mutate('enable')
   }
@@ -94,6 +158,12 @@ function usePushControls({ confirmOnEnable }: { confirmOnEnable: boolean }) {
     state,
     busy: state.busy || action.isPending,
     enabled: state.status === 'enabled',
+    stopped:
+      action.isSuccess &&
+      action.variables === 'disable' &&
+      state.status === 'disabled' &&
+      !state.busy &&
+      !state.pendingDisable,
     enable,
     disable: () => action.mutate('disable'),
     retry: () => action.mutate('retry'),
@@ -203,6 +273,16 @@ function DashboardPushPrompt() {
   )
 }
 
+function SettingsSkeleton() {
+  return (
+    <div role="status" aria-label={LOADING_LABEL} className="space-y-3">
+      <Skeleton className="h-4 w-full" />
+      <Skeleton className="h-4 w-3/4" />
+      <Skeleton className="h-touch-target w-48" />
+    </div>
+  )
+}
+
 function PushSettings() {
   const { copy, state, busy, enabled, enable, disable, retry } = usePushControls({
     confirmOnEnable: false,
@@ -216,11 +296,7 @@ function PushSettings() {
   return (
     <PushCard icon={icon} title={copy.title}>
       {state.status === 'loading' ? (
-        <div role="status" aria-label={LOADING_LABEL} className="space-y-3">
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-3/4" />
-          <Skeleton className="h-touch-target w-48" />
-        </div>
+        <SettingsSkeleton />
       ) : (
         <>
           <p className="text-muted-foreground text-sm">

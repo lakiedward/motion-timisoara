@@ -1,8 +1,3 @@
-import {
-  separateAccess,
-  inboxScope,
-  inboxFields,
-} from '@/components/connected-assistants/inbox-notice'
 import { Link } from 'react-router-dom'
 import {
   Archive,
@@ -101,8 +96,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
           conversației în baza de date sau în jurnalele aplicației; el stă în memoria paginii cât
           folosești panoul. Nu scrie nume de copii sau părinți, date de contact private, adrese de
           acasă ori date de sănătate. Pentru funcționarea și limitarea apelurilor AI către OpenAI
-          păstrăm în baza de date: un total lunar agregat (lună, plafon, cost și număr de cereri),
-          o evidență a apelurilor fără ID de cont și fără text (lună, sumă rezervată și efectivă,
+          păstrăm în baza de date: un total lunar agregat (lună, plafon, cost și număr de cereri), o
+          evidență a apelurilor fără ID de cont și fără text (lună, sumă rezervată și efectivă,
           stare, ore) și un contor temporar per cont pentru limita zilnică și pe minut. Când
           confirmi crearea unei oferte, trimitem la server datele din rezumat, identificatorul
           contului, rolul și un cod al cererii (titlu, descriere, locație, sport, antrenorul ales,
@@ -117,8 +112,7 @@ export const GDPR_SECTIONS: LegalSection[] = [
         <li>
           <strong>Asistenți AI conectați (pentru antrenori și cluburi):</strong> ce asistent ai
           conectat, când, și un jurnal fără conținutul modificărilor făcute de el în contul tău.
-          Jurnalul arată ce acțiune a făcut și asupra cărui element, dacă este înregistrat. La
-          marcarea notificărilor, jurnalul nu păstrează identificatorul notificării.
+          Jurnalul arată ce acțiune a făcut și asupra cărui element, dacă este înregistrat.
         </li>
         <li>
           <strong>Date tehnice:</strong> adresa IP la vizitarea site-ului, identificatorul
@@ -173,15 +167,15 @@ export const GDPR_SECTIONS: LegalSection[] = [
           acum”.
         </li>
         <li>
-          <strong>Moti:</strong> folosim datele ca să răspundem la întrebările tale despre
-          aplicație și ca să pregătim, salvăm sau publicăm oferta la cererea ta (executarea
-          contractului, art. 6 alin. 1 lit. b din GDPR). Limitarea apelurilor, controlul bugetului
-          AI și recunoașterea cererilor repetate au scopul de a preveni abuzurile, costurile
-          necontrolate și dublurile (interes legitim, art. 6 alin. 1 lit. f din GDPR).
+          <strong>Moti:</strong> folosim datele ca să răspundem la întrebările tale despre aplicație
+          și ca să pregătim, salvăm sau publicăm oferta la cererea ta (executarea contractului, art.
+          6 alin. 1 lit. b din GDPR). Limitarea apelurilor, controlul bugetului AI și recunoașterea
+          cererilor repetate au scopul de a preveni abuzurile, costurile necontrolate și dublurile
+          (interes legitim, art. 6 alin. 1 lit. f din GDPR).
         </li>
         <li>
-          <strong>Asistenții AI conectați:</strong> îi folosim ca să te ajute în panou, doar când
-          îi conectezi și îi folosești tu (contract, art. 6 alin. 1 lit. b din GDPR).
+          <strong>Asistenții AI conectați:</strong> îi folosim ca să te ajute în panou, doar când îi
+          conectezi și îi folosești tu (contract, art. 6 alin. 1 lit. b din GDPR).
         </li>
         <li>
           <strong>Jurnalul acțiunilor administratorilor:</strong> ca să putem arăta cine a schimbat
@@ -271,26 +265,12 @@ export const GDPR_SECTIONS: LegalSection[] = [
             căutat.
           </li>
           <li>
-            <strong>OpenAI:</strong> este furnizorul modelului AI GPT-6 Luna folosit de asistentul
-            Moti pentru antrenori și cluburi, atunci când funcția AI este activată. La pregătirea
-            unei oferte, multe mesaje sunt tratate direct de Motion; când apelăm OpenAI
-            (/responses, store: false), trimitem doar mesajul curent după filtrarea locală (blocăm
-            tipare sensibile și înlocuim cu etichete cuvintele necunoscute, adresele, datele
-            calendaristice, șirurile de numere și titlul/descrierea detectate local), împreună cu
-            tipul ofertei și denumirile câmpurilor deja completate, fără conținutul lor. Nu trimitem
-            istoricul conversației, datele contului, liste de copii sau părinți ori poza de copertă.
-            La întrebările de ajutor, dacă funcția AI de ghidare este activată, trimitem întrebarea
-            (după blocarea tiparelor sensibile și a numelor recunoscute, fără etichetare
-            integrală), ecranul pe care ești și lista ghidurilor permise pentru rolul tău, fără
-            ID-ul contului sau date din baza de date. Filtrarea automată reduce riscul, dar nu este
-            infailibilă, așa că nu scrie date personale. Când modulul AI este oprit, indisponibil
-            sau atinge limita de buget, Motion folosește regulile locale și nu trimite mesajul la
-            OpenAI. Trimitem fiecare cerere cu store: false, ceea ce dezactivează salvarea
-            răspunsului ca stare a aplicației în API-ul Responses. Implicit, OpenAI nu folosește
-            datele din API pentru antrenarea modelelor. Însă store: false nu elimină singur
-            jurnalele de securitate și prevenire a abuzurilor ale OpenAI: acestea pot fi păstrate de
-            regulă cel mult 30 de zile, sau mai mult dacă legea o cere ori pentru a preveni un
-            abuz, cu excepția unui acord aprobat de tip Zero Data Retention (ZDR).
+            <strong>OpenAI:</strong> este furnizorul funcțiilor cu inteligență artificială ale
+            asistentului Moti. Acum aceste funcții sunt oprite: mesajele scrise în Moti sunt
+            prelucrate de Motion și nu ajung la OpenAI. Dacă le pornim din nou, actualizăm înainte
+            această politică. Întrebările trimise înainte de oprire pot fi păstrate de OpenAI pentru
+            securitate, de regulă cel mult 30 de zile, sau mai mult dacă legea o cere ori pentru a
+            preveni un abuz.
           </li>
           <li>
             <strong>Asistentul AI ales de tine:</strong> dacă un antrenor sau club își conectează un
@@ -300,9 +280,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
             club și prelucrează datele după contractul lui cu acesta. Accesul se poate opri oricând
             din profilul de antrenor sau club, la „Asistenți conectați”.
             <p>
-              {separateAccess} {inboxScope}
+              Acum asistenții conectați nu pot vedea sau modifica notificările tale. Dacă pornim
+              această funcție, actualizăm înainte această politică.
             </p>
-            <p>{inboxFields}</p>
           </li>
         </ul>
         <p>
@@ -320,12 +300,10 @@ export const GDPR_SECTIONS: LegalSection[] = [
         </p>
         <p>
           Unii furnizori pot prelucra date în afara Uniunii Europene, de exemplu în SUA. Printre ei
-          sunt OpenAI (pentru clienții din SEE entitatea contractuală indicată în acordul OpenAI
-          este OpenAI Ireland Ltd., cu posibile transferuri către SUA), Resend și, dacă îi
-          conectezi, furnizorul asistentului AI ales. Atunci transferul se face cu garanțiile cerute
-          de GDPR: clauzele contractuale standard ale Comisiei Europene sau, acolo unde este
-          aplicabilă și verificată, decizia de adecvare pentru cadrul UE–SUA privind protecția
-          datelor.
+          sunt OpenAI, Resend și, dacă îi conectezi, furnizorul asistentului AI ales. Atunci
+          transferul se face cu garanțiile cerute de GDPR: clauzele contractuale standard ale
+          Comisiei Europene sau, acolo unde este aplicabilă și verificată, decizia de adecvare
+          pentru cadrul UE–SUA privind protecția datelor.
         </p>
       </>
     ),
@@ -378,15 +356,6 @@ export const GDPR_SECTIONS: LegalSection[] = [
             contului se șterg.
           </li>
           <li>
-            <strong>Accesul asistenților AI la notificări.</strong> Pentru a verifica permisiunea,
-            păstrăm identificatorii profilului, ai asistentului și ai conectării, rolul tău, data
-            conectării și data autorizării. Ștergem permisiunea când o oprești, când schimbi rolul,
-            când contul este dezactivat sau șters ori când admitem opoziția ta la istoricul
-            notificărilor. Dacă legătura cu asistentul încetează sau este înlocuită, permisiunea
-            veche nu mai funcționează. Ștergem permisiunile rămase fără o conectare valabilă la
-            următoarea curățare, programată din oră în oră.
-          </li>
-          <li>
             <strong>Jurnalul asistenților AI conectați și jurnalul administratorilor:</strong> cât
             timp există contul, ca dovadă a modificărilor și pentru securitate.
           </li>
@@ -396,13 +365,6 @@ export const GDPR_SECTIONS: LegalSection[] = [
             de schimburi din fluxul de creare rămân vizibile și după închiderea panoului ori
             anularea pregătirii ofertei. Datele din oferta salvată se păstrează separat de
             conversație.
-          </li>
-          <li>
-            <strong>Cererile către OpenAI (GPT-6 Luna):</strong> fiecare cerere folosește store:
-            false, deci răspunsul nu se păstrează ca stare a aplicației în API-ul Responses.
-            Jurnalele de securitate ale OpenAI se păstrează de regulă cel mult 30 de zile (sau mai
-            mult dacă legea o cere ori pentru a preveni un abuz), dacă nu există un acord aprobat
-            Zero Data Retention.
           </li>
           <li>
             <strong>Contoare de limită și cost AI:</strong> totalul lunar agregat rămâne ca evidență

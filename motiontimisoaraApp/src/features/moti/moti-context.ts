@@ -5,6 +5,8 @@ import type { OfferKind } from '@/api/moti-offer'
 import type { OfferChatState } from './offer/useOfferChat'
 import type { MotiAnswer, MotiContext } from './answer'
 
+export const MOTI_MODEL_LAUNCHED: boolean = false
+
 export interface MotiExchange {
   id: number
   question: string
