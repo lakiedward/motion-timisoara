@@ -8,6 +8,7 @@ import {
   cardLabel,
   dayTitle,
   describe,
+  listAmount,
   paymentTime,
   receiverLabel,
   statusLabel,
@@ -34,7 +35,7 @@ function PaymentRow({
           onClick={onOpen}
           aria-label={[
             'Detalii plată ' + (payment.payer_name ?? ''),
-            formatMoney(payment.amount, payment.currency),
+            formatMoney(listAmount(payment), payment.currency),
             statusLabel(payment),
             payment.participant_name,
             describe(payment),
@@ -46,7 +47,7 @@ function PaymentRow({
             {payment.payer_name ?? 'Plătitor necunoscut'}
           </span>
           <span className="text-right font-bold tabular-nums">
-            {formatMoney(payment.amount, payment.currency)}
+            {formatMoney(listAmount(payment), payment.currency)}
           </span>
           <span className="truncate">
             {payment.participant_name ?? 'Participant necunoscut'} · {describe(payment)}
