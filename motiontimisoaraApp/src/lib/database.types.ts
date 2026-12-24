@@ -3438,6 +3438,8 @@ enrollment_monthly_packages: {
           paid_at: string | null
           platform_fee_amount: number | null
           pricing_snapshot: Json | null
+          refund_required_at: string | null
+          release_requested_at: string | null
           status: string
           stripe_destination_account: string | null
           stripe_fee_amount: number | null
@@ -3470,6 +3472,8 @@ enrollment_monthly_packages: {
           paid_at?: string | null
           platform_fee_amount?: number | null
           pricing_snapshot?: Json | null
+          refund_required_at?: string | null
+          release_requested_at?: string | null
           status: string
           stripe_destination_account?: string | null
           stripe_fee_amount?: number | null
@@ -3502,6 +3506,8 @@ enrollment_monthly_packages: {
           paid_at?: string | null
           platform_fee_amount?: number | null
           pricing_snapshot?: Json | null
+          refund_required_at?: string | null
+          release_requested_at?: string | null
           status?: string
           stripe_destination_account?: string | null
           stripe_fee_amount?: number | null
@@ -4564,6 +4570,7 @@ enrollment_monthly_packages: {
         }
         Returns: undefined
       }
+      finish_payment_release: { Args: { p_gateway_id: string }; Returns: number }
       freeze_payment_intent_request: {
         Args: { p_params: Json; p_payment_id: string }
         Returns: Json
@@ -4788,6 +4795,10 @@ enrollment_monthly_packages: {
       mark_parent_announcements_seen: {
         Args: { p_as_of: string; p_expected_user_id: string }
         Returns: undefined
+      }
+      moti_create_offer: {
+        Args: { p_actor: string; p_offer: Json; p_prepare?: boolean; p_request: string; p_role: string }
+        Returns: string
       }
       moti_keep_call: { Args: { p_call_id: string }; Returns: boolean }
       moti_reconcile_call: {

@@ -1,3 +1,4 @@
+import { motiCoverUrl } from './moti-cover'
 import { descriereActivitatePreview, pozeActivitatePreview } from '@/api/preview-activity'
 import { isUuid } from '@/api/notifications/types'
 import { galeriePublica, type PozaPublica } from '@/api/photo-gallery'
@@ -258,6 +259,7 @@ export async function getLocations(): Promise<LocationRow[]> {
 export function publicUrl(bucket: string, path: string | null | undefined): string | null {
   if (!path) return null
   if (path.startsWith('http') || path.startsWith('/')) return path
+  if (bucket === 'camp-photos' && motiCoverUrl(path)) return motiCoverUrl(path)
   return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl
 }
 

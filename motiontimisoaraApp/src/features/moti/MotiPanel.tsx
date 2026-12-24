@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, ChevronDown, Plus, SendHorizontal } from 'lucide-react'
+import { ChevronDown, SendHorizontal } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -72,7 +72,7 @@ function Suggestions({
 function GuideChat({ moti }: { moti: MotiState }) {
   const [text, setText] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
-  const { exchanges, offer } = moti
+  const { exchanges } = moti
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: 'end' })
   }, [exchanges])
@@ -90,12 +90,6 @@ function GuideChat({ moti }: { moti: MotiState }) {
   return (
     <>
       <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-4 py-3">
-        {offer ? (
-          <Button className="w-full" onClick={() => offer.setActive(true)}>
-            <Plus aria-hidden="true" />
-            Creează o ofertă
-          </Button>
-        ) : null}
         <Suggestions
           key={moti.exchanges.length === 0 ? 'open' : 'collapsed'}
           guides={suggestions}
@@ -143,7 +137,8 @@ export function MotiPanel() {
   if (!moti) return null
   const wide = moti.open && !!window.matchMedia?.('(min-width: 1024px)').matches
   const { offer } = moti
-  const creating = offer?.active ?? false
+  const unified = offer && moti.context.platform === 'web'
+  const aiActive = Boolean(unified || import.meta.env.VITE_MOTI_AI === '1')
 
   return (
     <Sheet open={moti.open} onOpenChange={moti.setOpen}>
@@ -152,42 +147,48 @@ export function MotiPanel() {
         data-moti-panel=""
         className={cn(
           'gap-0 p-0',
+          unified && !wide && 'h-[min(85dvh,42rem)]',
           wide ? 'w-full sm:max-w-md' : 'max-h-[85dvh] rounded-t-2xl sm:mx-auto sm:max-w-lg',
         )}
       >
-        <SheetHeader className="border-b px-4 py-3 pr-14">
-          <SheetTitle>{creating ? 'Moti · Ofertă nouă' : 'Moti · Ajutor'}</SheetTitle>
-          <SheetDescription>
-            {offer
-              ? 'Îți arăt unde găsești lucrurile și pot completa o parte din formularul unei oferte. Tu verifici și salvezi.'
+        <SheetHeader className="shrink-0 border-b px-4 py-4 pr-14">
+          <SheetTitle>{unified ? 'Moti' : 'Moti · Ajutor'}</SheetTitle>
+          <SheetDescription className={unified ? 'sr-only' : undefined}>
+            {unified
+              ? 'Întreabă despre Motion sau descrie oferta pe care vrei să o creezi.'
               : 'Îți arăt unde găsești lucrurile. Nu completez și nu salvez nimic în locul tău.'}
           </SheetDescription>
-          {creating ? (
-            <Button
-              variant="ghost"
-              className="-mx-3 w-fit px-3"
-              onClick={() => offer?.setActive(false)}
-            >
-              <ArrowLeft aria-hidden="true" />
-              Înapoi la ajutor
-            </Button>
-          ) : null}
         </SheetHeader>
-        {offer && creating ? (
-          <OfferChat moti={moti} offer={offer} wide={wide} />
+        {unified ? (
+          <OfferChat key={moti.context.role} moti={moti} offer={offer} wide={wide} />
         ) : (
           <GuideChat moti={moti} />
         )}
-        <p className="text-muted-foreground px-3 pb-2 text-xs">
-          Moti e un asistent automat și poate greși. Nu scrie date personale.{' '}
+        <div
+          id="moti-privacy"
+          className="text-muted-foreground flex shrink-0 items-center justify-between gap-2 px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-sm leading-5"
+        >
+          <p className="min-w-0">
+            {aiActive
+              ? 'Moti e un asistent AI (OpenAI) și poate greși. Nu scrie date personale.'
+              : 'Moti e un asistent automat și poate greși. Nu scrie date personale.'}
+            {unified && aiActive && !offer.turns.length && (
+              <>
+                {' '}
+                Mesajul poate ajunge la OpenAI (GPT-6 Luna) după filtrare automată, care poate scăpa
+                unele date. Nu scrie nume de copii sau părinți, telefoane, adrese ori date de
+                sănătate.
+              </>
+            )}
+          </p>
           <Link
             to="/confidentialitate#furnizori-si-control"
-            className="text-primary min-h-touch-target inline-flex items-center underline underline-offset-4"
+            className="text-primary min-h-touch-target min-w-touch-target inline-flex shrink-0 items-center justify-center underline underline-offset-4"
             onClick={() => moti.setOpen(false)}
           >
             Detalii
           </Link>
-        </p>
+        </div>
       </SheetContent>
     </Sheet>
   )

@@ -3,24 +3,24 @@ import {
   MESSAGE_OVERHEAD_TOKENS,
   OUTPUT_NANO_USD_PER_TOKEN,
   readUsage,
+  requestBytes,
   RESERVED_INPUT_NANO_USD_PER_TOKEN,
   type Usage,
 } from "../moti-guide/model.ts";
-import {
-  type LunaRequest,
-  MAX_OUTPUT_TOKENS,
-  requestBytes,
-} from "../_shared/moti-agent/luna-strict.ts";
+import type { LunaRequest } from "../_shared/moti-agent/luna-strict.ts";
+import type { LunaChatRequest } from "../_shared/moti-agent/luna-chat.ts";
+
+export type OfferModelRequest = LunaRequest | LunaChatRequest;
 
 export type ModelOutcome =
   | { kind: "answer"; value: unknown; usage: Usage | null }
   | { kind: "refused" | "unknown" };
 
-export const reservationMicroUsd = (body: LunaRequest) =>
+export const reservationMicroUsd = (body: OfferModelRequest) =>
   Math.ceil(
     ((requestBytes(body) + MESSAGE_OVERHEAD_TOKENS) *
         Math.max(RESERVED_INPUT_NANO_USD_PER_TOKEN, INPUT_NANO_USD_PER_TOKEN) +
-      MAX_OUTPUT_TOKENS * OUTPUT_NANO_USD_PER_TOKEN) / 1000,
+      body.max_output_tokens * OUTPUT_NANO_USD_PER_TOKEN) / 1000,
   );
 
 type Part = { type?: unknown; text?: unknown };
@@ -45,7 +45,7 @@ const NOT_PROCESSED = new Set([400, 401, 403, 404, 429]);
 export async function callModel(
   fetcher: typeof fetch,
   { baseUrl, apiKey }: { baseUrl: string; apiKey: string },
-  body: LunaRequest,
+  body: OfferModelRequest,
   timeoutMs: number,
 ): Promise<ModelOutcome> {
   try {

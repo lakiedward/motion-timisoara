@@ -50,8 +50,6 @@ export function MotiProvider({ children }: { children: ReactNode }) {
     () => (owner !== null && session.owner === owner ? session.list : []),
     [owner, session],
   )
-  const offerChat = useOfferChat(owner && role ? `${owner}:${role}` : null, clubAs)
-  const offer = motiOfferEnabled() ? offerChat : null
   const setOpen = useCallback((next: boolean) => setOpenFor(next ? owner : null), [owner])
 
   useEffect(() => {
@@ -82,8 +80,14 @@ export function MotiProvider({ children }: { children: ReactNode }) {
     [role, clubAs, location.pathname],
   )
 
+  const offerChat = useOfferChat(owner && role ? owner + ':' + role : null, context)
+  const offer = motiOfferEnabled() && context?.platform === 'web' ? offerChat : null
   const record = useCallback(
     (question: string, answer: MotiExchange['answer']) => {
+      if (offer && answer) {
+        offer.show(question, answer)
+        return 0
+      }
       const id = nextExchangeId++
       setSession((current) => ({
         owner,
@@ -93,12 +97,16 @@ export function MotiProvider({ children }: { children: ReactNode }) {
       }))
       return id
     },
-    [owner],
+    [owner, offer],
   )
 
   const ask = useCallback(
     (question: string) => {
       if (!context) return
+      if (offer) {
+        offer.send(question)
+        return
+      }
       const id = record(question, null)
       const answering = motiOfferEnabled() ? answerLocally : answerQuestion
       void answering(question, context).then((answer) =>
@@ -108,7 +116,7 @@ export function MotiProvider({ children }: { children: ReactNode }) {
         })),
       )
     },
-    [context, record],
+    [context, record, offer],
   )
 
   const pick = useCallback(
@@ -145,6 +153,12 @@ export function MotiProvider({ children }: { children: ReactNode }) {
     [location.pathname, navigate, setOpen, touched],
   )
 
+  const visitPath = useCallback(
+    (path: string) => {
+      if (/^\/(club|coach)\//.test(path)) visit({ path })
+    },
+    [visit],
+  )
   const go = useCallback((guide: MotiGuide) => visit({ path: guide.destination.path }), [visit])
 
   const openForm = useCallback(
@@ -160,15 +174,15 @@ export function MotiProvider({ children }: { children: ReactNode }) {
   const state = useMemo<MotiState | null>(
     () =>
       context
-        ? { open, setOpen, context, exchanges, ask, pick, browse, go, offer, openForm }
+        ? { open, setOpen, context, exchanges, ask, pick, browse, go, visitPath, offer, openForm }
         : null,
-    [context, open, setOpen, exchanges, ask, pick, browse, go, offer, openForm],
+    [context, open, setOpen, exchanges, ask, pick, browse, go, visitPath, offer, openForm],
   )
 
   return (
     <MotiStateContext.Provider value={state}>
       {children}
-      {state ? <MotiPanel /> : null}
+      {state ? <MotiPanel key={owner + ':' + role} /> : null}
       <LeaveFormDialog
         open={leaving !== null}
         onOpenChange={(next) => {
