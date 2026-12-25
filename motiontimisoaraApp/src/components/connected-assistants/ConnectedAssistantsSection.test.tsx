@@ -17,6 +17,13 @@ vi.mock('@/api/oauth-grants', async (original) => ({
   assistantInboxAccess: vi.fn(),
   disconnectAssistant: vi.fn(),
 }))
+const launch = vi.hoisted(() => ({ inbox: false }))
+vi.mock('./inbox-notice', async (original) => ({
+  ...(await original<typeof import('./inbox-notice')>()),
+  get ASSISTANT_INBOX_LAUNCHED() {
+    return launch.inbox
+  },
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 const auth = vi.hoisted(() => ({ userId: 'coach-1', role: 'COACH' }))
 vi.mock('@/lib/auth-context', () => ({
@@ -49,6 +56,7 @@ function renderSection(
 }
 
 beforeEach(() => {
+  launch.inbox = false
   auth.userId = 'coach-1'
   auth.role = 'COACH'
   vi.mocked(assistantInboxAccess).mockReset().mockResolvedValue(false)
@@ -63,9 +71,6 @@ test('lists each assistant with its website and connection date', async () => {
   renderSection()
   const rows = await screen.findAllByRole('listitem')
   expect(rows).toHaveLength(2)
-  expect(
-    screen.getByText('Pentru a schimba accesul la notificări, apasă pe starea de lângă asistent.'),
-  ).toBeVisible()
   expect(within(rows[0]).getByText('Script MCP')).toBeInTheDocument()
   expect(rows[0]).toHaveTextContent('conectat din 09.12.2026')
   expect(within(rows[1]).getByText('claude.ai')).toBeInTheDocument()
@@ -153,6 +158,7 @@ test('a load error offers a retry that reloads the list', async () => {
 test.each(['CLUB', 'COACH'])(
   'separate access for %s requires confirmation and rereads only that grant',
   async (role) => {
+    launch.inbox = true
     auth.role = role
     vi.mocked(listConnectedAssistants).mockResolvedValue([script, claude])
     const rpc = vi.mocked(assistantInboxAccess)
@@ -164,6 +170,11 @@ test.each(['CLUB', 'COACH'])(
     })
     const user = userEvent.setup()
     renderSection()
+    expect(
+      await screen.findByText(
+        'Pentru a schimba accesul la notificări, apasă pe starea de lângă asistent.',
+      ),
+    ).toBeVisible()
     const off = 'Acces oprit la notificări pentru Claude'
     await user.click(await screen.findByRole('button', { name: off }))
     expect(screen.getByRole('alertdialog')).toHaveTextContent('inclusiv pe cele din afara paginii')
@@ -181,7 +192,25 @@ test.each(['CLUB', 'COACH'])(
     expect(disconnectAssistant).not.toHaveBeenCalled()
   },
 )
+
+test.each(['CLUB', 'COACH'])(
+  'hides notification access for %s before launch and never asks the server',
+  async (role) => {
+    auth.role = role
+    vi.mocked(listConnectedAssistants).mockResolvedValue([script, claude])
+    renderSection()
+    expect(await screen.findAllByRole('listitem')).toHaveLength(2)
+    expect(document.body).not.toHaveTextContent(/notificări/i)
+    expect(screen.queryByText('Ce poate vedea și modifica?')).not.toBeInTheDocument()
+    expect(
+      screen.getAllByRole('button').map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Deconectează Script MCP', 'Deconectează Claude'])
+    expect(assistantInboxAccess).not.toHaveBeenCalled()
+  },
+)
+
 test('unavailable permission service never grants access', async () => {
+  launch.inbox = true
   vi.mocked(listConnectedAssistants).mockResolvedValue([claude])
   vi.mocked(assistantInboxAccess).mockRejectedValueOnce(new Error())
   renderSection()

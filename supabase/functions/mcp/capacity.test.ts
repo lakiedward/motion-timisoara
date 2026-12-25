@@ -10,7 +10,7 @@ const tooLow = { code: "23514", message: refusal, details: '{"enrolled": 12}', h
 
 function fixture(role: "COACH" | "CLUB", error: unknown = null) {
   const calls: { name: string; args: unknown }[] = [];
-  const row = { id: offerId, slug: "oferta", capacity: 20, recurrence_rule: null };
+  const row = { id: offerId, slug: "oferta", capacity: 20, currency: "RON", recurrence_rule: null };
   const query = {
     select: () => query, eq: () => query, gte: () => ({ count: 0 }), insert: () => ({}),
     maybeSingle: () => ({ data: row }),

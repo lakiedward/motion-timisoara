@@ -68,11 +68,31 @@ export function checkUpdatedAges(next: Record<string, unknown>, current: Record<
   checkAges(value("age_from"), value("age_to"));
 }
 
+async function clubActivityHasOpenEnrollments(ctx: ToolContext, clubId: string, activityId: string): Promise<boolean> {
+  const { data, error } = await ctx.db.rpc("club_activity_enrollment_counts", { p_club_id: clubId });
+  if (error || !Array.isArray(data)) {
+    throw new ToolError("Nu am putut verifica înscrierile activității. Încearcă din nou.", "ENROLLMENTS_CHECK");
+  }
+  const row = (data as { activity_id: string; active_count: number; pending_count: number }[])
+    .find((r) => r.activity_id === activityId);
+  return !!row && row.active_count + row.pending_count > 0;
+}
+
+type OfferKind = "COURSE" | "ACTIVITY" | "CAMP";
+
+const LOCKED_TERMS: Record<OfferKind, string> = {
+  COURSE: "Cursul are înscrieri active: sportul, locația, moneda, prețul și cursul EUR/RON nu se mai pot schimba.",
+  ACTIVITY: "Activitatea are înscrieri active: sportul, locația, moneda, prețul și cursul EUR/RON nu se mai pot schimba.",
+  CAMP: "Tabăra are înscrieri active sau în așteptare: moneda și cursul EUR/RON nu se mai pot schimba. Prețul se poate modifica.",
+};
+
 export async function hasOpenEnrollments(
   ctx: ToolContext,
-  kind: "COURSE" | "ACTIVITY",
+  kind: OfferKind,
   entityId: string,
 ): Promise<boolean> {
+  const clubId = ctx.clubId ?? ctx.ownedClubId;
+  if (kind === "ACTIVITY" && clubId && await clubActivityHasOpenEnrollments(ctx, clubId, entityId)) return true;
   const { count, error } = await ctx.db
     .from("enrollments")
     .select("id", { count: "exact", head: true })
@@ -83,12 +103,32 @@ export async function hasOpenEnrollments(
   return (count ?? 0) > 0;
 }
 
-export function lockedChanges(
+function lockedChanges(
   current: Record<string, unknown>,
   next: Record<string, unknown>,
   fields: string[],
 ): string[] {
   return fields.filter((field) => field in next && next[field] !== current[field]);
+}
+
+export async function applyOfferTerms(
+  ctx: ToolContext,
+  kind: OfferKind,
+  offerId: string,
+  current: Record<string, unknown>,
+  next: Record<string, unknown>,
+  fields: string[],
+  rate: number | null | undefined,
+): Promise<void> {
+  const cur = (next.currency ?? current.currency) as "RON" | "EUR";
+  const saved = current.eur_ron_rate_micros as number | null;
+  const setsRate = next.currency !== undefined || rate !== undefined;
+  const changed = lockedChanges(current, next, fields).length > 0 || (cur === "EUR" && rate != null && rate !== saved);
+  const locked = (changed || (setsRate && cur === "EUR")) && await hasOpenEnrollments(ctx, kind, offerId);
+  if (locked && changed) {
+    throw new ToolError(LOCKED_TERMS[kind], "LOCKED");
+  }
+  if (setsRate) next.eur_ron_rate_micros = (locked ? saved : null) ?? await resolveRate(ctx, cur, rate);
 }
 
 const OFFER_LABEL ={ courses: "Cursul", activities: "Activitatea", camps: "Tabăra" } as const;

@@ -13,66 +13,14 @@ import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { supabaseAdmin } from "../_shared/supabase.ts";
 import { withCors } from "../_shared/cors.ts";
 import { isServiceCaller } from "./auth.ts";
+import { purgeDeletedCampPhotos } from "./camp-photos.ts";
+import { campPhotosStore } from "./camp-photos-store.ts";
 
 const BUCKET = "announcement-media";
 /** Câte rânduri se iau într-o rulare. Restul rămân pentru rularea următoare. */
 const LOT = 500;
 /** Câte căi se trimit odată la Storage. */
 const BUCATA = 100;
-
-const BUCKET_TABERE = "camp-photos";
-/** Subdosarele în care stau pozele unei tabere: `{camp_id}/hero/…` și `/gallery/…`. */
-const DOSARE_TABARA = ["hero", "gallery"];
-
-/**
- * Șterge pozele rămase de la tabere care nu mai există.
- *
- * `camp_photos` cade în cascadă odată cu tabăra, dar FIȘIERELE rămân în bucket —
- * iar politica de scriere le leagă de tabără, deci după ștergerea ei nimeni nu le
- * mai poate scoate. Aici se face din partea serverului, cu drepturi depline, și
- * merge indiferent pe unde a fost ștearsă tabăra.
- *
- * Numele dosarelor de nivel întâi sunt id-uri de tabără. Ce nu se regăsește în
- * `camps` e orfan. Nu aruncă: curățenia nu are voie să pice rularea principală.
- */
-async function curataPozeleTaberelorSterse(): Promise<number> {
-  try {
-    const { data: dosare, error } = await supabaseAdmin.storage
-      .from(BUCKET_TABERE)
-      .list("", { limit: 1000 });
-    if (error || !dosare?.length) return 0;
-
-    const { data: tabere } = await supabaseAdmin.from("camps").select("id");
-    const existente = new Set((tabere ?? []).map((t: { id: string }) => t.id));
-
-    const deSters: string[] = [];
-    for (const d of dosare) {
-      // Doar intrările fără id sunt dosare; un fișier direct în rădăcină n-are ce
-      // căuta acolo, dar nici nu-l atingem — nu știm al cui e.
-      if (d.id !== null || existente.has(d.name)) continue;
-      for (const sub of DOSARE_TABARA) {
-        const { data: fisiere } = await supabaseAdmin.storage
-          .from(BUCKET_TABERE)
-          .list(`${d.name}/${sub}`, { limit: 1000 });
-        for (const f of fisiere ?? []) {
-          if (f.id !== null) deSters.push(`${d.name}/${sub}/${f.name}`);
-        }
-      }
-    }
-
-    let sterse = 0;
-    for (const bucata of bucati(deSters, BUCATA)) {
-      const { error: eroare } = await supabaseAdmin.storage
-        .from(BUCKET_TABERE)
-        .remove(bucata);
-      if (!eroare) sterse += bucata.length;
-    }
-    return sterse;
-  } catch (e) {
-    console.error("Curatenia pozelor orfane a esuat:", e);
-    return 0;
-  }
-}
 
 function bucati<T>(lista: T[], marime: number): T[][] {
   const iesire: T[][] = [];
@@ -103,6 +51,39 @@ serve(
       });
     }
 
+    // Drain bounded batches independently of training media. On failure,
+    // leave the remaining objects for the next run and report the failure.
+    let motiRemoved = 0;
+    let motiFailed = false;
+    let motiMore = false;
+    try {
+      for (let batch = 0; batch < 5; batch++) {
+        const { data: covers, error: expiryError } = await supabaseAdmin.rpc("expire_moti_uploads");
+        if (expiryError || !Array.isArray(covers)) {
+          motiFailed = true;
+          break;
+        }
+        motiMore = covers.length === BUCATA;
+        if (!covers.length) break;
+        const paths = covers.map((row: { path: string }) => row.path);
+        const { data, error } = await supabaseAdmin.storage.from("moti-covers").remove(paths);
+        motiRemoved += data?.length ?? 0;
+        if (error || data?.length !== paths.length) {
+          motiFailed = true;
+          break;
+        }
+        if (!motiMore) break;
+      }
+    } catch {
+      motiFailed = true;
+    }
+    if (motiFailed) console.error("Moti cover cleanup incomplete");
+    const moti = {
+      moti_sterse: motiRemoved,
+      moti_lot_plin: motiMore,
+      ...(motiFailed ? { error: "moti_cleanup_incomplete" } : {}),
+    };
+
     const acum = new Date().toISOString();
     const { data: expirate, error: eroareCitire } = await supabaseAdmin
       .from("announcement_attachments")
@@ -122,8 +103,8 @@ serve(
     const randuri = expirate ?? [];
     if (randuri.length === 0) {
       return new Response(
-        JSON.stringify({ verificate: 0, fisiere_sterse: 0, randuri_sterse: 0 }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
+        JSON.stringify({ ...moti, verificate: 0, fisiere_sterse: 0, randuri_sterse: 0 }),
+        { status: motiFailed ? 503 : 200, headers: { "Content-Type": "application/json" } },
       );
     }
 
@@ -167,22 +148,24 @@ serve(
       randuriSterse = (sterse ?? []).length;
     }
 
-    const pozeOrfane = await curataPozeleTaberelorSterse();
+    const pozeTabere = await purgeDeletedCampPhotos(campPhotosStore(supabaseAdmin));
 
     console.log(
-      `Curățenie media: ${randuri.length} expirate, ${fisiereSterse} fișiere scoase, ${randuriSterse} rânduri șterse, ${pozeOrfane} poze de tabără orfane.`,
+      `Curățenie media: ${randuri.length} expirate, ${fisiereSterse} fișiere scoase, ${randuriSterse} rânduri șterse, ${pozeTabere.deleted} poze de tabără orfane.`,
     );
 
     return new Response(
       JSON.stringify({
+        ...moti,
         verificate: randuri.length,
         fisiere_sterse: fisiereSterse,
         randuri_sterse: randuriSterse,
-        poze_orfane_sterse: pozeOrfane,
+        poze_orfane_sterse: pozeTabere.deleted,
+        curatare_tabere_oprita: pozeTabere.stopped,
         // Când lotul e plin, mai sunt de făcut: rularea următoare le ia.
         mai_sunt: randuri.length === LOT,
       }),
-      { status: 200, headers: { "Content-Type": "application/json" } },
+      { status: motiFailed ? 503 : 200, headers: { "Content-Type": "application/json" } },
     );
   }),
 );
