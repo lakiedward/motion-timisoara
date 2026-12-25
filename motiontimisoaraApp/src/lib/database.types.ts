@@ -3320,6 +3320,9 @@ enrollment_monthly_packages: {
           admin_user_id: string | null
           amount: number
           cancel_enrollment: boolean
+          confirmed_at: string | null
+          confirmed_by: string | null
+          confirmed_role: string | null
           created_at: string
           currency: string
           description_snapshot: string | null
@@ -3341,6 +3344,9 @@ enrollment_monthly_packages: {
           admin_user_id?: string | null
           amount: number
           cancel_enrollment?: boolean
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          confirmed_role?: string | null
           created_at?: string
           currency?: string
           description_snapshot?: string | null
@@ -3362,6 +3368,9 @@ enrollment_monthly_packages: {
           admin_user_id?: string | null
           amount?: number
           cancel_enrollment?: boolean
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          confirmed_role?: string | null
           created_at?: string
           currency?: string
           description_snapshot?: string | null
@@ -3429,6 +3438,8 @@ enrollment_monthly_packages: {
           paid_at: string | null
           platform_fee_amount: number | null
           pricing_snapshot: Json | null
+          refund_required_at: string | null
+          release_requested_at: string | null
           status: string
           stripe_destination_account: string | null
           stripe_fee_amount: number | null
@@ -3461,6 +3472,8 @@ enrollment_monthly_packages: {
           paid_at?: string | null
           platform_fee_amount?: number | null
           pricing_snapshot?: Json | null
+          refund_required_at?: string | null
+          release_requested_at?: string | null
           status: string
           stripe_destination_account?: string | null
           stripe_fee_amount?: number | null
@@ -3493,6 +3506,8 @@ enrollment_monthly_packages: {
           paid_at?: string | null
           platform_fee_amount?: number | null
           pricing_snapshot?: Json | null
+          refund_required_at?: string | null
+          release_requested_at?: string | null
           status?: string
           stripe_destination_account?: string | null
           stripe_fee_amount?: number | null
@@ -4376,6 +4391,39 @@ enrollment_monthly_packages: {
         Args: { p_club_id: string; p_plan_code?: string }
         Returns: Json
       }
+      cancel_camp_enrollment: {
+        Args: { p_enrollment_id: string; p_reason?: string; p_withdrawn_by?: string }
+        Returns: Json
+      }
+      confirm_camp_refund: { Args: { p_refund_id: string }; Returns: boolean }
+      retain_camp_deposit: {
+        Args: { p_amount: number; p_enrollment_id: string; p_reason: string }
+        Returns: boolean
+      }
+      get_camp_cancellations: {
+        Args: never
+        Returns: {
+          camp_id: string
+          camp_title: string
+          cancelled_at: string
+          cancelled_by: string
+          collected_amount: number
+          currency: string
+          deposit_terms: Json
+          enrollment_id: string
+          history: Json
+          organizer_cancelled_at: string
+          owed_amount: number
+          owed_refund_id: string
+          participant_name: string
+          payment_id: string
+          reason: string
+          retained_amount: number
+          retained_reason: string
+          returned_amount: number
+          undecided_amount: number
+        }[]
+      }
       club_activity_enrollment_counts: {
         Args: { p_club_id: string }
         Returns: {
@@ -4522,6 +4570,7 @@ enrollment_monthly_packages: {
         }
         Returns: undefined
       }
+      finish_payment_release: { Args: { p_gateway_id: string }; Returns: number }
       freeze_payment_intent_request: {
         Args: { p_params: Json; p_payment_id: string }
         Returns: Json
@@ -4746,6 +4795,10 @@ enrollment_monthly_packages: {
       mark_parent_announcements_seen: {
         Args: { p_as_of: string; p_expected_user_id: string }
         Returns: undefined
+      }
+      moti_create_offer: {
+        Args: { p_actor: string; p_offer: Json; p_prepare?: boolean; p_request: string; p_role: string }
+        Returns: string
       }
       moti_keep_call: { Args: { p_call_id: string }; Returns: boolean }
       moti_reconcile_call: {

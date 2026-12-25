@@ -26,13 +26,16 @@ CREATE VIEW private.file_references AS
     UNION ALL SELECT gpx_storage_path_snapshot FROM public.competition_registrations
     UNION ALL SELECT photo_storage_path FROM public.children
     UNION ALL SELECT content FROM public.course_announcements
-    UNION ALL SELECT content FROM public.club_announcements
+    UNION ALL SELECT concat_ws(' ', title, content) FROM public.club_announcements
     UNION ALL SELECT concat_ws(' ', url, storage_path) FROM public.announcement_attachments
     UNION ALL SELECT concat_ws(' ', description, website, logo_storage_path, hero_photo_storage_path) FROM public.clubs
     UNION ALL SELECT concat_ws(' ', bio, avatar_url, photo_storage_path) FROM public.coach_profiles
     UNION ALL SELECT avatar_url FROM public.profiles
     UNION ALL SELECT default_photo_storage_path FROM public.sports
-    UNION ALL SELECT description FROM public.locations;
+    UNION ALL SELECT description FROM public.locations
+    UNION ALL SELECT concat_ws(' ', liked_text, change_text, value_text) FROM public.feedback_answers
+    UNION ALL SELECT comment FROM public.course_ratings
+    UNION ALL SELECT comment FROM public.coach_ratings;
 REVOKE ALL ON private.file_references FROM PUBLIC, anon, authenticated;
 
 CREATE FUNCTION private.unused_files(p_bucket TEXT, p_prefix TEXT)
@@ -46,7 +49,7 @@ AS $$
         SELECT file.name FROM storage.objects file
         WHERE file.bucket_id = p_bucket AND starts_with(file.name, p_prefix)
     ), used AS MATERIALIZED (
-        SELECT replace(replace(lower(body), '%2f', '/'), '\', '') AS body FROM private.file_references
+        SELECT replace(replace(replace(lower(body), '%25', '%'), '%2f', '/'), '\', '') AS body FROM private.file_references
         WHERE EXISTS (SELECT 1 FROM files) AND strpos(lower(body), split_part(p_prefix, '/', 1)) > 0
     )
     SELECT files.name FROM files
@@ -204,7 +207,7 @@ ALTER TABLE public.courses ADD CONSTRAINT courses_hero_folder_ck
 ALTER TABLE public.activities ADD CONSTRAINT activities_hero_folder_ck
     CHECK (hero_photo_storage_path ~ ('^' || id::TEXT || '/(hero|gallery)/[^/]+$'));
 ALTER TABLE public.camps ADD CONSTRAINT camps_hero_folder_ck
-    CHECK (hero_photo_storage_path ~ ('^' || id::TEXT || '/(hero|gallery)/[^/]+$'));
+    CHECK (hero_photo_storage_path ~ ('^' || id::TEXT || '/((hero|gallery)/[^/]+|moti/cover\.jpg)$'));
 ALTER TABLE public.course_photos ADD CONSTRAINT course_photos_folder_ck
     CHECK (storage_path ~ ('^' || course_id::TEXT || '/gallery/[^/]+$'));
 ALTER TABLE public.camp_photos ADD CONSTRAINT camp_photos_folder_ck

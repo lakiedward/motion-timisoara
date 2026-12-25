@@ -1,3 +1,4 @@
+export const ASSISTANT_INBOX_LAUNCHED: boolean = false
 export const separateAccess =
   'Accesul la notificări este oprit implicit. Îl poți permite separat pentru fiecare asistent din profil, la „Asistenți conectați”.'
 export const inboxScope =

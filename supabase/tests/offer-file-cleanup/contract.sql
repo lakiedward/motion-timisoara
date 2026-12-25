@@ -91,6 +91,15 @@ BEGIN
         EXECUTE format('UPDATE public.%I SET hero_photo_storage_path = NULL WHERE id = $1', entry.offers)
             USING public.test_id(1000 + entry.i);
     END LOOP;
+    UPDATE public.camps SET hero_photo_storage_path = id || '/moti/cover.jpg' WHERE id = public.test_id(1003);
+    FOR entry IN SELECT unnest(ARRAY[public.test_id(1003) || '/moti/other.jpg', public.test_id(1103) || '/moti/cover.jpg']) AS cover LOOP
+        BEGIN
+            UPDATE public.camps SET hero_photo_storage_path = entry.cover WHERE id = public.test_id(1003);
+            refused := false;
+        EXCEPTION WHEN check_violation THEN refused := true;
+        END;
+        ASSERT refused, entry.cover;
+    END LOOP;
     FOR entry IN SELECT * FROM (VALUES ('course_photos', 'course_id', 1001), ('activity_photos', 'activity_id', 1002),
         ('camp_photos', 'camp_id', 1003)) photos(gallery, parent, i) LOOP
         BEGIN
@@ -160,11 +169,12 @@ BEGIN
         'camp_templates.rules', 'camp_templates.camp_requirements', 'camp_price_items.description', 'course_photos.caption',
         'activity_photos.caption', 'camp_photos.caption', 'course_announcements.content', 'club_announcements.content',
         'announcement_attachments.url', 'clubs.description', 'clubs.website', 'coach_profiles.bio', 'coach_profiles.avatar_url',
-        'profiles.avatar_url', 'locations.description', 'checkout_acceptances.rules_file_path']) entry LOOP
+        'profiles.avatar_url', 'locations.description', 'checkout_acceptances.rules_file_path', 'club_announcements.title', 'feedback_answers.liked_text',
+        'feedback_answers.change_text', 'feedback_answers.value_text', 'course_ratings.comment', 'coach_ratings.comment']) entry LOOP
         FOR rule IN SELECT conname FROM pg_constraint WHERE conrelid = ('public.' || place.tbl)::REGCLASS AND contype = 'c' LOOP
             EXECUTE format('ALTER TABLE public.%I DROP CONSTRAINT %I', place.tbl, rule.conname);
         END LOOP;
-        FOREACH form IN ARRAY ARRAY[path, replace(path, '/', '%2F'), replace(path, '/', '%2f'), replace(path, '/', '\/'), upper(path)] LOOP
+        FOREACH form IN ARRAY ARRAY[path, replace(path, '/', '%2F'), replace(path, '/', '%2f'), replace(path, '/', '%252F'), replace(path, '/', '\/'), upper(path)] LOOP
             SELECT jsonb_object_agg(attname, CASE format_type(atttypid, NULL)
                     WHEN 'uuid' THEN to_jsonb(gen_random_uuid()) WHEN 'jsonb' THEN '[]' WHEN 'boolean' THEN 'true'
                     WHEN 'uuid[]' THEN '[]' WHEN 'text' THEN to_jsonb('x' || gen_random_uuid())

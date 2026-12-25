@@ -2,7 +2,7 @@ import { enrollmentAgeReason } from "../_shared/enrollment-age.ts";
 import { getEnrollmentAdultPrice, getEnrollmentChildPrices, quoteSubjectKey, validSelection, enrollmentJson, type EnrollmentServices, type EnrollmentOffer, type ExistingEnrollment } from "../_shared/enrollment-pricing.ts";
 import { completedEnrollmentPrices, notifyCashEnrollments, saveEnrollmentBatch } from "./persistence.ts";
 import { type CourseChoice, resolveCourseChoice, sessionsChoice } from "../_shared/course-package.ts";
-import { buildCheckoutAcceptance, type ClientAcceptance } from "../_shared/checkout-acceptance.ts";
+import { buildCheckoutAcceptance, offerUnavailable, type ClientAcceptance } from "../_shared/checkout-acceptance.ts";
 import { offerAcceptsEnrollments, subscriptionInactiveBody } from "../_shared/subscription-access.ts";
 import { requireOfferClubApproved } from "../_shared/club-approval.ts";
 import { createRenewal } from "./renewal.ts";
@@ -154,17 +154,13 @@ export function createEnrollmentHandler({ db: supabaseAdmin, getUser, getUserRol
     let offer: EnrollmentOffer;
 
     if (kind === "COURSE") {
-      const { data: course } = await supabaseAdmin
+      const { data: course, error: offerError } = await supabaseAdmin
         .from("courses")
         .select("price_per_session, currency, eur_ron_rate_micros, capacity, age_from, age_to, active")
         .eq("id", entityId)
-        .single();
-      if (!course) {
-        return new Response(
-          JSON.stringify({ error: "Course not found" }),
-          { status: 400, headers: { "Content-Type": "application/json" } },
-        );
-      }
+        .maybeSingle();
+      if (offerError) return enrollmentJson({ error: "Nu am putut citi oferta. Reîncearcă." }, 500);
+      if (!course) return offerUnavailable();
       if (!course.active) {
         return new Response(
           JSON.stringify({ error: "Course is not active" }),
@@ -196,17 +192,13 @@ export function createEnrollmentHandler({ db: supabaseAdmin, getUser, getUserRol
         }
       }
     } else if (kind === "CAMP") {
-      const { data: camp } = await supabaseAdmin
+      const { data: camp, error: offerError } = await supabaseAdmin
         .from("camps")
         .select("currency, eur_ron_rate_micros, capacity, allow_cash, deposit_mode, deposit_value")
         .eq("id", entityId)
-        .single();
-      if (!camp) {
-        return new Response(
-          JSON.stringify({ error: "Camp not found" }),
-          { status: 400, headers: { "Content-Type": "application/json" } },
-        );
-      }
+        .maybeSingle();
+      if (offerError) return enrollmentJson({ error: "Nu am putut citi oferta. Reîncearcă." }, 500);
+      if (!camp) return offerUnavailable();
       if (paymentMethod === "CASH" && !camp.allow_cash) {
         return new Response(
           JSON.stringify({
@@ -235,17 +227,13 @@ export function createEnrollmentHandler({ db: supabaseAdmin, getUser, getUserRol
         }
       }
     } else {
-      const { data: activity } = await supabaseAdmin
+      const { data: activity, error: offerError } = await supabaseAdmin
         .from("activities")
         .select("price, currency, eur_ron_rate_micros, capacity, age_from, age_to, active")
         .eq("id", entityId)
-        .single();
-      if (!activity) {
-        return new Response(
-          JSON.stringify({ error: "Activity not found" }),
-          { status: 400, headers: { "Content-Type": "application/json" } },
-        );
-      }
+        .maybeSingle();
+      if (offerError) return enrollmentJson({ error: "Nu am putut citi oferta. Reîncearcă." }, 500);
+      if (!activity) return offerUnavailable();
       if (!activity.active) {
         return new Response(
           JSON.stringify({ error: "Activity is not active" }),
@@ -320,7 +308,8 @@ export function createEnrollmentHandler({ db: supabaseAdmin, getUser, getUserRol
       if (refusal) return refusal;
     }
 
-    const acceptance = await buildCheckoutAcceptance(supabaseAdmin, kind, entityId, body.acceptance);
+    const acceptance = await buildCheckoutAcceptance(supabaseAdmin, kind, entityId, body.acceptance,
+      quotes.some((price) => campTerms(price, offer).depositAmount > 0));
     const batch = await saveEnrollmentBatch(supabaseAdmin, {
       parentId: user.id, kind, entityId, paymentMethod, quotes, offer, billingDetails, acceptance,
     });

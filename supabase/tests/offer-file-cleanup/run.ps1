@@ -9,7 +9,9 @@ function Invoke-TestDocker {
     if ($LASTEXITCODE -ne 0) { throw "Docker command failed with exit code $LASTEXITCODE." }
 }
 
-foreach ($stop in @('00193', '99999')) {
+# live: what production has today, without the inbox migrations and 00219
+$notLive = '00193 00194 00195 00196 00197 00198 00199 00219 00223'
+foreach ($schema in @('live', 'master')) {
 $containerName = 'motion-offer-files-' + [Guid]::NewGuid().ToString('N')
 try {
     Invoke-TestDocker -DockerArguments @('run', '--detach', '--name', $containerName, '--network', 'none', '--env', 'POSTGRES_PASSWORD=local-test-only', '--env', "POSTGRES_DB=$database", $image, 'postgres', '-D', '/var/lib/postgresql/data', '-c', 'shared_preload_libraries=pg_cron,pg_net', '-c', "cron.database_name=$database", '-c', 'cron.launch_active_jobs=off')
@@ -25,12 +27,15 @@ try {
         Invoke-TestDocker @('cp', (Join-Path $PSScriptRoot "../child-health-consent/$file"), "${containerName}:/tmp/$file")
     }
     Invoke-TestDocker @('exec', $containerName, 'sh', '-c', 'sed -i "s/\r$//" /tmp/migrations/*.sql /tmp/replay.sh')
-    Invoke-TestDocker @('exec', $containerName, 'sh', '/tmp/replay.sh', $database, $stop)
+    if ($schema -eq 'live') {
+        Invoke-TestDocker @('exec', $containerName, 'sh', '-c', "set -e; cd /tmp/migrations; mv 00214_offer_file_cleanup.sql /tmp/pending.sql; for n in $notLive; do rm `"`$n`"_*.sql; done")
+    }
+    Invoke-TestDocker @('exec', $containerName, 'sh', '/tmp/replay.sh', $database, '99999')
     foreach ($file in @('setup.sql', 'before.sql', 'after.sql', 'contract.sql', 'race.sh')) {
         Invoke-TestDocker @('cp', (Join-Path $PSScriptRoot $file), "${containerName}:/tmp/$file")
     }
     $files = @('setup.sql', 'contract.sql')
-    if ($stop -ne '99999') { $files = @('setup.sql', 'before.sql', 'migrations/00214_offer_file_cleanup.sql', 'after.sql', 'contract.sql') }
+    if ($schema -eq 'live') { $files = @('setup.sql', 'before.sql', 'pending.sql', 'after.sql', 'contract.sql') }
     foreach ($file in $files) {
         Invoke-TestDocker @('exec', $containerName, 'psql', '-X', '-q', '-U', 'supabase_admin', '-d', $database, '-v', 'ON_ERROR_STOP=1', '-f', "/tmp/$file")
     }

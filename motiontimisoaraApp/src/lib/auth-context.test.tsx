@@ -295,6 +295,7 @@ it('returning to the tab rechecks the signed-in account', async () => {
   mocks.load.mockResolvedValue(verified())
   mount()
   await screen.findByText('coach-a|no error')
+  await act(async () => undefined)
 
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
   act(() => {
