@@ -6,7 +6,7 @@ DECLARE i INT; refund public.payment_refunds; calls BIGINT;
 BEGIN
     ASSERT (SELECT count(*) = 1 FROM cron.job WHERE jobname = 'release-deleted-payments');
     FOR i IN 1..7 LOOP
-        SELECT count(*) INTO calls FROM net.http_request_queue;
+        SELECT count(*) INTO calls FROM net.http_request_queue WHERE url LIKE '%/release-deleted-payments';
         SET LOCAL ROLE authenticated;
         ASSERT public.test_delete(i) = 'anonymized';
         RESET ROLE;
@@ -14,7 +14,7 @@ BEGIN
         ASSERT i < 6 OR public.test_competition_kept(i);
         SET CONSTRAINTS ALL IMMEDIATE;
         SET CONSTRAINTS ALL DEFERRED;
-        ASSERT (SELECT count(*) = calls + 1 FROM net.http_request_queue);
+        ASSERT (SELECT count(*) = calls + 1 FROM net.http_request_queue WHERE url LIKE '%/release-deleted-payments');
         ASSERT (SELECT billing_name IS NULL AND billing_email IS NULL AND client_secret IS NULL
             FROM public.payments WHERE id = public.test_id(400 + i));
         ASSERT (SELECT params = '{"amount":5000}' FROM public.payment_intent_requests WHERE id = public.test_id(400 + i));
