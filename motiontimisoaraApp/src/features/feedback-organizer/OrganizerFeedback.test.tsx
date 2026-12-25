@@ -249,3 +249,18 @@ test('a long offer shows the ten newest answers, then all on request', async () 
   expect(within(list).getAllByRole('listitem')).toHaveLength(12)
   expect(screen.queryByRole('button', { name: /Vezi toate/ })).not.toBeInTheDocument()
 })
+
+test('an assigned coach reads the answer without the parent name', async () => {
+  loadOffer.mockResolvedValue(
+    feedback({ answers: [answer({ parentName: null })], canModerate: false }),
+  )
+  renderAt('/club/pareri/tabara/camp-1')
+  expect(await screen.findByRole('button', { name: /Părinte.*Bazinul/ })).toBeInTheDocument()
+  expect(screen.getByText(/Numele părinților nu sunt afișate\./)).toBeInTheDocument()
+})
+
+test('the organizer sees no note about hidden names', async () => {
+  renderAt('/club/pareri/tabara/camp-1')
+  expect(await screen.findByText('Ioana Pop')).toBeInTheDocument()
+  expect(screen.queryByText(/Numele părinților/)).not.toBeInTheDocument()
+})

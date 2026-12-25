@@ -1,5 +1,5 @@
 import { AssistantInboxAccess } from './AssistantInboxAccess'
-import { separateAccess, inboxScope, inboxFields } from './inbox-notice'
+import { ASSISTANT_INBOX_LAUNCHED, separateAccess, inboxScope, inboxFields } from './inbox-notice'
 import { Unlink } from 'lucide-react'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -85,17 +85,19 @@ export default function ConnectedAssistantsSection() {
           />
         ) : (
           <>
-            <div className="text-sm">
-              <p>{separateAccess}</p>
-              <details>
-                <summary className="cursor-pointer min-h-touch-target py-3 font-semibold text-primary">
-                  Ce poate vedea și modifica?
-                </summary>
-                <p>{inboxScope}</p>
-                <p>{inboxFields}</p>
-              </details>
-              <p>Pentru a schimba accesul la notificări, apasă pe starea de lângă asistent.</p>
-            </div>
+            {ASSISTANT_INBOX_LAUNCHED && (
+              <div className="text-sm">
+                <p>{separateAccess}</p>
+                <details>
+                  <summary className="cursor-pointer min-h-touch-target py-3 font-semibold text-primary">
+                    Ce poate vedea și modifica?
+                  </summary>
+                  <p>{inboxScope}</p>
+                  <p>{inboxFields}</p>
+                </details>
+                <p>Pentru a schimba accesul la notificări, apasă pe starea de lângă asistent.</p>
+              </div>
+            )}
             <ul className="divide-y rounded-xl border">
               {assistants.data.map((assistant) => (
                 <li
@@ -121,13 +123,15 @@ export default function ConnectedAssistantsSection() {
                       </time>
                     </p>
                   </div>
-                  {user && (user.role === 'COACH' || user.role === 'CLUB') && (
-                    <AssistantInboxAccess
-                      assistant={assistant}
-                      account={user.id}
-                      role={user.role}
-                    />
-                  )}
+                  {ASSISTANT_INBOX_LAUNCHED &&
+                    user &&
+                    (user.role === 'COACH' || user.role === 'CLUB') && (
+                      <AssistantInboxAccess
+                        assistant={assistant}
+                        account={user.id}
+                        role={user.role}
+                      />
+                    )}
                   <Button
                     type="button"
                     variant="outline"

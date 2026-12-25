@@ -1,5 +1,9 @@
 import { MOTI_QUESTION_MAX } from "../_shared/moti/privacy.ts";
 import {
+  asksAboutOfferFeedback,
+  isFeedbackGuide,
+} from "../_shared/moti/feedback-scope.ts";
+import {
   ACTING_AS_MESSAGES,
   type ActingAs,
   actingSubject,
@@ -213,6 +217,12 @@ export function createMotiHandler(deps: MotiDeps) {
     if (outcome.kind === "unknown") return answer("unavailable", "provider_failed");
     if (!outcome.choice) return answer("unavailable", "unreadable_answer");
     if (outcome.choice.status === "match") {
+      if (
+        isFeedbackGuide(outcome.choice.guideId) &&
+        !asksAboutOfferFeedback(input.question)
+      ) {
+        return answer("none", "feedback_out_of_scope");
+      }
       return answer("match", "match", outcome.choice.guideId);
     }
     return answer(outcome.choice.status, outcome.choice.status);

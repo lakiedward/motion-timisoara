@@ -149,6 +149,9 @@ verify_jwt = true
 [functions.moti-guide]
 verify_jwt = true
 
+[functions.moti-offer]
+verify_jwt = true
+
 [functions.stripe-connect]
 verify_jwt = true
 
@@ -156,6 +159,9 @@ verify_jwt = true
 # Chemata de pg_cron cu un JWT service_role. `verify_jwt` verifica semnatura,
 # iar functia cere rolul service_role din el, fiindca `verify_jwt` lasa sa treaca
 # si cheia anon. Nu dezactiva `verify_jwt` aici: rolul ar putea fi falsificat.
+verify_jwt = true
+
+[functions.release-deleted-payments]
 verify_jwt = true
 
 [functions.create-subscription-checkout]
@@ -184,3 +190,7 @@ verify_jwt = true
 [functions.send-health-consent-reminders]
 # Called daily by pg_cron with the service key; the function requires the service_role claim.
 verify_jwt = true
+
+[functions.moti-cover]
+# Read-only public images. Storage enforces the published camp policy with the anonymous role.
+verify_jwt = false
