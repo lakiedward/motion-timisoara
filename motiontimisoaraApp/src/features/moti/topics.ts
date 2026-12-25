@@ -1,6 +1,7 @@
 import type { MotiGuide } from '../../../../supabase/functions/_shared/moti/catalog'
 import type { MotiAnswer } from './answer'
 import { normalize } from './match'
+import { routeAssistant, routeNotification } from './notification-topic'
 
 function notice(text: string): MotiAnswer {
   return { kind: 'notice', text }
@@ -38,7 +39,11 @@ export function coachInviteShare(
   return coach || (invitation && !other) ? { kind: 'guide', guide } : undefined
 }
 
-export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAnswer | undefined {
+export function resolveTopic(
+  text: string,
+  guides: readonly MotiGuide[],
+  notifications = true,
+): MotiAnswer | 'server' | undefined {
   const q = normalize(text)
   const find = (key: string) => guides.find((g) => g.id.endsWith('.' + key))
   function open(key: string): MotiAnswer {
@@ -67,6 +72,17 @@ export function resolveTopic(text: string, guides: readonly MotiGuide[]): MotiAn
     )
   ) {
     return notice('Motion nu oferă apeluri video în aplicație.')
+  }
+  if (notifications) {
+    const assistant = routeAssistant(q)
+    if (assistant === 'server') return 'server'
+    if (assistant !== 'local') return find(assistant) ? open(assistant) : 'server'
+    const notification = routeNotification(q)
+    if (notification === 'server') return 'server'
+    if (notification === 'payment-read' && find('notifications'))
+      return clarify('cash-confirm', 'notifications')
+    if (typeof notification === 'object')
+      return find(notification.open) ? open(notification.open) : 'server'
   }
   if (/\b(factur\w*|document\w* fiscal\w*)\b/.test(q)) {
     const family =

@@ -707,6 +707,101 @@ Deno.test("camp directions name Participanți and keep both search phrases in bo
   }
 });
 
+Deno.test("disconnecting an assistant has its own web guide and confirmation", () => {
+  for (const role of ["COACH", "CLUB"] as const) {
+    const portal = role.toLowerCase();
+    const guide = guidesForRole(role).find((g) => g.id === portal + ".assistant-disconnect");
+    assert(guide);
+    assertEquals(guide.platforms, ["web"]);
+    assertEquals(guide.destination.path, "/" + portal + "/profile");
+    assert(guide.steps[0].includes("Asistenți conectați"));
+    assert(guide.steps[1].includes("Deconectează") && guide.steps[2].includes("Deconectează"));
+  }
+});
+
+Deno.test("assistant notification access uses the active profile and both confirmation labels", () => {
+  for (const role of ["COACH", "CLUB"] as const) {
+    const portal = role.toLowerCase();
+    const access = guidesForRole(role).find((g) => g.id === portal + ".assistant-inbox-access");
+    assert(access);
+    assertEquals(access.platforms, ["web"]);
+    assertEquals(access.destination.path, "/" + portal + "/profile");
+    assert(access.steps[0].includes("Asistenți conectați"));
+    assert(access.steps[0].includes(role === "COACH" ? "Profilul meu" : "Profil club"));
+    assert(access.steps[1].includes("Acces oprit") && access.steps[1].includes("Permite accesul la notificări"));
+    assert(access.steps[2].includes("Acces permis") && access.steps[2].includes("Oprește accesul la notificări"));
+  }
+});
+
+Deno.test("web notifications keep history separate from optional browser alerts", () => {
+  for (const role of ["COACH", "CLUB"] as const) {
+    const guides = guidesForRole(role);
+    const inbox = guides.find((g) => g.id === role.toLowerCase() + ".notifications");
+    const alerts = guides.find((g) => g.id === role.toLowerCase() + ".browser-alerts");
+    assert(inbox && alerts);
+    assertEquals(inbox.platforms, ["web"]);
+    assertEquals(alerts.platforms, ["web"]);
+    assert(inbox.answer.includes("30 de zile"));
+    assert(inbox.steps.join(" ").includes("Marchează ca citită"));
+    assert(inbox.steps.join(" ").includes("Marchează toate ca citite"));
+    assert(alerts.answer.includes("Dacă activarea nu e disponibilă"));
+    for (const label of ["Configurează alertele", "Activează alertele", "Dezactivează notificările"]) {
+      assert(alerts.steps.some((step) => step.includes(label)));
+    }
+  }
+});
+
+function linksReadingToLostAlerts(text: string): boolean {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\bnu (?:mai |se |le |iti )*(?:opr|anul|pierd|pierz|bloch|inceteaz|intrerup)\w*/g, " ")
+    .split(/[.!?;]+/)
+    .some((sentence) =>
+      /\b(marc(?:h|a)\w*|citi(?:t|ta|te|ti|rea|re|m|nd)|citesti|citesc|citeste)\b/.test(sentence) &&
+      /\balert\w*/.test(sentence) &&
+      /\b(opr\w*|anul\w*|dispar\w*|pierd\w*|pierz\w*|incet\w*|intrerup\w*|suspend\w*|blocheaz\w*|renunt\w*|netrimis\w*|nu (?:mai|vei|va|vor|se|pleaca|ajung\w*|prim\w*|trimit\w*|apar\w*))\b/.test(sentence)
+    );
+}
+
+Deno.test("the reading and alert check catches the known wordings and allows plain advice", () => {
+  for (const text of [
+    "Marcarea ca citită poate opri alerta din browser.",
+    "Dacă le marchezi ca citite, alertele care nu au plecat încă se opresc.",
+    "După marcare nu mai primești alerta pentru ele.",
+    "Marcarea ca citită anulează alertele în așteptare.",
+    "Dacă asistentul marchează notificări ca citite, alertele încă netrimise pentru ele se pot opri.",
+    "Pierzi alerta dacă o marchezi ca citită.",
+    "Alertele încetează după ce citești notificarea.",
+    "Marcarea ca citită întrerupe alertele.",
+    "Pentru cele marcate ca citite nu trimitem alerte.",
+    "Riști să rămâi fără alertă, pierzând-o prin marcare.",
+    "Citirea unei notificări face ca alerta să dispară.",
+  ]) assert(linksReadingToLostAlerts(text), text);
+  for (const text of [
+    "Alertele pot fi oprite oricând.",
+    "Marcarea ca citită nu oprește alertele.",
+    "Citirea nu anulează și nu întrerupe alertele.",
+    "Apasă „Marchează toate ca citite”.",
+    "Vezi istoricul, chiar dacă alertele din browser sunt oprite.",
+    "Marchează notificarea ca citită. Alertele le oprești din setări.",
+  ]) assert(!linksReadingToLostAlerts(text), text);
+});
+
+Deno.test("no notification or assistant guide ties reading to lost browser alerts", () => {
+  const keys = ["notifications", "browser-alerts", "assistant-disconnect", "assistant-inbox-access"];
+  for (const role of ["COACH", "CLUB"] as const) {
+    const guides = guidesForRole(role).filter((g) => keys.includes(g.id.split(".")[1]));
+    assertEquals(guides.length, keys.length);
+    for (const guide of guides) {
+      for (const text of [guide.title, guide.answer, ...guide.steps]) {
+        assert(!linksReadingToLostAlerts(text), guide.id + ": " + text);
+      }
+    }
+  }
+});
+
 Deno.test("The word list keeps short names private and common words open", () => {
   for (const name of [
     "Banea", "Banu", "Bunea", "Cândea", "Codea", "Costea", "Costi", "Deju",

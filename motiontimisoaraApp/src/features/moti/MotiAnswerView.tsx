@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   MOTI_CATEGORIES,
+  visibleGuides,
   type MotiGuide,
 } from '../../../../supabase/functions/_shared/moti/catalog'
 import type { ChoiceReason, MotiAnswer } from './answer'
@@ -77,6 +78,7 @@ export function MotiAnswerView({ answer, moti }: { answer: MotiAnswer; moti: Mot
       </div>
     )
   }
+  const available = visibleGuides(moti.context.role, moti.context.platform)
   const intro =
     answer.kind === 'choices'
       ? answer.reason === 'unsure'
@@ -89,7 +91,7 @@ export function MotiAnswerView({ answer, moti }: { answer: MotiAnswer; moti: Mot
     <div className="space-y-2">
       <p className="text-sm wrap-anywhere">{intro}</p>
       <div className="flex flex-wrap gap-2">
-        {MOTI_CATEGORIES.map((category) => (
+        {MOTI_CATEGORIES.filter((category) => available.some((g) => g.category === category)).map((category) => (
           <Button key={category} variant="outline" onClick={() => moti.browse(category)}>
             {category}
           </Button>
