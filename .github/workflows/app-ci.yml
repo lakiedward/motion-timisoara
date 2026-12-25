@@ -133,6 +133,8 @@ on:
       - 'supabase/migrations/00212_camp_deposit_refund.sql'
       - 'supabase/migrations/00215_camp_deposit_only_refund.sql'
       - 'supabase/tests/camp-deposit-refund/**'
+      - 'supabase/migrations/00217_refund_snapshot_names.sql'
+      - 'supabase/tests/refund-snapshot-names/**'
       - 'supabase/migrations/00106_parent_account_deletion.sql'
       - 'supabase/tests/*parent-account-deletion*'
       - 'supabase/migrations/00218_child_delete_history_guard.sql'
@@ -402,6 +404,9 @@ jobs:
       - name: Verify refunds of two-installment camp payments
         shell: pwsh
         run: ./supabase/tests/camp-deposit-refund/run.ps1
+      - name: Verify refunds keep no names after account deletion
+        shell: pwsh
+        run: ./supabase/tests/refund-snapshot-names/run.ps1
       - name: Verify admin subscriptions panel
         shell: pwsh
         run: ./supabase/tests/run-admin-subscriptions.ps1
