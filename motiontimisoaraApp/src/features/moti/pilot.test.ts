@@ -120,25 +120,17 @@ describe.each(['COACH', 'CLUB'] as const)('Moti web %s', (role) => {
     expect(invoke).not.toHaveBeenCalled()
   })
 
-  test('the price guide describes enrollment restrictions for its own role', async () => {
+  test('the price guide says what stays locked after enrollments', async () => {
     const answer = await answerWith('Cum modific cât se plătește pe ședință?', ctx, async () => ({
       status: 'unavailable',
     }))
     expect(answer.kind).toBe('guide')
     if (answer.kind !== 'guide') return
 
-    const restriction =
-      'Dacă cursul are înscrieri, prețul, sportul și locația nu se mai pot schimba.'
-    if (role === 'COACH') {
-      expect(answer.guide.answer).toContain('prețul, sportul și locația rămân cele salvate')
-      expect(answer.guide.steps).toContain(restriction)
-    } else {
-      expect(answer.guide.answer).toContain('Poți schimba tariful și după înscrieri.')
-      expect(answer.guide.steps).toContain(
-        'Schimbă tariful la „Preț / ședință”. Pentru zile și ore, mergi la „Program”.',
-      )
-      expect(answer.guide.steps).not.toContain(restriction)
-    }
+    expect(answer.guide.answer).toContain('prețul, moneda, sportul și locația rămân cele salvate')
+    expect(answer.guide.steps).toContain(
+      'Dacă cursul are înscrieri, prețul, moneda, sportul și locația nu se mai pot schimba.',
+    )
   })
 
   test.each([

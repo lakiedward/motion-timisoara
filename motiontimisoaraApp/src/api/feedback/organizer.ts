@@ -18,7 +18,7 @@ export type OfferFeedbackAnswer = {
   id: string
   offerKind: FeedbackOfferKind
   roundNumber: number
-  parentName: string
+  parentName: string | null
   score: number
   likedText: string | null
   changeText: string | null
@@ -111,7 +111,7 @@ export async function getOfferFeedback(
       id: row.answer_id,
       offerKind,
       roundNumber: row.round_number,
-      parentName: row.parent_name,
+      parentName: row.parent_name || null,
       score: row.score,
       likedText: row.liked_text ?? null,
       changeText: row.change_text ?? null,

@@ -1,3 +1,5 @@
+import { CAMP_DEPOSIT_LAUNCHED } from "../camp-deposit-launch.ts";
+import { campDepositGuides } from "./guides-deposit.ts";
 import { bothPortals, type MotiGuide } from "./types.ts";
 
 const organizer = (portal: string, gen: "îl" | "o") =>
@@ -32,14 +34,13 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
     path: "/courses/new",
     label: "Curs nou",
   })),
-  ...bothPortals((portal) => ({
+  ...bothPortals(() => ({
     key: "course-edit",
     category: "Cursuri",
     screens: ["courses", "course-form"],
     title: "Cum schimb programul sau prețul unui curs?",
-    answer: portal === "coach"
-      ? "În Cursuri → Editează setezi un singur preț pe ședință pentru tot cursul. După înscrieri, prețul, sportul și locația rămân cele salvate."
-      : "În Cursuri → Editează setezi un singur preț pe ședință pentru tot cursul. Poți schimba tariful și după înscrieri.",
+    answer:
+      "În Cursuri → Editează setezi un singur preț pe ședință pentru tot cursul. După înscrieri, prețul, moneda, sportul și locația rămân cele salvate.",
     phrases: [
       "schimb programul cursului",
       "modific pretul cursului",
@@ -52,13 +53,9 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
     steps: [
       "Deschide „Cursuri” din meniu.",
       "Pe rândul cursului apasă „Editează”.",
-      portal === "coach"
-        ? "Schimbă zilele sau orele la „Program” și prețul la „Preț / ședință” dacă e disponibil."
-        : "Schimbă tariful la „Preț / ședință”. Pentru zile și ore, mergi la „Program”.",
+      "Schimbă zilele sau orele la „Program” și prețul la „Preț / ședință” dacă e disponibil.",
       "Apasă „Salvează”. Ședințele viitoare urmează programul nou.",
-      ...(portal === "coach"
-        ? ["Dacă cursul are înscrieri, prețul, sportul și locația nu se mai pot schimba."]
-        : []),
+      "Dacă cursul are înscrieri, prețul, moneda, sportul și locația nu se mai pot schimba.",
     ],
     path: "/courses",
     label: "Deschide Cursuri",
@@ -298,28 +295,7 @@ export const OFFER_GUIDES: readonly MotiGuide[] = [
     path: "/camps/new",
     label: "Tabără nouă",
   })),
-  ...bothPortals(() => ({
-    key: "camp-deposit",
-    webOnly: true,
-    category: "Tabere",
-    screens: ["camps", "camp-form"],
-    title: "Cum setez avansul la tabără?",
-    answer: "La „Categorii și costuri” alegi „Sumă fixă” sau „Procent” pentru fiecare participant plătitor. Avansul și restul se achită doar cash.",
-    phrases: ["avans la tabara", "procent de avans", "avans pentru adult", "copil gratuit avans"],
-    steps: [
-      "În „Tabere” apasă „Tabără nouă”. Pentru o tabără existentă, apasă „Editează” pe rândul ei. Se deschide „Editează tabăra”.",
-      "Mergi la „Categorii și costuri” → „Avans per participant plătitor”. Implicit este „Fără avans”.",
-      "Alege „Sumă fixă” în moneda taberei sau „Procent” întreg între 1 și 99. Avansul trebuie să fie pozitiv și mai mic decât tariful fiecărui plătitor.",
-      "Avansul se aplică doar tarifelor pozitive. Procentul se calculează separat pentru fiecare copil sau adult, la tariful propriu. Participanții gratuiți nu plătesc avans.",
-      "Apasă „Continuă”, verifică datele și apasă „Salvează”. Pentru a renunța la avans alege „Fără avans”. Modificările se aplică doar înscrierilor noi.",
-      "Pentru o sumă pozitivă în numerar, părintele apasă „Înscriere cu obligație de plată”. Dacă totul e gratuit, apasă „Finalizează”.",
-      "La înscrierea cu avans apare „Locul este rezervat. Plătește avansul în numerar organizatorului.” Înscrierea devine activă după confirmarea plății integrale.",
-      "Pentru a relua plata cu cardul, debifează participanții cu avans. Îi poți înscrie separat.",
-      "„Modifică selecția” duce la prima bifă „Cu avans”, fără să o schimbe. Părintele debifează manual, apoi reia plata anterioară pentru copil sau adult.",
-    ],
-    path: "/camps",
-    label: "Deschide Tabere",
-  })),
+  ...campDepositGuides(CAMP_DEPOSIT_LAUNCHED),
   ...bothPortals(() => ({
     key: "camp-participants",
     category: "Tabere",

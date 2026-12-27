@@ -197,7 +197,7 @@ function ProfileChip({ to, name }: { to: string; name: string }) {
     <Link
       to={to}
       className={cn(
-        'ml-auto flex min-h-touch-target cursor-pointer items-center gap-2 rounded-full py-1 pr-3 pl-1 text-sm font-medium transition-colors',
+        'flex min-h-touch-target min-w-touch-target cursor-pointer items-center justify-center gap-2 rounded-full py-1 text-sm font-medium transition-colors sm:pr-3 sm:pl-1',
         'hover:bg-secondary [&:hover]:bg-secondary',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
       )}
@@ -208,7 +208,7 @@ function ProfileChip({ to, name }: { to: string; name: string }) {
       >
         {initialsOf(name)}
       </span>
-      {firstNameOf(name)}
+      <span className="sr-only sm:not-sr-only">{firstNameOf(name)}</span>
     </Link>
   )
 }
@@ -282,7 +282,7 @@ export function PortalLayout({
         </div>
       </aside>
 
-      <header className="bg-card sticky top-0 z-30 flex h-16 items-center gap-3 border-b px-4 lg:hidden">
+      <header className="bg-card sticky top-0 z-30 flex h-16 items-center gap-2 border-b px-4 sm:gap-3 lg:hidden">
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon" className="size-touch-target" aria-label="Meniu">
@@ -328,7 +328,7 @@ export function PortalLayout({
         <Link to="/" className={logoLinkClassName}>
           <Logo />
         </Link>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center sm:gap-1">
           <MotiButton />
           {profileTo && fullName ? (
             <ProfileChip to={profileTo} name={fullName} />

@@ -15,6 +15,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   sports: 'Sport',
   feedback_answers: 'Părere',
   payments: 'Plată',
+  enrollments: 'Înscriere',
   subscription_invoices: 'Factură abonament',
 }
 
@@ -29,6 +30,8 @@ const NAMED_ACTIONS: Record<string, string> = {
   'feedback_answer.hide': 'Părere ascunsă',
   'feedback_answer.unhide': 'Părere afișată din nou',
   'feedback_answer.delete': 'Părere ștearsă',
+  'enrollment.cancel': 'Înscriere anulată',
+  'enrollment.retain': 'Sumă reținută la anulare',
   'payment.deposit': 'Avans confirmat',
   'payment.balance': 'Sold confirmat',
   'payment.refund': 'Rambursare',
@@ -42,6 +45,7 @@ const FEMININE = new Set([
   'locations',
   'feedback_answers',
   'payments',
+  'enrollments',
   'subscription_invoices',
 ])
 
@@ -91,6 +95,23 @@ export function paymentLine(entry: Pick<AdminAuditEntry, 'refund' | 'installment
   if (!payment) return null
   const method = payment.method === 'CASH' ? 'cash' : 'card'
   return `Sumă: ${formatMoney(payment.amount, payment.currency)} · ${method}`
+}
+
+export function cancellationLine(entry: Pick<AdminAuditEntry, 'cancellation' | 'retained'>) {
+  if (entry.retained) {
+    return `Reținut: ${formatMoney(entry.retained.amount, entry.retained.currency)}`
+  }
+  const cancellation = entry.cancellation
+  if (!cancellation) return null
+  const { withdrawnBy, owed, undecided, currency } = cancellation
+  const who = withdrawnBy === 'PARTICIPANT' ? 'S-a retras participantul' : 'A anulat organizatorul'
+  return [
+    who,
+    owed > 0 ? `de restituit ${formatMoney(owed, currency)}` : null,
+    undecided > 0 ? `de decis ${formatMoney(undecided, currency)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 export function actorLabel(entry: Pick<AdminAuditEntry, 'actorName' | 'source'>) {

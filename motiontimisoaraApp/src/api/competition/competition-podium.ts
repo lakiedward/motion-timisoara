@@ -112,6 +112,16 @@ export async function getPublishedCompetitionPodium(
   return data ?? []
 }
 
+export async function hasPublishedCompetitionPodium(competitionId: string): Promise<boolean> {
+  const { data, error } = await podiumDb
+    .from('competition_podium_publications')
+    .select('category_id')
+    .eq('competition_id', competitionId)
+    .limit(1)
+  if (error) throw error
+  return data.length > 0
+}
+
 export async function saveCompetitionPodiumPlace(input: {
   competitionId: string
   categoryId: string

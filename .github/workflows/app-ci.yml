@@ -22,6 +22,8 @@ on:
       - 'supabase/functions/admin-set-user-enabled/**'
       - 'supabase/functions/moti-guide/**'
       - 'supabase/functions/_shared/moti/**'
+      - 'supabase/functions/moti-offer/**'
+      - 'supabase/functions/_shared/moti-agent/**'
       - 'supabase/functions/mcp/**'
       - 'supabase/migrations/00161_moti_guide_budget.sql'
       - 'supabase/migrations/00162_moti_unconfirmed_calls.sql'
@@ -56,6 +58,7 @@ on:
       - 'supabase/migrations/00061_free_enrollment_fulfillment.sql'
       - 'supabase/migrations/00068_camp_adult_enrollment.sql'
       - 'supabase/functions/create-enrollment/**'
+      - 'supabase/functions/release-deleted-payments/**'
       - 'supabase/functions/validate-enrollment/**'
       - 'supabase/functions/create-payment-intent/**'
       - 'supabase/functions/_shared/payment-*.ts'
@@ -120,14 +123,37 @@ on:
       - 'supabase/functions/course-renewal-contract.test.ts'
       - 'supabase/functions/_shared/checkout-acceptance*.ts'
       - 'supabase/functions/_shared/terms-version.ts'
+      - 'docs/legal/**'
       - 'supabase/migrations/00104_cash_payments_list.sql'
       - 'supabase/tests/*cash-payments-list*'
       - 'supabase/migrations/00119_admin_payments_refunds.sql'
       - 'supabase/migrations/00120_admin_payments_receiver.sql'
       - 'supabase/migrations/00191_payment_partial_refund_status.sql'
       - 'supabase/tests/*admin-payments-refunds*'
+      - 'supabase/migrations/00212_camp_deposit_refund.sql'
+      - 'supabase/migrations/00215_camp_deposit_only_refund.sql'
+      - 'supabase/tests/camp-deposit-refund/**'
       - 'supabase/migrations/00106_parent_account_deletion.sql'
       - 'supabase/tests/*parent-account-deletion*'
+      - 'supabase/migrations/00218_child_delete_history_guard.sql'
+      - 'supabase/tests/child-delete-history/**'
+      - 'supabase/migrations/00221_profile_protected_fields.sql'
+      - 'supabase/tests/profile-protected-fields/**'
+      - 'supabase/migrations/00229_account_deletion_attendance.sql'
+      - 'supabase/tests/account-deletion-attendance/**'
+      - 'supabase/migrations/00230_account_deletion_writes.sql'
+      - 'supabase/tests/account-deletion-writes/**'
+      - 'supabase/migrations/00213_competition_account_deletion.sql'
+      - 'supabase/migrations/00226_settle_refund_lock_order.sql'
+      - 'supabase/migrations/00228_account_deletion_reasons.sql'
+      - 'supabase/tests/account-deletion-reasons/**'
+      - 'supabase/tests/account-deletion-competition/**'
+      - 'supabase/migrations/00219_deleted_account_card_payments.sql'
+      - 'supabase/tests/account-deletion-card/**'
+      - 'supabase/releases/unpaid-account-erasure/**'
+      - 'supabase/tests/unpaid-account-erasure/**'
+      - 'supabase/releases/reason-correction/**'
+      - 'supabase/tests/reason-correction/**'
       - 'supabase/migrations/00107_subscriptions.sql'
       - 'supabase/tests/*subscriptions*'
       - 'supabase/migrations/00116_subscription_access_rules.sql'
@@ -145,13 +171,21 @@ on:
       - 'supabase/functions/_shared/acting-as.ts'
       - 'supabase/tests/club-owned-by-coach/**'
       - 'supabase/migrations/00173_camp_course_feedback.sql'
+      - 'supabase/migrations/00208_attendance_operations_retention.sql'
+      - 'supabase/tests/attendance-operations-retention/**'
+      - 'supabase/migrations/00207_feedback_parent_name_private.sql'
       - 'supabase/tests/camp-course-feedback/**'
       - 'supabase/migrations/00188_child_health_consent.sql'
       - 'supabase/migrations/00194_notification_events.sql'
       - 'supabase/migrations/00195_notification_web.sql'
       - 'supabase/migrations/00196_notification_objection.sql'
       - 'supabase/migrations/00197_web_push_gate.sql'
+      - 'supabase/migrations/00198_service_history_only.sql'
+      - 'supabase/migrations/00199_mcp_inbox_access.sql'
+      - 'supabase/migrations/00223_notification_lock_order.sql'
       - 'supabase/tests/inbox/**'
+      - 'supabase/releases/notification-history/**'
+      - 'supabase/tests/notification-history-release/**'
       - 'supabase/migrations/00193_notification_inbox.sql'
       - 'supabase/tests/child-health-consent/**'
       - 'supabase/migrations/00189_child_health_reminder.sql'
@@ -215,6 +249,10 @@ jobs:
         run: deno test --no-lock --node-modules-dir=none supabase/functions/moti-guide/contract.test.ts
       - name: Type-check Moti guide function
         run: deno check --no-lock --node-modules-dir=none supabase/functions/moti-guide/index.ts
+      - name: Verify Moti offer drafts
+        run: deno test --no-lock --node-modules-dir=none --allow-read supabase/functions/moti-offer supabase/functions/_shared/moti-agent
+      - name: Type-check Moti offer function
+        run: deno check --no-lock --node-modules-dir=none supabase/functions/moti-offer/index.ts
       - name: Verify Moti budget reservations and rate limit
         shell: pwsh
         run: ./supabase/tests/run-moti-guide-budget.ps1
@@ -300,7 +338,7 @@ jobs:
         shell: pwsh
         run: ./supabase/tests/run-podium-minor-names.ps1
       - name: Verify enrollment and payment-intent contracts
-        run: deno test --no-lock supabase/functions/enrollment-contract.test.ts supabase/functions/_shared/payment-recipient.test.ts supabase/functions/_shared/price-snapshot.test.ts supabase/functions/_shared/payment-intent.test.ts supabase/functions/_shared/payment-charge.test.ts supabase/functions/bnr-rate-contract.test.ts supabase/functions/_shared/stripe-return-url.test.ts supabase/functions/_shared/stripe.test.ts supabase/functions/_shared/checkout-session.test.ts supabase/functions/_shared/stripe-fee-settlement.test.ts supabase/functions/_shared/active-role.test.ts supabase/functions/_shared/payment-current.test.ts supabase/functions/course-renewal-contract.test.ts supabase/functions/course-package-contract.test.ts supabase/functions/course-monthly-package-contract.test.ts supabase/functions/course-day-package-contract.test.ts supabase/functions/club-approval-contract.test.ts
+        run: deno test --no-lock --allow-read=docs/legal supabase/functions/enrollment-contract.test.ts supabase/functions/_shared/payment-recipient.test.ts supabase/functions/_shared/price-snapshot.test.ts supabase/functions/_shared/payment-intent.test.ts supabase/functions/_shared/payment-charge.test.ts supabase/functions/bnr-rate-contract.test.ts supabase/functions/_shared/stripe-return-url.test.ts supabase/functions/_shared/stripe.test.ts supabase/functions/_shared/checkout-session.test.ts supabase/functions/_shared/stripe-fee-settlement.test.ts supabase/functions/_shared/active-role.test.ts supabase/functions/_shared/payment-current.test.ts supabase/functions/course-renewal-contract.test.ts supabase/functions/course-package-contract.test.ts supabase/functions/course-monthly-package-contract.test.ts supabase/functions/course-day-package-contract.test.ts supabase/functions/club-approval-contract.test.ts
       - name: Type-check Stripe Connect function
         run: deno check --no-lock supabase/functions/stripe-connect/index.ts supabase/functions/stripe-webhook/index.ts supabase/functions/create-enrollment/index.ts supabase/functions/validate-enrollment/index.ts supabase/functions/create-payment-intent/index.ts supabase/functions/create-checkout-session/index.ts supabase/functions/create-competition-registration/index.ts supabase/functions/validate-competition-registration/index.ts
       - name: Verify subscription price sync contract
@@ -361,6 +399,9 @@ jobs:
       - name: Verify admin payment history and refunds
         shell: pwsh
         run: ./supabase/tests/run-admin-payments-refunds.ps1
+      - name: Verify refunds of two-installment camp payments
+        shell: pwsh
+        run: ./supabase/tests/camp-deposit-refund/run.ps1
       - name: Verify admin subscriptions panel
         shell: pwsh
         run: ./supabase/tests/run-admin-subscriptions.ps1
@@ -370,6 +411,38 @@ jobs:
       - name: Verify parent account deletion
         shell: pwsh
         run: ./supabase/tests/run-parent-account-deletion.ps1
+      - name: Verify child deletion keeps money and history
+        shell: pwsh
+        run: ./supabase/tests/child-delete-history/run.ps1
+
+      - name: Verify protected profile fields
+        shell: pwsh
+        run: ./supabase/tests/profile-protected-fields/run.ps1
+      - name: Verify attendance during account deletion
+        shell: pwsh
+        run: ./supabase/tests/account-deletion-attendance/run.ps1
+      - name: Verify enrollment, attendance and consent during account deletion
+        shell: pwsh
+        run: ./supabase/tests/account-deletion-writes/run.ps1
+      - name: Verify account deletion with competition registrations
+        shell: pwsh
+        run: ./supabase/tests/account-deletion-competition/run.ps1
+      - name: Verify reasons keep no names after account deletion
+        shell: pwsh
+        run: ./supabase/tests/account-deletion-reasons/run.ps1
+      - name: Verify account deletion keeps started card payments
+        shell: pwsh
+        run: ./supabase/tests/account-deletion-card/run.ps1
+      - name: Verify erasing unpaid payments on request
+        shell: pwsh
+        run: ./supabase/tests/unpaid-account-erasure/run.ps1
+      - name: Verify names found and corrected in refund reasons
+        shell: pwsh
+        run: ./supabase/tests/reason-correction/run.ps1
+      - name: Verify Stripe closing for deleted accounts
+        run: deno test --no-lock --node-modules-dir=none supabase/functions/release-deleted-payments/
+      - name: Type-check Stripe closing function
+        run: deno check --no-lock --node-modules-dir=none supabase/functions/release-deleted-payments/index.ts
       - name: Verify subscription schema and access
         shell: pwsh
         run: ./supabase/tests/run-subscriptions.ps1
@@ -391,9 +464,16 @@ jobs:
       - name: Verify parent feedback for camps and courses SQL
         shell: pwsh
         run: ./supabase/tests/camp-course-feedback/run.ps1
+      - name: Verify attendance receipts without names and their 30-day purge
+        shell: pwsh
+        run: ./supabase/tests/attendance-operations-retention/run.ps1
       - name: Verify notification isolation
         shell: pwsh
         run: ./supabase/tests/inbox/run.ps1
+
+      - name: Verify the notification history release package
+        shell: pwsh
+        run: ./supabase/tests/notification-history-release/run.ps1
       - name: Verify the separate consent for children's health data
         shell: pwsh
         run: ./supabase/tests/child-health-consent/run.ps1

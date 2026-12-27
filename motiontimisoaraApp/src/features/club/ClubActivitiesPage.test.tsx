@@ -438,10 +438,12 @@ test('fără înscrieri câmpurile rămân editabile', async () => {
   expect(screen.queryByText(/rămâne cel salvat/)).not.toBeInTheDocument()
 })
 
-test('dacă înscrierile nu se pot citi, formularul nu apare și se poate reîncerca', async () => {
+test('dacă înscrierile nu se pot citi, prețul rămâne blocat și se poate reîncerca', async () => {
   vi.mocked(getClubActivityById).mockResolvedValue(SALVATA as never)
   vi.mocked(getClubActivityEnrollmentCounts).mockRejectedValue(new Error('retea'))
   renderPage('/club/activities/act-1/edit')
-  expect(await screen.findByText('Nu am putut încărca activitatea.')).toBeInTheDocument()
-  expect(screen.queryByRole('heading', { name: 'Editează activitatea' })).not.toBeInTheDocument()
+  expect(
+    await screen.findByRole('button', { name: 'Reîncearcă verificarea înscrierilor' }),
+  ).toBeInTheDocument()
+  expect(screen.getByLabelText(/^Preț/)).toBeDisabled()
 })

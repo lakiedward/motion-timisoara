@@ -164,3 +164,13 @@ test('offer kinds map to readable URL parts and back', () => {
   expect(offerKindOf('activitate')).toBeNull()
   expect(offerKindOf(undefined)).toBeNull()
 })
+
+test('an answer without a parent name stays readable', async () => {
+  rpc.mockResolvedValueOnce({
+    data: [{ ...answerRow, parent_name: null, can_moderate: false }],
+    error: null,
+  })
+  const data = await getOfferFeedback('COURSE', 'course-1')
+  expect(data.canModerate).toBe(false)
+  expect(data.answers[0].parentName).toBeNull()
+})

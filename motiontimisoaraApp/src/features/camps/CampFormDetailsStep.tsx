@@ -14,6 +14,7 @@ import CampRulesSection from './CampRulesSection'
 import { slugDinTitlu } from '@/api/camps-admin'
 import { HeroPhotoField } from '@/components/HeroPhotoField'
 import type { CampRulesFileMeta } from '@/lib/camp-rules'
+import { CAMP_DEPOSIT_LAUNCHED } from './deposit'
 import type { Values } from './camp-form-schema'
 import { Checkbox } from '@/components/ui/checkbox'
 
@@ -130,8 +131,17 @@ export default function CampFormDetailsStep({
           <Input {...register('location_text')} />
         </CampFormField>
 
-        <CampFormField eticheta="Locuri" ajutor="Lasă gol pentru tabără fără limită.">
-          <Input type="number" min={0} {...register('capacity')} />
+        <CampFormField
+          eticheta="Locuri"
+          ajutor="Lasă gol pentru tabără fără limită."
+          eroare={errors.capacity?.message}
+        >
+          <Input
+            type="number"
+            min={0}
+            {...register('capacity')}
+            aria-invalid={!!errors.capacity}
+          />
         </CampFormField>
       </FormSection>
 
@@ -147,7 +157,12 @@ export default function CampFormDetailsStep({
 
       <CampRequirementsSection control={control} register={register} errors={errors} />
 
-      <FormSection title="Plată" description="Pentru taberele cu avans se acceptă doar plata cash.">
+      <FormSection
+        title="Plată"
+        description={
+          CAMP_DEPOSIT_LAUNCHED ? 'Pentru taberele cu avans se acceptă doar plata cash.' : undefined
+        }
+      >
         {mode && mode !== 'OFF' ? (
           <p className="text-sm">Avans activ. Îl poți modifica la pasul „Categorii și costuri”.</p>
         ) : (

@@ -16,7 +16,7 @@ async function metadata(fields: Record<string, unknown>, create = false) {
     ...fields,
   });
   const current = {
-    slug: "camp", rules: "Regulament existent", rules_file_storage_path: "camp/test.pdf",
+    currency: "RON", slug: "camp", rules: "Regulament existent", rules_file_storage_path: "camp/test.pdf",
     rules_file_name: "test.pdf", allow_cash: true, deposit_mode: "FIXED", deposit_value: 3000,
   };
   const query = {

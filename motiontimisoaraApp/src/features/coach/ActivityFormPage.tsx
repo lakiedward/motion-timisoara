@@ -1,4 +1,6 @@
-import { OfferCurrencyFields } from '@/components/OfferCurrencyFields'
+import { OfferLockAlert, OfferLockNote } from '@/components/offer-lock/OfferLockNotes'
+import { OfferPriceSection } from '@/components/offer-lock/OfferPriceSection'
+import { useOfferLock } from '@/components/offer-lock/useOfferLock'
 import {
   offerAmountSchema,
   offerCurrencyShape,
@@ -25,8 +27,11 @@ import {
   updateActivity,
 } from '@/api/coach'
 import { createAdminActivity, updateAdminActivity } from '@/api/activities/admin-activities'
+import { OfferPrefillNote } from '@/features/moti/offer/OfferPrefillNote'
+import { useOfferPrefill } from '@/features/moti/offer/useOfferPrefill'
 import { HeroPhotoField } from '@/components/HeroPhotoField'
 import GalleryPhotosSection from '@/features/photo-gallery/GalleryPhotosSection'
+import { capacityRefusal } from '@/lib/capacity-refusal'
 import { mesajHeroLipsa } from '@/lib/hero-photo'
 import { publicUrl } from '@/api/public'
 import { fetchSports } from '@/api/sports'
@@ -37,6 +42,7 @@ import { BackLink } from '@/components/page-header/PageHeader'
 import { Button } from '@/components/ui/button'
 import { OfferDeleteAction } from '@/components/OfferDeleteAction'
 import { ActivityScheduleFields } from '@/components/ActivityScheduleFields'
+import { CapacityField } from '@/components/CapacityField'
 import { FormSection, RequiredFieldsNote, RequiredMark } from '@/components/FormSection'
 import { FieldMessage, fieldDescription } from '@/components/ui/field'
 import { AGE_RANGE_HINT, MAX_AGE, validateAgeRangeFields } from '@/lib/age-range/age-range'
@@ -51,9 +57,6 @@ import { ActivityOwnerFields } from './activity-form/ActivityOwnerFields'
 import { LeaveFormDialog } from '@/components/leave-form/LeaveFormDialog'
 import { useActivityFormOwner, type ActivityFormPortal } from './activity-form/useActivityFormOwner'
 
-const NOTA_SPORT = 'Sportul rămâne cel salvat: activitatea are înscrieri.'
-const NOTA_LOCATIE = 'Locația rămâne cea salvată: activitatea are înscrieri.'
-const NOTA_PRET = 'Prețul rămâne cel salvat: activitatea are înscrieri.'
 
 function minuteDinOra(ora: string) {
   const [ore, minute] = ora.split(':')
@@ -114,13 +117,9 @@ export default function ActivityFormPage({ portal = 'coach' }: { portal?: Activi
     queryKey: ['activity-edit', id],
     queryFn: () => getActivityById(id as string),
     enabled: isEdit,
+    gcTime: 0,
   })
-  const { data: areInscrieri = false } = useQuery({
-    queryKey: ['activity-has-enrollments', id],
-    queryFn: () => activitateaAreInscrieri(id as string),
-    enabled: isEdit,
-  })
-  const campuriBlocate = isEdit && areInscrieri
+  const lock = useOfferLock('activity', id, activitateaAreInscrieri)
   const form = useActivityFormOwner(portal, existing, isEdit)
   const { isAdmin, locations, listPath, listQueryKey } = form
   const [eroareOrganizator, setEroareOrganizator] = useState<string | null>(null)
@@ -132,6 +131,7 @@ export default function ActivityFormPage({ portal = 'coach' }: { portal?: Activi
     reset,
     setValue,
     setError,
+    getValues,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -142,6 +142,13 @@ export default function ActivityFormPage({ portal = 'coach' }: { portal?: Activi
       start_time: '',
       end_time: '',
     },
+  })
+  const prefill = useOfferPrefill({
+    kind: 'activity',
+    active: !isEdit && !isAdmin,
+    locations: form.locationsReady || form.locationsError ? locations : null,
+    getValues,
+    setValue,
   })
   const [fisierLocal, setFisierLocal] = useState<File | null>(null)
   const [pozaHero, setPozaHero] = useState<File | null>(null)
@@ -245,6 +252,7 @@ export default function ActivityFormPage({ portal = 'coach' }: { portal?: Activi
           toast.error('Fără poza din capul paginii activitatea nu se salvează.')
           return
         }
+        prefill?.saved()
         if (fisierLocal) {
           try {
             await incarcaRegulamentActivitate(creata.id, fisierLocal)
@@ -259,8 +267,10 @@ export default function ActivityFormPage({ portal = 'coach' }: { portal?: Activi
       qc.invalidateQueries({ queryKey: [listQueryKey] })
       toast.success(isEdit ? 'Activitate actualizată.' : 'Activitate creată.')
       navigate(listPath)
-    } catch {
-      toast.error('Nu am putut salva activitatea.')
+    } catch (error) {
+      const refusal = capacityRefusal(error)
+      if (refusal) setError('capacity', { message: refusal }, { shouldFocus: true })
+      else toast.error('Nu am putut salva activitatea.')
     }
   }
 
@@ -320,7 +330,9 @@ export default function ActivityFormPage({ portal = 'coach' }: { portal?: Activi
       <h1 className="font-display mt-4 text-2xl font-bold">
         {isEdit ? 'Editează activitatea' : 'Activitate nouă'}
       </h1>
+      <OfferPrefillNote prefill={prefill} />
       <RequiredFieldsNote />
+      <OfferLockAlert lock={lock} />
 
       <form
         onSubmit={handleSubmit(onSubmit, () =>
@@ -369,16 +381,12 @@ export default function ActivityFormPage({ portal = 'coach' }: { portal?: Activi
                 control={control}
                 name="sport_id"
                 id="sport_id"
-                {...camp('sport_id', campuriBlocate ? 'sport-blocat' : undefined)}
-                disabled={campuriBlocate}
+                {...camp('sport_id', lock.sportNote && 'sport-blocat')}
+                disabled={lock.locked}
                 emptyLabel="—"
                 options={sports.map((s) => ({ value: s.id, label: s.name }))}
               />
-              {campuriBlocate && (
-                <p id="sport-blocat" className="text-muted-foreground text-sm">
-                  {NOTA_SPORT}
-                </p>
-              )}
+              <OfferLockNote id="sport-blocat" text={lock.sportNote} />
               <FieldMessage id="sport_id" error={errors.sport_id?.message} />
             </div>
             <div className="min-w-0 space-y-1.5">
@@ -389,17 +397,13 @@ export default function ActivityFormPage({ portal = 'coach' }: { portal?: Activi
                 control={control}
                 name="location_id"
                 id="location_id"
-                {...camp('location_id', campuriBlocate ? 'locatie-blocata' : undefined)}
-                disabled={campuriBlocate}
+                {...camp('location_id', lock.locationNote && 'locatie-blocata')}
+                disabled={lock.locked}
                 searchable={locations.length > 8}
                 emptyLabel="—"
                 options={locations.map((l) => ({ value: l.id, label: l.name }))}
               />
-              {campuriBlocate && (
-                <p id="locatie-blocata" className="text-muted-foreground text-sm">
-                  {NOTA_LOCATIE}
-                </p>
-              )}
+              <OfferLockNote id="locatie-blocata" text={lock.locationNote} />
               <FieldMessage id="location_id" error={errors.location_id?.message} />
             </div>
           </div>
@@ -422,18 +426,11 @@ export default function ActivityFormPage({ portal = 'coach' }: { portal?: Activi
           title="Copii și locuri"
           description="Pentru cine e activitatea și câți copii primești."
         >
-          <div className="space-y-1.5 sm:max-w-[calc(50%-0.5rem)]">
-            <Label htmlFor="capacity">Capacitate</Label>
-            <Input
-              id="capacity"
-              type="number"
-              aria-describedby="capacitate-hint"
-              {...register('capacity')}
-            />
-            <p id="capacitate-hint" className="text-muted-foreground text-sm">
-              Lasă gol dacă nu ai limită.
-            </p>
-          </div>
+          <CapacityField
+            className="space-y-1.5 sm:max-w-[calc(50%-0.5rem)]"
+            error={errors.capacity?.message}
+            {...register('capacity')}
+          />
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="min-w-0 space-y-1.5">
               <Label htmlFor="age_from">Vârstă minimă</Label>
@@ -478,34 +475,17 @@ export default function ActivityFormPage({ portal = 'coach' }: { portal?: Activi
             </p>
           </div>
         </FormSection>
-        <FormSection title="Preț" description="Cât plătește părintele pentru activitate.">
-          <OfferCurrencyFields
-            currency={currency}
-            currencyField={register('currency')}
-            setValue={setValue}
-            disabled={campuriBlocate}
-          />
-          <div className="space-y-1.5 sm:max-w-[calc(50%-0.5rem)]">
-            <Label htmlFor="price_lei">
-              Preț ({currency === 'EUR' ? 'EUR' : 'lei'}) <RequiredMark />
-            </Label>
-            <Input
-              id="price_lei"
-              type="number"
-              step="0.01"
-              required
-              {...register('price_lei')}
-              {...camp('price_lei', campuriBlocate ? 'pret-blocat' : undefined)}
-              disabled={campuriBlocate}
-            />
-            {campuriBlocate && (
-              <p id="pret-blocat" className="text-muted-foreground text-sm">
-                {NOTA_PRET}
-              </p>
-            )}
-            <FieldMessage id="price_lei" error={errors.price_lei?.message} />
-          </div>
-        </FormSection>
+        <OfferPriceSection
+          description="Cât plătește părintele pentru activitate."
+          label="Preț"
+          currency={currency}
+          currencyField={register('currency')}
+          setValue={setValue}
+          priceField={register('price_lei')}
+          error={errors.price_lei?.message}
+          lock={lock}
+          savedRate={existing?.eur_ron_rate_micros}
+        />
         <HeroPhotoField
           savedUrl={publicUrl('activity-photos', existing?.hero_photo_storage_path)}
           error={eroareHero}

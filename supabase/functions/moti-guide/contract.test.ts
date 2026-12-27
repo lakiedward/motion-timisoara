@@ -16,6 +16,12 @@ import {
   usageMicroUsd,
 } from "./model.ts";
 import { guidesForRole, MOTI_GUIDES } from "../_shared/moti/catalog.ts";
+import {
+  campDepositGuides,
+  campInstallmentGuides,
+  cashConfirmGuides,
+} from "../_shared/moti/guides-deposit.ts";
+import { CAMP_DEPOSIT_LAUNCHED } from "../_shared/camp-deposit-launch.ts";
 import { isSensitiveQuestion } from "./person.ts";
 
 Deno.test("camp-rules covers both organizer roles", () => {
@@ -32,9 +38,45 @@ Deno.test("camp-rules covers both organizer roles", () => {
   }
 });
 
+const depositGuides = (launched: boolean) => [
+  ...campDepositGuides(launched),
+  ...campInstallmentGuides(launched),
+  ...cashConfirmGuides(launched),
+];
+
+Deno.test("Before launch the guides say deposits are unavailable and name no hidden control", () => {
+  for (const role of ["COACH", "CLUB"] as const) {
+    const guides = depositGuides(false).filter((g) => g.roles.includes(role));
+    assertEquals(guides.length, 3);
+    for (const guide of guides) {
+      const text = [guide.answer, ...guide.steps].join(" ");
+      if (!guide.id.endsWith(".cash-confirm")) {
+        assert(guide.answer.includes("nu este disponibil încă"));
+        assertEquals(guide.screens, []);
+      }
+      assert(
+        !/„[^”]*(?:avans|Sumă fixă|Procent|Confirmă restul|Rest)[^”]*”/i.test(text),
+      );
+    }
+  }
+});
+
+Deno.test("The catalog follows the deposit launch switch", () => {
+  for (const expected of depositGuides(CAMP_DEPOSIT_LAUNCHED)) {
+    assertEquals(MOTI_GUIDES.find((g) => g.id === expected.id), expected);
+  }
+  if (!CAMP_DEPOSIT_LAUNCHED) {
+    for (const guide of MOTI_GUIDES) {
+      if (/\.camp-(?:deposit|installments)$/.test(guide.id)) continue;
+      assert(!/\bavans(?:ul|ului)?\b/i.test([guide.answer, ...guide.steps].join(" ")), guide.id);
+    }
+  }
+});
+
 Deno.test("Camp deposits separate setup, cash installments and full payment", () => {
   for (const role of ["COACH", "CLUB"] as const) {
-    const guide = (key: string) => guidesForRole(role).find((g) => g.id.endsWith("." + key));
+    const guide = (key: string) =>
+      depositGuides(true).find((g) => g.roles.includes(role) && g.id.endsWith("." + key));
     const setup = guide("camp-deposit")?.steps.join(" ") ?? "";
     assert(setup.includes("„Editează tabăra”") && setup.includes("„Categorii și costuri”"));
     assert(setup.includes("adult, la tariful propriu"));
@@ -506,6 +548,9 @@ Deno.test("names of people stay on the server, catalog wording passes", () => {
     "Ana a lipsit azi, cum marchez?",
     "CNP 5010101123456",
     "Sună-mă la 0722 123 456",
+    "Ce scriu pentru tariful Mariei?",
+    "Ce tarif pun pentru andreea?",
+    "Ce monedă aleg pentru andreea?",
   ]) {
     assert(isSensitiveQuestion(text), text);
   }
@@ -520,6 +565,12 @@ Deno.test("names of people stay on the server, catalog wording passes", () => {
     "Cum fac factura pe firma?",
     "Buna, cum adaug un curs?",
     "Se poate plati cu cardul?",
+    "Ce scriu pentru tariful cursului?",
+    "Cum pun reducere pe tariful cursului?",
+    "Ce fac pentru tarif?",
+    "Unde scriu pentru tarife?",
+    "Ce scriu pentru moneda cursului?",
+    "Ce aleg pentru monedă?",
   ]) {
     assert(!isSensitiveQuestion(text), text);
   }
@@ -653,5 +704,31 @@ Deno.test("camp directions name Participanți and keep both search phrases in bo
         assert(guide.phrases.includes("participanti tabara"));
       }
     }
+  }
+});
+
+Deno.test("The word list keeps short names private and common words open", () => {
+  for (const name of [
+    "Banea", "Banu", "Bunea", "Cândea", "Codea", "Costea", "Costi", "Deju",
+    "Dina", "Dinu", "Fătu", "Golea", "Josu", "Leia", "Lora", "Maia",
+    "Manea", "Manu", "Moța", "Moțu", "Mutu", "Nica", "Nicu", "Nistea",
+    "Oprescu", "Oprița", "Puia", "Puiu", "Tina", "Veștea",
+  ]) {
+    for (const text of [
+      `Cum mut pe ${name} în altă grupă?`,
+      `Cum adaug pe ${name} la curs?`,
+      `cum adaug pe ${name.toLowerCase()} la curs`,
+    ]) {
+      assert(isSensitiveQuestion(text), text);
+    }
+  }
+  for (const text of [
+    "Unde văd banul încasat?",
+    "Unde văd ce bani am primit?",
+    "Cum fac să țină cursul două luni?",
+    "Cum se mută o ședință?",
+    "Mută cursul în altă zi",
+  ]) {
+    assert(!isSensitiveQuestion(text), text);
   }
 });
