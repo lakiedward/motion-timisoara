@@ -33,6 +33,11 @@ function ConfirmDialog({
 }: ConfirmDialogProps) {
   const cancelRef = React.useRef<HTMLButtonElement>(null)
   const returnFocusRef = React.useRef<HTMLElement | null>(null)
+  React.useEffect(() => {
+    const at = document.activeElement
+    if (open && confirmDisabled && !pending && (at === document.body || at?.matches(':disabled')))
+      cancelRef.current?.focus()
+  }, [open, confirmDisabled, pending])
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <DialogPrimitive.Portal>

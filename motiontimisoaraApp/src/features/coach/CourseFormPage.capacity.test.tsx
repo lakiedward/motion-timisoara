@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { expect, test, vi } from 'vitest'
 
-import { getCourseById, getSelectableLocations, updateCourse } from '@/api/coach'
+import { createCourse, getCourseById, getSelectableLocations, updateCourse } from '@/api/coach'
 import { fetchSports } from '@/api/sports'
 import CourseFormPage from './CourseFormPage'
 
@@ -31,8 +31,7 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 const LOC = 'b6d97609-d740-44aa-b930-fb222ffadb13'
 const SPORT = '4c7a30c1-42a4-4bad-839c-f03d2b90e88a'
 
-test('below the enrolled count the server message stays on capacity and the form is kept', async () => {
-  const user = userEvent.setup()
+function renderForm(route: string) {
   vi.mocked(fetchSports).mockResolvedValue([{ id: SPORT, name: 'Înot' }] as never)
   vi.mocked(getSelectableLocations).mockResolvedValue([
     { id: LOC, name: 'Bazin', city: 'Timișoara' },
@@ -52,6 +51,22 @@ test('below the enrolled count the server message stays on capacity and the form
     currency: 'RON',
     recurrence_rule: JSON.stringify({ daySchedules: { '3': { start: '16:00', end: '17:00' } } }),
   } as never)
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <MemoryRouter initialEntries={['/coach/courses/' + route]}>
+        <Routes>
+          <Route path="/coach/courses/new" element={<CourseFormPage />} />
+          <Route path="/coach/courses/:id/edit" element={<CourseFormPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+test('below the enrolled count the server message stays on capacity and the form is kept', async () => {
+  const user = userEvent.setup()
   vi.mocked(updateCourse).mockRejectedValueOnce({
     code: '23514',
     hint: 'capacity_below_enrolled',
@@ -59,17 +74,7 @@ test('below the enrolled count the server message stays on capacity and the form
     message:
       'Sunt deja 12 înscriși, cu tot cu plățile în așteptare. Numărul total de locuri nu poate fi mai mic de 12.',
   })
-  render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <MemoryRouter initialEntries={['/coach/courses/c1/edit']}>
-        <Routes>
-          <Route path="/coach/courses/:id/edit" element={<CourseFormPage />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
+  renderForm('c1/edit')
   const name = await screen.findByDisplayValue('Înot avansat')
   await user.type(name, ' nou')
   const capacity = screen.getByLabelText(/^Capacitate/)
@@ -81,4 +86,24 @@ test('below the enrolled count the server message stays on capacity and the form
   expect(capacity).toHaveValue(5)
   expect(name).toHaveValue('Înot avansat nou')
   expect(toast.error).not.toHaveBeenCalled()
+})
+
+test.each(['new', 'c1/edit'])('respinge capacitatea negativă la %s', async (route) => {
+  const user = userEvent.setup()
+  vi.clearAllMocks()
+  renderForm(route)
+  const field = await screen.findByLabelText(/^Capacitate/)
+  if (route === 'c1/edit') await waitFor(() => expect(field).toHaveValue(14))
+  await user.clear(field)
+  await user.type(field, '-3')
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  expect(await screen.findByText('Capacitatea nu poate fi negativă.')).toBeVisible()
+  expect(field).toHaveAccessibleDescription(/Capacitatea nu poate fi negativă/)
+  expect(createCourse).not.toHaveBeenCalled()
+  expect(updateCourse).not.toHaveBeenCalled()
+  await user.clear(field)
+  await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'false'))
+  await user.type(field, '0')
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  expect(field).toHaveAttribute('aria-invalid', 'false')
 })

@@ -149,7 +149,13 @@ verify_jwt = true
 [functions.moti-guide]
 verify_jwt = true
 
+[functions.moti-offer]
+verify_jwt = true
+
 [functions.stripe-connect]
+verify_jwt = true
+
+[functions.clean-deleted-files]
 verify_jwt = true
 
 [functions.purge-expired-media]
@@ -187,3 +193,7 @@ verify_jwt = true
 [functions.send-health-consent-reminders]
 # Called daily by pg_cron with the service key; the function requires the service_role claim.
 verify_jwt = true
+
+[functions.moti-cover]
+# Read-only public images. Storage enforces the published camp policy with the anonymous role.
+verify_jwt = false

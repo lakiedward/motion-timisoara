@@ -34,7 +34,7 @@ import {
 import { schimbaPozaHero } from '@/api/camp-photos'
 import { mesajHeroLipsa } from '@/lib/hero-photo'
 import { getClubSelectableLocations } from '@/api/club'
-import { getSelectableLocations } from '@/api/coach'
+import { getSelectableLocations, tabaraAreInscrieri } from '@/api/coach'
 import { campRequirementsForSave, readCampRequirements } from '@/lib/camp-requirements'
 import {
   campRulesFileContentType,
@@ -44,15 +44,18 @@ import {
   formatCampRulesFileSize,
 } from '@/lib/camp-rules'
 import { incarcaRegulamentFisier } from '@/api/camp-rules-file'
+import { OfferPrefillNote } from '@/features/moti/offer/OfferPrefillNote'
+import { useOfferPrefill } from '@/features/moti/offer/useOfferPrefill'
 import { BackLink } from '@/components/page-header/PageHeader'
 import { Button } from '@/components/ui/button'
+import { useOfferLock } from '@/components/offer-lock/useOfferLock'
 import { OfferDeleteAction } from '@/components/OfferDeleteAction'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusView } from '@/components/ui/status-view'
 import { cn } from '@/lib/utils'
 import { useProprietarTabere } from './useProprietarTabere'
 import type { CampPortalBaza } from './camp-portal'
-import { depositFields, fromCamp } from './deposit'
+import { CAMP_DEPOSIT_LAUNCHED, depositFields, fromCamp } from './deposit'
 import CampAgePricesSection from './CampAgePricesSection'
 import CampFormDetailsStep from './CampFormDetailsStep'
 import CampFormReviewStep from './CampFormReviewStep'
@@ -86,14 +89,17 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
 
   const {
     data: tabara,
-    isPending: seIncarcaTabara,
+    isFetchedAfterMount: tabaraCitita,
+    isPaused: faraInternet,
     isError: eroareTabara,
     refetch: reincarcaTabara,
   } = useQuery({
     queryKey: ['tabara-de-editat', id],
     queryFn: () => getTabaraDeEditat(id as string),
     enabled: eEditare,
+    refetchOnMount: 'always',
   })
+  const lock = useOfferLock('camp', id, tabaraAreInscrieri)
   const { data: categorii, isSuccess: categoriiGata } = useQuery({
     queryKey: ['categoriile-taberei', id],
     queryFn: () => getCategoriile(id as string),
@@ -132,6 +138,13 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
     subscribe,
     formState: { errors, isSubmitting },
   } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: GOL })
+  const prefill = useOfferPrefill({
+    kind: 'camp',
+    active: !eEditare,
+    locations: gata && locatiiGata ? (locatii ?? []) : null,
+    getValues,
+    setValue,
+  })
   const [campuriVerificate, setCampuriVerificate] = useState<readonly string[] | null>(null)
 
   useEffect(() => {
@@ -157,7 +170,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
         location_text: tabara.location_text ?? '',
         capacity: tabara.capacity?.toString() ?? '',
         allow_cash: tabara.allow_cash,
-        ...fromCamp(tabara),
+        ...fromCamp(CAMP_DEPOSIT_LAUNCHED ? tabara : {}),
         description: tabara.description ?? '',
         rules: tabara.rules ?? '',
         necesar: readCampRequirements(tabara.camp_requirements).map((categorie) => ({
@@ -295,6 +308,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
           return
         }
       }
+      prefill?.saved()
       if (!eEditare && fisierLocal) {
         try {
           await incarcaRegulamentFisier(campId, fisierLocal)
@@ -355,7 +369,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
 
   const backLink = <BackLink to={baza}>Înapoi la tabere</BackLink>
 
-  if (eEditare && eroareTabara) {
+  if (eEditare && (eroareTabara || (faraInternet && !tabaraCitita))) {
     return (
       <div className="mx-auto max-w-2xl">
         {backLink}
@@ -370,7 +384,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
     )
   }
 
-  if (eEditare && !seIncarcaTabara && !tabara) {
+  if (eEditare && tabaraCitita && !tabara) {
     return (
       <div className="mx-auto max-w-2xl">
         {backLink}
@@ -384,7 +398,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
     )
   }
 
-  if (eEditare && seIncarcaTabara) {
+  if (eEditare && !tabaraCitita) {
     return (
       <div className="mx-auto max-w-2xl">
         {backLink}
@@ -402,6 +416,7 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
       <h1 className="font-display mt-2 text-2xl font-bold">
         {eEditare ? 'Editează tabăra' : 'Tabără nouă'}
       </h1>
+      <OfferPrefillNote prefill={prefill} />
       {eEditare ? (
         <div className="mt-6">
           <CampTemplateSave
@@ -504,6 +519,8 @@ export default function CampFormPage({ baza }: { baza: CampPortalBaza }) {
             proprietar={proprietar}
             campId={id}
             gata={gata}
+            lock={lock}
+            savedRate={tabara?.eur_ron_rate_micros}
           />
         )}
         {step === 2 && (

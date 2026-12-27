@@ -31,7 +31,7 @@ describe('PrivacyPage', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Confidențialitate' })).toBeInTheDocument()
     expect(
-      screen.getByText(/Versiunea 1\.4 · ultima actualizare: 16 decembrie 2026/),
+      screen.getByText(/Versiunea 1\.4\.6 · ultima actualizare: 24 decembrie 2026/),
     ).toBeInTheDocument()
   })
 
@@ -155,6 +155,25 @@ describe('PrivacyPage', () => {
 })
 
 describe('PrivacyPage v1.4', () => {
+  it('lists everything the browser keeps and for how long', () => {
+    renderPage()
+    expect(document.getElementById('cookie-uri')).toHaveTextContent(
+      'În browser păstrăm doar ce e necesar ca site-ul să funcționeze: sesiunea de autentificare, tema aleasă (luminoasă sau întunecată), identificatorul pentru notificări, dacă le-ai permis, iar pentru antrenori și ecranul ales, codul de invitație, valabil 10 minute, și scanările de prezență. Scanările netrimise rămân până se trimit. Cele confirmate se șterg la ieșirea din cont sau la prima deschidere în altă zi, iar cele respinse după cel mult 30 de zile, la prima deschidere. De aceea',
+    )
+  })
+
+  it('says when a child profile can be deleted from the account', () => {
+    renderPage()
+    const kept = document.getElementById('durata-pastrarii')!
+    expect(kept).toHaveTextContent(
+      'Un profil de copil îl poți șterge din cont dacă nu are plăți, plăți cu cardul începute, restituiri, prezență, sosire la tabără sau rezultate la concursuri. Dacă are, scrie-ne din pagina de contact ca să îi ștergem datele personale; îți răspundem în cel mult o lună. Contul întreg îl ștergi din Profilul meu, cu pașii de pe pagina de ștergere a contului.',
+    )
+    expect(kept).toHaveTextContent(
+      'cât timp e valabil acordul tău. Îl poți retrage oricând din profilul copilului, iar atunci le ștergem imediat. Le ștergem și când se șterge profilul copilului sau contul.',
+    )
+    expect(kept).not.toHaveTextContent('șterge oricând')
+  })
+
   it('describes the separate health consent, AI assistants and cookies', () => {
     renderPage()
     const purposes = document.getElementById('scop-si-temei')!
@@ -162,20 +181,32 @@ describe('PrivacyPage v1.4', () => {
     const children = document.getElementById('datele-copiilor')!
     expect(children).toHaveTextContent('Nu vede datele de sănătate, contactele de urgență')
     const providers = document.getElementById('furnizori-si-control')!
-    expect(providers).toHaveTextContent('OpenAI:')
-    expect(providers).toHaveTextContent('Asistentul AI ales de tine:')
-    expect(document.body).toHaveTextContent(
-      'Dacă legătura cu asistentul încetează sau este înlocuită, permisiunea veche nu mai funcționează.',
-    )
-    expect(document.body).toHaveTextContent(
-      'Ștergem permisiunile rămase fără o conectare valabilă la următoarea curățare, programată din oră în oră.',
-    )
-    expect(providers).toHaveTextContent('lista notificărilor din ultimele 30 de zile')
     expect(providers).toHaveTextContent(
-      'alertele pentru ele care încă nu au fost trimise pot fi oprite',
+      'OpenAI: este furnizorul funcțiilor cu inteligență artificială ale asistentului Moti. Acum aceste funcții sunt oprite: mesajele scrise în Moti sunt prelucrate de Motion și nu ajung la OpenAI. Dacă le pornim din nou, actualizăm înainte această politică. Întrebările trimise înainte de oprire pot fi păstrate de OpenAI pentru securitate, de regulă cel mult 30 de zile, sau mai mult dacă legea o cere ori pentru a preveni un abuz.',
     )
-    expect(providers).toHaveTextContent('fără textul notificărilor sau datele dispozitivului')
-    expect(document.body).toHaveTextContent('jurnalul nu păstrează identificatorul notificării')
+    expect(providers).toHaveTextContent(
+      'Printre ei sunt OpenAI, Resend și, dacă îi conectezi, furnizorul asistentului AI ales.',
+    )
+    expect(document.body).not.toHaveTextContent(/GPT-6 Luna|store: false|Zero Data Retention/)
+    expect(providers).toHaveTextContent('moti-covers')
+    expect(providers).toHaveTextContent('Ce vede publicul.')
+    expect(document.getElementById('date-colectate')).toHaveTextContent(
+      'Asistentul Moti (pentru antrenori și cluburi): mesajul scris, ecranul pe care ești și, când pregătești o ofertă, detaliile ei. Nu includem intenționat textul conversației în baza de date sau în jurnalele aplicației',
+    )
+    expect(document.getElementById('durata-pastrarii')).toHaveTextContent(
+      '24 de ore de la emiterea rezumatului complet',
+    )
+    expect(document.getElementById('durata-pastrarii')).toHaveTextContent(
+      '25 de ore de la încărcare',
+    )
+    expect(document.getElementById('durata-pastrarii')).toHaveTextContent('100 de zile')
+    expect(providers).toHaveTextContent('Asistentul AI ales de tine:')
+    expect(providers).toHaveTextContent(
+      'Acum asistenții conectați nu pot vedea sau modifica notificările tale. Dacă pornim această funcție, actualizăm înainte această politică.',
+    )
+    expect(document.body).not.toHaveTextContent(
+      /Accesul asistenților AI la notificări|Accesul la notificări|identificatorul notificării/,
+    )
     expect(document.getElementById('cookie-uri')).toHaveTextContent(
       'Nu folosim cookie-uri de reclamă sau de statistică.',
     )
@@ -187,4 +218,19 @@ it('distinge data nașterii colectată pe site de vârsta transmisă asistentulu
   expect(document.getElementById('date-colectate')).toHaveTextContent('nume, data nașterii')
   expect(document.body).not.toHaveTextContent('vârsta sau data nașterii')
   expect(document.body).toHaveTextContent('numele, vârsta și prezența')
+})
+
+it('spune ce date ale cardului păstrăm și ce ajunge doar la Stripe', () => {
+  renderPage()
+  const kept = 'La plata cu cardul păstrăm marca și ultimele patru cifre ale cardului'
+  expect(document.body).toHaveTextContent(
+    `${kept}, ca să recunoaștem plata. Nu păstrăm numărul complet, data expirării sau codul CVC.`,
+  )
+  expect(document.body).toHaveTextContent(
+    `${kept}. Nu păstrăm numărul complet, data expirării sau codul CVC.`,
+  )
+  expect(document.body).toHaveTextContent(
+    'Numărul complet al cardului ajunge doar la Stripe. Stripe păstrează datele scrise în pagina lui de plată, de exemplu emailul, după regulile lui.',
+  )
+  expect(document.body).not.toHaveTextContent('Datele cardului ajung doar la Stripe')
 })

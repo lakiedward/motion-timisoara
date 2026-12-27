@@ -18,7 +18,7 @@ import {
 import { incarcaRegulamentFisier, stergeRegulamentFisier } from '@/api/camp-rules-file'
 import { getCursBnr } from '@/api/bnr-rate'
 import { getClubSelectableLocations } from '@/api/club'
-import { getSelectableLocations } from '@/api/coach'
+import { getSelectableLocations, tabaraAreInscrieri } from '@/api/coach'
 import { setPickerValue } from '@/test/pickers'
 import { imageFile } from '@/test/image-files'
 
@@ -52,8 +52,10 @@ export const BAZIN = 'b6d97609-d740-44aa-b930-fb222ffadb13'
 export const CABANA = '1f0f4d5e-7c3a-4b1e-9a2f-0c6e8d7b5a41'
 export const PORTALE: CampPortalBaza[] = ['/club/camps', '/coach/camps', '/admin/camps']
 
-export function renderForm(ruta = '/club/camps/new') {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+export function renderForm(
+  ruta = '/club/camps/new',
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[ruta]}>
@@ -142,6 +144,7 @@ export function configureCampFormMocks() {
     { id: CABANA, name: 'Cabana Muntele Mic', city: null },
   ])
   vi.mocked(getSelectableLocations).mockResolvedValue([])
+  vi.mocked(tabaraAreInscrieri).mockResolvedValue(false)
   vi.mocked(getCursBnr).mockResolvedValue({ date: '2026-09-19', eur_ron_millionths: 5073100 })
   vi.mocked(incarcaRegulamentFisier).mockResolvedValue({
     storagePath: 'id/uuid.pdf',

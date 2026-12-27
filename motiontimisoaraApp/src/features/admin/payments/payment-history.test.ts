@@ -225,6 +225,8 @@ test('De confirmat exclude anulările și soldurile zero din listă, contor și 
   ]
   expect(filterPayments(rows, NO_PAYMENT_FILTERS)).toHaveLength(5)
   expect(statusLabel(cancelled)).toBe('Înscriere anulată')
+  expect(statusLabel({ ...cancelled, undecided_amount: 10000 })).toBe('De decis suma')
+  expect(statusLabel({ ...cancelled, undecided_amount: 0 })).toBe('Sumă reținută')
   expect(filterPayments(rows, { ...NO_PAYMENT_FILTERS, status: 'cash' }).map((p) => p.id)).toEqual([
     camp.id,
     'cash',

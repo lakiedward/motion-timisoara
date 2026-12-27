@@ -56,7 +56,9 @@ export default function CoachEntranceCodePage() {
     mutationFn: rotateCoachEntranceCode,
     onSuccess: (code) => {
       setConfirming(false)
-      qc.setQueryData<CoachEntranceCode>(QUERY_KEY, code)
+      qc.setQueryData<CoachEntranceCode>(QUERY_KEY, (shown) =>
+        shown?.coachId === code.coachId ? code : shown,
+      )
       toast.success('Cod nou generat. Printează foaia nouă: cea veche nu mai funcționează.')
     },
     onError: () => toast.error('Nu am putut genera un cod nou. Reîncearcă.'),

@@ -1,4 +1,5 @@
 BEGIN;
+ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS phone TEXT;
 CREATE FUNCTION public.test_id(i int) RETURNS uuid LANGUAGE sql IMMUTABLE AS $$ SELECT md5(i::text)::uuid $$;
 SET LOCAL session_replication_role=replica;
 INSERT INTO auth.users(id,email) SELECT public.test_id(i),i||'@local.test' FROM generate_series(1,4)i;

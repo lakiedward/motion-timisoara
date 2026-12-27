@@ -33,6 +33,7 @@ export function useActivityFormOwner(
     coaches: isAdmin ? admin.coaches : [],
     coachesReady: !isAdmin || admin.coachesReady,
     locations: isAdmin ? admin.locations : (own.data ?? []),
+    locationsError: !isAdmin && own.isError,
     locationsReady: isAdmin ? admin.locationsReady : own.isSuccess,
     listPath: isAdmin ? '/admin/activities' : '/coach/activities',
     listQueryKey: isAdmin ? 'admin-activities' : 'my-activities',

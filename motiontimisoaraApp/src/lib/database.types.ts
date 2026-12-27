@@ -3320,6 +3320,9 @@ enrollment_monthly_packages: {
           admin_user_id: string | null
           amount: number
           cancel_enrollment: boolean
+          confirmed_at: string | null
+          confirmed_by: string | null
+          confirmed_role: string | null
           created_at: string
           currency: string
           description_snapshot: string | null
@@ -3341,6 +3344,9 @@ enrollment_monthly_packages: {
           admin_user_id?: string | null
           amount: number
           cancel_enrollment?: boolean
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          confirmed_role?: string | null
           created_at?: string
           currency?: string
           description_snapshot?: string | null
@@ -3362,6 +3368,9 @@ enrollment_monthly_packages: {
           admin_user_id?: string | null
           amount?: number
           cancel_enrollment?: boolean
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          confirmed_role?: string | null
           created_at?: string
           currency?: string
           description_snapshot?: string | null
@@ -4355,6 +4364,10 @@ enrollment_monthly_packages: {
         Returns: boolean
       }
       camp_spots_remaining: { Args: { p_camp_id: string }; Returns: number }
+      check_offer_capacity: {
+        Args: { p_capacity: number; p_kind: string; p_offer_id: string }
+        Returns: number
+      }
       can_edit_competition_podium: {
         Args: { p_competition_id: string }
         Returns: boolean
@@ -4381,6 +4394,39 @@ enrollment_monthly_packages: {
       club_coach_capacity: {
         Args: { p_club_id: string; p_plan_code?: string }
         Returns: Json
+      }
+      cancel_camp_enrollment: {
+        Args: { p_enrollment_id: string; p_reason?: string; p_withdrawn_by?: string }
+        Returns: Json
+      }
+      confirm_camp_refund: { Args: { p_refund_id: string }; Returns: boolean }
+      retain_camp_deposit: {
+        Args: { p_amount: number; p_enrollment_id: string; p_reason: string }
+        Returns: boolean
+      }
+      get_camp_cancellations: {
+        Args: never
+        Returns: {
+          camp_id: string
+          camp_title: string
+          cancelled_at: string
+          cancelled_by: string
+          collected_amount: number
+          currency: string
+          deposit_terms: Json
+          enrollment_id: string
+          history: Json
+          organizer_cancelled_at: string
+          owed_amount: number
+          owed_refund_id: string
+          participant_name: string
+          payment_id: string
+          reason: string
+          retained_amount: number
+          retained_reason: string
+          returned_amount: number
+          undecided_amount: number
+        }[]
       }
       club_activity_enrollment_counts: {
         Args: { p_club_id: string }
@@ -4753,6 +4799,10 @@ enrollment_monthly_packages: {
       mark_parent_announcements_seen: {
         Args: { p_as_of: string; p_expected_user_id: string }
         Returns: undefined
+      }
+      moti_create_offer: {
+        Args: { p_actor: string; p_offer: Json; p_prepare?: boolean; p_request: string; p_role: string }
+        Returns: string
       }
       moti_keep_call: { Args: { p_call_id: string }; Returns: boolean }
       moti_reconcile_call: {
@@ -5181,6 +5231,10 @@ enrollment_monthly_packages: {
       set_mcp_inbox_access: {
         Args: { p_client_id: string; p_granted_at: string; p_enabled: boolean }
         Returns: boolean
+      }
+      set_offer_free_spots: {
+        Args: { p_free_spots: number; p_kind: string; p_offer_id: string }
+        Returns: Json
       }
       set_my_push_enabled: { Args: { p_enabled: boolean }; Returns: Json }
       set_feedback_answer_hidden: {

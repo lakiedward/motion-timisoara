@@ -1,39 +1,46 @@
-import { useEffect, useMemo, type ReactNode } from 'react'
-import { Preferences } from '@capacitor/preferences'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { App } from '@capacitor/app'
 import { useQueryClient } from '@tanstack/react-query'
-import { recordAttendance } from '@/api/attendance'
+import { toast } from 'sonner'
 import { useAuth } from '@/lib/auth-context'
-import { AttendanceQueue } from './attendance-queue'
 import { AttendanceContext } from './attendance-context'
+import {
+  cleanSavedScans,
+  leaveOtherAccounts,
+  onScanConfirmed,
+  queueFor,
+} from './stored/stored-queues'
 
-const queues = new Map<string, AttendanceQueue>()
+const UNSENT_AFTER_SIGN_OUT =
+  'Ai scanări de prezență netrimise. Rămân pe acest dispozitiv și se trimit când intri din nou în acest cont, cu internet.'
 
 export function AttendanceProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth()
+  const { user, loading, profileError } = useAuth()
   const qc = useQueryClient()
-  const queue = useMemo(() => {
-    if (!user || user.role !== 'COACH') return null
-    const existing = queues.get(user.id)
-    if (existing) return existing
-    const key = `motion.attendance.v1.${user.id}`
-    const created = new AttendanceQueue(
-      user.id,
-      {
-        get: async () => (await Preferences.get({ key })).value,
-        set: async (value) => {
-          await Preferences.set({ key, value })
-        },
-      },
-      recordAttendance,
-      (occurrenceId) => {
+  const coachId = user?.role === 'COACH' ? user.id : null
+  const queue = useMemo(() => (coachId ? queueFor(coachId) : null), [coachId])
+  const userId = user?.id ?? null
+  const lastCoachId = useRef<string | null>(null)
+  const currentUserId = useRef(userId)
+  const unsentToast = useRef<string | number | null>(null)
+
+  useEffect(() => {
+    const clean = () => void cleanSavedScans().catch(() => undefined)
+    clean()
+    const listener = App.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) clean()
+    })
+    return () => void listener.then((handle) => handle.remove())
+  }, [])
+
+  useEffect(
+    () =>
+      onScanConfirmed((occurrenceId) => {
         void qc.invalidateQueries({ queryKey: ['roster', occurrenceId] })
         void qc.invalidateQueries({ queryKey: ['coach-sessions'] })
-      },
-    )
-    queues.set(user.id, created)
-    return created
-  }, [user, qc])
+      }),
+    [qc],
+  )
 
   useEffect(() => {
     if (!queue) return
@@ -53,6 +60,27 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
       void listener.then((handle) => handle.remove())
     }
   }, [queue])
+
+  useEffect(() => {
+    if (loading || profileError) return
+    const left = lastCoachId.current
+    lastCoachId.current = coachId
+    currentUserId.current = userId
+    if (userId && unsentToast.current !== null) {
+      toast.dismiss(unsentToast.current)
+      unsentToast.current = null
+    }
+    const sayUnsent = () => {
+      if (!left || currentUserId.current) return
+      if (
+        queueFor(left)
+          .getSnapshot()
+          .entries.some((entry) => entry.state === 'pending')
+      )
+        unsentToast.current = toast.info(UNSENT_AFTER_SIGN_OUT, { duration: 15_000 })
+    }
+    void leaveOtherAccounts(coachId).then(sayUnsent, sayUnsent)
+  }, [coachId, userId, loading, profileError])
 
   return <AttendanceContext.Provider value={queue}>{children}</AttendanceContext.Provider>
 }

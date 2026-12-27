@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 
-import { activitateaAreInscrieri, cursulAreInscrieri } from './coach'
+import { activitateaAreInscrieri, cursulAreInscrieri, tabaraAreInscrieri } from './coach'
 
 type Apel = { method: string; args: unknown[] }
 let apeluri: Apel[] = []
@@ -68,4 +68,11 @@ test('numără înscrierile active și în așteptare ale activității', async 
     { method: 'eq', args: ['entity_id', 'act-1'] },
     { method: 'in', args: ['status', ['ACTIVE', 'PENDING']] },
   ])
+})
+
+test('numără înscrierile active și în așteptare ale taberei', async () => {
+  rezultat = { count: 1, error: null }
+  await expect(tabaraAreInscrieri('tabara-1')).resolves.toBe(true)
+  expect(apeluri).toContainEqual({ method: 'eq', args: ['kind', 'CAMP'] })
+  expect(apeluri).toContainEqual({ method: 'in', args: ['status', ['ACTIVE', 'PENDING']] })
 })

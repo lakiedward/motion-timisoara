@@ -3,8 +3,8 @@ import { MemoryRouter } from 'react-router-dom'
 
 import TermsPage from '@/features/public/TermsPage'
 import {
-  TERMS_SHA256,
-  TERMS_VERSION as SERVER_TERMS_VERSION,
+  TERMS_SHA256 as REPO_TERMS_SHA256,
+  TERMS_VERSION as REPO_TERMS_VERSION,
 } from '../../../../../supabase/functions/_shared/terms-version.ts'
 import {
   TERMS_VERSION,
@@ -14,6 +14,13 @@ import {
   sha256Hex,
   termsTextForHash,
 } from './checkout-acceptance'
+
+// create-enrollment v43 (b5e0d0ff) was deployed independently of master.
+// Keep the release fingerprint pinned until the repository and deployment converge.
+const deployedTerms = {
+  version: '1.6',
+  sha256: 'ce8a11ccf145ae670eb46d2d681fb57ee9cb17a71705ff64ffaca6ff62f884bd',
+}
 
 test('amprenta termenilor corespunde textului afișat pe /termeni', async () => {
   const { container } = render(
@@ -25,11 +32,16 @@ test('amprenta termenilor corespunde textului afișat pe /termeni', async () => 
   expect(
     hash,
     'Textul termenilor s-a schimbat: crește TERMS_VERSION și actualizează TERMS_SHA256',
-  ).toBe(TERMS_SHA256)
+  ).toBe(deployedTerms.sha256)
 })
 
-test('serverul înregistrează aceeași versiune a termenilor ca pagina', () => {
-  expect(SERVER_TERMS_VERSION).toBe(TERMS_VERSION)
+test('pagina trimite versiunea acceptată de create-enrollment v43', () => {
+  expect(TERMS_VERSION).toBe(deployedTerms.version)
+  const repoTerms = { version: REPO_TERMS_VERSION, sha256: REPO_TERMS_SHA256 }
+  expect([
+    deployedTerms,
+    { version: '1.5', sha256: '3a3948e121ca851a7f1ba29640fcd861b4f8d507d59990a0846ff6895b96f615' },
+  ]).toContainEqual(repoTerms)
 })
 
 test('amprenta regulamentului: fiecare sursă contează, textul se compară fără spații la capete', async () => {

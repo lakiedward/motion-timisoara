@@ -6,6 +6,7 @@ import { setHeroFromUrl } from "../lib/hero.ts";
 import { programToRule, ruleToProgram } from "../lib/occurrences.ts";
 import { regenerateCourseOccurrences } from "../lib/regenerate.ts";
 import {
+  applyOfferTerms,
   checkAges,
   checkUpdatedAges,
   currency,
@@ -16,11 +17,11 @@ import {
   id,
   LEVELS,
   link,
-  lockedChanges,
   minorUnits,
   panel,
   requireClubIfClub,
   resolveRate,
+  TOTAL_SPOTS,
 } from "./shared.ts";
 
 const programDay = z.object({
@@ -51,7 +52,7 @@ const courseFields = {
   level: z.enum(LEVELS).nullable().optional(),
   ageFrom: z.number().int().min(0).max(99).nullable().optional(),
   ageTo: z.number().int().min(0).max(99).nullable().optional(),
-  capacity: z.number().int().min(1).max(10_000).nullable().optional().describe("Locuri; gol = nelimitat."),
+  capacity: z.number().int().min(1).max(10_000).nullable().optional().describe(TOTAL_SPOTS),
   pricePerSession: minorUnits("Prețul pe ședință"),
   currency,
   eurRonRateMicros: eurRate.nullable().optional(),
@@ -207,7 +208,7 @@ export const courseTools = [
     name: "update_course",
     title: "Modifică un curs",
     description:
-      "Schimbă doar câmpurile date. Dacă schimbi programul, ședințele viitoare fără prezență se refac. Sportul, locația, moneda și prețul nu se pot schimba cât cursul are înscrieri active.",
+      "Schimbă doar câmpurile date. Dacă schimbi programul, ședințele viitoare fără prezență se refac. Sportul, locația, moneda, prețul și cursul EUR/RON nu se pot schimba cât cursul are înscrieri active.",
     input: z.object(courseFields).partial().extend({ id: id("cursului") }),
     kind: "write",
     roles: ["COACH", "CLUB"],
@@ -227,17 +228,7 @@ export const courseTools = [
       if (args.schedule) next.recurrence_rule = programToRule(args.schedule);
       checkUpdatedAges(next, current);
       if (next.price_per_session !== undefined) next.price = next.price_per_session;
-      const cur = (next.currency ?? current.currency) as "RON" | "EUR";
-      if (next.currency !== undefined || args.eurRonRateMicros !== undefined) {
-        next.eur_ron_rate_micros = await resolveRate(ctx, cur, args.eurRonRateMicros ?? null);
-      }
-      const locked = lockedChanges(current, next, LOCKED);
-      if (locked.length && await hasOpenEnrollments(ctx, "COURSE", args.id)) {
-        throw new ToolError(
-          "Cursul are înscrieri active: sportul, locația, moneda și prețul nu se mai pot schimba.",
-          "LOCKED",
-        );
-      }
+      await applyOfferTerms(ctx, "COURSE", args.id, current, next, LOCKED, args.eurRonRateMicros);
       if (!Object.keys(next).length) throw new ToolError("Nu ai dat niciun câmp de schimbat.", "INVALID");
       const { error } = await ctx.db.from("courses").update(next).eq("id", args.id).select("id").single();
       if (error) throw fromDb(error);

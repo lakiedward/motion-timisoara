@@ -12,7 +12,7 @@ BEGIN
     SET LOCAL ROLE authenticated;
     PERFORM public.test_collect(i,'DEPOSIT');
     SET LOCAL ROLE service_role;
-    PERFORM public.test_refused(format('SELECT public.test_refund(%s,3000,true)',i),'22023');
+    PERFORM public.test_refused(format('SELECT public.test_refund(%s,3001,true)',i),'22023');
     PERFORM public.test_refused(format('UPDATE public.payments SET status=''SUCCEEDED'' WHERE id=%L',public.test_id(300+i)),'23514');
     SET LOCAL ROLE authenticated;
     PERFORM public.test_collect(i,'BALANCE');
