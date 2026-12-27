@@ -239,7 +239,7 @@ it('spune cine vede părerile, cât le păstrăm și ce rămâne din marcarea pr
     'Dovada că ai acceptat termenii și regulamentul ofertei: oferta, înscrierile, metoda de plată, versiunea sau textul acceptat, data și ora.',
   )
   expect(kept).toHaveTextContent(
-    'Nu are încă un termen automat de ștergere. Poți cere oricând să o ștergem; îți spunem dacă legea sau o reclamație deschisă ne obligă să o păstrăm.',
+    'Nu are încă un termen automat de ștergere. Ne poți scrie oricând despre ea din pagina de contact; verificăm ce putem șterge și îți răspundem în cel mult o lună.',
   )
   expect(kept).toHaveTextContent(
     'Mesajele din formularul de contact: numele, emailul, subiectul și mesajul scrise de tine. Nu sunt legate de cont, deci rămân și după ștergerea lui.',

@@ -72,7 +72,7 @@ export function DeleteAccountSection({ userId }: { userId: string }) {
           tabIndex={0}
           role="region"
           aria-label="Ce se șterge și ce păstrăm"
-          className="focus-visible:outline-ring max-h-[40dvh] overflow-y-auto rounded-md focus-visible:outline-2"
+          className="focus-visible:outline-ring max-h-[35dvh] overflow-y-auto rounded-md pr-2 focus-visible:outline-2"
         >
           <DeletionLists />
         </div>
