@@ -66,10 +66,9 @@ const SECTIONS: LegalSection[] = [
           rămân legate între ele printr-un cod intern, fără numele, emailul și telefonul din cont.
           Facturile păstrează datele de facturare. Înscrierile, prezența, rezultatele și dovada
           acceptării nu au încă un termen automat de ștergere: le păstrăm ca evidență și ca să putem
-          răspunde la o reclamație. Poți cere oricând ștergerea lor din pagina de contact; îți
-          spunem dacă legea sau o reclamație deschisă ne obligă să păstrăm ceva. Copiile de
-          siguranță ale furnizorilor se rotesc după termenele lor, așa că ștergerea ajunge în ele cu
-          întârziere.
+          răspunde la o reclamație. Ne poți scrie oricând despre ele din pagina de contact;
+          verificăm ce putem șterge și îți răspundem în cel mult o lună. Copiile de siguranță ale
+          furnizorilor se rotesc după termenele lor, așa că ștergerea ajunge în ele cu întârziere.
         </p>
       </>
     ),
