@@ -20,7 +20,7 @@ BEGIN
     PERFORM 1 FROM public.payments WHERE enrollment_id = ANY (v_enrollments) ORDER BY id FOR UPDATE;
 
     IF EXISTS (SELECT 1 FROM public.payments WHERE enrollment_id = ANY (v_enrollments)
-        AND (release_requested_at IS NOT NULL OR refund_required_at IS NOT NULL
+        AND (release_requested_at IS NOT NULL OR (refund_required_at IS NOT NULL AND amount_refunded < amount)
             OR (method = 'CARD' AND status IN ('PENDING', 'FAILED')
                 AND gateway_txn_id IS NOT NULL AND release_confirmed_at IS NULL))) THEN
         RAISE EXCEPTION 'O plată nu este închisă la Stripe sau trebuie restituită. Nu s-a șters nimic.';

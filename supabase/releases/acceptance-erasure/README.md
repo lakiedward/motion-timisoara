@@ -28,7 +28,10 @@ pornește singur. Ștergerea nu se poate anula.
    - `WAIT RECORD_MISSING`: o înscriere din dovadă nu mai există, de obicei pentru că părintele a șters profilul copilului.
      Se caută în Stripe după emailul persoanei și ziua acceptării și se întreabă organizatorul.
    - `WAIT DATE_MISSING`: au existat bani sau participare, dar baza nu are data. Se caută ultima dată și se dă cu
-     `PARTICIPATION` și `p_known_on`.
+     `PARTICIPATION` și `p_known_on`. Dacă data nu se poate afla, se folosește ultima dată pe care o putem dovedi, de
+     exemplu ziua acceptării sau a creării plății, niciodată ziua de azi.
+   - La o restituire pe card, baza știe doar ziua în care a fost pornită. Dacă Stripe a confirmat-o mai târziu, ziua
+     confirmării se dă tot cu `PARTICIPATION` și `p_known_on`.
 
    Prima rulare este mereu fără alte argumente: arată participarea notată deja, în `known` și `known_on`. `CHECKED` sau
    `UNKNOWN` trece peste ea fără avertisment, deci nu se folosește dacă `known` este `PARTICIPATION`.
@@ -90,16 +93,15 @@ Participarea și data ei rămân în evidență și sunt folosite singure la rel
 **Publicarea textelor.** Formularea că dovada se poate șterge la cerere (#620, #647) apare pe site doar după ce 00231 este
 aplicată și verificată pe live. Până atunci baza refuză ștergerea.
 
-**Termenul** de 3 ani a fost ales pe 21 decembrie 2026, sub rezerva avizului unui avocat, care lipsește. 00231 nu se
-activează până nu se lămurește avizul. Se socotește de la cea mai recentă dată dintre finalul ofertei, plată, restituire și
+**Termenul** de 3 ani a fost ales pe 21 decembrie 2026. 00231 nu se aplică înainte de confirmarea finală a termenului. Se socotește de la cea mai recentă dată dintre finalul ofertei, plată, restituire și
 participare; la o ofertă cu dată de final, participarea nu trece de ea. Curățarea numelor sau alte modificări ale rândurilor
 nu îl mută. Stă într-un singur loc, `private.acceptance_retention()`. Se
 schimbă printr-o migrație care înlocuiește funcția; `due.sql` folosește imediat termenul nou, iar `keep_until` deja
 comunicat nu se schimbă singur.
 
 **Evidența** `private.data_requests` nu are nume, email sau text liber. Codul dovezii rămâne doar cât timp dovada e
-păstrată. Rândurile încheiate se șterg la 3 ani de la ultima decizie (ales pe 21 decembrie 2026, sub rezerva aceluiași aviz), tot
-manual. Un rând încă legat de o dovadă păstrată nu se șterge:
+păstrată. Rândurile încheiate se șterg la 3 ani de la ultima decizie (ales pe 21 decembrie 2026, cu aceeași
+condiție), tot manual. Un rând încă legat de o dovadă păstrată nu se șterge:
 
 ```sql
 DELETE FROM private.data_requests

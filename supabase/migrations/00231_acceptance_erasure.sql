@@ -116,7 +116,7 @@ BEGIN
     SELECT coalesce(bool_or(status <> 'CANCELLED'), false) AND v_found AND (v_end IS NULL OR v_end >= v_today)
         INTO v_active FROM public.enrollments WHERE id = ANY (v_proof.enrollment_ids);
 
-    SELECT coalesce(bool_or(payment.refund_required_at IS NOT NULL OR refund.pending), false),
+    SELECT coalesce(bool_or(payment.refund_required_at IS NOT NULL AND payment.amount_refunded < payment.amount OR refund.pending), false),
         array_agg(DISTINCT coalesce(payment.gateway_txn_id, 'paymentId:' || payment.id)) FILTER (
             WHERE payment.release_requested_at IS NOT NULL
                OR (payment.method = 'CARD' AND payment.amount > 0 AND payment.status IN ('PENDING', 'FAILED')

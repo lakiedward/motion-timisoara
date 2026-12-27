@@ -75,6 +75,19 @@ BEGIN
     PERFORM pg_temp.expect(6, kept || '10 days');
     UPDATE public.payments SET refund_required_at = now() WHERE id = public.test_id(406);
     PERFORM pg_temp.expect(6, 'KEEP REFUND_OPEN');
+    INSERT INTO public.payment_refunds(id, payment_id, method, amount, reason, status, origin, created_at)
+        VALUES (public.test_id(607), public.test_id(406), 'CARD', 100, 'Rambursare', 'succeeded', 'ADMIN', now() - INTERVAL '3 days');
+    UPDATE public.payments SET status = 'PARTIAL', amount_refunded = 100 WHERE id = public.test_id(406);
+    PERFORM pg_temp.expect(6, 'KEEP REFUND_OPEN');
+    UPDATE public.payment_refunds SET amount = 5000 WHERE id = public.test_id(607);
+    UPDATE public.payments SET status = 'REFUNDED', amount_refunded = 5000 WHERE id = public.test_id(406);
+    PERFORM pg_temp.expect(6, kept || '10 days');
+    UPDATE public.camps SET period_start = public.test_day(-1510), period_end = public.test_day(-1500) WHERE id = public.test_id(33);
+    UPDATE public.payments SET paid_at = now() - INTERVAL '1500 days' WHERE id = public.test_id(406);
+    PERFORM pg_temp.expect(6, kept || '-3 days');
+    UPDATE public.payment_refunds SET created_at = now() - INTERVAL '1500 days' WHERE id = public.test_id(607);
+    PERFORM pg_temp.expect(6, 'ERASE', NULL, ARRAY['pi_old']);
+    UPDATE public.camps SET period_start = public.test_day(5), period_end = public.test_day(10) WHERE id = public.test_id(33);
 
     PERFORM pg_temp.expect(7, 'ERASE ask');
     INSERT INTO public.camp_participation(enrollment_id, camp_id, arrived_at) VALUES (public.test_id(307), public.test_id(34), now() - INTERVAL '400 days');
