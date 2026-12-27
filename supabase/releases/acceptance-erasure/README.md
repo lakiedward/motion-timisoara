@@ -1,6 +1,6 @@
 # Ștergere la cerere: dovada acceptării termenilor
 
-Cere 00203, 00219 și 00231 pe live. Se rulează doar de administratorul bazei, cu `execute_sql` sau SQL Editor. Nimic nu
+Cere 00203, 00215, 00219 și 00231 pe live. Se rulează doar de administratorul bazei, cu `execute_sql` sau SQL Editor. Nimic nu
 pornește singur. Ștergerea nu se poate anula.
 
 1. **Primire.** Cererea primește un număr, trecut în răspuns. Se face un rând pentru fiecare dovadă:
@@ -27,7 +27,8 @@ pornește singur. Ștergerea nu se poate anula.
      organizatorul, apoi se folosește una din variantele de mai jos.
    - `WAIT RECORD_MISSING`: o înscriere din dovadă nu mai există, de obicei pentru că părintele a șters profilul copilului.
      Se caută în Stripe după emailul persoanei și ziua acceptării și se întreabă organizatorul.
-   - `WAIT DATE_MISSING`: a existat participare, dar data nu se știe. Se adaugă `p_known_on`.
+   - `WAIT DATE_MISSING`: au existat bani sau participare, dar baza nu are data. Se caută ultima dată și se dă cu
+     `PARTICIPATION` și `p_known_on`.
 
    Prima rulare este mereu fără alte argumente: arată participarea notată deja, în `known` și `known_on`. `CHECKED` sau
    `UNKNOWN` trece peste ea fără avertisment, deci nu se folosește dacă `known` este `PARTICIPATION`.
@@ -79,18 +80,26 @@ pornește singur. Ștergerea nu se poate anula.
    `RECORD_MISSING` textul E.
 
 **Dovezile păstrate.** `due.sql`, doar citire, arată dovezile al căror motiv s-a schimbat sau al căror termen a trecut,
-plus toate reclamațiile și plățile deschise. Pentru fiecare se reia pasul 3 cu același număr, fără o cerere nouă.
+plus toate reclamațiile și plățile deschise. Pentru fiecare se reia pasul 3 cu același număr, fără o cerere nouă. O dată
+promisă care a trecut apare mereu, și dacă motivul a rămas același. Termenul se mută doar dacă a apărut între timp o plată,
+o restituire sau o participare: cere decizie nouă, cu aprobare, și un răspuns nou către client, cu data nouă.
+Reclamația nu se ține minte la reluare: la un rând păstrat cu `DISPUTE` se confirmă întâi că s-a închis, altfel se dă din
+nou `p_dispute => true`. Fără asta, previzualizarea poate arăta `ERASE`.
 Participarea și data ei rămân în evidență și sunt folosite singure la reluare, la orice cerere despre aceeași dovadă.
 
 **Publicarea textelor.** Formularea că dovada se poate șterge la cerere (#620, #647) apare pe site doar după ce 00231 este
 aplicată și verificată pe live. Până atunci baza refuză ștergerea.
 
-**Termenul** de 3 ani este o propunere, încă neaprobată. Stă într-un singur loc, `private.acceptance_retention()`. Se
+**Termenul** de 3 ani a fost ales pe 21 decembrie 2026, sub rezerva avizului unui avocat, care lipsește. 00231 nu se
+activează până nu se lămurește avizul. Se socotește de la cea mai recentă dată dintre finalul ofertei, plată, restituire și
+participare; la o ofertă cu dată de final, participarea nu trece de ea. Curățarea numelor sau alte modificări ale rândurilor
+nu îl mută. Stă într-un singur loc, `private.acceptance_retention()`. Se
 schimbă printr-o migrație care înlocuiește funcția; `due.sql` folosește imediat termenul nou, iar `keep_until` deja
 comunicat nu se schimbă singur.
 
 **Evidența** `private.data_requests` nu are nume, email sau text liber. Codul dovezii rămâne doar cât timp dovada e
-păstrată. Rândurile încheiate se șterg la 3 ani de la ultima decizie (propunere), tot manual:
+păstrată. Rândurile încheiate se șterg la 3 ani de la ultima decizie (ales pe 21 decembrie 2026, sub rezerva aceluiași aviz), tot
+manual. Un rând încă legat de o dovadă păstrată nu se șterge:
 
 ```sql
 DELETE FROM private.data_requests

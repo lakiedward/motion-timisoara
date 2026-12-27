@@ -45,8 +45,21 @@ BEGIN
     PERFORM pg_temp.expect(4, 'KEEP REFUND_OPEN');
     UPDATE public.payment_refunds SET status = 'succeeded';
     PERFORM pg_temp.expect(4, kept || '-20 days');
+    UPDATE public.payment_refunds SET updated_at = now();
+    UPDATE public.payments SET updated_at = now() WHERE id = public.test_id(404);
+    PERFORM pg_temp.expect(4, kept || '-20 days');
+    UPDATE public.payment_refunds SET confirmed_at = now() - INTERVAL '15 days';
+    PERFORM pg_temp.expect(4, kept || '-15 days');
     UPDATE public.payment_refunds SET status = 'failed';
     PERFORM pg_temp.expect(4, 'ERASE');
+    UPDATE public.payments SET amount_refunded = 100 WHERE id = public.test_id(404);
+    PERFORM pg_temp.expect(4, 'WAIT DATE_MISSING');
+    UPDATE public.payments SET amount_refunded = 0, paid_at = NULL WHERE id = public.test_id(404);
+    PERFORM pg_temp.expect(4, 'WAIT DATE_MISSING');
+    PERFORM pg_temp.expect(4, 'WAIT DATE_MISSING', 'CHECKED');
+    PERFORM pg_temp.expect(4, 'WAIT DATE_MISSING', 'PARTICIPATION');
+    PERFORM pg_temp.expect(4, kept || '-12 days', 'PARTICIPATION', p_known_on => public.test_day(-12));
+    UPDATE public.payments SET paid_at = now() - INTERVAL '1500 days' WHERE id = public.test_id(404);
 
     PERFORM pg_temp.expect(5, 'KEEP CARD_OPEN');
     PERFORM pg_temp.expect(5, 'KEEP CARD_OPEN', NULL, ARRAY['pi_other']);
@@ -81,9 +94,14 @@ BEGIN
     PERFORM pg_temp.expect(8, kept || '-30 days');
     PERFORM pg_temp.expect(9, 'KEEP ENROLLMENT_ACTIVE');
     PERFORM pg_temp.expect(10, 'ERASE ask');
+    INSERT INTO public.invoices(payment_id, invoice_type, issuer_type, created_at)
+        VALUES (public.test_id(410), 'COURSE', 'COACH', now() - INTERVAL '60 days');
+    PERFORM pg_temp.expect(10, kept || '-60 days');
     INSERT INTO public.monthly_payments(enrollment_id, month_year, amount, method, status, paid_at)
         VALUES (public.test_id(310), '2026-11', 100, 'CASH', 'SUCCEEDED', now() - INTERVAL '40 days');
     PERFORM pg_temp.expect(10, kept || '-40 days');
+    UPDATE public.monthly_payments SET paid_at = NULL;
+    PERFORM pg_temp.expect(10, 'WAIT DATE_MISSING');
     PERFORM pg_temp.expect(11, 'ERASE ask');
     PERFORM pg_temp.expect(11, kept || '-2 days', 'PARTICIPATION');
     INSERT INTO public.competition_registrations(id, enrollment_id, competition_id, category_id, route_id,
@@ -92,7 +110,7 @@ BEGIN
     PERFORM pg_temp.expect(11, 'ERASE ask');
     INSERT INTO public.competition_podium_results(competition_id, category_id, registration_id, place, created_at)
         VALUES (public.test_id(36), public.test_id(612), public.test_id(611), 1, now() - INTERVAL '1 day');
-    PERFORM pg_temp.expect(11, kept || '-1 days');
+    PERFORM pg_temp.expect(11, kept || '-2 days');
 
     PERFORM pg_temp.expect(12, 'ERASE');
     UPDATE public.checkout_acceptances SET enrollment_ids = ARRAY[public.test_id(312), public.test_id(304)] WHERE id = public.test_id(512);

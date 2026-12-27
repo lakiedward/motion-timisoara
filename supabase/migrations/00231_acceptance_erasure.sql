@@ -1,8 +1,8 @@
 DO $guard$
 BEGIN
-    IF (SELECT count(*) FROM pg_attribute WHERE attrelid = 'public.payments'::REGCLASS AND NOT attisdropped
-        AND attname IN ('deposit_paid_at', 'release_confirmed_at')) <> 2 THEN
-        RAISE EXCEPTION 'Migrația 00231 se aplică după 00203 și 00219';
+    IF (SELECT count(*) FROM pg_attribute WHERE attrelid IN ('public.payments'::REGCLASS, 'public.payment_refunds'::REGCLASS) AND NOT attisdropped
+        AND attname IN ('deposit_paid_at', 'release_confirmed_at', 'confirmed_at')) <> 3 THEN
+        RAISE EXCEPTION 'Migrația 00231 se aplică după 00203, 00215 și 00219';
     END IF;
 END;
 $guard$;
@@ -71,6 +71,9 @@ DECLARE
     v_refund_open BOOLEAN;
     v_open TEXT[];
     v_paid TIMESTAMPTZ;
+    v_undated BOOLEAN;
+    v_monthly TIMESTAMPTZ;
+    v_monthly_undated BOOLEAN;
     v_attended TIMESTAMPTZ;
     v_participated BOOLEAN;
     v_until DATE;
@@ -119,19 +122,21 @@ BEGIN
                OR (payment.method = 'CARD' AND payment.amount > 0 AND payment.status IN ('PENDING', 'FAILED')
                    AND payment.release_confirmed_at IS NULL
                    AND NOT coalesce(payment.gateway_txn_id, 'paymentId:' || payment.id) = ANY (coalesce(p_closed, '{}')))),
-        max(greatest(payment.paid_at, payment.deposit_paid_at, refund.last,
-            CASE WHEN payment.status IN ('SUCCEEDED', 'REFUNDED', 'PARTIAL') AND payment.paid_at IS NULL
-                OR payment.amount_refunded > 0 OR invoice.present THEN payment.updated_at END))
-            FILTER (WHERE payment.amount > 0)
-        INTO v_refund_open, v_open, v_paid
+        max(money.at) FILTER (WHERE payment.amount > 0),
+        coalesce(bool_or(payment.amount > 0 AND (payment.amount_refunded > 0 AND refund.last IS NULL
+            OR payment.status IN ('SUCCEEDED', 'REFUNDED', 'PARTIAL') AND money.at IS NULL)), false)
+        INTO v_refund_open, v_open, v_paid, v_undated
         FROM public.payments payment
         CROSS JOIN LATERAL (SELECT coalesce(bool_or(status IN ('pending', 'requires_action')), false) AS pending,
-            max(greatest(created_at, updated_at)) FILTER (WHERE status = 'succeeded') AS last
+            max(coalesce(confirmed_at, created_at)) FILTER (WHERE status = 'succeeded') AS last
             FROM public.payment_refunds WHERE payment_id = payment.id) refund
-        CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM public.invoices WHERE payment_id = payment.id) AS present) invoice
+        CROSS JOIN LATERAL (SELECT coalesce(greatest(payment.paid_at, payment.deposit_paid_at, refund.last),
+            (SELECT max(created_at) FROM public.invoices WHERE payment_id = payment.id)) AS at) money
         WHERE payment.enrollment_id = ANY (v_proof.enrollment_ids);
-    SELECT greatest(v_paid, max(coalesce(paid_at, updated_at))) INTO v_paid FROM public.monthly_payments
+    SELECT max(paid_at), coalesce(bool_or(paid_at IS NULL), false) INTO v_monthly, v_monthly_undated FROM public.monthly_payments
         WHERE enrollment_id = ANY (v_proof.enrollment_ids) AND amount > 0 AND status IN ('SUCCEEDED', 'REFUNDED', 'PARTIAL');
+    v_paid := greatest(v_paid, v_monthly);
+    v_undated := v_undated OR v_monthly_undated;
 
     SELECT max(attended.at) INTO v_attended FROM public.enrollments enrollment
         CROSS JOIN LATERAL (
@@ -151,7 +156,8 @@ BEGIN
         WHERE enrollment.id = ANY (v_proof.enrollment_ids);
     v_participated := v_attended IS NOT NULL OR v_known IS NOT DISTINCT FROM 'PARTICIPATION';
     IF v_paid IS NOT NULL OR v_participated THEN
-        v_until := (greatest(v_end::TIMESTAMP, v_paid AT TIME ZONE 'Europe/Bucharest', v_attended AT TIME ZONE 'Europe/Bucharest',
+        v_until := (greatest(v_end::TIMESTAMP, v_paid AT TIME ZONE 'Europe/Bucharest',
+            CASE WHEN v_end IS NULL THEN v_attended AT TIME ZONE 'Europe/Bucharest' END,
             CASE WHEN v_known = 'PARTICIPATION' THEN v_known_on::TIMESTAMP END)
             + private.acceptance_retention())::DATE;
     END IF;
@@ -159,7 +165,8 @@ BEGIN
     IF p_dispute THEN v_reason := 'DISPUTE';
     ELSIF v_refund_open THEN v_reason := 'REFUND_OPEN';
     ELSIF v_active THEN v_reason := 'ENROLLMENT_ACTIVE';
-    ELSIF v_known = 'PARTICIPATION' AND num_nonnulls(v_end, v_attended, v_known_on) = 0 THEN
+    ELSIF v_known = 'PARTICIPATION' AND num_nonnulls(v_end, v_attended, v_known_on) = 0
+        OR v_undated AND (v_known IS DISTINCT FROM 'PARTICIPATION' OR v_known_on IS NULL) THEN
         v_decision := 'WAIT'; v_reason := 'DATE_MISSING';
     ELSIF v_until > v_today THEN v_reason := 'PAID_OR_PARTICIPATED';
     ELSIF v_open IS NOT NULL THEN v_reason := 'CARD_OPEN';

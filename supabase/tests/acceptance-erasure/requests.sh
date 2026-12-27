@@ -107,4 +107,26 @@ payment=$!
 until [ "$(sql -c "select count(*) from pg_stat_activity where wait_event = 'PgSleep'")" = 1 ]; do sleep 0.05; done
 refused 'Decizia de acum este KEEP' "$(answer "$pending" 8 "'ERASE'")"
 wait "$payment"
+
+sql -c "set session_replication_role = replica;
+  update public.payments set status = 'PARTIAL', amount_refunded = 100 where id = public.test_id(404);
+  insert into public.payment_refunds(id, payment_id, method, amount, reason, status, origin, admin_user_id, admin_name, created_at, updated_at)
+  values (public.test_id(600), public.test_id(404), 'CARD', 100, 'Rambursare Nume 4', 'succeeded', 'ADMIN', public.test_id(19), 'Nume 19', now() - interval '360 days', now() - interval '360 days')"
+promise="$(new)"
+keep "$promise" 4
+promised="select keep_until = ((now() - interval '360 days') at time zone 'Europe/Bucharest' + private.acceptance_retention())::date from private.data_requests where number = $promise"
+same="select review ->> 'keep_until' = request.keep_until::text from private.data_requests request, private.review_acceptance(request.acceptance_id) review where number = $promise"
+is "$promised" t
+sql -c "update public.profiles set deleted_at = now() where id = public.test_id(19)"
+is "select admin_name is null and updated_at > now() - interval '1 hour' from public.payment_refunds where id = public.test_id(600)" t
+is "$same" t
+sql -c "begin; set local request.jwt.claim.sub = '$(sql -c 'select public.test_id(4)')'; select public.delete_my_account(); commit" | grep -q anonymized
+is "select reason || (updated_at > now() - interval '1 hour') from public.payment_refunds where id = public.test_id(600)" 'Motiv șters odată cu contul.true'
+is "$same" t
+sql -f /tmp/due.sql | grep -q "^$promise|" && exit 1
+sql -c "update private.data_requests set keep_until = public.test_day(0) where number = $promise"
+sql -f /tmp/due.sql | grep -q "^$promise|PAID_OR_PARTICIPATED"
+keep "$promise" 4
+is "$promised" t
+sql -f /tmp/due.sql | grep -q "^$promise|" && exit 1
 echo 'Acceptance proofs are erased only on request, with an approved and unchanged decision'
