@@ -15,6 +15,9 @@ test('pagina publică explică pașii, ce se șterge și ce rămâne', () => {
     '/account/profile#sterge-contul',
   )
   expect(screen.getByRole('heading', { name: /Ce se șterge/ })).toBeInTheDocument()
+  expect(document.body).toHaveTextContent(
+    'Profilurile copiilor: nume, data nașterii, poza, alergii, note medicale și persoane de contact',
+  )
   expect(document.getElementById('ce-pastram')).toHaveTextContent(
     'Plățile făcute și facturile, cu datele de facturare și, la plata cu cardul, marca și ultimele patru cifre ale cardului, cât cere legislația contabilă și fiscală',
   )

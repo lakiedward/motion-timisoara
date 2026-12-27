@@ -1,6 +1,6 @@
 export const DELETED_ITEMS = [
   'Contul tău, numele, emailul și telefonul',
-  'Profilurile copiilor: nume, data nașterii, alergii, note medicale și persoane de contact',
+  'Profilurile copiilor: nume, data nașterii, poza, alergii, note medicale și persoane de contact',
   'Notificările, locațiile salvate, recenziile și părerile scrise de tine',
 ]
 
