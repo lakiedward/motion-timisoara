@@ -1,4 +1,6 @@
-import { OfferCurrencyFields } from '@/components/OfferCurrencyFields'
+import { OfferLockAlert, OfferLockNote } from '@/components/offer-lock/OfferLockNotes'
+import { OfferPriceSection } from '@/components/offer-lock/OfferPriceSection'
+import { useOfferLock } from '@/components/offer-lock/useOfferLock'
 import CourseProgramFields from '@/components/CourseProgramFields'
 import {
   offerAmountSchema,
@@ -25,6 +27,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
 import { LeaveFormDialog } from '@/components/leave-form/LeaveFormDialog'
+import { OfferPrefillNote } from '@/features/moti/offer/OfferPrefillNote'
+import { useOfferPrefill } from '@/features/moti/offer/useOfferPrefill'
 import { incarcaRegulamentCurs, stergeRegulamentCurs } from '@/api/camp-rules-file'
 import { schimbaPozaOferta } from '@/api/offer-hero'
 import { useCourseCreation } from '@/components/course-packages/use-course-creation'
@@ -39,6 +43,8 @@ import {
 import { publicUrl } from '@/api/public'
 import { HeroPhotoField } from '@/components/HeroPhotoField'
 import GalleryPhotosSection from '@/features/photo-gallery/GalleryPhotosSection'
+import { courseCapacitySchema } from '@/lib/course-capacity'
+import { capacityRefusal } from '@/lib/capacity-refusal'
 import { mesajHeroLipsa } from '@/lib/hero-photo'
 import { fetchSports } from '@/api/sports'
 import { OfferRulesFieldset } from '@/components/RulesFileField'
@@ -47,6 +53,7 @@ import { baniToRon } from '@/lib/money'
 import { BackLink } from '@/components/page-header/PageHeader'
 import { Button } from '@/components/ui/button'
 import { OfferDeleteAction } from '@/components/OfferDeleteAction'
+import { CapacityField } from '@/components/CapacityField'
 import { FormSection, RequiredFieldsNote, RequiredMark } from '@/components/FormSection'
 import { FieldMessage, fieldDescription } from '@/components/ui/field'
 import { AGE_RANGE_HINT, MAX_AGE, validateAgeRangeFields } from '@/lib/age-range/age-range'
@@ -65,9 +72,6 @@ import {
 } from '@/components/course-packages/store-course-packages'
 import { coursePackagesSchema, packagesToForm } from '@/lib/course-packages/course-packages'
 
-const NOTA_SPORT = 'Sportul rămâne cel salvat: cursul are înscrieri.'
-const NOTA_LOCATIE = 'Locația rămâne cea salvată: cursul are înscrieri.'
-const NOTA_PRET = 'Prețul rămâne cel salvat: cursul are înscrieri.'
 
 const schema = z
   .object({
@@ -78,7 +82,7 @@ const schema = z
     level: z.string().optional(),
     age_from: z.string().optional(),
     age_to: z.string().optional(),
-    capacity: z.string().optional(),
+    capacity: courseCapacitySchema,
     price_per_session_lei: offerAmountSchema,
     description: z.string().trim().min(1, 'Descrierea este obligatorie.'),
     program: courseProgramSchema,
@@ -99,7 +103,11 @@ export default function CourseFormPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const { data: sports = [] } = useQuery({ queryKey: ['sports'], queryFn: fetchSports })
-  const { data: locations = [] } = useQuery({
+  const {
+    data: locations = [],
+    isSuccess: locationsReady,
+    isError: locationsError,
+  } = useQuery({
     queryKey: ['sel-locations'],
     queryFn: getSelectableLocations,
   })
@@ -112,25 +120,23 @@ export default function CourseFormPage() {
     queryKey: ['course-edit', id],
     queryFn: () => getCourseById(id as string),
     enabled: isEdit,
+    gcTime: 0,
   })
   const pachete = useQuery({
     queryKey: ['course-packages', id],
     queryFn: () => getCoursePackages(id as string),
     enabled: isEdit,
   })
-  const { data: areInscrieri = false } = useQuery({
-    queryKey: ['course-has-enrollments', id],
-    queryFn: () => cursulAreInscrieri(id as string),
-    enabled: isEdit,
-  })
-  const campuriBlocate = isEdit && areInscrieri
+  const lock = useOfferLock('course', id, cursulAreInscrieri)
 
   const {
     register,
     control,
     handleSubmit,
+    setError,
     reset,
     setValue,
+    getValues,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -142,6 +148,13 @@ export default function CourseFormPage() {
       program: emptyCourseProgram(),
       packages: [],
     },
+  })
+  const prefill = useOfferPrefill({
+    kind: 'course',
+    active: !isEdit,
+    locations: locationsReady || locationsError ? locations : null,
+    getValues,
+    setValue,
   })
   const [fisierLocal, setFisierLocal] = useState<File | null>(null)
   const [pozaHero, setPozaHero] = useState<File | null>(null)
@@ -236,6 +249,7 @@ export default function CourseFormPage() {
           packages: v.packages,
         })
         if (!courseId) return
+        prefill?.saved()
         if (fisierLocal) {
           try {
             await incarcaRegulamentCurs(courseId, fisierLocal)
@@ -258,8 +272,10 @@ export default function CourseFormPage() {
           : 'Curs creat. Ședințele au fost generate din program.',
       )
       navigate('/coach/courses')
-    } catch {
-      toast.error('Nu am putut salva cursul.')
+    } catch (error) {
+      const refusal = capacityRefusal(error)
+      if (refusal) setError('capacity', { message: refusal }, { shouldFocus: true })
+      else toast.error('Nu am putut salva cursul.')
     }
   }
 
@@ -311,7 +327,9 @@ export default function CourseFormPage() {
         {isEdit ? 'Editează cursul' : 'Curs nou'}
       </h1>
 
+      <OfferPrefillNote prefill={prefill} />
       <RequiredFieldsNote />
+      <OfferLockAlert lock={lock} />
 
       <form
         onSubmit={handleSubmit(onSubmit, () =>
@@ -337,16 +355,12 @@ export default function CourseFormPage() {
                 control={control}
                 name="sport_id"
                 id="sport_id"
-                {...camp('sport_id', campuriBlocate ? 'sport-blocat' : undefined)}
-                disabled={campuriBlocate}
+                {...camp('sport_id', lock.sportNote && 'sport-blocat')}
+                disabled={lock.locked}
                 emptyLabel="—"
                 options={sports.map((s) => ({ value: s.id, label: s.name }))}
               />
-              {campuriBlocate && (
-                <p id="sport-blocat" className="text-muted-foreground text-sm">
-                  {NOTA_SPORT}
-                </p>
-              )}
+              <OfferLockNote id="sport-blocat" text={lock.sportNote} />
               <FieldMessage id="sport_id" error={errors.sport_id?.message} />
             </div>
             <div className="min-w-0 space-y-1.5">
@@ -357,17 +371,13 @@ export default function CourseFormPage() {
                 control={control}
                 name="location_id"
                 id="location_id"
-                {...camp('location_id', campuriBlocate ? 'locatie-blocata' : undefined)}
-                disabled={campuriBlocate}
+                {...camp('location_id', lock.locationNote && 'locatie-blocata')}
+                disabled={lock.locked}
                 searchable={locations.length > 8}
                 emptyLabel="—"
                 options={locations.map((l) => ({ value: l.id, label: l.name }))}
               />
-              {campuriBlocate && (
-                <p id="locatie-blocata" className="text-muted-foreground text-sm">
-                  {NOTA_LOCATIE}
-                </p>
-              )}
+              <OfferLockNote id="locatie-blocata" text={lock.locationNote} />
               <FieldMessage id="location_id" error={errors.location_id?.message} />
             </div>
           </div>
@@ -403,18 +413,11 @@ export default function CourseFormPage() {
                 options={levelOptions}
               />
             </div>
-            <div className="min-w-0 space-y-1.5">
-              <Label htmlFor="capacity">Capacitate</Label>
-              <Input
-                id="capacity"
-                type="number"
-                aria-describedby="capacitate-hint"
-                {...register('capacity')}
-              />
-              <p id="capacitate-hint" className="text-muted-foreground text-sm">
-                Lasă gol dacă nu ai limită.
-              </p>
-            </div>
+            <CapacityField
+              className="min-w-0 space-y-1.5"
+              error={errors.capacity?.message}
+              {...register('capacity')}
+            />
             <div className="min-w-0 space-y-1.5">
               <Label htmlFor="age_from">Vârstă minimă</Label>
               <Input
@@ -459,37 +462,17 @@ export default function CourseFormPage() {
           </div>
         </FormSection>
 
-        <FormSection title="Preț" description="Cât plătește părintele pentru o ședință.">
-          <OfferCurrencyFields
-            currency={currency}
-            currencyField={register('currency')}
-            setValue={setValue}
-            disabled={campuriBlocate}
-          />
-          <div className="space-y-1.5 sm:max-w-[calc(50%-0.5rem)]">
-            <Label htmlFor="price_per_session_lei">
-              Preț / ședință ({currency === 'EUR' ? 'EUR' : 'lei'}) <RequiredMark />
-            </Label>
-            <Input
-              id="price_per_session_lei"
-              type="number"
-              step="0.01"
-              required
-              {...register('price_per_session_lei')}
-              {...camp('price_per_session_lei', campuriBlocate ? 'pret-blocat' : undefined)}
-              disabled={campuriBlocate}
-            />
-            {campuriBlocate && (
-              <p id="pret-blocat" className="text-muted-foreground text-sm">
-                {NOTA_PRET}
-              </p>
-            )}
-            <FieldMessage
-              id="price_per_session_lei"
-              error={errors.price_per_session_lei?.message}
-            />
-          </div>
-        </FormSection>
+        <OfferPriceSection
+          description="Cât plătește părintele pentru o ședință."
+          label="Preț / ședință"
+          currency={currency}
+          currencyField={register('currency')}
+          setValue={setValue}
+          priceField={register('price_per_session_lei')}
+          error={errors.price_per_session_lei?.message}
+          lock={lock}
+          savedRate={existing?.eur_ron_rate_micros}
+        />
 
         <CoursePackagesFields
           control={control}

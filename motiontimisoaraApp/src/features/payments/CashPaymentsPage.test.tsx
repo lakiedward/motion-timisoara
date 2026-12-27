@@ -6,6 +6,8 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
+import { OFFLINE_ERROR } from '@/lib/connection'
+import { queryClient as appClient } from '@/lib/query'
 import CashPaymentsPage from './CashPaymentsPage'
 import { confirmCashPayment, getCashPayments, type CashPayment } from '@/api/payments/cash-payments'
 
@@ -70,14 +72,33 @@ const base: CashPayment = {
   paid_at: null,
 }
 
-function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function renderPage(
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   render(
     <QueryClientProvider client={queryClient}>
       <CashPaymentsPage />
     </QueryClientProvider>,
   )
 }
+
+test('fără internet încasarea nu se trimite și nu pornește la reconectare', async () => {
+  vi.clearAllMocks()
+  const user = userEvent.setup()
+  vi.mocked(getCashPayments).mockResolvedValue([base])
+  renderPage(appClient)
+  await user.click(await screen.findByRole('button', { name: /^Confirmă/ }))
+  const connection = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  window.dispatchEvent(new Event('offline'))
+  await user.click(screen.getByRole('button', { name: 'Da, am primit banii' }))
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith(OFFLINE_ERROR))
+  expect(screen.getByRole('button', { name: 'Da, am primit banii' })).toBeEnabled()
+  connection.mockRestore()
+  window.dispatchEvent(new Event('online'))
+  await appClient.resumePausedMutations()
+  expect(confirmCashPayment).not.toHaveBeenCalled()
+  appClient.clear()
+})
 
 test('confirmă o plată cash de curs numai din fereastra cu suma', async () => {
   const user = userEvent.setup()

@@ -231,3 +231,35 @@ test.each(PORTALE)('la pasul final revine la %s fără a salva', async (baza) =>
   expect(screen.queryByRole('heading', { name: 'Verificare' })).not.toBeInTheDocument()
   expect(saveCampOffer).not.toHaveBeenCalled()
 })
+
+test('sub numărul de înscriși, tabăra se întoarce la locuri cu mesajul serverului', async () => {
+  const user = userEvent.setup()
+  const message =
+    'Sunt deja 12 înscriși, cu tot cu plățile în așteptare. Numărul total de locuri nu poate fi mai mic de 12.'
+  vi.mocked(saveCampOffer).mockRejectedValueOnce({
+    code: '23514',
+    hint: 'capacity_below_enrolled',
+    details: '{"enrolled": 12}',
+    message,
+  })
+  renderForm()
+  await user.type(screen.getByLabelText('Locuri'), '5')
+  await laVerificare(user)
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(message)
+  const locuri = screen.getByLabelText('Locuri')
+  expect(locuri).toHaveFocus()
+  expect(locuri).toHaveValue(5)
+  expect(screen.getByLabelText(/^Titlu/)).toHaveValue('Tabără de înot')
+  expect(toast.error).not.toHaveBeenCalled()
+  await user.clear(locuri)
+  await user.type(locuri, '12')
+  expect(screen.queryByText(message)).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Continuă' }))
+  await screen.findByRole('heading', { name: 'Categorii și costuri' })
+  await user.click(screen.getByRole('button', { name: 'Continuă' }))
+  await screen.findByRole('heading', { name: 'Verificare' })
+  await user.click(screen.getByRole('button', { name: 'Salvează' }))
+  await waitFor(() => expect(saveCampOffer).toHaveBeenCalledTimes(2))
+  expect(vi.mocked(saveCampOffer).mock.calls[1][6]).toMatchObject({ capacity: 12 })
+})

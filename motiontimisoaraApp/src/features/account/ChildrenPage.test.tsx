@@ -1,7 +1,8 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
+import { toast } from 'sonner'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import {
@@ -25,6 +26,8 @@ vi.mock('@/api/account', () => ({
   getMyChildHealthPending: vi.fn().mockResolvedValue([]),
   setChildHealthConsent: vi.fn(),
 }))
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const ana = {
   id: 'c1',
@@ -88,10 +91,65 @@ test('deleting asks in an app dialog that warns about active enrollments', async
   expect(await screen.findByText('Înscris la: Înot')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Șterge' }))
   const dialog = await screen.findByRole('alertdialog')
-  expect(within(dialog).getByText(/are înscrieri active: Înot/)).toBeInTheDocument()
+  expect(within(dialog).getByRole('alert')).toHaveTextContent(
+    /^Ana Spec are înscrieri active: Înot\.$/,
+  )
+  expect(dialog).toHaveAccessibleDescription(
+    'Dacă nu are plăți, plăți cu cardul începute sau eșuate, prezență sau rezultate, ștergem profilul, toate datele copilului și înscrierile lui. Acțiunea nu se poate anula.',
+  )
   expect(within(dialog).getByRole('button', { name: 'Anulează' })).toHaveFocus()
   expect(deleteChild).not.toHaveBeenCalled()
   await userEvent.click(within(dialog).getByRole('button', { name: 'Șterge' }))
   expect(vi.mocked(deleteChild).mock.calls[0][0]).toBe('c1')
   expect(confirmSpy).not.toHaveBeenCalled()
 })
+
+test('unverified enrollments are said without promising what gets deleted', async () => {
+  vi.mocked(getMyChildren).mockResolvedValue([ana])
+  vi.mocked(getMyEnrollments).mockRejectedValue(new Error('500'))
+  renderPage()
+  await userEvent.click(await screen.findByRole('button', { name: 'Șterge' }))
+  const dialog = await screen.findByRole('alertdialog')
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    /^Nu am putut verifica înscrierile copilului\.$/,
+  )
+})
+
+test('a child with history stays and the refusal remains in the dialog', async () => {
+  vi.mocked(getMyChildren).mockResolvedValue([ana])
+  vi.mocked(deleteChild).mockRejectedValue({ code: '23503', hint: 'child_has_history' })
+  renderPage()
+  await userEvent.click(await screen.findByRole('button', { name: 'Șterge' }))
+  const dialog = await screen.findByRole('alertdialog')
+  const confirm = within(dialog).getByRole('button', { name: 'Șterge' })
+  await userEvent.click(confirm)
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Profilul lui Ana Spec nu se poate șterge de aici, pentru că are o plată, o plată cu cardul începută sau eșuată, prezență sau rezultate. Nu am șters nimic. Datele de sănătate le poți șterge acum, retrăgând acordul din profilul copilului. Pentru celelalte date personale, scrie-ne din pagina de contact.',
+  )
+  expect(within(dialog).getByRole('link', { name: 'pagina de contact' })).toHaveAttribute(
+    'href',
+    '/contact',
+  )
+  expect(confirm).toBeDisabled()
+  expect(within(dialog).getByRole('button', { name: 'Închide' })).toHaveFocus()
+  expect(toast.error).not.toHaveBeenCalled()
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Închide' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Șterge' }))
+  const again = await screen.findByRole('alertdialog')
+  expect(within(again).queryByRole('alert')).not.toBeInTheDocument()
+  expect(within(again).getByRole('button', { name: 'Șterge' })).toBeEnabled()
+})
+
+test.each([{ code: '23503' }, new Error('500')])(
+  'another failure keeps the short message: %s',
+  async (error) => {
+    vi.mocked(getMyChildren).mockResolvedValue([ana])
+    vi.mocked(deleteChild).mockRejectedValue(error)
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Șterge' }))
+    const dialog = await screen.findByRole('alertdialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Șterge' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Nu am putut șterge copilul.'))
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+  },
+)

@@ -20,5 +20,5 @@ test('căutarea spune că găsește și după regiune, țară și organizator', 
   const search = await screen.findByLabelText(
     'Caută locații după nume, adresă, oraș, regiune, țară sau organizator',
   )
-  expect(search).toHaveAttribute('placeholder', 'Locație, regiune, țară, organizator')
+  expect(search).toHaveAttribute('placeholder', 'Loc, regiune, țară, organizator')
 })

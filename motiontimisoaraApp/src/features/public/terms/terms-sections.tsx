@@ -6,8 +6,8 @@ import { NATIVE_BUILD, webOnly } from '@/lib/store-compliance'
 import type { LegalSection } from '../legal/LegalPage'
 import { SUBSCRIPTION_TERMS_SECTIONS } from './subscription-terms-sections'
 
-export const TERMS_VERSION = '1.5'
-export const TERMS_UPDATED = '17 decembrie 2026'
+export const TERMS_VERSION = '1.6'
+export const TERMS_UPDATED = '19 decembrie 2026'
 
 const linkClass = 'text-primary underline underline-offset-4'
 const rowClass =
@@ -127,7 +127,8 @@ export const TERMS_SECTIONS: LegalSection[] = [
         <p>
           Folosim doar datele necesare contului, înscrierilor și plăților: numele, datele de contact
           și datele copiilor pe care îi înscrii. Organizatorul vede doar copiii înscriși la oferta
-          lui. Datele cardului sunt procesate de Stripe; noi nu le vedem.
+          lui. Plata cu cardul este procesată de Stripe. Din datele cardului păstrăm doar marca și
+          ultimele patru cifre.
         </p>
         <p>
           La fiecare înscriere păstrăm dovada că ai acceptat acești termeni și regulamentul ofertei:
