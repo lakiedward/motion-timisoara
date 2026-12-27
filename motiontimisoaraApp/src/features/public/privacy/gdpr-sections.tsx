@@ -345,15 +345,18 @@ export const GDPR_SECTIONS: LegalSection[] = [
             data nașterii copilului rămâne doar anul. La concursuri rămâne și vârsta de la
             înscriere, iar data nașterii adultului înscris se șterge. Le folosim ca evidență a
             activității și ca să putem răspunde la o reclamație despre ședințe sau plăți. Nu au încă
-            un termen automat de ștergere. Poți cere oricând să le ștergem; îți spunem dacă legea
-            sau o reclamație deschisă ne obligă să păstrăm ceva.
+            un termen automat de ștergere. Poți cere oricând să le ștergem. Dacă trebuie să păstrăm
+            ceva pentru lege, o înscriere activă sau plătită, o participare, o reclamație ori o
+            restituire deschisă, îți spunem de ce și până când sau când verificăm din nou.
           </li>
           <li>
             <strong>Dovada că ai acceptat termenii și regulamentul ofertei:</strong> oferta,
             înscrierile, metoda de plată, versiunea sau textul acceptat, data și ora. O păstrăm și
             după ștergerea contului, legată printr-un cod intern, ca să putem dovedi ce s-a acceptat
             dacă apare o reclamație. Nu are încă un termen automat de ștergere. Poți cere oricând să
-            o ștergem; îți spunem dacă legea sau o reclamație deschisă ne obligă să o păstrăm.
+            o ștergem. O ștergem dacă înscrierea nu mai este activă, nu s-a plătit nimic, nu a
+            existat participare și nu există o reclamație, o restituire sau o plată cu cardul
+            deschisă. Altfel, îți spunem de ce o păstrăm și până când.
           </li>
           <li>
             <strong>Mesajele din formularul de contact:</strong> numele, emailul, subiectul și
@@ -370,14 +373,17 @@ export const GDPR_SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Plăți și facturi:</strong> cât cere legislația contabilă și fiscală, chiar dacă
-            ștergi contul.
+            ștergi contul. Pe plățile încasate, inclusiv cele restituite, rămân numele, emailul și
+            adresa de facturare, dacă au fost completate.
           </li>
           <li>
             <strong>Plăți cu cardul începute sau eșuate, din care nu s-a încasat nimic:</strong>{' '}
             dacă ștergi contul, cerem oprirea plății la Stripe și păstrăm înregistrarea ei și un
             cont golit, fără numele și emailul tău, ca să putem recunoaște și restitui banii dacă se
             încasează totuși. Nu au încă un termen automat de ștergere. Poți cere oricând să le
-            ștergem; îți spunem dacă legea sau o restituire deschisă ne obligă să păstrăm ceva.
+            ștergem. Verificăm întâi dacă plata s-a închis la Stripe, dacă s-au încasat bani și dacă
+            există o factură, o restituire sau o contestație deschisă, apoi îți spunem ce am șters,
+            ce păstrăm și de ce.
           </li>
           <li>
             <strong>Fișierele temporare din anunțuri:</strong> se șterg automat la expirarea lor.

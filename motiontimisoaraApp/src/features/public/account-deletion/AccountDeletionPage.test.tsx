@@ -34,13 +34,16 @@ test('pagina publică explică pașii, ce se șterge și ce rămâne', () => {
     'Jurnalele de autentificare, care pot conține emailul tău, cel mult 7 zile, pentru securitate',
   )
   expect(document.getElementById('ce-pastram')).toHaveTextContent(
-    'Înscrierile, prezența, rezultatele, dovada acceptării și plățile cu cardul începute sau eșuate nu au încă un termen automat de ștergere: le păstrăm ca evidență, ca să putem răspunde la o reclamație sau să restituim banii. Poți cere oricând ștergerea lor din pagina de contact; îți spunem dacă legea, o reclamație sau o restituire deschisă ne obligă să păstrăm ceva.',
+    'Înscrierile, prezența, rezultatele, dovada acceptării și plățile cu cardul începute sau eșuate nu au încă un termen automat de ștergere: le păstrăm ca evidență, ca să putem răspunde la o reclamație sau să restituim banii. Poți cere oricând ștergerea lor din pagina de contact. Dacă trebuie să păstrăm ceva pentru lege, o înscriere activă sau plătită, o participare, o reclamație, o restituire ori o plată deschisă, îți spunem de ce și până când sau când verificăm din nou.',
   )
   expect(document.getElementById('ce-pastram')).toHaveTextContent(
     'până la 30 de zile de la marcare, apoi se șterg automat',
   )
   expect(document.getElementById('ce-pastram')).toHaveTextContent(
     'Evidențele păstrate rămân legate între ele printr-un cod intern, fără numele, emailul și telefonul din cont.',
+  )
+  expect(document.getElementById('ce-pastram')).toHaveTextContent(
+    'Plățile încasate, inclusiv cele restituite, și facturile păstrează datele de facturare.',
   )
   expect(document.body).not.toHaveTextContent('doar cât cere legea')
   expect(screen.getByRole('link', { name: 'pagina de contact' })).toHaveAttribute(

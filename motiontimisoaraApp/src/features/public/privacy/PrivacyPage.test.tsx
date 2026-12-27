@@ -236,16 +236,22 @@ it('spune cine vede părerile, cât le păstrăm și ce rămâne din marcarea pr
     'După ștergerea contului pot rămâne, fără numele tău sau al copilului, înscrierile, prezența, sosirea și plecarea din tabără și rezultatele la concursuri. Din data nașterii copilului rămâne doar anul. La concursuri rămâne și vârsta de la înscriere, iar data nașterii adultului înscris se șterge.',
   )
   expect(kept).toHaveTextContent(
+    'Poți cere oricând să le ștergem. Dacă trebuie să păstrăm ceva pentru lege, o înscriere activă sau plătită, o participare, o reclamație ori o restituire deschisă, îți spunem de ce și până când sau când verificăm din nou.',
+  )
+  expect(kept).toHaveTextContent(
+    'Plăți și facturi: cât cere legislația contabilă și fiscală, chiar dacă ștergi contul. Pe plățile încasate, inclusiv cele restituite, rămân numele, emailul și adresa de facturare, dacă au fost completate.',
+  )
+  expect(kept).toHaveTextContent(
     'Dovada că ai acceptat termenii și regulamentul ofertei: oferta, înscrierile, metoda de plată, versiunea sau textul acceptat, data și ora.',
   )
   expect(kept).toHaveTextContent(
-    'Nu are încă un termen automat de ștergere. Poți cere oricând să o ștergem; îți spunem dacă legea sau o reclamație deschisă ne obligă să o păstrăm.',
+    'Nu are încă un termen automat de ștergere. Poți cere oricând să o ștergem. O ștergem dacă înscrierea nu mai este activă, nu s-a plătit nimic, nu a existat participare și nu există o reclamație, o restituire sau o plată cu cardul deschisă. Altfel, îți spunem de ce o păstrăm și până când.',
   )
   expect(kept).toHaveTextContent(
     'Mesajele din formularul de contact: numele, emailul, subiectul și mesajul scrise de tine. Nu sunt legate de cont, deci rămân și după ștergerea lui.',
   )
   expect(kept).toHaveTextContent(
-    'Plăți cu cardul începute sau eșuate, din care nu s-a încasat nimic: dacă ștergi contul, cerem oprirea plății la Stripe și păstrăm înregistrarea ei și un cont golit, fără numele și emailul tău, ca să putem recunoaște și restitui banii dacă se încasează totuși. Nu au încă un termen automat de ștergere. Poți cere oricând să le ștergem; îți spunem dacă legea sau o restituire deschisă ne obligă să păstrăm ceva.',
+    'Plăți cu cardul începute sau eșuate, din care nu s-a încasat nimic: dacă ștergi contul, cerem oprirea plății la Stripe și păstrăm înregistrarea ei și un cont golit, fără numele și emailul tău, ca să putem recunoaște și restitui banii dacă se încasează totuși. Nu au încă un termen automat de ștergere. Poți cere oricând să le ștergem. Verificăm întâi dacă plata s-a închis la Stripe, dacă s-au încasat bani și dacă există o factură, o restituire sau o contestație deschisă, apoi îți spunem ce am șters, ce păstrăm și de ce.',
   )
   expect(kept).toHaveTextContent(
     'Jurnalele de autentificare: cel mult 7 zile, pentru securitate. Pot conține emailul, data și tipul acțiunii, de exemplu conectarea sau schimbarea parolei. Se șterg automat la termen, și dacă ți-ai șters contul între timp.',
