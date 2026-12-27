@@ -353,10 +353,9 @@ export const GDPR_SECTIONS: LegalSection[] = [
             <strong>Dovada că ai acceptat termenii și regulamentul ofertei:</strong> oferta,
             înscrierile, metoda de plată, versiunea sau textul acceptat, data și ora. O păstrăm și
             după ștergerea contului, legată printr-un cod intern, ca să putem dovedi ce s-a acceptat
-            dacă apare o reclamație. Nu are încă un termen automat de ștergere. Poți cere oricând să
-            o ștergem. O ștergem dacă înscrierea nu mai este activă, nu s-a plătit nimic, nu a
-            existat participare și nu există o reclamație, o restituire sau o plată cu cardul
-            deschisă. Altfel, îți spunem de ce o păstrăm și până când.
+            dacă apare o reclamație. Nu are încă un termen automat de ștergere. Ne poți scrie
+            oricând despre ea din pagina de contact; verificăm ce putem șterge și îți răspundem în
+            cel mult o lună.
           </li>
           <li>
             <strong>Mesajele din formularul de contact:</strong> numele, emailul, subiectul și

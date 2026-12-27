@@ -67,11 +67,10 @@ const SECTIONS: LegalSection[] = [
           Plățile încasate, inclusiv cele restituite, și facturile păstrează datele de facturare.
           Înscrierile, prezența, rezultatele, dovada acceptării și plățile cu cardul începute sau
           eșuate nu au încă un termen automat de ștergere: le păstrăm ca evidență, ca să putem
-          răspunde la o reclamație sau să restituim banii. Poți cere oricând ștergerea lor din
-          pagina de contact. Dacă trebuie să păstrăm ceva pentru lege, o înscriere activă sau
-          plătită, o participare, o reclamație, o restituire ori o plată deschisă, îți spunem de ce
-          și până când sau când verificăm din nou. Copiile de siguranță ale furnizorilor se rotesc
-          după termenele lor, așa că ștergerea ajunge în ele cu întârziere.
+          răspunde la o reclamație sau să restituim banii. Ne poți scrie oricând despre ele din
+          pagina de contact; verificăm ce putem șterge și îți răspundem în cel mult o lună. Copiile
+          de siguranță ale furnizorilor se rotesc după termenele lor, așa că ștergerea ajunge în ele
+          cu întârziere.
         </p>
       </>
     ),
