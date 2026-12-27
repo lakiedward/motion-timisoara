@@ -345,9 +345,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
             data nașterii copilului rămâne doar anul. La concursuri rămâne și vârsta de la
             înscriere, iar data nașterii adultului înscris se șterge. Le folosim ca evidență a
             activității și ca să putem răspunde la o reclamație despre ședințe sau plăți. Nu au încă
-            un termen automat de ștergere. Poți cere oricând să le ștergem. Dacă trebuie să păstrăm
-            ceva pentru lege, o înscriere activă sau plătită, o participare, o reclamație ori o
-            restituire deschisă, îți spunem de ce și până când sau când verificăm din nou.
+            un termen automat de ștergere. Ne poți scrie oricând despre ele din pagina de contact;
+            verificăm ce putem șterge și îți răspundem în cel mult o lună.
           </li>
           <li>
             <strong>Dovada că ai acceptat termenii și regulamentul ofertei:</strong> oferta,

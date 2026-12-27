@@ -236,7 +236,7 @@ it('spune cine vede părerile, cât le păstrăm și ce rămâne din marcarea pr
     'După ștergerea contului pot rămâne, fără numele tău sau al copilului, înscrierile, prezența, sosirea și plecarea din tabără și rezultatele la concursuri. Din data nașterii copilului rămâne doar anul. La concursuri rămâne și vârsta de la înscriere, iar data nașterii adultului înscris se șterge.',
   )
   expect(kept).toHaveTextContent(
-    'Poți cere oricând să le ștergem. Dacă trebuie să păstrăm ceva pentru lege, o înscriere activă sau plătită, o participare, o reclamație ori o restituire deschisă, îți spunem de ce și până când sau când verificăm din nou.',
+    'Le folosim ca evidență a activității și ca să putem răspunde la o reclamație despre ședințe sau plăți. Nu au încă un termen automat de ștergere. Ne poți scrie oricând despre ele din pagina de contact; verificăm ce putem șterge și îți răspundem în cel mult o lună.',
   )
   expect(kept).toHaveTextContent(
     'Plăți și facturi: cât cere legislația contabilă și fiscală, chiar dacă ștergi contul. Pe plățile încasate, inclusiv cele restituite, rămân numele, emailul și adresa de facturare, dacă au fost completate.',
