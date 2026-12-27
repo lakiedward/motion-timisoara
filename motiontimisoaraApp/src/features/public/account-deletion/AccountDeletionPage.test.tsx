@@ -28,16 +28,22 @@ test('pagina publică explică pașii, ce se șterge și ce rămâne', () => {
     'Mesajele trimise prin formularul de contact, cu numele și emailul scrise în ele, până ne ceri să le ștergem',
   )
   expect(document.getElementById('ce-pastram')).toHaveTextContent(
+    'Plățile cu cardul începute sau eșuate, fără numele și emailul tău, ca să putem restitui banii dacă se încasează totuși',
+  )
+  expect(document.getElementById('ce-pastram')).toHaveTextContent(
     'Jurnalele de autentificare, care pot conține emailul tău, cel mult 7 zile, pentru securitate',
   )
   expect(document.getElementById('ce-pastram')).toHaveTextContent(
-    'Înscrierile, prezența, rezultatele și dovada acceptării nu au încă un termen automat de ștergere: le păstrăm ca evidență și ca să putem răspunde la o reclamație. Ne poți scrie oricând despre ele din pagina de contact; verificăm ce putem șterge și îți răspundem în cel mult o lună.',
+    'Înscrierile, prezența, rezultatele, dovada acceptării și plățile cu cardul începute sau eșuate nu au încă un termen automat de ștergere: le păstrăm ca evidență, ca să putem răspunde la o reclamație sau să restituim banii. Ne poți scrie oricând despre ele din pagina de contact; verificăm ce putem șterge și îți răspundem în cel mult o lună.',
   )
   expect(document.getElementById('ce-pastram')).toHaveTextContent(
     'până la 30 de zile de la marcare, apoi se șterg automat',
   )
   expect(document.getElementById('ce-pastram')).toHaveTextContent(
     'Evidențele păstrate rămân legate între ele printr-un cod intern, fără numele, emailul și telefonul din cont.',
+  )
+  expect(document.getElementById('ce-pastram')).toHaveTextContent(
+    'Plățile încasate, inclusiv cele restituite, și facturile păstrează datele de facturare.',
   )
   expect(document.body).not.toHaveTextContent('doar cât cere legea')
   expect(screen.getByRole('link', { name: 'pagina de contact' })).toHaveAttribute(

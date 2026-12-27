@@ -345,8 +345,8 @@ export const GDPR_SECTIONS: LegalSection[] = [
             data nașterii copilului rămâne doar anul. La concursuri rămâne și vârsta de la
             înscriere, iar data nașterii adultului înscris se șterge. Le folosim ca evidență a
             activității și ca să putem răspunde la o reclamație despre ședințe sau plăți. Nu au încă
-            un termen automat de ștergere. Poți cere oricând să le ștergem; îți spunem dacă legea
-            sau o reclamație deschisă ne obligă să păstrăm ceva.
+            un termen automat de ștergere. Ne poți scrie oricând despre ele din pagina de contact;
+            verificăm ce putem șterge și îți răspundem în cel mult o lună.
           </li>
           <li>
             <strong>Dovada că ai acceptat termenii și regulamentul ofertei:</strong> oferta,
@@ -371,7 +371,17 @@ export const GDPR_SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Plăți și facturi:</strong> cât cere legislația contabilă și fiscală, chiar dacă
-            ștergi contul.
+            ștergi contul. Pe plățile încasate, inclusiv cele restituite, rămân numele, emailul și
+            adresa de facturare, dacă au fost completate.
+          </li>
+          <li>
+            <strong>Plăți cu cardul începute sau eșuate, din care nu s-a încasat nimic:</strong>{' '}
+            dacă ștergi contul, cerem oprirea plății la Stripe și păstrăm înregistrarea ei și un
+            cont golit, fără numele și emailul tău, ca să putem recunoaște și restitui banii dacă se
+            încasează totuși. Nu au încă un termen automat de ștergere. Poți cere oricând să le
+            ștergem. Verificăm întâi dacă plata s-a închis la Stripe, dacă s-au încasat bani și dacă
+            există o factură, o restituire sau o contestație deschisă, apoi îți spunem ce am șters,
+            ce păstrăm și de ce.
           </li>
           <li>
             <strong>Fișierele temporare din anunțuri:</strong> se șterg automat la expirarea lor.
