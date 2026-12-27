@@ -13,7 +13,7 @@ export type AdminRefund = {
   amount: number
   status: RefundStatus
   reason: string
-  origin: 'ADMIN' | 'STRIPE'
+  origin: 'ADMIN' | 'STRIPE' | 'ORGANIZER'
   admin_name: string | null
   failure_reason: string | null
   cancel_enrollment: boolean
@@ -37,6 +37,7 @@ export type AdminPayment = {
   deposit_amount?: number
   deposit_paid_at?: string | null
   collected_amount?: number
+  undecided_amount?: number
   balance_amount?: number
   amount_refunded: number
   stripe_fee_amount: number | null

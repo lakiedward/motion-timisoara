@@ -5,6 +5,7 @@ import { fromDb, ToolError } from "../lib/errors.ts";
 import { setHeroFromUrl } from "../lib/hero.ts";
 import { isEndAfterStart, normalizeTime } from "../lib/occurrences.ts";
 import {
+  applyOfferTerms,
   checkAges,
   checkUpdatedAges,
   currency,
@@ -14,7 +15,6 @@ import {
   heroUrl,
   id,
   link,
-  lockedChanges,
   minorUnits,
   panel,
   requireClubIfClub,
@@ -143,7 +143,7 @@ export const activityTools = [
     name: "update_activity",
     title: "Modifică o activitate",
     description:
-      "Schimbă doar câmpurile date. Sportul, locația, moneda și prețul nu se pot schimba cât activitatea are înscrieri active.",
+      "Schimbă doar câmpurile date. Sportul, locația, moneda, prețul și cursul EUR/RON nu se pot schimba cât activitatea are înscrieri active.",
     input: z.object(fields).partial().extend({ id: id("activității") }),
     kind: "write",
     roles: ["COACH", "CLUB"],
@@ -156,20 +156,8 @@ export const activityTools = [
       }
       checkUpdatedAges(next, current);
       checkTimes(next.start_time ?? current.start_time, next.end_time ?? current.end_time);
-      if (next.currency !== undefined || args.eurRonRateMicros !== undefined) {
-        next.eur_ron_rate_micros = await resolveRate(
-          ctx,
-          (next.currency ?? current.currency) as "RON" | "EUR",
-          args.eurRonRateMicros ?? null,
-        );
-      }
+      await applyOfferTerms(ctx, "ACTIVITY", args.id, current, next, LOCKED, args.eurRonRateMicros);
       if (!Object.keys(next).length) throw new ToolError("Nu ai dat niciun câmp de schimbat.", "INVALID");
-      if (lockedChanges(current, next, LOCKED).length && await hasOpenEnrollments(ctx, "ACTIVITY", args.id)) {
-        throw new ToolError(
-          "Activitatea are înscrieri active: sportul, locația, moneda și prețul nu se mai pot schimba.",
-          "LOCKED",
-        );
-      }
       const { error } = await ctx.db.from("activities").update(next).eq("id", args.id).select("id").single();
       if (error) throw fromDb(error);
       return { id: args.id, updated: Object.keys(next) };

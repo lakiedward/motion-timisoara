@@ -41,7 +41,10 @@ vi.mock('@/api/club', () => ({
   updateClubCourse: vi.fn(),
 }))
 vi.mock('@/api/admin', () => ({ getAllClubs: vi.fn(), getCoachesForSelect: vi.fn() }))
-vi.mock('@/api/coach', () => ({ getSelectableLocations: vi.fn() }))
+vi.mock('@/api/coach', () => ({
+  cursulAreInscrieri: vi.fn().mockResolvedValue(false),
+  getSelectableLocations: vi.fn(),
+}))
 vi.mock('@/api/sports', () => ({ fetchSports: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 

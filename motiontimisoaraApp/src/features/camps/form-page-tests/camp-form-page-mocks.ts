@@ -21,7 +21,7 @@ vi.mock('@/api/bnr-rate', async () => {
   return { ...real, getCursBnr: vi.fn() }
 })
 vi.mock('@/api/club', () => ({ getClubSelectableLocations: vi.fn() }))
-vi.mock('@/api/coach', () => ({ getSelectableLocations: vi.fn() }))
+vi.mock('@/api/coach', () => ({ getSelectableLocations: vi.fn(), tabaraAreInscrieri: vi.fn() }))
 vi.mock('@/api/camp-photos', () => ({
   schimbaPozaHero: vi.fn().mockResolvedValue('tabara-1/hero/a.jpg'),
 }))

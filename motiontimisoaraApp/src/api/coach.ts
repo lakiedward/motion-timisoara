@@ -38,7 +38,7 @@ export async function getCourseById(id: string): Promise<Tables<'courses'> | nul
   return data
 }
 
-async function ofertaAreInscrieri(kind: 'COURSE' | 'ACTIVITY', entityId: string) {
+async function ofertaAreInscrieri(kind: 'COURSE' | 'ACTIVITY' | 'CAMP', entityId: string) {
   const { count, error } = await supabase
     .from('enrollments')
     .select('id', { count: 'exact', head: true })
@@ -55,6 +55,10 @@ export function cursulAreInscrieri(courseId: string): Promise<boolean> {
 
 export function activitateaAreInscrieri(activityId: string): Promise<boolean> {
   return ofertaAreInscrieri('ACTIVITY', activityId)
+}
+
+export function tabaraAreInscrieri(campId: string): Promise<boolean> {
+  return ofertaAreInscrieri('CAMP', campId)
 }
 
 export interface CourseFormInput {

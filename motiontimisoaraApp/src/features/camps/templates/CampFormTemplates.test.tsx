@@ -44,7 +44,10 @@ vi.mock('@/api/bnr-rate', async () => {
   return { ...real, getCursBnr: vi.fn() }
 })
 vi.mock('@/api/club', () => ({ getClubSelectableLocations: vi.fn() }))
-vi.mock('@/api/coach', () => ({ getSelectableLocations: vi.fn() }))
+vi.mock('@/api/coach', () => ({
+  getSelectableLocations: vi.fn(),
+  tabaraAreInscrieri: vi.fn().mockResolvedValue(false),
+}))
 vi.mock('@/api/camp-rules-file', () => ({
   incarcaRegulamentFisier: vi.fn(),
   stergeRegulamentFisier: vi.fn(),

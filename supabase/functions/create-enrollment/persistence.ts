@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { enrollmentJson, type EnrollmentChildPrice, type ExistingEnrollment } from "../_shared/enrollment-pricing.ts";
 import { readPriceSnapshot, type PriceSnapshot } from "../_shared/price-snapshot.ts";
-import type { CheckoutAcceptance } from "../_shared/checkout-acceptance.ts";
+import { offerUnavailable, type CheckoutAcceptance } from "../_shared/checkout-acceptance.ts";
 import { type CourseChoice, snapshotMatchesChoice } from "../_shared/course-package.ts";
 
 export async function completedEnrollmentPrices(
@@ -76,7 +76,8 @@ export async function saveEnrollmentBatch(db: SupabaseClient, input: SaveBatchIn
     p_acceptance: input.acceptance,
   });
   if (error) {
-    const status = error.code === "42501" ? 403 : error.code === "22023" ? 400 : ["23514", "P0002"].includes(error.code) ? 409 : 500;
+    if (error.code === "P0002") throw offerUnavailable();
+    const status = error.code === "42501" ? 403 : error.code === "22023" ? 400 : error.code === "23514" ? 409 : 500;
     throw enrollmentJson({
       error: status === 500 ? "Nu am putut salva înscrierile. Reîncearcă." : error.message,
       ...(error.details === "RULES_CHANGED" ? { code: "RULES_CHANGED" } : {}),

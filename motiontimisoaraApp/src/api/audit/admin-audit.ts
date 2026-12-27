@@ -11,6 +11,13 @@ export type AdminAuditRefund = {
   kind: 'total' | 'partial' | 'failed'
 }
 
+export type AdminAuditCancellation = {
+  withdrawnBy: 'PARTICIPANT' | 'ORGANIZER'
+  owed: number
+  undecided: number
+  currency: string
+}
+
 export type AdminAuditEntry = {
   id: string
   createdAt: string
@@ -23,6 +30,8 @@ export type AdminAuditEntry = {
   source: AdminAuditSource
   refund?: AdminAuditRefund
   installment?: Pick<AdminAuditRefund, 'amount' | 'currency' | 'method'>
+  cancellation?: AdminAuditCancellation
+  retained?: Pick<AdminAuditRefund, 'amount' | 'currency'>
 }
 
 export type AdminAuditSource = 'admin' | 'owner'
@@ -37,6 +46,27 @@ function installmentFrom(details: Json | undefined): AdminAuditEntry['installmen
   if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0) return undefined
   if (currency !== 'RON' || method !== 'CASH') return undefined
   return { amount, currency, method }
+}
+
+function cancellationFrom(details: Json | undefined): AdminAuditCancellation | undefined {
+  if (!details || typeof details !== 'object' || Array.isArray(details)) return undefined
+  const { withdrawn_by: withdrawnBy, owed, undecided, currency } = details
+  if (withdrawnBy !== 'PARTICIPANT' && withdrawnBy !== 'ORGANIZER') return undefined
+  if (typeof owed !== 'number' || !Number.isSafeInteger(owed)) return undefined
+  if (typeof undecided !== 'number' || !Number.isSafeInteger(undecided)) return undefined
+  return {
+    withdrawnBy,
+    owed,
+    undecided,
+    currency: typeof currency === 'string' ? currency : 'RON',
+  }
+}
+
+function retainedFrom(details: Json | undefined): AdminAuditEntry['retained'] {
+  if (!details || typeof details !== 'object' || Array.isArray(details)) return undefined
+  const { amount, currency } = details
+  if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0) return undefined
+  return { amount, currency: typeof currency === 'string' ? currency : 'RON' }
 }
 
 function refundFrom(details: Json | undefined): AdminAuditRefund | undefined {
@@ -77,5 +107,7 @@ export async function getAdminAuditLog(query: AdminAuditQuery = {}): Promise<Adm
       row.action === 'payment.deposit' || row.action === 'payment.balance'
         ? installmentFrom(row.details)
         : undefined,
+    cancellation: row.action === 'enrollment.cancel' ? cancellationFrom(row.details) : undefined,
+    retained: row.action === 'enrollment.retain' ? retainedFrom(row.details) : undefined,
   }))
 }

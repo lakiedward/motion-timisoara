@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { AttendanceError, type AttendanceRequest, type AttendanceResult } from '@/api/attendance'
+import { withScanLock } from './stored/scan-lock'
+import { keptAfterLeaving, keptScans } from './stored/scan-retention'
 
 const entrySchema = z
   .object({
@@ -7,6 +9,7 @@ const entrySchema = z
     occurrenceId: z.string().uuid(),
     label: z.string(),
     capturedAt: z.string().datetime(),
+    confirmedAt: z.string().datetime().optional(),
     token: z
       .string()
       .regex(/^[0-9a-f]{32}$/)
@@ -47,6 +50,7 @@ export class AttendanceQueue {
   private loading: Promise<void> | null = null
   private active = false
   private running = false
+  private owesLeaving = false
 
   private actorId: string
   private storage: Storage
@@ -83,14 +87,15 @@ export class AttendanceQueue {
     if (this.loading) return this.loading
     this.loading = (async () => {
       try {
-        const raw = await this.storage.get()
-        const stored = raw ? storedSchema.parse(JSON.parse(raw)) : null
+        const stored = await this.read()
+        const entries = keptScans(stored.entries)
         this.publish({
-          entries: stored?.entries ?? [],
-          syncedAt: stored?.syncedAt ?? null,
+          entries,
+          syncedAt: stored.syncedAt ?? null,
           ready: true,
           error: null,
         })
+        if (entries.length < stored.entries.length) await this.change().catch(() => undefined)
       } catch {
         this.publish({
           error: 'Scanările salvate nu pot fi citite. Reîncearcă înainte să scanezi.',
@@ -110,15 +115,45 @@ export class AttendanceQueue {
     this.active = false
   }
 
-  private change(transform: (entries: ScanEntry[]) => ScanEntry[], synced = false) {
-    const write = this.writes.then(async () => {
-      const entries = transform(this.snapshot.entries)
-      const syncedAt = synced ? new Date().toISOString() : this.snapshot.syncedAt
-      await this.storage.set(
-        JSON.stringify({ version: 1, entries, ...(syncedAt ? { syncedAt } : {}) }),
-      )
-      this.publish({ entries, syncedAt, error: null })
-    })
+  private async read(): Promise<z.infer<typeof storedSchema>> {
+    const raw = await this.storage.get()
+    return raw ? storedSchema.parse(JSON.parse(raw)) : { version: 1, entries: [] }
+  }
+
+  clean() {
+    return this.drop(keptScans)
+  }
+
+  leave() {
+    return this.drop(keptAfterLeaving)
+  }
+
+  private async drop(kept: typeof keptScans) {
+    await this.load()
+    if (!this.snapshot.ready) return
+    this.owesLeaving ||= kept === keptAfterLeaving
+    const entries = kept(this.snapshot.entries)
+    if (entries.length < this.snapshot.entries.length) this.publish({ entries })
+    await this.change().catch(() => undefined)
+  }
+
+  private change(
+    transform: (entries: ScanEntry[]) => ScanEntry[] = (entries) => entries,
+    synced = false,
+  ) {
+    const write = this.writes.then(() =>
+      withScanLock(this.actorId, async () => {
+        const stored = await this.read()
+        const kept = this.owesLeaving ? keptAfterLeaving : keptScans
+        const entries = transform(kept(stored.entries))
+        const syncedAt = synced ? new Date().toISOString() : stored.syncedAt
+        if (synced || JSON.stringify(entries) !== JSON.stringify(stored.entries))
+          await this.storage.set(JSON.stringify({ version: 1, entries, syncedAt }))
+        if (kept === keptAfterLeaving) this.owesLeaving = false
+        if (synced || JSON.stringify(entries) !== JSON.stringify(this.snapshot.entries))
+          this.publish({ entries, syncedAt: syncedAt ?? null, error: null })
+      }),
+    )
     this.writes = write.catch(() => {})
     return write
   }
@@ -166,7 +201,7 @@ export class AttendanceQueue {
   }
 
   async retry() {
-    await this.load()
+    await this.clean()
     await this.flush()
   }
 
@@ -194,11 +229,19 @@ export class AttendanceQueue {
           const message = `${result.childName ?? 'Copil'} · ${result.outcome === 'duplicate' ? 'Deja procesat — verifică starea din catalog' : 'Prezent confirmat'}`
           await this.change(
             (entries) =>
-              entries.map((row) =>
-                row.id === entry.id
-                  ? { ...row, token: undefined, state: 'confirmed', message }
-                  : row,
-              ),
+              this.active
+                ? entries.map((row) =>
+                    row.id === entry.id && row.state === 'pending'
+                      ? {
+                          ...row,
+                          token: undefined,
+                          state: 'confirmed',
+                          message,
+                          confirmedAt: new Date().toISOString(),
+                        }
+                      : row,
+                  )
+                : entries.filter((row) => row.id !== entry.id || row.state !== 'pending'),
             true,
           )
           this.publish({ waiting: false })
@@ -208,7 +251,9 @@ export class AttendanceQueue {
             await this.change(
               (entries) =>
                 entries.map((row) =>
-                  row.id === entry.id ? { ...row, state: 'rejected', message: error.message } : row,
+                  row.id === entry.id && row.state === 'pending'
+                    ? { ...row, state: 'rejected', message: error.message }
+                    : row,
                 ),
               true,
             )

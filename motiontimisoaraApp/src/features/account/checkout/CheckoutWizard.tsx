@@ -432,7 +432,10 @@ export default function CheckoutWizard({
             </p>
           )}
 
-          <AddChildInline onAdd={(v) => addChild.mutate(v)} pending={addChild.isPending} />
+          <AddChildInline
+            onAdd={(v, onSaved) => addChild.mutate(v, { onSuccess: onSaved })}
+            pending={addChild.isPending}
+          />
         </section>
       )}
       {step === 1 && (
