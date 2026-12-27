@@ -1,5 +1,5 @@
 export class ToolError extends Error {
-  constructor(message: string, readonly code = "TOOL_ERROR") {
+  constructor(message: string, readonly code = "TOOL_ERROR", readonly data?: Record<string, unknown>) {
     super(message);
   }
 }
@@ -22,6 +22,9 @@ export function fromDb(error: DbError | null | undefined, fallback = GENERIC): T
   }
   if (text.includes("SUBSCRIPTION_INACTIVE")) {
     return new ToolError(ACCESS_INACTIVE, "SUBSCRIPTION_INACTIVE");
+  }
+  if (error.hint === "capacity_below_enrolled") {
+    return new ToolError(error.message ?? fallback, "CAPACITY_BELOW_ENROLLED", JSON.parse(error.details ?? "{}"));
   }
   if (["42501", "P0001", "23514", "22023"].includes(code) && isRomanian(error.message)) {
     return new ToolError(error.message!.trim(), error.hint && /^[a-z_]+$/.test(error.hint) ? error.hint.toUpperCase() : "RULE");

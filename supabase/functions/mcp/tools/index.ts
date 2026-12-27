@@ -3,6 +3,7 @@ import { accountTools } from "./account.ts";
 import { activityTools } from "./activities.ts";
 import { announcementTools } from "./announcements.ts";
 import { campTeamTools } from "./camp-team.ts";
+import { capacityTools } from "./capacity.ts";
 import { campTools } from "./camps.ts";
 import { clubTeamTools, profileTools } from "./club.ts";
 import { courseTools } from "./courses.ts";
@@ -20,6 +21,7 @@ export const allTools = [
   ...activityTools,
   ...campTools,
   ...campTeamTools,
+  ...capacityTools,
   ...mediaTools,
   ...photoTools,
   ...announcementTools,

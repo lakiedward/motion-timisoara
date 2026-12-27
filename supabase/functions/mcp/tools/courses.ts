@@ -21,6 +21,7 @@ import {
   panel,
   requireClubIfClub,
   resolveRate,
+  TOTAL_SPOTS,
 } from "./shared.ts";
 
 const programDay = z.object({
@@ -51,7 +52,7 @@ const courseFields = {
   level: z.enum(LEVELS).nullable().optional(),
   ageFrom: z.number().int().min(0).max(99).nullable().optional(),
   ageTo: z.number().int().min(0).max(99).nullable().optional(),
-  capacity: z.number().int().min(1).max(10_000).nullable().optional().describe("Locuri; gol = nelimitat."),
+  capacity: z.number().int().min(1).max(10_000).nullable().optional().describe(TOTAL_SPOTS),
   pricePerSession: minorUnits("Prețul pe ședință"),
   currency,
   eurRonRateMicros: eurRate.nullable().optional(),

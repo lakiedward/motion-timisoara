@@ -31,6 +31,9 @@ export function ageOn(birthDate: string | null, on: Date): number | null {
   return age;
 }
 
+export const TOTAL_SPOTS =
+  "Numărul total de locuri, cel puțin cât numărul de înscriși. null = nelimitat. Pentru „X locuri libere” folosește set_offer_free_spots.";
+
 export function link(ctx: ToolContext, path: string): string {
   return `${ctx.siteUrl.replace(/\/$/, "")}${path}`;
 }
