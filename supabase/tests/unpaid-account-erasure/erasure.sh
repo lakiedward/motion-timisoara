@@ -23,7 +23,10 @@ refused 1 'nu este închisă la Stripe'
 for i in 1 2 5 7 12 14; do sql -c "select public.finish_payment_release('cs_test_$i')" >/dev/null; done
 sql -c "select public.test_stripe(3)" >/dev/null
 refused 3 'trebuie restituită'
-sql -c "update public.payments set refund_required_at=null where id=public.test_id(403)"
+refunded() { sql -c "set session_replication_role=replica; update public.payments set status='$1', amount_refunded=$2 where id=public.test_id(403)"; }
+refunded PARTIAL 100
+refused 3 'trebuie restituită'
+refunded REFUNDED 5000
 refused 3 'nicio plată cu cardul închisă'
 
 erase 1 false | grep -q '"stripe_references": \["cs_test_1"\]'

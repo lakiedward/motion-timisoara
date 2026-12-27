@@ -83,6 +83,9 @@ on:
       - 'supabase/tests/*staff-access-active-accounts*'
       - 'supabase/migrations/00153_offer_deletion.sql'
       - 'supabase/tests/offer-deletion.sql'
+      - 'supabase/migrations/00214_offer_file_cleanup.sql'
+      - 'supabase/tests/offer-file-cleanup/**'
+      - 'supabase/functions/clean-deleted-files/**'
       - 'supabase/migrations/00133_competition_podium_and_birth_date_access.sql'
       - 'supabase/tests/*competition-podium-and-birth-date-access*'
       - 'supabase/migrations/00134_reject_inactive_account_requests.sql'
@@ -133,6 +136,8 @@ on:
       - 'supabase/migrations/00212_camp_deposit_refund.sql'
       - 'supabase/migrations/00215_camp_deposit_only_refund.sql'
       - 'supabase/tests/camp-deposit-refund/**'
+      - 'supabase/migrations/00217_refund_snapshot_names.sql'
+      - 'supabase/tests/refund-snapshot-names/**'
       - 'supabase/migrations/00106_parent_account_deletion.sql'
       - 'supabase/tests/*parent-account-deletion*'
       - 'supabase/migrations/00218_child_delete_history_guard.sql'
@@ -152,6 +157,10 @@ on:
       - 'supabase/tests/account-deletion-card/**'
       - 'supabase/releases/unpaid-account-erasure/**'
       - 'supabase/tests/unpaid-account-erasure/**'
+      - 'supabase/migrations/00231_acceptance_erasure.sql'
+      - 'supabase/releases/acceptance-erasure/**'
+      - 'supabase/releases/notification-objection/**'
+      - 'supabase/tests/acceptance-erasure/**'
       - 'supabase/releases/reason-correction/**'
       - 'supabase/tests/reason-correction/**'
       - 'supabase/migrations/00107_subscriptions.sql'
@@ -295,6 +304,9 @@ jobs:
       - name: Verify sport deletion
         shell: pwsh
         run: ./supabase/tests/sport-deletion/run.ps1
+      - name: Verify files of deleted offers are removed
+        shell: pwsh
+        run: ./supabase/tests/offer-file-cleanup/run.ps1
       - name: Verify atomic enrollment retries and concurrent fulfillment
         shell: pwsh
         run: ./supabase/tests/run-atomic-enrollment-creation.ps1
@@ -402,6 +414,9 @@ jobs:
       - name: Verify refunds of two-installment camp payments
         shell: pwsh
         run: ./supabase/tests/camp-deposit-refund/run.ps1
+      - name: Verify refunds keep no names after account deletion
+        shell: pwsh
+        run: ./supabase/tests/refund-snapshot-names/run.ps1
       - name: Verify admin subscriptions panel
         shell: pwsh
         run: ./supabase/tests/run-admin-subscriptions.ps1
@@ -436,6 +451,9 @@ jobs:
       - name: Verify erasing unpaid payments on request
         shell: pwsh
         run: ./supabase/tests/unpaid-account-erasure/run.ps1
+      - name: Verify erasing the acceptance proof and the notification history on request
+        shell: pwsh
+        run: ./supabase/tests/acceptance-erasure/run.ps1
       - name: Verify names found and corrected in refund reasons
         shell: pwsh
         run: ./supabase/tests/reason-correction/run.ps1

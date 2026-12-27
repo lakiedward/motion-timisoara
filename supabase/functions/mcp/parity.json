@@ -56,6 +56,7 @@
     "notifications/index.ts"
   ],
   "toolsWithoutSiteFunction": {
+    "set_offer_free_spots": "The site form edits only the total. The server adds the enrolled under the offer lock, so an assistant never computes the total from a stale count.",
     "delete_location": "The site only deactivates locations. RLS policy locations_delete, the FK restrictions and the shared-location guard already allow deleting an unused own location."
   },
   "entries": {

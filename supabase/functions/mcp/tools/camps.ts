@@ -17,6 +17,7 @@ import {
   panel,
   requireClubIfClub,
   resolveRate,
+  TOTAL_SPOTS,
 } from "./shared.ts";
 
 const component = z.object({
@@ -53,7 +54,7 @@ const campFields = {
     "Id-ul (UUID) locației salvate. La editare, o locație nouă șterge textul vechi dacă nu dai și locationText; null scoate doar locația.",
   ),
   locationText: z.string().trim().max(300).nullable().optional().describe("Locul, ca text, pe lângă sau în locul unei locații salvate. La editare schimbă doar textul."),
-  capacity: z.number().int().min(1).max(10_000).nullable().optional(),
+  capacity: z.number().int().min(1).max(10_000).nullable().optional().describe(TOTAL_SPOTS),
   allowCash: z.boolean().optional().describe("Părinții pot plăti în numerar. Omite allowCash la editare pentru a păstra setarea." +
     (CAMP_DEPOSIT_LAUNCHED ? " Avansul activează plata în numerar." : "")),
   depositMode: z.enum(["OFF", "FIXED", "PERCENT"]).optional().describe(CAMP_DEPOSIT_LAUNCHED

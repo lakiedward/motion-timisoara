@@ -22,7 +22,18 @@ rulează cu `execute_sql` sau SQL Editor.
 4. Cu aprobarea lui Laki, se înlocuiește `false` cu `true`, iar `'REFERINTE_VERIFICATE'` cu toate valorile verificate,
    de exemplu `ARRAY['cs_1', 'cs_2']`, și se rulează din nou. Dacă lista s-a schimbat între timp, fișierul refuză și se
    reia de la pasul 2.
-5. Se notează data cererii și a răspunsului, rezultatul și cine a aprobat, fără date personale. Locul îl stabilește Livia.
+5. Cererea se notează în `private.data_requests` (00231), fără date personale. Numărul rândului intră în răspuns:
+
+   ```sql
+   INSERT INTO private.data_requests (kind, received_on) VALUES ('UNPAID_PAYMENT', 'AAAA-LL-ZZ') RETURNING number;
+   UPDATE private.data_requests SET outcome = 'ERASED', answered_on = 'AAAA-LL-ZZ', approved_by = 'OWNER',
+           approved_on = 'AAAA-LL-ZZ'
+       WHERE number = 0 AND kind = 'UNPAID_PAYMENT' AND outcome IS NULL;
+   ```
+
+   Dacă plata rămâne, `outcome = 'KEPT'` și se adaugă `reason`: `CARD_OPEN`, `REFUND_OPEN` sau `INVOICED`. Fără o potrivire
+   sigură, `outcome = 'NOT_IDENTIFIED'`, `reason = 'NO_UNIQUE_MATCH'`, fără cele două câmpuri de aprobare.
+6. Se rulează din nou `search.sql`. Plata ștearsă nu mai trebuie să apară.
 
 Rezultatul:
 
